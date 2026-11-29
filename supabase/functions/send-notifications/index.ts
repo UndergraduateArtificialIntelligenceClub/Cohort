@@ -33,6 +33,14 @@ function sameSecret(given: string, expected: string): boolean {
   return diff === 0;
 }
 
+// The Topic header, from the notification's tag. Apple turns away a Topic that isn't valid base64url: it refused
+// "deadlines" with BadWebPushTopic every evening, since no base64 text is 9 characters long, while "chat-1"
+// went through. Encoding the tag always gives a valid length, and 32 characters is the most allowed.
+function pushTopic(tag: string): string {
+  const base64 = btoa(String.fromCharCode(...new TextEncoder().encode(tag)));
+  return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
+}
+
 // Push one notification to one browser. Returns false if the browser has dropped the subscription.
 async function push(target: PushTarget, payload: PushPayload, kind: DueRow["kind"]): Promise<boolean> {
   // A fresh encryption key for every message, as the Web Push spec (RFC 8291) asks
@@ -47,7 +55,7 @@ async function push(target: PushTarget, payload: PushPayload, kind: DueRow["kind
       urgency: kind === "study_buddy" ? webpush.Urgency.High : webpush.Urgency.Normal,
       ttl: kind === "study_buddy" ? 24 * 60 * 60 : 3 * 60 * 60,
       // A newer push with the same topic replaces one that hasn't been delivered yet
-      topic: payload.tag.replace(/[^A-Za-z0-9_-]/g, ""),
+      topic: pushTopic(payload.tag),
     });
     return true;
   } catch (e) {
