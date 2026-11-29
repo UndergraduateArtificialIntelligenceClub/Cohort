@@ -29,6 +29,10 @@ export type StudyRequest = {
 
 // Keep in sync with the 14 days in find_study_buddy
 export const REQUEST_DAYS = 14;
+// Keep in sync with max_active and max_new_per_day in find_study_buddy
+// (20261129120000_multiple_study_buddies.sql). The database enforces both; these are for the page's text.
+export const MAX_BUDDIES_PER_COURSE = 5;
+export const MAX_NEW_PER_DAY = 3;
 export const MAX_MESSAGE = 2000;
 export const MAX_REPORT = 1000;
 
@@ -64,7 +68,7 @@ export async function loadMatches(): Promise<StudyMatch[]> {
 }
 
 // Match with whoever has waited longest in this course, or join the queue.
-// Returns the match, or null if I'm now waiting.
+// Returns the match, or null if I'm now waiting. Fails with a readable message at either limit.
 export async function findBuddy(course: string): Promise<StudyMatch | null> {
   const { data, error } = await supabase.rpc("find_study_buddy", { p_course: course });
   if (error) throw new Error(error.message);

@@ -1,5 +1,6 @@
 // Study buddy page: issue #67
 // Pick one of your courses, get paired with a classmate who's also looking, then chat.
+// Up to 5 buddies per course at once and 3 new ones a day (20261129120000_multiple_study_buddies.sql).
 // The rules (who can match, what a match sees, block and report) live in
 // supabase/migrations/20261119120000_study_buddy.sql. Calls to Supabase are in lib/studyBuddy.ts.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -10,7 +11,9 @@ import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/library";
 import { closeNotifications } from "../lib/notifications";
 import {
+  MAX_BUDDIES_PER_COURSE,
   MAX_MESSAGE,
+  MAX_NEW_PER_DAY,
   MAX_REPORT,
   REQUEST_DAYS,
   block,
@@ -220,7 +223,9 @@ function StudyBuddy() {
             <h2 id="buddy-courses" className="section-title">
               Your courses
             </h2>
-            <span className="muted text-xs">One buddy per course</span>
+            <span className="muted text-xs">
+              Up to {MAX_BUDDIES_PER_COURSE} per course, {MAX_NEW_PER_DAY} new a day
+            </span>
           </div>
 
           {myCourses === null && <p className="muted">Loading…</p>}
@@ -236,35 +241,30 @@ function StudyBuddy() {
 
           <ul className="rows">
             {courses.map((course) => {
-              const match = matches.find((m) => m.course === course);
+              // Oldest first, since loadMatches orders them that way
+              const courseMatches = matches.filter((m) => m.course === course);
               const waiting = requests.find((r) => r.course === course);
+              const full = courseMatches.length >= MAX_BUDDIES_PER_COURSE;
               const busy = busyCourse !== null;
               return (
                 <li key={course} className="row">
                   <div className="row-text">
-                    <p className={`row-title ${match && openMatch?.id === match.id ? "text-accent" : ""}`}>{course}</p>
-                    {waiting && !match && (
+                    <p className={`row-title ${courseMatches.some((m) => m.id === openMatch?.id) ? "text-accent" : ""}`}>
+                      {course}
+                    </p>
+                    {waiting ? (
                       <p className="row-meta">
                         Waiting since {shortDate(waiting.created_at)}. We stop looking after {REQUEST_DAYS} days.
                       </p>
+                    ) : (
+                      full && (
+                        <p className="row-meta">
+                          {MAX_BUDDIES_PER_COURSE} buddies is the most. Unmatch one to find someone new.
+                        </p>
+                      )
                     )}
                   </div>
-                  {match && me ? (
-                    // Your buddy, shown as a person (letter + first name) instead of a "Chat with ..." sentence
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenMatch(match);
-                        setNotice("");
-                      }}
-                      aria-pressed={openMatch?.id === match.id}
-                      aria-label={`Chat with ${partnerName(match, me)}`}
-                      className={`btn btn-sm buddy-btn ${openMatch?.id === match.id ? "btn-primary" : ""}`}
-                    >
-                      <Avatar name={partnerName(match, me)} />
-                      {partnerName(match, me)}
-                    </button>
-                  ) : waiting ? (
+                  {waiting ? (
                     <button
                       type="button"
                       disabled={busy}
@@ -275,15 +275,38 @@ function StudyBuddy() {
                       Stop searching
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => find(course)}
-                      className="btn btn-sm"
-                    >
-                      {busyCourse === course && <span className="spinner" />}
-                      {busyCourse === course ? "Searching…" : "Find a buddy"}
-                    </button>
+                    !full && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => find(course)}
+                        className="btn btn-sm"
+                      >
+                        {busyCourse === course && <span className="spinner" />}
+                        {busyCourse === course ? "Searching…" : courseMatches.length ? "Find another" : "Find a buddy"}
+                      </button>
+                    )
+                  )}
+                  {courseMatches.length > 0 && me && (
+                    <div className="buddy-list">
+                      {courseMatches.map((match) => (
+                        // Each buddy shown as a person (letter + first name) instead of a "Chat with ..." sentence
+                        <button
+                          key={match.id}
+                          type="button"
+                          onClick={() => {
+                            setOpenMatch(match);
+                            setNotice("");
+                          }}
+                          aria-pressed={openMatch?.id === match.id}
+                          aria-label={`Chat with ${partnerName(match, me)}`}
+                          className={`btn btn-sm buddy-btn ${openMatch?.id === match.id ? "btn-primary" : ""}`}
+                        >
+                          <Avatar name={partnerName(match, me)} />
+                          {partnerName(match, me)}
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </li>
               );
@@ -317,7 +340,7 @@ function StudyBuddy() {
                 <h2 className="section-title">{matches.length ? "Pick a buddy" : "No buddies yet"}</h2>
                 <p className="muted mt-1">
                   {matches.length
-                    ? "Choose Chat on one of your courses to open the conversation."
+                    ? "Choose a buddy's name on one of your courses to open the conversation."
                     : "Choose Find a buddy on a course. If no one is waiting, you'll be paired with the next classmate who joins."}
                 </p>
               </div>
