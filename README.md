@@ -118,6 +118,11 @@ Gemini only gets `ParseResponse`'s schema (`deadlines`, `undated`, `instructor`)
 
 Course names are stored normalized: trimmed, upper case, single spaces, and a space where the subject's letters first meet the number (`"cmput174"` → `"CMPUT 174"`, while `"INT D 137B"` stays as it is). The rule is `normalizeCourse()` in [frontend/src/lib/courses.ts](frontend/src/lib/courses.ts) and `public.normalize_course()` in [supabase/migrations/20261127120000_course_code_spacing.sql](supabase/migrations/20261127120000_course_code_spacing.sql), which every table's CHECK uses. To set it up, deploy the frontend first, then run that migration (an older page saving `"cmput174"` would be refused). [supabase/scripts/test_course_code_spacing.sql](supabase/scripts/test_course_code_spacing.sql) checks it.
 
+## Study buddy
+You can have up to 5 buddies per course at once, and find up to 3 new ones per course per day (Edmonton time). Unmatching frees a place but doesn't give back one of the day's 3, so nobody can work through a whole class in one evening. Being paired with someone while you wait in the queue doesn't count toward your 3. Both limits are in `find_study_buddy`, in [supabase/migrations/20261129120000_multiple_study_buddies.sql](supabase/migrations/20261129120000_multiple_study_buddies.sql). Change them there and in `MAX_BUDDIES_PER_COURSE` and `MAX_NEW_PER_DAY` in [frontend/src/lib/studyBuddy.ts](frontend/src/lib/studyBuddy.ts) together.
+
+To set it up, run that migration, then deploy the frontend. Until the migration runs, "Find another" just reopens the buddy you already have. [supabase/scripts/test_multiple_study_buddies.sql](supabase/scripts/test_multiple_study_buddies.sql) checks it.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email), older accounts, and everyone again when the wording changes. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

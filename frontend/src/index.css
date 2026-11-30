@@ -702,6 +702,14 @@
     padding-left: 4px;
   }
 
+  /* A course's buddies, on their own line under the course name, since there can be up to 5 */
+  .buddy-list {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
   .buddy-btn.btn-primary .avatar {
     border-color: transparent;
     background: color-mix(in srgb, var(--surface) 18%, transparent);
