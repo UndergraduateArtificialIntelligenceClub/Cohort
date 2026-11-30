@@ -103,8 +103,9 @@ export async function libraryCourses(): Promise<string[]> {
   return [...new Set(data.map((row) => row.course))].sort();
 }
 
-// Share deadlines the user just confirmed, one library entry per course.
-// Sharing the same course again replaces the user's earlier copy.
+// Share deadlines the user just confirmed. The library keeps one entry per course and prof: if a classmate
+// already shared this course with the same prof, the user counts as using theirs instead of adding a copy.
+// Otherwise sharing the same course again replaces the user's earlier copy.
 export async function shareDeadlines(deadlines: Deadline[], instructor: string | null): Promise<void> {
   const byCourse = new Map<string, Deadline[]>();
   for (const d of deadlines) {
@@ -126,14 +127,16 @@ export async function shareDeadlines(deadlines: Deadline[], instructor: string |
   }
   if (byCourse.size === 0) return;
 
-  const rows = [...byCourse].map(([course, list]) => ({
-    course,
-    instructor: instructor?.trim().slice(0, 100) || null,
-    deadlines: list,
-  }));
-  // uploaded_by is filled in by the database from the login, so it can't be faked
-  const { error } = await supabase.from("shared_syllabi").upsert(rows, { onConflict: "course,uploaded_by" });
-  if (error) throw new Error(`Couldn't share deadlines: ${error.message}`);
+  // share_syllabus does the matching on prof name and fills in uploaded_by from the login, so it can't be faked
+  // (supabase/migrations/20261130120000_library_one_per_prof.sql)
+  for (const [course, list] of byCourse) {
+    const { error } = await supabase.rpc("share_syllabus", {
+      p_course: course,
+      p_instructor: instructor?.trim().slice(0, 100) || null,
+      p_deadlines: list,
+    });
+    if (error) throw new Error(`Couldn't share ${course}: ${error.message}`);
+  }
 }
 
 // Count the current user as one more classmate using this shared syllabus
