@@ -78,6 +78,8 @@ function StudyBuddy() {
   const [me, setMe] = useState<string | null>(null);
   // Courses with an upcoming deadline on my calendar. null while loading.
   const [myCourses, setMyCourses] = useState<string[] | null>(null);
+  // Loading the calendar failed, so we can't tell which courses are finished
+  const [coursesFailed, setCoursesFailed] = useState(false);
   const [requests, setRequests] = useState<StudyRequest[]>([]);
   // My active chats, most recent activity first
   const [chats, setChats] = useState<StudyChat[]>([]);
@@ -124,6 +126,7 @@ function StudyBuddy() {
       })
       .catch((e) => {
         setMyCourses([]);
+        setCoursesFailed(true);
         setError(errorText(e, "Couldn't load your courses."));
       });
   }, []);
@@ -265,6 +268,9 @@ function StudyBuddy() {
             const courseChats = chats.filter((c) => c.course === course);
             const waiting = requests.find((r) => r.course === course);
             const full = courseChats.length >= MAX_BUDDIES_PER_COURSE;
+            // Finding a buddy needs an upcoming deadline in the course (find_study_buddy refuses otherwise).
+            // A finished course stays listed while you have buddies in it, and those chats keep working.
+            const finished = myCourses !== null && !coursesFailed && !myCourses.includes(course);
             const busy = busyCourse !== null;
             const headingId = `buddy-course-${course.replace(/\s+/g, "-")}`;
             return (
@@ -273,7 +279,9 @@ function StudyBuddy() {
                   <h3 id={headingId} className="buddy-course-name">
                     {course}
                   </h3>
-                  {full && (
+                  {finished && !waiting ? (
+                    <p className="row-meta">No upcoming deadlines, so no new buddies here. Your chats stay open.</p>
+                  ) : full && (
                     <p className="row-meta">{MAX_BUDDIES_PER_COURSE} buddies is the most. Unmatch one to find someone new.</p>
                   )}
                 </div>
@@ -334,7 +342,8 @@ function StudyBuddy() {
                       </button>
                     </li>
                   ) : (
-                    !full && (
+                    !full &&
+                    !finished && (
                       <li>
                         <button type="button" disabled={busy} onClick={() => find(course)} className="chat-row chat-row-find">
                           <span className="chat-row-icon">
