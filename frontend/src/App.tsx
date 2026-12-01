@@ -46,7 +46,7 @@ function App() {
   // Desktop: the Notifications sheet, opened from the bell in the nav (phones find it on the Manage account page)
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [recovering, setRecovering] = useState(openedFromResetLink);
-  // Has this account agreed to the current Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
+  // Has this account agreed to the Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
   // so logging in as someone else counts as not checked yet.
   const [terms, setTerms] = useState<{ userId: string; status: TermsStatus } | null>(null);
   const userId = session?.user.id;
@@ -75,7 +75,7 @@ function App() {
     loadTermsStatus()
       .then((status) => !stale && setTerms({ userId, status }))
       // Couldn't check (offline, or the migration isn't run): ask rather than let them in unchecked.
-      // Agreeing again is harmless, since the first time is kept.
+      // Agreeing again is harmless.
       .catch(() => !stale && setTerms({ userId, status: "never" }));
     return () => {
       stale = true;
@@ -85,7 +85,7 @@ function App() {
   // Usage counts (lib/metrics.ts): one app open per day, and where a new account came from. Only once they're
   // in the app, so it isn't counted before they've agreed to the Privacy Policy that describes it.
   useEffect(() => {
-    if (!userId || termsStatus !== "current") return;
+    if (!userId || termsStatus !== "agreed") return;
     logEvent("app_open");
     logSignupSource();
   }, [userId, termsStatus]);
@@ -114,18 +114,17 @@ function App() {
   if (recovering && session) {
     return <ResetPassword email={session.user.email} onDone={() => setRecovering(false)} />;
   }
-  // Logged in but not agreed to the current Terms yet (issue #61): ask before showing the app
+  // Logged in but never agreed to the Terms (issue #61): ask once before showing the app
   if (session && userId) {
     if (termsStatus === null) return <p className="muted p-8 text-center">Loading…</p>;
-    if (termsStatus !== "current") {
+    if (termsStatus !== "agreed") {
       return (
         <OutsideApp
           homeLabel="Back"
           home={
             <AcceptTerms
               email={session.user.email}
-              status={termsStatus}
-              onAccepted={() => setTerms({ userId, status: "current" })}
+              onAccepted={() => setTerms({ userId, status: "agreed" })}
             />
           }
         />

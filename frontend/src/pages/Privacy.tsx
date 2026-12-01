@@ -6,8 +6,8 @@ import { CONTACT_EMAIL } from "../lib/legal";
 // (study buddy first name only, library never shows the uploader), what's kept after an account is deleted
 // (study buddy reports), and the usage counts (usage_events, which must never hold syllabus text, deadlines or
 // messages). If a change makes any of it untrue, update this page in the same PR and change
-// LEGAL_UPDATED in src/lib/legal.ts. Only change TERMS_VERSION for a big change (see legal.ts), since that asks
-// everyone to agree again.
+// TERMS_VERSION and LEGAL_UPDATED in src/lib/legal.ts. Nobody is asked to agree again: people agree once, at
+// sign up, and the current version is always on this page.
 function Privacy() {
   return (
     <LegalPage title="Privacy Policy">
@@ -176,9 +176,8 @@ function Privacy() {
 
       <h2>Changes to this policy</h2>
       <p>
-        When we change this policy, the date at the top of this page changes, and the new version applies from then.
-        If a change uses information you've already given us in a new way, such as showing it to other people or
-        sending it to a new company, Cohort asks you to agree to the new version the next time you open the app.
+        We may change this policy. When we do, we update this page and the date at the top of it, and the new version
+        applies from that date. You can read the current version here at any time.
       </p>
 
       <h2>Contact</h2>

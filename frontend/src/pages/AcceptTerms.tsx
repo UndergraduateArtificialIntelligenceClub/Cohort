@@ -1,19 +1,18 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
 import { APP_NAME } from "../lib/config";
-import { acceptTerms, type TermsStatus } from "../lib/legal";
+import { acceptTerms } from "../lib/legal";
 import { logOut } from "../lib/logout";
 
-// Shown by App.tsx after login, instead of the app, until the account has agreed to the current Terms of Service
-// and Privacy Policy (issue #61). One check for everyone: new Google and email accounts, accounts from before #61,
-// and everyone again when TERMS_VERSION changes (only for big changes, see lib/legal.ts). People who already agreed never see it.
+// Shown by App.tsx after login, instead of the app, until the account has agreed to the Terms of Service and
+// Privacy Policy (issue #61): new Google and email accounts, and accounts from before #61. Once is enough. Later
+// changes to the wording never bring it back (see lib/legal.ts).
 type Props = {
   email: string | undefined;
-  status: Exclude<TermsStatus, "current">;
   onAccepted: () => void;
 };
 
-function AcceptTerms({ email, status, onAccepted }: Props) {
+function AcceptTerms({ email, onAccepted }: Props) {
   const id = useId();
   // Starts unticked on purpose: agreeing has to be the user's own click
   const [agreed, setAgreed] = useState(false);
@@ -42,12 +41,8 @@ function AcceptTerms({ email, status, onAccepted }: Props) {
 
   return (
     <AuthCard
-      title={status === "updated" ? "We've updated our terms" : "Before you start"}
-      description={
-        status === "updated"
-          ? `Please read the new Terms of Service and Privacy Policy and agree to them to keep using ${APP_NAME}.`
-          : `Please read our Terms of Service and Privacy Policy and agree to them to start using ${APP_NAME}.`
-      }
+      title="Before you start"
+      description={`Please read our Terms of Service and Privacy Policy and agree to them to start using ${APP_NAME}.`}
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
