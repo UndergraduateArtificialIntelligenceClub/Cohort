@@ -105,6 +105,29 @@ export async function report(matchId: number, reason: string): Promise<void> {
   if (error) throw new Error(`Couldn't send the report: ${error.message}`);
 }
 
+// Someone I've blocked, for "Blocked people" on the Manage account page (20261201130000_unblock_study_buddy.sql).
+// First name and course come from our latest chat.
+export type BlockedPerson = {
+  user_id: string;
+  name: string;
+  course: string | null;
+  blocked_at: string;
+  reported: boolean;
+};
+
+// The people I've blocked, newest first. Only ever my own blocks; nobody can see who blocked them.
+export async function loadBlocked(): Promise<BlockedPerson[]> {
+  const { data, error } = await supabase.rpc("my_study_blocks");
+  if (error) throw new Error(`Couldn't load the people you've blocked: ${error.message}`);
+  return (data as BlockedPerson[] | null) ?? [];
+}
+
+// Lifts my block. We can be paired again in other courses, never in one where we already chatted.
+export async function unblock(userId: string): Promise<void> {
+  const { error } = await supabase.rpc("unblock_study_buddy", { p_user: userId });
+  if (error) throw new Error(`Couldn't unblock: ${error.message}`);
+}
+
 // I've seen this chat, so it stops counting toward the nav badge
 export async function markRead(matchId: number): Promise<void> {
   const { error } = await supabase.rpc("mark_study_match_read", { p_match_id: matchId });

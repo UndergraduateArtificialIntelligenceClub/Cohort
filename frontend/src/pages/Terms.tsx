@@ -62,7 +62,8 @@ function Terms() {
         The same goes for your bio, which your study buddies see.
       </p>
       <p>
-        You can unmatch or block someone at any time, and they won't be paired with you again. If you report
+        You can unmatch or block someone at any time, and they won't be paired with you again. You can unblock
+        someone from the Manage account page. If you report
         someone, they're blocked and our team reads your note, a copy of the chat and their bio to decide what to do. We may
         warn, suspend or remove an account that breaks these terms.
       </p>

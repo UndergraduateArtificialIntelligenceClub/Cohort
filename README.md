@@ -128,6 +128,11 @@ You can have up to 5 buddies per course at once, and find up to 3 new ones per c
 
 To set it up, run that migration, then deploy the frontend. Until the migration runs, "Find another" just reopens the buddy you already have. [supabase/scripts/test_multiple_study_buddies.sql](supabase/scripts/test_multiple_study_buddies.sql) checks it.
 
+### Unblocking
+Manage account has a "Blocked people" section that lists everyone you've blocked, with an Unblock button. Unblocking lets you be paired with that person again in your other courses, but never in a course where you already chatted, so the old chat stays closed. If they also blocked you, you still won't be paired. A report you made stays with the team. Nobody is told about a block or an unblock. The functions are `my_study_blocks` and `unblock_study_buddy` in [supabase/migrations/20261201130000_unblock_study_buddy.sql](supabase/migrations/20261201130000_unblock_study_buddy.sql).
+
+To set it up, run that migration (after the bios one) **before** deploying the frontend. Until it runs, the Blocked people section shows an error. [supabase/scripts/test_unblock_study_buddy.sql](supabase/scripts/test_unblock_study_buddy.sql) checks it.
+
 ### Bios and the profile popup
 Clicking a buddy's avatar or the chat's header opens their profile: their initial, first name, the course and their bio. People write a bio (up to 200 words) under "About you" on the Manage account page, which the account menu opens. Only people you have an active match with can read your bio, through `study_buddy_bio`. Unmatching, blocking or reporting hides it again. Reports save a copy of the reported person's bio. All of this is in [supabase/migrations/20261201120000_profiles_bio.sql](supabase/migrations/20261201120000_profiles_bio.sql). The 200 is there and in `MAX_BIO_WORDS` in [frontend/src/lib/profile.ts](frontend/src/lib/profile.ts); change them together.
 
