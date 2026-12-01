@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import BuddyProfile from "../components/BuddyProfile";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/library";
@@ -394,6 +395,8 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   // Their profile popup (components/BuddyProfile.tsx), opened from the header or their avatar on a message
   const [profileOpen, setProfileOpen] = useState(false);
+  // Unmatch or Block was pressed: asks in ConfirmDialog first
+  const [asking, setAsking] = useState<"unmatch" | "block" | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const name = partnerName(match, me);
 
@@ -466,13 +469,11 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
   }
 
   function confirmUnmatch() {
-    if (!window.confirm(`Unmatch with ${name}? The chat closes for both of you, and you won't be paired again in ${match.course}.`)) return;
-    run(() => unmatch(match.id), `You unmatched with ${name}. You won't be paired again in ${match.course}.`);
+    setAsking("unmatch");
   }
 
   function confirmBlock() {
-    if (!window.confirm(`Block ${name}? The chat ends now and you'll never be paired with them again, in any course. They'll only see that the chat ended.`)) return;
-    run(() => block(match.id), `You blocked ${name}. You won't be paired with them again.`);
+    setAsking("block");
   }
 
   function sendReport(e: FormEvent) {
@@ -534,6 +535,36 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
             Report
           </button>
         </div>
+      )}
+
+      {asking === "unmatch" && (
+        <ConfirmDialog
+          title={`Unmatch with ${name}?`}
+          confirmLabel="Unmatch"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            run(() => unmatch(match.id), `You unmatched with ${name}. You won't be paired again in ${match.course}.`);
+          }}
+        >
+          The chat closes for both of you, and you won't be paired again in {match.course}.
+        </ConfirmDialog>
+      )}
+
+      {asking === "block" && (
+        <ConfirmDialog
+          title={`Block ${name}?`}
+          confirmLabel="Block"
+          danger
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            run(() => block(match.id), `You blocked ${name}. You won't be paired with them again.`);
+          }}
+        >
+          The chat ends now and you'll never be paired with them again, in any course. They'll only see that the chat
+          ended.
+        </ConfirmDialog>
       )}
 
       {profileOpen && (

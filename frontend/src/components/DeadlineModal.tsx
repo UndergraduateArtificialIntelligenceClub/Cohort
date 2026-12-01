@@ -60,7 +60,8 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
   const [showSource, setShowSource] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // Delete was pressed on a course with other dates: the footer asks "just this one, or the whole course?"
+  // Delete was pressed: the footer asks to confirm. On a course with other dates it asks "just this one, or the
+  // whole course?" instead. In the popup, not the browser's own confirm box, so it looks like the rest of Cohort.
   const [askDelete, setAskDelete] = useState(false);
 
   // Escape closes the popup, like clicking outside it. While asking about delete, it only backs out of that.
@@ -112,13 +113,9 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
   const canDeleteCourse = !!onDeleteCourse && !isPersonal(deadline) && courseDates > 1;
 
   function remove() {
-    if (canDeleteCourse) {
-      setError("");
-      setAskDelete(true);
-      return;
-    }
-    if (!onDelete || !window.confirm(`Delete "${deadline.title}"? This can't be undone.`)) return;
-    run(onDelete);
+    if (!onDelete) return;
+    setError("");
+    setAskDelete(true);
   }
 
   const heading = isNew ? "Add an event" : personal ? "Personal date" : "Deadline details";
@@ -267,7 +264,7 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
         {error && <p className="notice notice-error mt-4">{error}</p>}
 
         <div className="modal-actions">
-          {askDelete && onDelete && onDeleteCourse ? (
+          {askDelete && onDelete && canDeleteCourse && onDeleteCourse ? (
             <>
               <p className="w-full text-sm">
                 Delete just <strong>{deadline.title}</strong>, or all {courseDates} {deadline.course} dates? This can't
@@ -282,6 +279,19 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
               </button>
               <button type="button" disabled={busy} className="btn btn-danger" onClick={() => run(onDeleteCourse)}>
                 {busy ? "Deleting..." : `Delete all ${courseDates}`}
+              </button>
+            </>
+          ) : askDelete && onDelete ? (
+            <>
+              <p className="w-full text-sm">
+                Delete <strong>{deadline.title}</strong>? This can't be undone.
+              </p>
+              <span className="flex-1" />
+              <button type="button" disabled={busy} className="btn btn-quiet" onClick={() => setAskDelete(false)}>
+                Cancel
+              </button>
+              <button type="button" disabled={busy} className="btn btn-danger" onClick={() => run(onDelete)}>
+                {busy ? "Deleting..." : "Delete"}
               </button>
             </>
           ) : isNew ? (
