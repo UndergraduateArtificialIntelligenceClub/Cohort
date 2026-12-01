@@ -559,11 +559,11 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
           onCancel={() => setAsking(null)}
           onConfirm={() => {
             setAsking(null);
-            run(() => block(match.id), `You blocked ${name}. You won't be paired with them again.`);
+            run(() => block(match.id), `You blocked ${name}. You won't be paired with them again. You can undo this on the Manage account page.`);
           }}
         >
-          The chat ends now and you'll never be paired with them again, in any course. They'll only see that the chat
-          ended.
+          The chat ends now and you won't be paired with them again, in any course, unless you unblock them from
+          Manage account. They'll only see that the chat ended.
         </ConfirmDialog>
       )}
 
@@ -610,7 +610,7 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
                 }}
               >
                 Block {name}
-                <small>You'll never be paired with them again, in any course.</small>
+                <small>You won't be paired with them again, in any course, unless you unblock them.</small>
               </button>
             </li>
             <li>
