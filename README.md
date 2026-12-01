@@ -128,6 +128,11 @@ You can have up to 5 buddies per course at once, and find up to 3 new ones per c
 
 To set it up, run that migration, then deploy the frontend. Until the migration runs, "Find another" just reopens the buddy you already have. [supabase/scripts/test_multiple_study_buddies.sql](supabase/scripts/test_multiple_study_buddies.sql) checks it.
 
+### The chat list
+The study buddy page lists your chats under each course, like a messaging app's inbox: each row shows the buddy's name, the last message (with "You:" if you sent it), its time and a dot if it's unread. In each course the newest chat comes first, and the course ends with a "Find a buddy" row, or "Looking for a classmate" while you're in the queue. "Unread" is the same rule as the nav badge. The preview is only shown in the app; notifications still never show message text. The list comes from `my_study_chats` in [supabase/migrations/20261201140000_study_buddy_inbox.sql](supabase/migrations/20261201140000_study_buddy_inbox.sql).
+
+To set it up, run that migration (after the unblocking one) **before** deploying the frontend. Until it runs, the study buddy page can't load your chats. [supabase/scripts/test_study_buddy_inbox.sql](supabase/scripts/test_study_buddy_inbox.sql) checks it.
+
 ### Unblocking
 Manage account has a "Blocked people" section that lists everyone you've blocked, with an Unblock button. Unblocking lets you be paired with that person again in your other courses, but never in a course where you already chatted, so the old chat stays closed. If they also blocked you, you still won't be paired. A report you made stays with the team. Nobody is told about a block or an unblock. The functions are `my_study_blocks` and `unblock_study_buddy` in [supabase/migrations/20261201130000_unblock_study_buddy.sql](supabase/migrations/20261201130000_unblock_study_buddy.sql).
 
