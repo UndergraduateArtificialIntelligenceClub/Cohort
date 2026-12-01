@@ -118,6 +118,21 @@ Gemini only gets `ParseResponse`'s schema (`deadlines`, `undated`, `instructor`)
 
 Course names are stored normalized: trimmed, upper case, single spaces, and a space where the subject's letters first meet the number (`"cmput174"` → `"CMPUT 174"`, while `"INT D 137B"` stays as it is). The rule is `normalizeCourse()` in [frontend/src/lib/courses.ts](frontend/src/lib/courses.ts) and `public.normalize_course()` in [supabase/migrations/20261127120000_course_code_spacing.sql](supabase/migrations/20261127120000_course_code_spacing.sql), which every table's CHECK uses. To set it up, deploy the frontend first, then run that migration (an older page saving `"cmput174"` would be refused). [supabase/scripts/test_course_code_spacing.sql](supabase/scripts/test_course_code_spacing.sql) checks it.
 
+## Parser eval
+Changing the parser prompt or how PDFs are read? Run the parser eval before and after, and put both scores in your pull request. It runs the parser on a small set of syllabus excerpts in [backend/eval/](backend/eval/) and scores what comes out (issue #109).
+
+From `backend/` with the venv active (it only needs `GEMINI_API_KEY`):
+```bash
+python eval/run_eval.py                 # every case
+python eval/run_eval.py basic_term      # only the cases you name
+python eval/run_eval.py --show NAME     # also print what the parser returned
+python eval/run_eval.py --delay 5       # wait between cases if your free key hits its rate limit
+python eval/run_eval.py --runs 3        # run everything 3 times and report the average
+```
+Each case prints what it missed, what it added that isn't in the syllabus, any wrong dates, times, weights, categories or courses, and titles used for more than one item. The overall score counts extra items against it, so a parser that invents deadlines can't get 100%. Gemini doesn't answer the same way every time (the same code has scored anywhere from 75% to 87%), so compare `--runs 3` averages before and after your change, not single runs.
+
+To add a case, put a `<name>.txt` with the syllabus text next to a `<name>.expected.json` listing the right `deadlines` (title, date, weight, category) and `undated` items (title, weight, category). Optionally add a top-level `course`, and a `time` on deadlines (`null` when the syllabus gives none, so a guessed time fails). When more than one answer is fair, write a list, like `"category": ["lab", "other"]`. `--show` gives you a starting point, but check every value against the syllabus yourself. Write years into the text or name the term, or the answer changes with the year. The repo is public: copy only the grading and schedule text, never a PDF, and remove names, emails and anything personal.
+
 ## Course library
 The library has one entry per course and prof, because everyone in the same prof's class gets the same syllabus. The first person to share a course and prof owns the entry. Anyone who uploads the same course and prof after them is counted as a classmate using it ("used by N") instead of adding a copy. Prof names are matched ignoring case, spacing, dots and "Dr."/"Prof.", using `public.normalize_instructor()`. Syllabi that name no prof can't be matched, so they stay one entry per uploader. Sharing goes through the `share_syllabus` function in [supabase/migrations/20261130120000_library_one_per_prof.sql](supabase/migrations/20261130120000_library_one_per_prof.sql).
 

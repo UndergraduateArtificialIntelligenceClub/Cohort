@@ -1,0 +1,29 @@
+{
+  "course": "PSYCO 104",
+  "deadlines": [
+    {
+      "title": "Midterm 1",
+      "date": "2027-02-09",
+      "time": null,
+      "weight": 20,
+      "category": "midterm"
+    }
+  ],
+  "undated": [
+    {
+      "title": "Midterm 2",
+      "weight": 20,
+      "category": "midterm"
+    },
+    {
+      "title": "Research participation",
+      "weight": 10,
+      "category": "other"
+    },
+    {
+      "title": "Final exam",
+      "weight": 50,
+      "category": "final"
+    }
+  ]
+}

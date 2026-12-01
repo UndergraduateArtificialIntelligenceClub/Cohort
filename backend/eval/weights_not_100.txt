@@ -1,0 +1,10 @@
+MATH 125: Linear Algebra I
+Fall 2026
+
+Course grade breakdown
+Written Assignments (4 total), 20%: due September 18, October 9, October 30 and November 20
+Midterm, 25%: Wednesday, October 21 at 6:00 PM
+Final Exam, 45%: Saturday, December 12 at 2:00 PM
+Bonus quiz, up to 2% bonus: November 27
+
+Note: the course total above is out of 90 and is scaled to 100 at the end of term.

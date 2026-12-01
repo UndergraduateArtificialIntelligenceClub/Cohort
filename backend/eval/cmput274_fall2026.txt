@@ -1,0 +1,36 @@
+CMPUT 274: Accelerated Introduction to the Foundations of Computation I
+Fall 2026
+Classes: Tuesday and Thursday, 8:00 AM - 10:50 AM
+
+Course Work and Evaluation
+Most of the grade comes from four quizzes and a final exam. Assignments are worth less, but doing them prepares you for the quizzes.
+
+Course Work                                        Weight
+Assignments (2% per assignment, 5 assignments)     10%
+Quiz 1                                             12%
+Quiz 2                                             13%
+Quiz 3                                             13%
+Quiz 4                                             13%
+Final                                              39%
+
+Assignments
+Five assignments are released during the term. They are due:
+- Friday September 25th at 8:00PM Assignment 1
+- Friday October 9th at 8:00PM Assignment 2
+- Friday October 30th at 8:00PM Assignment 3
+- Friday November 20th at 8:00PM Assignment 4
+- Friday December 4th at 8:00PM Assignment 5
+
+Late Policy
+Each student has 8 slip days for the term and can use at most 3 on one assignment. One slip day moves that student's due date back 24 hours.
+
+Quizzes and Final Exam
+Quizzes and exams are written on paper in the classroom or an exam room, with no electronic devices.
+Quiz 1: Thursday October 15th 2026 at 8:05 AM.
+Quiz 2: Thursday November 5th 2026 at 8:05 AM.
+Quiz 3: Thursday November 26th 2026 at 8:05 AM.
+Quiz 4: Tuesday December 8th 2026 at 8:05 AM.
+The final exam date is set by the Registrar's Office. The exam period is December 9th-22, and students must stay available for all of it until the exam schedule is released.
+
+Deferred Final Examination
+Only the student's Faculty can grant a deferred final exam. If granted, it will tentatively be held on Wednesday January 13th 2027 at 11:00 am.

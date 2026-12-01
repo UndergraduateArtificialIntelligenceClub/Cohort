@@ -1,0 +1,127 @@
+{
+  "course": "PSYCH 104",
+  "deadlines": [
+    {
+      "title": "Unit 1 quiz",
+      "date": "2026-09-08",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Unit 2 quiz",
+      "date": "2026-09-15",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Unit 3 quiz",
+      "date": "2026-09-29",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Unit 4 quiz",
+      "date": "2026-10-13",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Unit 5 quiz",
+      "date": "2026-10-27",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Unit 6 quiz",
+      "date": "2026-11-03",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Unit 7 quiz",
+      "date": "2026-11-17",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Unit 8 quiz",
+      "date": "2026-12-08",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Midterm exam option 1",
+      "date": "2026-10-20",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 15,
+      "category": "midterm"
+    },
+    {
+      "title": "Midterm exam option 2",
+      "date": "2026-11-24",
+      "time": [
+        "11:00",
+        null
+      ],
+      "weight": 15,
+      "category": "midterm"
+    },
+    {
+      "title": "Research participation",
+      "date": "2026-12-08",
+      "time": null,
+      "weight": 10,
+      "category": [
+        "lab",
+        "other"
+      ]
+    }
+  ],
+  "undated": [
+    {
+      "title": "Final Exam",
+      "weight": 32,
+      "category": "final"
+    },
+    {
+      "title": "In person activity participation",
+      "weight": 8,
+      "category": "other"
+    }
+  ]
+}

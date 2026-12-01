@@ -1,0 +1,87 @@
+{
+  "course": "MATH 144",
+  "deadlines": [
+    {
+      "title": "Online Assignment 1",
+      "date": "2026-09-14",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Written Assignment 1",
+      "date": "2026-09-21",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Online Assignment 2",
+      "date": "2026-09-28",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Written Assignment 2",
+      "date": "2026-10-19",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Online Assignment 3",
+      "date": "2026-10-26",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Written Assignment 3",
+      "date": "2026-11-02",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Online Assignment 4",
+      "date": "2026-11-23",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Written Assignment 4",
+      "date": "2026-11-30",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Midterm 1",
+      "date": "2026-10-02",
+      "time": "17:30",
+      "weight": 17,
+      "category": "midterm"
+    },
+    {
+      "title": "Midterm 2",
+      "date": "2026-11-05",
+      "time": "17:30",
+      "weight": 17,
+      "category": "midterm"
+    }
+  ],
+  "undated": [
+    {
+      "title": "Pre-class quizzes",
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Final exam",
+      "weight": 45,
+      "category": "final"
+    }
+  ]
+}

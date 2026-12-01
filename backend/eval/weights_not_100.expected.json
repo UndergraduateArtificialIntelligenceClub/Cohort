@@ -1,0 +1,55 @@
+{
+  "course": "MATH 125",
+  "deadlines": [
+    {
+      "title": "Written Assignment 1",
+      "date": "2026-09-18",
+      "time": null,
+      "weight": 5,
+      "category": "assignment"
+    },
+    {
+      "title": "Written Assignment 2",
+      "date": "2026-10-09",
+      "time": null,
+      "weight": 5,
+      "category": "assignment"
+    },
+    {
+      "title": "Written Assignment 3",
+      "date": "2026-10-30",
+      "time": null,
+      "weight": 5,
+      "category": "assignment"
+    },
+    {
+      "title": "Written Assignment 4",
+      "date": "2026-11-20",
+      "time": null,
+      "weight": 5,
+      "category": "assignment"
+    },
+    {
+      "title": "Midterm",
+      "date": "2026-10-21",
+      "time": "18:00",
+      "weight": 25,
+      "category": "midterm"
+    },
+    {
+      "title": "Final Exam",
+      "date": "2026-12-12",
+      "time": "14:00",
+      "weight": 45,
+      "category": "final"
+    },
+    {
+      "title": "Bonus Quiz (optional)",
+      "date": "2026-11-27",
+      "time": null,
+      "weight": 2,
+      "category": "quiz"
+    }
+  ],
+  "undated": []
+}
