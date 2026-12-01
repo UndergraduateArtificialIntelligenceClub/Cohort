@@ -13,6 +13,7 @@ import { IconBell, IconCalendar, IconUpload, IconUsers, Logo } from "./component
 import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
 import AcceptTerms from "./pages/AcceptTerms";
+import Account from "./pages/Account";
 import Admin from "./pages/Admin";
 import Calendar from "./pages/Calendar";
 import Login from "./pages/Login";
@@ -42,10 +43,10 @@ function App() {
   const [checking, setChecking] = useState(supabaseConfigured);
   // Unread study buddy chats (#67), shown on the Study buddy tab
   const unread = useUnreadCount();
-  // Desktop: the Notifications sheet, opened from the bell in the nav (phones open it from the account menu)
+  // Desktop: the Notifications sheet, opened from the bell in the nav (phones find it on the Manage account page)
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [recovering, setRecovering] = useState(openedFromResetLink);
-  // Has this account agreed to the current Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
+  // Has this account agreed to the Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
   // so logging in as someone else counts as not checked yet.
   const [terms, setTerms] = useState<{ userId: string; status: TermsStatus } | null>(null);
   const userId = session?.user.id;
@@ -74,7 +75,7 @@ function App() {
     loadTermsStatus()
       .then((status) => !stale && setTerms({ userId, status }))
       // Couldn't check (offline, or the migration isn't run): ask rather than let them in unchecked.
-      // Agreeing again is harmless, since the first time is kept.
+      // Agreeing again is harmless.
       .catch(() => !stale && setTerms({ userId, status: "never" }));
     return () => {
       stale = true;
@@ -84,7 +85,7 @@ function App() {
   // Usage counts (lib/metrics.ts): one app open per day, and where a new account came from. Only once they're
   // in the app, so it isn't counted before they've agreed to the Privacy Policy that describes it.
   useEffect(() => {
-    if (!userId || termsStatus !== "current") return;
+    if (!userId || termsStatus !== "agreed") return;
     logEvent("app_open");
     logSignupSource();
   }, [userId, termsStatus]);
@@ -113,18 +114,17 @@ function App() {
   if (recovering && session) {
     return <ResetPassword email={session.user.email} onDone={() => setRecovering(false)} />;
   }
-  // Logged in but not agreed to the current Terms yet (issue #61): ask before showing the app
+  // Logged in but never agreed to the Terms (issue #61): ask once before showing the app
   if (session && userId) {
     if (termsStatus === null) return <p className="muted p-8 text-center">Loading…</p>;
-    if (termsStatus !== "current") {
+    if (termsStatus !== "agreed") {
       return (
         <OutsideApp
           homeLabel="Back"
           home={
             <AcceptTerms
               email={session.user.email}
-              status={termsStatus}
-              onAccepted={() => setTerms({ userId, status: "current" })}
+              onAccepted={() => setTerms({ userId, status: "agreed" })}
             />
           }
         />
@@ -157,7 +157,7 @@ function App() {
           </div>
           {session && (
             <div className="nav-right">
-              {/* Desktop keeps the bell out in the bar. Everything else, and on phones the bell too, is in the account menu. */}
+              {/* Desktop keeps the bell out in the bar. On phones, notifications are on the Manage account page. */}
               <span className="nav-desktop">
                 <button
                   type="button"
@@ -189,6 +189,8 @@ function App() {
         <Route path="/" element={<Calendar />} />
         <Route path="/upload" element={<Upload />} />
         <Route path="/study-buddy" element={<StudyBuddy />} />
+        {/* Not a tab: opened from the account menu */}
+        <Route path="/account" element={<Account email={session?.user.email} />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}

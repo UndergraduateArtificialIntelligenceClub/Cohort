@@ -693,8 +693,63 @@
   .avatar-lg {
     width: 32px;
     height: 32px;
-    margin-right: var(--space-2);
     font-size: var(--text-md);
+  }
+
+  /* The top of the profile popup (components/BuddyProfile.tsx) */
+  .avatar-xl {
+    width: 64px;
+    height: 64px;
+    font: 600 var(--text-xl) / 1 var(--font-heading);
+  }
+
+  /* A chat's header (avatar, name and course) opens the buddy's profile. Looks like plain text until hovered. */
+  .chat-profile {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .chat-profile:hover {
+    background: var(--subtle);
+  }
+
+  /* One of the buddy's messages, with their avatar on the first of a run and a same-width gap on the rest */
+  .msg-row {
+    display: flex;
+    align-items: flex-start;
+    align-self: flex-start;
+    gap: var(--space-2);
+    max-width: 80%;
+  }
+
+  .msg-row .bubble {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .msg-avatar {
+    flex: none;
+    width: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+
+  .msg-avatar:hover .avatar {
+    border-color: var(--border-strong);
+    color: var(--ink);
   }
 
   /* Study buddy: the button for a course you have a buddy in. On the open chat (dark button) the circle goes light. */
@@ -1015,10 +1070,6 @@
   }
 
   /* Label with a line of explanation under it */
-  .sheet-item-danger {
-    color: var(--danger);
-  }
-
   .sheet-item-2 {
     flex-direction: column;
     align-items: flex-start;

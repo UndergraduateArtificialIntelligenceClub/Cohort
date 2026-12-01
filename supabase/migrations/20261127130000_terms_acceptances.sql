@@ -1,9 +1,9 @@
 -- Terms and Privacy agreements (issue #61): which version of the Terms of Service and Privacy Policy each
 -- person agreed to, and when. Run after 20261127120000_course_code_spacing.sql. Safe to run twice.
 --
--- After login, the app checks this table. If there's no row for the current version (TERMS_VERSION in
--- frontend/src/lib/legal.ts), it asks before opening the app. That covers new accounts (Google or email),
--- accounts made before #61, and everyone again when the wording changes. Returning users never see it.
+-- After login, the app checks this table. If the person has no row at all, it asks before opening the app. That
+-- covers new accounts (Google or email) and accounts made before #61. It only asks once: since 2026-12-01 a new
+-- TERMS_VERSION (frontend/src/lib/legal.ts) is only recorded for new agreements, and nobody is asked again.
 --
 -- Rows are only added by accept_terms() below, with the database's clock, and nobody can change or delete
 -- them afterwards. That makes this a better record than user metadata, which users can edit themselves.
