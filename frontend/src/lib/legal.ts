@@ -1,14 +1,16 @@
 import { supabase } from "./supabase";
 
 // Terms of Service and Privacy Policy agreement: issue #61 (supabase/migrations/20261127130000_terms_acceptances.sql).
-// The version people agree to. Change it whenever the wording changes in a way people need to agree to again:
-// everyone is asked once more the next time they open the app.
+// The version people agree to. Changing it asks everyone to agree again the next time they open the app, so
+// only change it for a big change: one that uses data people have already given us in a new way, such as showing
+// it to other people or sending it to a new company. Fixes, new features people opt into (like bios) and
+// clearer wording only change LEGAL_UPDATED below.
 // While it starts with "draft", the Terms and Privacy pages show a "Draft, not final" banner.
 export const TERMS_VERSION = "2026-11-27";
 export const LEGAL_IS_DRAFT = TERMS_VERSION.startsWith("draft");
 
-// Shown as "Last updated" on both pages. Change it together with TERMS_VERSION.
-export const LEGAL_UPDATED = "November 27, 2026";
+// Shown as "Last updated" on both pages. Change it whenever either page's wording changes.
+export const LEGAL_UPDATED = "December 1, 2026";
 
 // Where the Terms and Privacy pages send questions, reports and data requests.
 export const CONTACT_EMAIL = "cohort.app.team@gmail.com";

@@ -6,7 +6,7 @@ import { logOut } from "../lib/logout";
 
 // Shown by App.tsx after login, instead of the app, until the account has agreed to the current Terms of Service
 // and Privacy Policy (issue #61). One check for everyone: new Google and email accounts, accounts from before #61,
-// and everyone again when TERMS_VERSION changes. People who already agreed never see it.
+// and everyone again when TERMS_VERSION changes (only for big changes, see lib/legal.ts). People who already agreed never see it.
 type Props = {
   email: string | undefined;
   status: Exclude<TermsStatus, "current">;

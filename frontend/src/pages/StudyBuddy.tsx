@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
+import BuddyProfile from "../components/BuddyProfile";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/library";
@@ -38,6 +39,10 @@ import Sheet from "../components/Sheet";
 import { IconChevronLeft, IconMore, IconSend, IconUsers, IconX } from "../components/Icons";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+// Their messages are grouped like Discord: the avatar shows on the first of a run, and a pause this long starts
+// a new run
+const RUN_GAP_MS = 10 * 60 * 1000;
 
 // "Nov 19"
 function shortDate(timestamp: string) {
@@ -387,6 +392,8 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  // Their profile popup (components/BuddyProfile.tsx), opened from the header or their avatar on a message
+  const [profileOpen, setProfileOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const name = partnerName(match, me);
 
@@ -480,22 +487,28 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
           <button type="button" className="icon-btn" aria-label="Back to your courses" onClick={onBack}>
             <IconChevronLeft size={22} />
           </button>
-          <Avatar name={name} large />
-          <div className="row-text">
-            <p className="row-title">{name}</p>
-            <p className="row-meta">{match.course}</p>
-          </div>
+          <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
+            <Avatar name={name} size="lg" />
+            <span className="row-text">
+              <span className="row-title">{name}</span>
+              <span className="row-meta">{match.course}</span>
+            </span>
+            <span className="sr-only">View profile</span>
+          </button>
           <button type="button" className="icon-btn" aria-label="Chat options" disabled={busy} onClick={() => setMenuOpen(true)}>
             <IconMore size={22} />
           </button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-3">
-          <Avatar name={name} large />
-          <div className="row-text">
-            <p className="row-title">{name}</p>
-            <p className="row-meta">{match.course}</p>
-          </div>
+          <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
+            <Avatar name={name} size="lg" />
+            <span className="row-text">
+              <span className="row-title">{name}</span>
+              <span className="row-meta">{match.course}</span>
+            </span>
+            <span className="sr-only">View profile</span>
+          </button>
           <button
             type="button"
             disabled={busy}
@@ -521,6 +534,23 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
             Report
           </button>
         </div>
+      )}
+
+      {profileOpen && (
+        <BuddyProfile
+          matchId={match.id}
+          name={name}
+          course={match.course}
+          onClose={() => setProfileOpen(false)}
+          onBlock={() => {
+            setProfileOpen(false);
+            confirmBlock();
+          }}
+          onReport={() => {
+            setProfileOpen(false);
+            setReporting(true);
+          }}
+        />
       )}
 
       {menuOpen && (
@@ -614,12 +644,41 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
         {messages.length === 0 && (
           <p className="muted m-auto text-xs">No messages yet. Say hi and suggest a time and place to study.</p>
         )}
-        {messages.map((m) => {
-          const mine = m.sender === me;
-          return (
-            <div key={m.id} className={`bubble${mine ? " mine" : ""}`}>
+        {messages.map((m, i) => {
+          const bubble = (
+            <>
               {m.body}
               <time dateTime={m.created_at}>{messageTime(m.created_at)}</time>
+            </>
+          );
+          if (m.sender === me) {
+            return (
+              <div key={m.id} className="bubble mine">
+                {bubble}
+              </div>
+            );
+          }
+          const prev = messages[i - 1];
+          const startsRun =
+            !prev || prev.sender !== m.sender || Date.parse(m.created_at) - Date.parse(prev.created_at) > RUN_GAP_MS;
+          return (
+            <div key={m.id} className="msg-row">
+              {/* Out of the tab order and hidden from screen readers: the header button opens the same profile */}
+              {startsRun ? (
+                <button
+                  type="button"
+                  className="msg-avatar"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  title={`${name}'s profile`}
+                  onClick={() => setProfileOpen(true)}
+                >
+                  <Avatar name={name} size="lg" />
+                </button>
+              ) : (
+                <span className="w-8 flex-none" />
+              )}
+              <div className="bubble">{bubble}</div>
             </div>
           );
         })}

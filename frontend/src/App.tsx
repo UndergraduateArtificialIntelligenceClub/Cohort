@@ -13,6 +13,7 @@ import { IconBell, IconCalendar, IconUpload, IconUsers, Logo } from "./component
 import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
 import AcceptTerms from "./pages/AcceptTerms";
+import Account from "./pages/Account";
 import Admin from "./pages/Admin";
 import Calendar from "./pages/Calendar";
 import Login from "./pages/Login";
@@ -42,7 +43,7 @@ function App() {
   const [checking, setChecking] = useState(supabaseConfigured);
   // Unread study buddy chats (#67), shown on the Study buddy tab
   const unread = useUnreadCount();
-  // Desktop: the Notifications sheet, opened from the bell in the nav (phones open it from the account menu)
+  // Desktop: the Notifications sheet, opened from the bell in the nav (phones find it on the Manage account page)
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [recovering, setRecovering] = useState(openedFromResetLink);
   // Has this account agreed to the current Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
@@ -157,7 +158,7 @@ function App() {
           </div>
           {session && (
             <div className="nav-right">
-              {/* Desktop keeps the bell out in the bar. Everything else, and on phones the bell too, is in the account menu. */}
+              {/* Desktop keeps the bell out in the bar. On phones, notifications are on the Manage account page. */}
               <span className="nav-desktop">
                 <button
                   type="button"
@@ -189,6 +190,8 @@ function App() {
         <Route path="/" element={<Calendar />} />
         <Route path="/upload" element={<Upload />} />
         <Route path="/study-buddy" element={<StudyBuddy />} />
+        {/* Not a tab: opened from the account menu */}
+        <Route path="/account" element={<Account email={session?.user.email} />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}

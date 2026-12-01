@@ -128,12 +128,19 @@ You can have up to 5 buddies per course at once, and find up to 3 new ones per c
 
 To set it up, run that migration, then deploy the frontend. Until the migration runs, "Find another" just reopens the buddy you already have. [supabase/scripts/test_multiple_study_buddies.sql](supabase/scripts/test_multiple_study_buddies.sql) checks it.
 
+### Bios and the profile popup
+Clicking a buddy's avatar or the chat's header opens their profile: their initial, first name, the course and their bio. People write a bio (up to 200 words) under "About you" on the Manage account page, which the account menu opens. Only people you have an active match with can read your bio, through `study_buddy_bio`. Unmatching, blocking or reporting hides it again. Reports save a copy of the reported person's bio. All of this is in [supabase/migrations/20261201120000_profiles_bio.sql](supabase/migrations/20261201120000_profiles_bio.sql). The 200 is there and in `MAX_BIO_WORDS` in [frontend/src/lib/profile.ts](frontend/src/lib/profile.ts); change them together.
+
+To set it up, run that migration **before** deploying the frontend. Until it runs, the Manage account page can't load or save a bio, and the profile popup shows an error instead of the bio. [supabase/scripts/test_profiles_bio.sql](supabase/scripts/test_profiles_bio.sql) checks it.
+
+The Privacy Policy and Terms now mention bios. Bios are new and optional, so this only changed the "Last updated" date, and nobody is asked to agree again.
+
 ## Terms and Privacy
-The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email), older accounts, and everyone again when the wording changes. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
+The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email), older accounts, and everyone again after a big change (see below). Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 
 To set it up, run [supabase/migrations/20261127130000_terms_acceptances.sql](supabase/migrations/20261127130000_terms_acceptances.sql) **before** deploying the frontend. Without it, every logged in user is stuck on the agree screen. [supabase/scripts/test_terms_acceptances.sql](supabase/scripts/test_terms_acceptances.sql) checks it.
 
-When the wording changes, change `TERMS_VERSION` and `LEGAL_UPDATED` in [frontend/src/lib/legal.ts](frontend/src/lib/legal.ts). Everyone is asked to agree again. While the version starts with `draft`, the pages show a "Draft, not final" banner.
+When the wording changes, change `LEGAL_UPDATED` in [frontend/src/lib/legal.ts](frontend/src/lib/legal.ts), which is the "Last updated" date. Only change `TERMS_VERSION` too for a big change: using data people have already given us in a new way, such as showing it to other people or sending it to a new company. That asks everyone to agree again the next time they open the app, so save it for changes that need it. While the version starts with `draft`, the pages show a "Draft, not final" banner.
 
 ## Launch metrics
 `/admin` shows the team the numbers that say whether launch is working. It isn't in the nav, and only accounts in `metrics_admins` can load it. Everything on it is a total from `admin_metrics()`, with the team's own accounts left out. It never shows names, emails or anyone's own data, as the Privacy Policy promises.
