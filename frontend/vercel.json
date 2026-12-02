@@ -1,9 +1,9 @@
 {
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [{ "type": "host", "value": "cohort-uais\\.vercel\\.app" }],
-      "destination": "https://mycohort.ca/:path*",
+      "destination": "https://mycohort.ca/$1",
       "permanent": false
     }
   ],
