@@ -5,14 +5,15 @@ import { supabase } from "./supabase";
 // Privacy pages, which anyone can read. This is only a record of which text someone agreed to, so change it
 // (with LEGAL_UPDATED below) whenever either page's wording changes.
 // While it starts with "draft", the Terms and Privacy pages show a "Draft, not final" banner.
-export const TERMS_VERSION = "2026-12-01";
+export const TERMS_VERSION = "2026-12-02";
 export const LEGAL_IS_DRAFT = TERMS_VERSION.startsWith("draft");
 
 // Shown as "Last updated" on both pages. Change it together with TERMS_VERSION.
-export const LEGAL_UPDATED = "December 1, 2026";
+export const LEGAL_UPDATED = "December 2, 2026";
 
 // Where the Terms and Privacy pages send questions, reports and data requests.
-export const CONTACT_EMAIL = "cohort.app.team@gmail.com";
+// Cloudflare Email Routing forwards it to the team Gmail.
+export const CONTACT_EMAIL = "hello@mycohort.ca";
 
 // "agreed": agreed to any version, ever. "never": hasn't agreed yet (a new account).
 export type TermsStatus = "agreed" | "never";
