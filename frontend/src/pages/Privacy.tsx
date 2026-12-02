@@ -123,6 +123,9 @@ function Privacy() {
           <strong>Google sign-in:</strong> if you choose to log in with Google.
         </li>
         <li>
+          <strong>Resend:</strong> sends our signup and password reset emails, so it gets your email address.
+        </li>
+        <li>
           <strong>Vercel</strong> hosts the website and <strong>Render</strong> runs our syllabus reader.
         </li>
         <li>
