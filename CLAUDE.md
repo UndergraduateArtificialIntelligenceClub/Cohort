@@ -29,7 +29,7 @@ The app runs without any keys: with no Supabase keys, the frontend skips login i
 - **frontend/src/lib/**: all data access and rules, no UI. Pages call these; they don't call Supabase directly. There's one Supabase client, in `lib/supabase.ts`. `lib/planner.ts` holds the calendar sidebar's pure date logic.
 - **backend/**: deployed on Render. Its only job is parsing: `POST /parse` and `POST /parse-pdf` send syllabus text to Gemini (`google-genai`) with `ParseResponse`'s JSON schema and validate the reply. It checks the caller's Supabase login token so only logged-in users use the Gemini quota. Everything else (saving, library, study buddy) goes from the frontend straight to Supabase.
 - **supabase/migrations/**: the schema, row-level security and Postgres functions. Writes that involve other users (study buddy matching, block/report, the library use count, push subscriptions) go through `SECURITY DEFINER` RPCs instead of direct table access. Migrations are applied by hand in the Supabase SQL Editor, in filename order, so write new ones to be safe to run twice (`IF NOT EXISTS`, `CREATE OR REPLACE`, `DROP ... IF EXISTS` before `CREATE TRIGGER`/`POLICY`). Each file starts with a comment explaining what it does and why.
-- **supabase/functions/send-notifications/**: a Deno Edge Function. A `pg_cron` job (`kick_notifications()`, every minute) calls it with `NOTIFY_SECRET` when something is due; SQL (`claim_due_notifications`) decides what's due, and `compose.ts` turns rows into notification text. `frontend/public/sw.js` displays the pushes. The README's Notifications section has the setup steps.
+- **supabase/functions/send-notifications/**: a Deno Edge Function. A `pg_cron` job (`kick_notifications()`, every minute) calls it with `NOTIFY_SECRET` when something is due; SQL (`claim_due_notifications`) decides what's due, and `compose.ts` turns rows into notification text. `frontend/public/sw.js` displays the pushes. The Notifications section of `docs/how-it-works.md` has the setup steps.
 
 ## Rules that span files
 
@@ -46,4 +46,4 @@ The app runs without any keys: with no Supabase keys, the frontend skips login i
 - Branches: `feat/short-name` or `fix/short-name`. PRs are squash-merged into `main` and say `Closes #<issue>`.
 - Python packages: add only the new package to `requirements.txt`, pinned by hand. Never `pip freeze >`.
 - Comments and user-facing text are plain English and explain why, often naming the issue number (`#67`). Follow that style.
-- Anything that needs manual setup on Supabase or Vercel (running a migration, redeploying a function, new secrets or env vars) goes in the README and in the PR description.
+- Anything that needs manual setup on Supabase or Vercel (running a migration, redeploying a function, new secrets or env vars) goes in `docs/how-it-works.md` and in the PR description. The README is the public pitch; local setup is in `docs/setup.md`.

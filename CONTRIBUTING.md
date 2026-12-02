@@ -1,5 +1,7 @@
 # How we work
 
+First time here? Get the app running with [docs/setup.md](docs/setup.md), then come back.
+
 ## The flow
 1. Pick an open issue and assign yourself to it (right sidebar → Assignees) before you start, so two people don't take the same one.
 2. Start from the latest main:
