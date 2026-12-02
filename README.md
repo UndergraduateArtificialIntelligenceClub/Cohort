@@ -8,6 +8,11 @@ A UAIS project
 - Auth & Database: Supabase
 - Deployment: Vercel & Render
 
+## The live site
+Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.app, redirects there and keeps the path and `?utm_source=`, so old links and QR codes still work ([frontend/vercel.json](frontend/vercel.json)). Don't remove the old address in Vercel, or they stop. The redirect is temporary (307) for now so it's easy to undo. Once the new address has run fine for a while, set `permanent` to `true`.
+
+The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
+
 ## Run it locally
 
 You need Node 22 or newer (check with `node -v`), Python 3.10 or newer, and git.
