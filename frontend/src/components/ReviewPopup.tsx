@@ -186,7 +186,9 @@ function ReviewPopup({ deadlines, undated, source, syllabusText, onDone, onCance
           <h2 id={`${id}-empty`} className="modal-title">
             No deadlines found
           </h2>
-          <p className="muted mt-2">We couldn't find any deadlines in that syllabus.</p>
+          <p className="muted mt-2">
+            We couldn't find any deadlines.{source === "syllabus" && " Is this a course syllabus?"}
+          </p>
           <div className="modal-actions justify-end">
             <button className="btn btn-primary" onClick={onCancel}>
               Close

@@ -139,6 +139,17 @@ export async function shareDeadlines(deadlines: Deadline[], instructor: string |
   }
 }
 
+// Why something the student just saved won't show up in the course library, or null if it will. They're told on
+// the calendar, because sharing that quietly does nothing looks like a bug. parsed is the dates from the syllabus.
+export function whyNotInLibrary(parsed: Deadline[], fromCanvas: boolean): string | null {
+  if (fromCanvas) return "Canvas imports aren't added to the course library.";
+  if (parsed.length === 0) return "Not in the course library because the syllabus didn't give any dates.";
+  // Same rule as searchLibrary: only syllabi with a deadline today or later are listed
+  const today = todayISO();
+  if (parsed.every((d) => d.date < today)) return "Not in the course library because its dates have passed.";
+  return null;
+}
+
 // Count the current user as one more classmate using this shared syllabus
 export async function markUsed(id: string): Promise<void> {
   const { error } = await supabase.rpc("use_shared_syllabus", { p_id: id });
