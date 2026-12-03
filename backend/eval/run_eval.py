@@ -10,6 +10,11 @@ From backend/ with the venv active:
     python eval/run_eval.py --show NAME      # also print what the parser returned, as expected.json
     python eval/run_eval.py --delay 5        # wait between cases, if a free key hits its rate limit
     python eval/run_eval.py --runs 3         # run everything 3 times and report the average
+    python eval/run_eval.py --model NAME     # try another Gemini model without editing main.py
+
+Full-length syllabus PDFs go in eval/private/ (<name>.pdf + <name>.expected.json). Git ignores that folder,
+because the outlines can't be posted publicly. They're read the way /parse-pdf reads them and scored separately,
+so the main score is the same for teammates who don't have the PDFs.
 
 Gemini doesn't answer exactly the same way every run, so a case can lose a point now and then.
 Compare scores across a couple of runs before deciding a change made things worse.
@@ -20,13 +25,17 @@ import json
 import re
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
+from pypdf import PdfReader
+
 EVAL_DIR = Path(__file__).resolve().parent
+PRIVATE_DIR = EVAL_DIR / "private"
 # main.py lives one folder up. Python only looks next to this script, so add backend/ to the path.
 sys.path.insert(0, str(EVAL_DIR.parent))
 
-from main import extract_deadlines  # noqa: E402  (has to come after the path fix above)
+import main as backend  # noqa: E402  (has to come after the path fix above)
 
 # Weights are rounded to two decimals by the parser (models.round_weight), so allow that much slack.
 WEIGHT_TOLERANCE = 0.011
@@ -77,9 +86,11 @@ def match(expected: list[dict], got: list[dict], rules) -> tuple[list[tuple[dict
     return pairs, left_exp, left_got
 
 
-# Deadlines: same title, else same date and category, else one title inside the other with the same category.
+# Deadlines: same title, else a similar title on the same date, else same date and category, else a similar title
+# with the same category. The second rule keeps two items due the same day from being swapped (MATH 125, Dec 1).
 DEADLINE_RULES = [
     lambda e, g: norm(e["title"]) == norm(g["title"]),
+    lambda e, g: contains(e["title"], g["title"]) and fits("date", e["date"], g["date"]),
     lambda e, g: fits("date", e["date"], g["date"]) and fits("category", e["category"], g["category"]),
     lambda e, g: contains(e["title"], g["title"]) and fits("category", e["category"], g["category"]),
 ]
@@ -93,15 +104,19 @@ UNDATED_RULES = [
 ]
 
 
-def check_pair(e: dict, g: dict, fields: list[str], duplicates: set[str]) -> list[str]:
+def check_pair(e: dict, g: dict, fields: list[str], duplicates: set[str], counts: Counter) -> list[str]:
     """What's wrong with a matched item, as readable lines. Empty means it's right.
-    A field is only checked when the expected item has it, so time and course are opt-in per case."""
+    A field is only checked when the expected item has it, so time and course are opt-in per case.
+    Also adds to counts, so the summary can say which field goes wrong most."""
     problems = []
     for field in fields:
         if field not in e:
             continue
         want, have = e[field], g.get(field)
-        if not fits(field, want, have):
+        counts[f"{field} checked"] += 1
+        if fits(field, want, have):
+            counts[f"{field} right"] += 1
+        else:
             problems.append(f"wrong {field}: {e['title']!r} expected {want}, got {have}")
     # The prompt asks for unique titles: eight entries all called "Unit Quizzes (1-8)" can't be told apart
     if g["title"].strip().lower() in duplicates:
@@ -109,10 +124,18 @@ def check_pair(e: dict, g: dict, fields: list[str], duplicates: set[str]) -> lis
     return problems
 
 
-def run_case(name: str, show: bool) -> tuple[int, int, int]:
-    """Prints one case's result. Returns (correct, expected, extra) for the overall score."""
-    text = (EVAL_DIR / f"{name}.txt").read_text()
-    expected = json.loads((EVAL_DIR / f"{name}.expected.json").read_text())
+def read_case(folder: Path, name: str) -> str:
+    """The case's syllabus text. A PDF is read page by page with read_page(), like /parse-pdf does."""
+    pdf = folder / f"{name}.pdf"
+    if pdf.exists():
+        return "".join(backend.read_page(page) + "\n" for page in PdfReader(pdf).pages)
+    return (folder / f"{name}.txt").read_text()
+
+
+def run_case(folder: Path, name: str, show: bool) -> tuple[Counter, list[str]]:
+    """Prints one case's result. Returns its counts and the problems found, for the summary."""
+    text = read_case(folder, name)
+    expected = json.loads((folder / f"{name}.expected.json").read_text())
     exp_dl, exp_un = expected.get("deadlines", []), expected.get("undated", [])
     # A top-level "course" applies to every item in the case
     if "course" in expected:
@@ -120,7 +143,7 @@ def run_case(name: str, show: bool) -> tuple[int, int, int]:
         exp_un = [{"course": expected["course"], **e} for e in exp_un]
     total = len(exp_dl) + len(exp_un)
 
-    result = extract_deadlines(text)
+    result = backend.extract_deadlines(text)
     got_dl = [d.model_dump() for d in result.deadlines]
     got_un = [u.model_dump() for u in result.undated]
 
@@ -134,80 +157,127 @@ def run_case(name: str, show: bool) -> tuple[int, int, int]:
     titles = [x["title"].strip().lower() for x in got_dl + got_un]
     duplicates = {t for t in titles if titles.count(t) > 1}
 
-    lines, notes, correct, extra = [], [], 0, 0
+    counts = Counter(expected=total, dated=len(exp_dl))
+    lines, notes = [], []
     for label, exp, got, rules, fields in [
         ("deadline", exp_dl, got_dl, DEADLINE_RULES, ["course", "date", "time", "weight", "category"]),
         ("undated", exp_un, got_un, UNDATED_RULES, ["course", "weight", "category"]),
     ]:
         pairs, missed, extras = match(exp, got, rules)
         for e, g in pairs:
-            problems = check_pair(e, g, fields, duplicates)
+            problems = check_pair(e, g, fields, duplicates, counts)
             if problems:
                 lines += problems
             else:
-                correct += 1
+                counts["correct"] += 1
             # Matched on date or category instead of title: not scored, but worth a look ("1: Individual Draft Copy")
             if norm(e["title"]) != norm(g["title"]):
                 notes.append(f"title: expected {e['title']!r}, got {g['title']!r}")
         lines += [f"missed {label}: {e['title']!r}" for e in missed]
         lines += [f"extra {label}: {g['title']!r} ({g.get('date', 'no date')})" for g in extras]
-        extra += len(extras)
+        counts["found"] += len(pairs)
+        counts["extra"] += len(extras)
 
-    found = total - sum(1 for line in lines if line.startswith("missed"))
-    print(f"{name}: {correct}/{total} right  (found {found}/{total}, {extra} extra)")
+    print(f"{name}: {counts['correct']}/{total} right  (found {counts['found']}/{total}, {counts['extra']} extra)")
     for line in lines:
         print(f"    {line}")
     if show:
         for note in notes:
             print(f"    note, {note}")
-    return correct, total, extra
+    return counts, lines
+
+
+def percent(part: int, whole: int) -> str:
+    return f"{100 * part / whole:.1f}% ({part}/{whole})" if whole else "nothing to check"
+
+
+def score_of(c: Counter) -> float:
+    # Extra items count against the score too, so a parser that invents deadlines can't score 100%.
+    denominator = c["expected"] + c["extra"]
+    return 100 * c["correct"] / denominator if denominator else 0
+
+
+def print_summary(label: str, runs: list[Counter], problems: Counter) -> None:
+    """One group's totals over every run: the overall score, then what it's made of."""
+    c = sum(runs, Counter())
+    print(f"=== {label}")
+    scores = [score_of(r) for r in runs]
+    spread = f" (average of {len(scores)} runs, {min(scores):.1f}% to {max(scores):.1f}%)" if len(scores) > 1 else ""
+    print(f"Overall score:   {sum(scores) / len(scores):.1f}%{spread}")
+    # Dates matter most: a wrong or missing date is how a student misses something. Missed items count as wrong here.
+    print(f"Dates right:     {percent(c['date right'], c['dated'])} of dated items, counting missed ones as wrong")
+    print(f"Items found:     {percent(c['found'], c['expected'])}")
+    print(f"Extra items:     {c['extra']}")
+    print("Of the items found:")
+    for field in ["time", "weight", "category", "course"]:
+        print(f"  {field + ' right:':<16}{percent(c[f'{field} right'], c[f'{field} checked'])}")
+    if len(runs) > 1 and problems:
+        # A problem in every run is a parser bug to fix. One that comes and goes is Gemini being inconsistent.
+        print(f"Problems by how many of the {len(runs)} runs had them:")
+        for (name, line), times in sorted(problems.items(), key=lambda item: (-item[1], item[0])):
+            print(f"  {times}/{len(runs)}  {name}: {line}")
+    print()
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Score the syllabus parser on the cases in backend/eval/.")
-    parser.add_argument("cases", nargs="*", help="case names to run (default: all)")
+    parser.add_argument("cases", nargs="*", help="case names to run (default: all, including eval/private/)")
     parser.add_argument("--show", action="store_true", help="print what the parser returned, and titles that differ")
     parser.add_argument("--delay", type=float, default=0, help="seconds to wait between cases")
     parser.add_argument("--runs", type=int, default=1, help="run everything this many times and report the spread")
+    parser.add_argument("--model", help="Gemini model to use instead of the one in main.py")
     args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be at least 1")
 
-    all_cases = sorted(p.name.removesuffix(".expected.json") for p in EVAL_DIR.glob("*.expected.json"))
-    cases = args.cases or all_cases
-    unknown = [c for c in cases if c not in all_cases]
+    if args.model:
+        backend.MODEL = args.model
+
+    # Same name in both folders is fine (an excerpt and its full PDF): naming it runs both.
+    all_cases = [
+        (folder, path.name.removesuffix(".expected.json"))
+        for folder in (EVAL_DIR, PRIVATE_DIR)
+        for path in sorted(folder.glob("*.expected.json"))
+    ]
+    names = {name for _, name in all_cases}
+    unknown = [c for c in args.cases if c not in names]
     if unknown:
-        print(f"No such case: {', '.join(unknown)}. Cases: {', '.join(all_cases)}")
+        print(f"No such case: {', '.join(unknown)}. Cases: {', '.join(sorted(names))}")
         return 2
+    cases = [(folder, name) for folder, name in all_cases if not args.cases or name in args.cases]
 
-    scores, errors, first = [], 0, True
+    print(f"Model: {backend.MODEL}. {len(cases)} cases x {args.runs} = {len(cases) * args.runs} Gemini requests.\n")
+
+    results = {folder: [] for folder in (EVAL_DIR, PRIVATE_DIR)}  # one Counter per run
+    problems = {folder: Counter() for folder in (EVAL_DIR, PRIVATE_DIR)}  # (case, problem) -> runs that had it
+    errors, first = 0, True
     for run in range(1, args.runs + 1):
         if args.runs > 1:
             print(f"--- Run {run} of {args.runs}")
-        correct = expected = extra = 0
-        for name in cases:
+        totals = {folder: Counter() for folder in results}
+        for folder, name in cases:
             if not first and args.delay:
                 time.sleep(args.delay)
             first = False
+            if folder == PRIVATE_DIR:
+                print("[private] ", end="")
             try:
-                c, t, x = run_case(name, args.show)
+                counts, lines = run_case(folder, name, args.show)
             except Exception as e:  # one bad Gemini reply shouldn't stop the other cases
                 detail = getattr(e, "detail", None) or e
                 print(f"{name}: ERROR {detail}")
                 errors += 1
                 continue
-            correct, expected, extra = correct + c, expected + t, extra + x
-
-        # Extra items count against the score too, so a parser that invents deadlines can't score 100%.
-        denominator = expected + extra
-        score = 100 * correct / denominator if denominator else 0
-        scores.append(score)
-        print()
-        print(f"Overall: {correct}/{expected} expected items right, {extra} extra -> score {score:.1f}%")
+            totals[folder] += counts
+            problems[folder].update((name, line) for line in set(lines))
+        for folder, total in totals.items():
+            if total:
+                results[folder].append(total)
         print()
 
-    if args.runs > 1:
-        # Gemini varies between runs, so compare averages, not single runs, when judging a parser change.
-        mean = sum(scores) / len(scores)
-        print(f"Over {args.runs} runs: average {mean:.1f}%, lowest {min(scores):.1f}%, highest {max(scores):.1f}%")
+    for folder, label in [(EVAL_DIR, "Public cases"), (PRIVATE_DIR, "Private cases (full PDFs, only on this computer)")]:
+        if results[folder]:
+            print_summary(label, results[folder], problems[folder])
     if errors:
         print(f"{errors} case run(s) errored and aren't in the score. Run them again.")
     return 1 if errors else 0
