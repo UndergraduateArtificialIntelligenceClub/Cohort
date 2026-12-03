@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { addDeadline, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
 import { courseLabel, PERSONAL_LABEL } from "../lib/courses";
 import { applyFilters, loadFilters, saveFilters, toggleCourse } from "../lib/filters";
@@ -21,7 +21,7 @@ import CalendarSidebar from "../components/CalendarSidebar";
 import CalendarFilters from "../components/CalendarFilters";
 import DeadlineModal from "../components/DeadlineModal";
 import NotificationPrompt from "../components/NotificationPrompt";
-import { IconPlus } from "../components/Icons";
+import { IconInfo, IconPlus, IconX } from "../components/Icons";
 import { addDays, bySchedule, courseCount, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
 import { useIsPhone } from "../lib/useIsPhone";
 
@@ -40,6 +40,9 @@ function draft(date: string): Deadline {
 function Calendar() {
   const [deadlines, setDeadlines] = useState<Deadline[] | null>(null);
   const [error, setError] = useState("");
+  // Sent by the Upload page when what was just saved isn't in the course library (lib/library.ts says why)
+  const savedNote = (useLocation().state as { savedNote?: string } | null)?.savedNote;
+  const navigate = useNavigate();
   // The one open in the popup. Without an id it's a new one being added.
   const [selectedDeadline, setSelectedDeadline] = useState<Deadline | null>(null);
   // The day a sidebar row is hovered over, outlined on the grid
@@ -215,6 +218,20 @@ function Calendar() {
       </div>
       {filterBar}
       {error && <p className="notice notice-error mb-4">{error}</p>}
+      {savedNote && (
+        <div className="notice notice-info mb-4 items-center" role="status">
+          <IconInfo />
+          <span className="flex-1">{savedNote}</span>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Dismiss"
+            onClick={() => navigate("/", { replace: true, state: null })}
+          >
+            <IconX size={16} />
+          </button>
+        </div>
+      )}
       {!deadlines && !error && <p className="muted mb-4">Loading deadlines...</p>}
       {deadlines?.some((d) => !d.done && d.date >= today) && (
         <NotificationPrompt

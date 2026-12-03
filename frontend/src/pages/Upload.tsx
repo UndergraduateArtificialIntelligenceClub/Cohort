@@ -7,7 +7,7 @@ import SharedLibrary from "../components/SharedLibrary";
 import { IconAlert, IconArrowRight, IconUpload } from "../components/Icons";
 import { API } from "../lib/config";
 import { saveDeadlines } from "../lib/deadlines";
-import { markUsed, shareDeadlines, type SharedSyllabus } from "../lib/library";
+import { markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
 import { logEvent, type EventCounts } from "../lib/metrics";
 import type { Deadline, ParseResponse, UndatedItem } from "../types";
 import { authHeaders } from "../lib/supabase";
@@ -49,14 +49,17 @@ function Upload() {
       await saveDeadlines([...parsed, ...added]);
       setUnsaved(null);
       logEvent("review_saved", fromShared ? "library" : fromCanvas ? "canvas" : "syllabus", fixes);
+      // Said on the calendar when the student asked to share but classmates won't see it
+      let note = share && !fromShared ? whyNotInLibrary(parsed, fromCanvas) : null;
       // The library is a bonus: if it fails, the user's own deadlines are already saved, so carry on
       try {
         if (fromShared) await markUsed(fromShared);
         else if (share && !fromCanvas && parsed.length > 0) await shareDeadlines(parsed, instructor);
       } catch (e) {
         console.error(e);
+        if (!fromShared) note = "Couldn't add it to the course library.";
       }
-      navigate("/");
+      navigate("/", { state: note && { savedNote: `Saved to your calendar. ${note}` } });
     } catch (e) {
       setUnsaved({ parsed, added, fixes });
       setError(e instanceof Error ? e.message : "Couldn't save deadlines.");
