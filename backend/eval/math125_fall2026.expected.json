@@ -1,0 +1,174 @@
+{
+  "course": "MATH 125",
+  "deadlines": [
+    {
+      "title": "Learning Activities (Sep 17)",
+      "date": "2026-09-17",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Sep 24)",
+      "date": "2026-09-24",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Oct 1)",
+      "date": "2026-10-01",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Oct 8)",
+      "date": "2026-10-08",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Oct 15)",
+      "date": "2026-10-15",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Oct 22)",
+      "date": "2026-10-22",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Oct 29)",
+      "date": "2026-10-29",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Nov 5)",
+      "date": "2026-11-05",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Nov 19)",
+      "date": "2026-11-19",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Nov 26)",
+      "date": "2026-11-26",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activity 5.6 Diagonalization",
+      "date": "2026-12-01",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Learning Activities (Dec 3)",
+      "date": "2026-12-03",
+      "time": "23:59",
+      "weight": 1.25,
+      "category": [
+        "assignment",
+        "other"
+      ]
+    },
+    {
+      "title": "Assignment 1",
+      "date": "2026-09-29",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignment 2",
+      "date": "2026-10-13",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignment 3",
+      "date": "2026-10-27",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignment 4",
+      "date": "2026-11-17",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignment 5",
+      "date": "2026-12-01",
+      "time": "23:59",
+      "weight": 2,
+      "category": "assignment"
+    },
+    {
+      "title": "Midterm Exam",
+      "date": "2026-10-31",
+      "time": "12:00",
+      "weight": 25,
+      "category": "midterm"
+    }
+  ],
+  "undated": [
+    {
+      "title": "Final Exam",
+      "weight": 50,
+      "category": "final"
+    }
+  ]
+}

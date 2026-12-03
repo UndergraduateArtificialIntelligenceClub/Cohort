@@ -1,0 +1,26 @@
+MATH 125: Linear Algebra I (Fall 2026)
+
+Grade Evaluation
+Course Component      Weight   Date
+Learning Activities   15%      Weekly, mostly Thursdays before 11:59 pm. See Canvas for details.
+Assignments           10%      Certain Tuesdays before 11:59 pm. See the schedule below.
+Midterm Exam          25%*     Saturday, October 31, 12:00 pm - 1:30 pm
+Final Exam            50%*     Date and time to be determined on Bear Tracks.
+
+*If it gives a better overall score, the midterm counts for 10% and the final exam for 65%.
+
+Learning activities are marked on the total marks earned over the term. Late ones are not accepted.
+A midterm conflict with a university activity must be reported by Friday, September 25, 2026.
+The deferred final exam is on Saturday, January 9, 2027.
+
+Tentative Schedule
+Block | Dates | Topics | Assignments
+1 | Sept. 1 - Sept. 16 | Vectors, lines, planes | Assignment #1, due Tuesday, Sept. 29 before 11:59 pm
+2 | Sept. 15 - Oct. 2 | Linear systems, span | Assignment #2, due Tuesday, Oct. 13 before 11:59 pm
+3 | Oct. 1 - Oct. 14 | Matrix algebra, inverses | Assignment #3, due Tuesday, Oct. 27 before 11:59 pm
+4 | Oct. 13 - Oct. 28 | Subspaces, transformations | Assignment #4, due Tuesday, Nov. 17 before 11:59 pm
+  | Saturday, Oct. 31, 12:00 pm - 1:30 pm | Midterm exam, covers Blocks 1 to 3 |
+5 | Nov. 2 - Nov. 26 | Determinants, eigenvalues | Assignment #5, due Tuesday, Dec. 1 before 11:59 pm
+6 | Nov. 27 - Dec. 3 | Complex numbers |
+
+There are learning activities due every Thursday of the Fall term, starting on Thursday, Sept. 17, except Nov. 12. There is also one learning activity, 5.6 Diagonalization, due on Tuesday, Dec. 1.

@@ -18,3 +18,6 @@ dist/
 
 # Supabase CLI temporary files
 /supabase/.temp/
+
+# Full syllabus PDFs for the parser eval: course outlines can't be posted publicly
+/backend/eval/private/
