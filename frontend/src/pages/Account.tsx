@@ -148,8 +148,8 @@ function BioForm() {
 }
 
 // "Blocked people": closed until clicked, then lists everyone you've blocked in study buddy, each with Unblock.
-// Unblocking lets you be paired again in your other courses, never in the course where you chatted
-// (20261201130000_unblock_study_buddy.sql). They aren't told either way.
+// Unblocking lets you be paired again in any course you share; only a chat that ended in the last day keeps
+// its course closed a little longer (20261203120000_rematch_after_unmatch.sql). They aren't told either way.
 function BlockedPeople() {
   // null while loading
   const [people, setPeople] = useState<BlockedPerson[] | null>(null);
@@ -237,9 +237,7 @@ function BlockedPeople() {
           onConfirm={confirmUnblock}
         >
           <p>
-            You could be paired with {asking.name} again in your other courses
-            {asking.course ? `, but not in ${asking.course}, where you already chatted` : ""}. Your old chat stays
-            closed.
+            You could be paired with {asking.name} again in any course you share. Your old chat stays closed.
           </p>
           {asking.reported && <p className="mt-2">Your report stays with the Cohort team.</p>}
         </ConfirmDialog>

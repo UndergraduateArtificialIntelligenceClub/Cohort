@@ -39,7 +39,8 @@ export type StudyRequest = {
 // Keep in sync with the 14 days in find_study_buddy
 export const REQUEST_DAYS = 14;
 // Keep in sync with max_active and max_new_per_day in find_study_buddy
-// (20261129120000_multiple_study_buddies.sql). The database enforces both; these are for the page's text.
+// (newest copy: 20261203120000_rematch_after_unmatch.sql). The database enforces both; these are for the
+// page's text.
 export const MAX_BUDDIES_PER_COURSE = 5;
 export const MAX_NEW_PER_DAY = 3;
 export const MAX_MESSAGE = 2000;
@@ -87,6 +88,8 @@ export async function cancelRequest(course: string): Promise<void> {
   if (error) throw new Error(`Couldn't stop searching: ${error.message}`);
 }
 
+// Ends the chat for both of us. We aren't paired again in that course for a day
+// (find_study_buddy in 20261203120000_rematch_after_unmatch.sql); block is the "never again".
 export async function unmatch(matchId: number): Promise<void> {
   const { error } = await supabase.rpc("end_study_match", { p_match_id: matchId });
   if (error) throw new Error(`Couldn't unmatch: ${error.message}`);
@@ -126,7 +129,7 @@ export async function loadBlocked(): Promise<BlockedPerson[]> {
   return (data as BlockedPerson[] | null) ?? [];
 }
 
-// Lifts my block. We can be paired again in other courses, never in one where we already chatted.
+// Lifts my block. We can be paired again in any course we share (a new chat; the old one stays closed).
 export async function unblock(userId: string): Promise<void> {
   const { error } = await supabase.rpc("unblock_study_buddy", { p_user: userId });
   if (error) throw new Error(`Couldn't unblock: ${error.message}`);

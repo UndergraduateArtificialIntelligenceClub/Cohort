@@ -595,10 +595,11 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
           onCancel={() => setAsking(null)}
           onConfirm={() => {
             setAsking(null);
-            run(() => unmatch(match.id), `You unmatched with ${name}. You won't be paired again in ${match.course}.`);
+            run(() => unmatch(match.id), `You unmatched with ${name}. You won't be paired again in ${match.course} for a day.`);
           }}
         >
-          The chat closes for both of you, and you won't be paired again in {match.course}.
+          The chat closes for both of you, and you won't be paired again in {match.course} for a day. To never be
+          paired with {name} again, block them instead.
         </ConfirmDialog>
       )}
 
@@ -648,7 +649,7 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
                 }}
               >
                 Unmatch
-                <small>End the chat. You won't be paired again in {match.course}.</small>
+                <small>End the chat. You won't be paired again in {match.course} for a day.</small>
               </button>
             </li>
             <li>

@@ -59,17 +59,18 @@ BEGIN
     END IF;
     RAISE NOTICE 'ok: unblocking removes the block';
 
-    -- Not paired again in the course where the chat was, but can be in another course
+    -- Not paired again yet in the course where the chat just ended (that waits a day, see
+    -- test_rematch_after_unmatch.sql), but can be in another course straight away
     INSERT INTO public.study_requests (user_id, course) VALUES (b, 'TEST 997'), (b, 'TEST 996');
     m := public.find_study_buddy('TEST 997');
     IF m.id IS NOT NULL THEN
-        RAISE EXCEPTION 'FAIL: A and B were paired again in the course they already chatted in';
+        RAISE EXCEPTION 'FAIL: A and B were paired again in a course where their chat ended a moment ago';
     END IF;
     m := public.find_study_buddy('TEST 996');
     IF m.id IS NULL OR m.user_b <> b THEN
         RAISE EXCEPTION 'FAIL: after unblocking, A and B should be able to pair in another course';
     END IF;
-    RAISE NOTICE 'ok: unblocked people can pair in other courses, not the old one';
+    RAISE NOTICE 'ok: unblocked people can pair in other courses straight away';
 END;
 $$;
 

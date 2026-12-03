@@ -62,10 +62,11 @@ function Terms() {
         The same goes for your bio, which your study buddies see.
       </p>
       <p>
-        You can unmatch or block someone at any time, and they won't be paired with you again. You can unblock
-        someone from the Manage account page. If you report
-        someone, they're blocked and our team reads your note, a copy of the chat and their bio to decide what to do. We may
-        warn, suspend or remove an account that breaks these terms.
+        You can unmatch or block someone at any time. Unmatching ends the chat, and you won't be paired with
+        that person again in that course for at least a day. Blocking ends it for good, in every course, unless
+        you unblock them from the Manage account page. If you report someone, they're blocked and our team reads
+        your note, a copy of the chat and their bio to decide what to do. We may warn, suspend or remove an
+        account that breaks these terms.
       </p>
 
       <h2>Acceptable use</h2>
