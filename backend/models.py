@@ -10,6 +10,20 @@ Category = Literal["assignment", "lab", "quiz", "midterm", "final", "other"]
 TIME_PATTERN = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$")
 
 
+def clean_time(value: object) -> str | None:
+    """Turn "9:00" or "09:00:00" into "09:00". Anything else becomes None.
+
+    A time Gemini wrote wrong (like "11:59 PM") is dropped instead of failing the whole syllabus,
+    because the date is still right and the student can add the time in the review popup.
+    """
+    if not isinstance(value, str):
+        return None
+    match = TIME_PATTERN.match(value.strip())
+    if not match:
+        return None
+    return f"{int(match.group(1)):02d}:{match.group(2)}"
+
+
 def round_weight(value: float | None) -> float | None:
     """Round a split weight to two decimals: 5% over 7 due dates is 0.71 each, not 0.7142857142857143,
     which the calendar would otherwise print as is."""
@@ -28,17 +42,7 @@ class Deadline(BaseModel):
     @field_validator("time", mode="before")
     @classmethod
     def clean_time(cls, value: object) -> str | None:
-        """Turn "9:00" or "09:00:00" into "09:00". Anything else becomes None.
-
-        A time Gemini wrote wrong (like "11:59 PM") is dropped instead of failing the whole syllabus,
-        because the date is still right and the student can add the time in the review popup.
-        """
-        if not isinstance(value, str):
-            return None
-        match = TIME_PATTERN.match(value.strip())
-        if not match:
-            return None
-        return f"{int(match.group(1)):02d}:{match.group(2)}"
+        return clean_time(value)
 
     @field_validator("weight")
     @classmethod
@@ -66,6 +70,37 @@ class ParseResponse(BaseModel):
     deadlines: list[Deadline]
     undated: list[UndatedItem] = []
     instructor: str | None = None  # e.g. "Dr. Smith". None when the syllabus doesn't say
+
+
+# A deadline the syllabus gives as a rule instead of a list of dates: "learning activities are due every Thursday,
+# starting Sept. 17, except Nov. 12" (#103). Gemini picked a different number of dates on every run when it had to
+# work them out itself, so it describes the rule and expand_recurring() in main.py makes the dates.
+Weekday = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+class Recurring(BaseModel):
+    course: str
+    title: str                     # e.g. "Learning Activities". Each date gets its own title from it
+    category: Category
+    weekday: Weekday
+    start: str                     # "YYYY-MM-DD": the first one
+    end: str | None = None         # "YYYY-MM-DD": the last one, when the syllabus says. None when it doesn't
+    skip: list[str] = []           # dates the rule skips ("except Nov. 12")
+    also: list[str] = []           # one-off dates in the same group ("plus one due Tuesday, Dec. 1")
+    time: str | None = None
+    weight: float | None = None    # the whole group's weight, split over the dates in code
+    source_text: str
+
+    @field_validator("time", mode="before")
+    @classmethod
+    def clean_time(cls, value: object) -> str | None:
+        return clean_time(value)
+
+
+# What Gemini is asked to return. Only the parser sees recurring: it's turned into deadlines before anything
+# is sent to the frontend, so the frontend's types don't change.
+class GeminiParse(ParseResponse):
+    recurring: list[Recurring] = []
 
 
 # What POST /parse and POST /parse-pdf return: the above plus the text that was read, so the review popup
