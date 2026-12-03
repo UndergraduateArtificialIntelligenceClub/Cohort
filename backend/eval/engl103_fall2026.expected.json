@@ -1,0 +1,58 @@
+{
+  "course": "ENGL 103",
+  "deadlines": [
+    {
+      "title": "Research Essay 1",
+      "date": "2026-10-01",
+      "time": null,
+      "weight": 18,
+      "category": "assignment"
+    },
+    {
+      "title": "Midterm Assessment",
+      "date": "2026-10-22",
+      "time": null,
+      "weight": 10,
+      "category": "midterm"
+    },
+    {
+      "title": "A1 Essay Analysis",
+      "date": "2026-11-03",
+      "time": null,
+      "weight": 12,
+      "category": "assignment"
+    },
+    {
+      "title": "Group Presentation",
+      "date": "2026-12-03",
+      "time": null,
+      "weight": 10,
+      "category": [
+        "other",
+        "assignment"
+      ]
+    },
+    {
+      "title": "Research Essay 2",
+      "date": "2026-12-08",
+      "time": null,
+      "weight": 30,
+      "category": "assignment"
+    }
+  ],
+  "undated": [
+    {
+      "title": "Discussion Posts",
+      "weight": 10,
+      "category": [
+        "other",
+        "assignment"
+      ]
+    },
+    {
+      "title": "Class Participation",
+      "weight": 10,
+      "category": "other"
+    }
+  ]
+}

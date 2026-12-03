@@ -1,0 +1,38 @@
+STAT 151: Introduction to Applied Statistics I (Fall 2026)
+All times in this outline are Edmonton time.
+
+Grade Assessment
+Assessment                          Weight   Details
+Online Homework Assignments (10)    5%       On Canvas (see the homework section below for due dates)
+Active Participation (in class)     5%       In-class polling with Wooclap
+Group Lab Assignments (4)           10%      On Canvas (see the lab chart below for due dates)
+Midterm Exam*                       30%      Friday, Oct. 30, 2026, 1800 - 2000. Location TBA.
+Final Exam*                         50%      Date, time and location: TBA on Bear Tracks in October.
+
+*Students who write both exams get the better of two schemes: Midterm 30% and Final 50%, or Midterm 15% and Final 65%.
+
+Homework Assignments (5%)
+There are 10 homework assignments with 7 due dates:
+- Assignments (Module 1 & 2): Friday, September 18, 2026 at 21:59
+- Assignments (Module 3): Friday, September 25, 2026 at 21:59
+- Assignments (Module 4): Friday, October 9, 2026 at 21:59
+- Assignments (Module 5): Friday, October 23, 2026 at 21:59
+- Assignments (Module 6 & 7): Friday, November 20, 2026 at 21:59
+- Assignments (Module 8 & 9): Friday, December 4, 2026 at 21:59
+- Assignments (Module 10): Tuesday, December 8, 2026 at 21:59
+The homework mark is the total marks earned on all 10 assignments divided by the total marks available.
+
+Labs and Lab Assignments (10%)
+There are 4 group lab assignments, submitted as one PDF per group on Canvas. Late labs get a zero.
+
+Lab | Topic | Lab Demonstration Video | Group Member List Posted | Deadline for communicating and meeting with your group members | Deadline for Individual Draft Copy | Deadline for Active Participation | Question and Answer Sessions | Due Date
+Intro Lab | Intro to R Commander | Watch the install video | | | | | Sep 14 - 18 | Nothing to submit, but install R and R Commander before the first lab
+1 | Descriptive Statistics | Fri, Sep 18 | Mon, Sep 21 | Fri, Sep 25 at 9:59pm | Mon, Sep 28 at 9:59pm | Tue, Sep 29 at 9:59pm | Sep 21 - Oct 2 | Fri, Oct 2 at 9:59pm
+2 | Sampling Distribution | Fri, Oct 2 | Mon, Oct 5 | Fri, Oct 9 at 9:59pm | Tue, Oct 13 at 9:59pm | Wed, Oct 14 at 9:59pm | Oct 5 - 16 | Fri, Oct 16 at 9:59pm
+3 | Inference for Proportion(s) | Fri, Oct 23 | Mon, Oct 26 | Fri, Oct 30 at 9:59pm | Mon, Nov 2 at 9:59pm | Wed, Nov 4 at 9:59pm | Oct 26 - Nov 6 | Fri, Nov 6 at 9:59pm
+4 | Inference for Mean(s) | Fri, Nov 13 | Mon, Nov 16 | Fri, Nov 20 at 9:59pm | Mon, Nov 23 at 9:59pm | Wed, Nov 25 at 9:59pm | Nov 16 - 27 | Fri, Nov 27 at 9:59pm
+
+Students who miss the communication, draft or active participation deadline get a zero on that lab.
+
+In-Class Active Participation (5%)
+Marked on how many Wooclap poll questions you answer in your own section over the term.

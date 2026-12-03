@@ -87,7 +87,7 @@ That's the frontend only. For the backend, env files and keys, follow **[docs/se
 | | |
 |---|---|
 | [Setup](docs/setup.md) | Get the whole app running. New teammates start here |
-| [How Cohort works](docs/how-it-works.md) | Each feature in detail, and its setup: [data shape](docs/how-it-works.md#data-shape), [launch metrics](docs/how-it-works.md#launch-metrics), [notifications](docs/how-it-works.md#notifications) and more |
+| [How Cohort works](docs/how-it-works.md) | Each feature in detail, and its setup: [data shape](docs/how-it-works.md#data-shape), [parser eval](docs/how-it-works.md#parser-eval), [launch metrics](docs/how-it-works.md#launch-metrics), [notifications](docs/how-it-works.md#notifications) and more |
 | [Contributing](CONTRIBUTING.md) | Branches, pull requests and team rules |
 
 ## Team

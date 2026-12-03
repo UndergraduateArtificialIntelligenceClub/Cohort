@@ -1,0 +1,185 @@
+{
+  "course": "STAT 151",
+  "deadlines": [
+    {
+      "title": "Assignments (Module 1 & 2)",
+      "date": "2026-09-18",
+      "time": "21:59",
+      "weight": 0.71,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignments (Module 3)",
+      "date": "2026-09-25",
+      "time": "21:59",
+      "weight": 0.71,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignments (Module 4)",
+      "date": "2026-10-09",
+      "time": "21:59",
+      "weight": 0.71,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignments (Module 5)",
+      "date": "2026-10-23",
+      "time": "21:59",
+      "weight": 0.71,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignments (Module 6 & 7)",
+      "date": "2026-11-20",
+      "time": "21:59",
+      "weight": 0.71,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignments (Module 8 & 9)",
+      "date": "2026-12-04",
+      "time": "21:59",
+      "weight": 0.71,
+      "category": "assignment"
+    },
+    {
+      "title": "Assignments (Module 10)",
+      "date": "2026-12-08",
+      "time": "21:59",
+      "weight": 0.71,
+      "category": "assignment"
+    },
+    {
+      "title": "Lab 1: Communicating and Meeting with Your Group Members",
+      "date": "2026-09-25",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 1: Individual Draft Copy",
+      "date": "2026-09-28",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 1: Active Participation",
+      "date": "2026-09-29",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 1",
+      "date": "2026-10-02",
+      "time": "21:59",
+      "weight": 2.5,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 2: Communicating and Meeting with Your Group Members",
+      "date": "2026-10-09",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 2: Individual Draft Copy",
+      "date": "2026-10-13",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 2: Active Participation",
+      "date": "2026-10-14",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 2",
+      "date": "2026-10-16",
+      "time": "21:59",
+      "weight": 2.5,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 3: Communicating and Meeting with Your Group Members",
+      "date": "2026-10-30",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 3: Individual Draft Copy",
+      "date": "2026-11-02",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 3: Active Participation",
+      "date": "2026-11-04",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 3",
+      "date": "2026-11-06",
+      "time": "21:59",
+      "weight": 2.5,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 4: Communicating and Meeting with Your Group Members",
+      "date": "2026-11-20",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 4: Individual Draft Copy",
+      "date": "2026-11-23",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 4: Active Participation",
+      "date": "2026-11-25",
+      "time": "21:59",
+      "weight": null,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 4",
+      "date": "2026-11-27",
+      "time": "21:59",
+      "weight": 2.5,
+      "category": "lab"
+    },
+    {
+      "title": "Midterm Exam",
+      "date": "2026-10-30",
+      "time": "18:00",
+      "weight": 30,
+      "category": "midterm"
+    }
+  ],
+  "undated": [
+    {
+      "title": "Final Exam",
+      "weight": 50,
+      "category": "final"
+    },
+    {
+      "title": "Active Participation",
+      "weight": 5,
+      "category": "other"
+    }
+  ]
+}

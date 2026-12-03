@@ -1,0 +1,62 @@
+{
+  "course": "BIOL 107",
+  "deadlines": [
+    {
+      "title": "Lab 1",
+      "date": "2027-01-14",
+      "time": null,
+      "weight": 5,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 2",
+      "date": "2027-01-21",
+      "time": null,
+      "weight": 5,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 3",
+      "date": "2027-01-28",
+      "time": null,
+      "weight": 5,
+      "category": "lab"
+    },
+    {
+      "title": "Lab 4",
+      "date": "2027-02-04",
+      "time": null,
+      "weight": 5,
+      "category": "lab"
+    },
+    {
+      "title": "Quiz 1",
+      "date": "2027-01-30",
+      "time": null,
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Quiz 2",
+      "date": "2027-03-06",
+      "time": null,
+      "weight": 5,
+      "category": "quiz"
+    },
+    {
+      "title": "Written assignment",
+      "date": "2027-04-02",
+      "time": null,
+      "weight": 30,
+      "category": "assignment"
+    },
+    {
+      "title": "Final exam",
+      "date": "2027-04-20",
+      "time": "09:00",
+      "weight": 40,
+      "category": "final"
+    }
+  ],
+  "undated": []
+}
