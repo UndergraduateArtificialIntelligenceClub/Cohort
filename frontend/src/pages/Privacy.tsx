@@ -26,8 +26,8 @@ function Privacy() {
           it). If you sign in with Google, also your name and basic profile details, like your photo link.
         </li>
         <li>
-          <strong>Your calendar:</strong> your deadlines and the syllabus line each came from, dates you add, what
-          you've marked done, and your settings.
+          <strong>Your calendar:</strong> your deadlines and the syllabus line each came from, dates you add, your
+          to-do lists, what you've marked done, and your settings.
         </li>
         <li>
           <strong>Study buddy:</strong> your courses, bio, matches and chats, and anyone you block or report.
@@ -66,7 +66,7 @@ function Privacy() {
       <h2>What other students can see</h2>
       <ul>
         <li>
-          <strong>Your calendar</strong> is private. Nobody else can see your deadlines or the dates you add.
+          <strong>Your calendar</strong> is private. Other students can't see your deadlines, the dates you add or your to-do lists.
         </li>
         <li>
           <strong>Course library:</strong> if you share a syllabus, other users see the course, the instructor's name,
@@ -136,7 +136,8 @@ function Privacy() {
 
       <h2>How long we keep data</h2>
       <p>
-        We keep your data until you delete it or delete your account. A shared syllabus stops showing in the course
+        We keep your data until you delete it or delete your account. To-dos you've ticked off are deleted the next
+        time you open your lists on a later day. A shared syllabus stops showing in the course
         library once its last deadline has passed, and is deleted when you stop sharing it or delete your account.
         Study buddy reports are kept after either account is deleted, so the team can still act on them and spot
         repeat problems. Deleted data can stay in our database provider's backups for a short time before those are
@@ -146,7 +147,7 @@ function Privacy() {
       <h2>How to delete your account</h2>
       <p>
         Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
-        and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests, matches and chats (for both of
+        and everything linked to it: your deadlines, to-do lists, settings, bio, notification sign-ups, study buddy requests, matches and chats (for both of
         you), the syllabi you shared to the course library, your usage counts and your agreement record. It can't be undone. The only
         thing kept is any study buddy report made by you or about you, as explained above.
       </p>

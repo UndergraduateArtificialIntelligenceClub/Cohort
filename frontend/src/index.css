@@ -1953,6 +1953,59 @@
     align-items: start;
   }
 
+  /* To-dos, then the agenda. As tall as the grid, so the agenda can stick while the to-dos scroll away. */
+  .cal-side {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  /* To do today and To remember (components/TodoList.tsx). Rows share the agenda's .side-row and .tick. */
+  .todo {
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+
+  .todo-list + .todo-list {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+
+  .todo-title {
+    margin-bottom: var(--space-1);
+    font: 600 var(--text-lg) / 1.3 var(--font-heading);
+  }
+
+  .todo-list .rows:not(:empty) {
+    margin-bottom: var(--space-2);
+  }
+
+  .todo-body {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .todo-row.is-done .todo-body {
+    color: var(--ink-3);
+    text-decoration: line-through;
+  }
+
+  /* Move and delete: out of the way until the row is hovered or focused. Always there on touch screens. */
+  .todo-actions {
+    display: flex;
+    flex: none;
+    margin-block: -4px;
+  }
+
+  @media (hover: hover) {
+    .todo-row:not(:hover, :focus-within) .todo-actions {
+      opacity: 0;
+    }
+  }
+
   /* One 7-day agenda, grouped by day */
   .side {
     position: sticky;
@@ -2305,6 +2358,16 @@
 
   .page-head {
     align-items: center;
+  }
+
+  /* List / Month / To do don't fit next to the title, so they get their own full row with the + button */
+  .page-actions:has(.seg) {
+    width: 100%;
+  }
+
+  .page-actions .seg,
+  .page-actions .seg button {
+    flex: 1;
   }
 
   .add-grid,

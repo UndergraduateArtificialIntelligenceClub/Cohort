@@ -6,6 +6,7 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 - [Data shape](#data-shape)
 - [Course library](#course-library)
 - [Study buddy](#study-buddy)
+- [To-do lists](#to-do-lists)
 - [Terms and Privacy](#terms-and-privacy)
 - [Launch metrics](#launch-metrics)
 - [Notifications](#notifications)
@@ -99,6 +100,13 @@ Clicking a buddy's avatar or the chat's header opens their profile: their initia
 To set it up, run that migration **before** deploying the frontend. Until it runs, the Manage account page can't load or save a bio, and the profile popup shows an error instead of the bio. [supabase/scripts/test_profiles_bio.sql](../supabase/scripts/test_profiles_bio.sql) checks it.
 
 The Privacy Policy and Terms now mention bios.
+
+## To-do lists
+Next to the calendar (and in its own To do view on phones) are two plain lists: **To do today**, and **To remember** for the next weeks or months. Type and press Enter to add, tick things off, move them between lists or delete them. To do today isn't tied to a date, so whatever isn't ticked off is still there tomorrow. Ticked ones stay crossed out until the day ends and are then deleted.
+
+To-dos are in their own `todos` table, not in `deadlines`, so they never reach reminders, hell week, study buddy, the course library or the launch metrics. Only the person who wrote one can read it through the app. The rules are in [frontend/src/lib/todos.ts](../frontend/src/lib/todos.ts).
+
+To set it up, run [supabase/migrations/20261203120000_todos.sql](../supabase/migrations/20261203120000_todos.sql) **before** deploying the frontend. Until it runs, the lists show an error and the rest of the calendar works. [supabase/scripts/test_todos.sql](../supabase/scripts/test_todos.sql) checks it.
 
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.

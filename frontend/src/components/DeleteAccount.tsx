@@ -47,7 +47,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Delete your account?" onClose={deleting ? () => {} : onClose}>
       <p className="mb-3">
-        This deletes your account, your deadlines, the syllabi you've shared, and your study-buddy chats.
+        This deletes your account, your deadlines, your to-do lists, the syllabi you've shared, and your study-buddy chats.
         This can't be undone.
       </p>
       <form onSubmit={handleDelete}>

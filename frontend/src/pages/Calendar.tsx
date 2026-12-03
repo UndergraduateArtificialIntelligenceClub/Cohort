@@ -20,6 +20,7 @@ import AgendaList, { AgendaRow } from "../components/AgendaList";
 import CalendarSidebar from "../components/CalendarSidebar";
 import CalendarFilters from "../components/CalendarFilters";
 import DeadlineModal from "../components/DeadlineModal";
+import TodoList from "../components/TodoList";
 import NotificationPrompt from "../components/NotificationPrompt";
 import { IconInfo, IconPlus, IconX } from "../components/Icons";
 import { addDays, bySchedule, courseCount, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
@@ -48,9 +49,9 @@ function Calendar() {
   // The day a sidebar row is hovered over, outlined on the grid
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
   // Phones: a list of what's coming (components/AgendaList.tsx) or the month grid with the tapped day's
-  // deadlines under it. Desktop always shows the grid with the sidebar.
+  // deadlines under it, or the to-do lists. Desktop always shows the grid with the to-dos and sidebar next to it.
   const isPhone = useIsPhone();
-  const [view, setView] = useState<"list" | "month">("list");
+  const [view, setView] = useState<"list" | "month" | "todo">("list");
   const [pickedDay, setPickedDay] = useState(todayISO);
   // Where the month grid opens (it remounts each time Month is picked)
   const [gridDate, setGridDate] = useState(todayISO);
@@ -157,6 +158,7 @@ function Calendar() {
   const isHellStart = (date: Date) => !!hell && toISO(date) === hell.start;
   const hasDeadlines = !!deadlines && deadlines.length > 0;
   const showList = isPhone && view === "list" && hasDeadlines;
+  const showTodo = isPhone && view === "todo";
   const pickedDeadlines = shown.filter((d) => d.date === pickedDay).sort(bySchedule);
   // Convert Deadline objects into FullCalendar events.
   const events = shown.map((deadline) => ({
@@ -171,7 +173,7 @@ function Calendar() {
 
   // Course chips on their own row under the title: the dot picks a color, the name shows or hides the course.
   // The phone's List view names the course on every row and has no filters, so it doesn't get this.
-  const filterBar = !showList && Object.keys(courseColors).length > 0 && (
+  const filterBar = !showList && !showTodo && Object.keys(courseColors).length > 0 && (
     <CalendarFilters
       courseColors={courseColors}
       colorChoices={colorChoices}
@@ -186,20 +188,26 @@ function Calendar() {
       <div className="page-head">
         <h1 className="page-title">Calendar</h1>
         <div className="page-actions">
-          {isPhone && hasDeadlines && (
+          {isPhone && (
             <div className="seg" role="group" aria-label="Calendar view">
-              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
-                List
-              </button>
+              {/* An empty calendar has no list to show, so it's just Month and To do */}
+              {hasDeadlines && (
+                <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
+                  List
+                </button>
+              )}
               <button
                 type="button"
-                aria-pressed={view === "month"}
+                aria-pressed={view === "month" || (view === "list" && !hasDeadlines)}
                 onClick={() => {
                   setGridDate(pickedDay);
                   setView("month");
                 }}
               >
                 Month
+              </button>
+              <button type="button" aria-pressed={view === "todo"} onClick={() => setView("todo")}>
+                To do
               </button>
             </div>
           )}
@@ -233,14 +241,14 @@ function Calendar() {
         </div>
       )}
       {!deadlines && !error && <p className="muted mb-4">Loading deadlines...</p>}
-      {deadlines?.some((d) => !d.done && d.date >= today) && (
+      {!showTodo && deadlines?.some((d) => !d.done && d.date >= today) && (
         <NotificationPrompt
           id="deadlines"
           title="Want a reminder before things are due?"
           text="Cohort can remind you the evening before anything on your calendar, and 3 days before exams and anything worth 15% or more."
         />
       )}
-      {deadlines?.length === 0 && (
+      {deadlines?.length === 0 && !showTodo && (
         <div className="empty mb-4">
           <h2 className="modal-title">No deadlines yet</h2>
           <p className="muted">
@@ -258,7 +266,9 @@ function Calendar() {
           </div>
         </div>
       )}
-      {showList ? (
+      {showTodo ? (
+        <TodoList />
+      ) : showList ? (
         <AgendaList
           deadlines={deadlines!}
           courseColors={courseColors}
@@ -268,7 +278,7 @@ function Calendar() {
           onShowWeek={showWeek}
         />
       ) : (
-        <div className={hasDeadlines && !isPhone ? "cal-layout" : undefined}>
+        <div className={isPhone ? undefined : "cal-layout"}>
           <section className="panel cal-panel" aria-label="Month">
             {/* The label on the grid is hidden from screen readers (FullCalendar's week labels are), so say it here */}
             {hell && <p className="sr-only">{`${hellLabel}: ${weekLabel(hell.start)}`}</p>}
@@ -340,15 +350,20 @@ function Calendar() {
               headerToolbar={{ start: "title", center: "", end: "hideDone today prev,next" }}
             />
           </section>
-          {hasDeadlines && !isPhone && (
-            <CalendarSidebar
-              deadlines={shown}
-              courseColors={courseColors}
-              today={today}
-              onOpen={setSelectedDeadline}
-              onToggleDone={toggleDone}
-              onHoverDate={setHoveredDate}
-            />
+          {!isPhone && (
+            <div className="cal-side">
+              <TodoList />
+              {hasDeadlines && (
+                <CalendarSidebar
+                  deadlines={shown}
+                  courseColors={courseColors}
+                  today={today}
+                  onOpen={setSelectedDeadline}
+                  onToggleDone={toggleDone}
+                  onHoverDate={setHoveredDate}
+                />
+              )}
+            </div>
           )}
         </div>
       )}
