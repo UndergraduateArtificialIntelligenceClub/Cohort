@@ -213,6 +213,66 @@ def gemini_error(e: Exception) -> HTTPException:
     return HTTPException(status_code=502, detail="Something went wrong talking to Gemini.")
 
 
+# "Fall 2026", "Winter Term 2027", "2026-Fall". The first one in the syllabus is taken as its term.
+TERM_PATTERN = re.compile(
+    r"\b(fall|winter|spring|summer)\s*(?:term|session)?\s*[,-]?\s*(20\d\d)\b|\b(20\d\d)\s*[-–]?\s*(fall|winter|spring|summer)\b",
+    re.IGNORECASE,
+)
+# The months a term's dates can fall in, as (years after the term's year, month): first month, last month.
+# A month either side, so the Fall term's January deferred exams and a Winter course's December prep still fit.
+TERM_MONTHS = {
+    "fall": ((0, 8), (1, 1)),     # Aug to Jan
+    "winter": ((-1, 12), (0, 5)), # Dec to May
+    "spring": ((0, 4), (0, 7)),   # Apr to Jul
+    "summer": ((0, 6), (0, 9)),   # Jun to Sep
+}
+
+
+def term_dates(text: str) -> tuple[date, date] | None:
+    """The first and last day a deadline in this syllabus could be on, from the term it names. None if it names none."""
+    match = TERM_PATTERN.search(text)
+    if not match:
+        return None
+    season = (match.group(1) or match.group(4)).lower()
+    year = int(match.group(2) or match.group(3))
+    (start_offset, start_month), (end_offset, end_month) = TERM_MONTHS[season]
+    first = date(year + start_offset, start_month, 1)
+    # The last day of end_month: the day before the next month starts
+    next_month = date(year + end_offset + end_month // 12, end_month % 12 + 1, 1)
+    return first, date.fromordinal(next_month.toordinal() - 1)
+
+
+def fix_years(deadlines: list[Deadline], text: str) -> None:
+    """Move a date that's outside the syllabus's term into it, if only one year fits.
+
+    On long PDFs Gemini sometimes reads the month and day right but writes the wrong year: STAT 151's Fall 2026
+    outline came back with every lab in 2025 on 2 of 3 eval runs, even though it never mentions 2025. A student
+    would never see those deadlines. Picking a year is arithmetic, so it's done here instead of with another
+    prompt rule. Dates that fit no year of the term (a two-term course's Winter dates) are left alone.
+    """
+    window = term_dates(text)
+    if window is None:
+        return
+    first, last = window
+    for deadline in deadlines:
+        try:
+            day = date.fromisoformat(deadline.date)
+        except ValueError:
+            continue
+        if first <= day <= last:
+            continue
+        fits = []
+        for year in range(first.year, last.year + 1):
+            try:
+                candidate = day.replace(year=year)
+            except ValueError:  # Feb 29 in a year that doesn't have one
+                continue
+            if first <= candidate <= last:
+                fits.append(candidate)
+        if len(fits) == 1:
+            deadline.date = fits[0].isoformat()
+
+
 def extract_deadlines(text: str) -> SyllabusParse:
     """The shared brain: syllabus text in, deadlines out."""
     today = date.today()
@@ -297,6 +357,8 @@ def extract_deadlines(text: str) -> SyllabusParse:
             status_code=502,
             detail=f"Gemini returned deadlines in an unexpected format ({where}: {first['msg']}). Try again.",
         )
+
+    fix_years(result.deadlines, text)
 
     # Only the start is sent back: the course code is near the top, and a huge PDF shouldn't mean a huge reply
     return SyllabusParse(**result.model_dump(), text=text[:MAX_TEXT_LENGTH])
