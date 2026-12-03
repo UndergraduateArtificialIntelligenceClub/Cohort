@@ -1,11 +1,15 @@
 // Study buddy page: issue #67
 // Pick one of your courses, get paired with a classmate who's also looking, then chat.
+// The list is an inbox grouped by course: each chat shows its last message, time and an unread dot
+// (my_study_chats in 20261201140000_study_buddy_inbox.sql), and each course ends with its Find a buddy row.
 // Up to 5 buddies per course at once and 3 new ones a day (20261129120000_multiple_study_buddies.sql).
 // The rules (who can match, what a match sees, block and report) live in
 // supabase/migrations/20261119120000_study_buddy.sql. Calls to Supabase are in lib/studyBuddy.ts.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
+import BuddyProfile from "../components/BuddyProfile";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/library";
@@ -19,7 +23,7 @@ import {
   block,
   cancelRequest,
   findBuddy,
-  loadMatches,
+  loadChats,
   loadMessages,
   loadRequests,
   markRead,
@@ -27,6 +31,7 @@ import {
   report,
   sendMessage,
   unmatch,
+  type StudyChat,
   type StudyMatch,
   type StudyMessage,
   type StudyRequest,
@@ -35,13 +40,31 @@ import { supabase, supabaseConfigured } from "../lib/supabase";
 import { useIsPhone } from "../lib/useIsPhone";
 import NotificationPrompt from "../components/NotificationPrompt";
 import Sheet from "../components/Sheet";
-import { IconChevronLeft, IconMore, IconSend, IconUsers, IconX } from "../components/Icons";
+import { IconChevronLeft, IconMore, IconPlus, IconSearch, IconSend, IconUsers, IconX } from "../components/Icons";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+// Their messages are grouped like Discord: the avatar shows on the first of a run, and a pause this long starts
+// a new run
+const RUN_GAP_MS = 10 * 60 * 1000;
 
 // "Nov 19"
 function shortDate(timestamp: string) {
   return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+// A chat row's time: "3:05 PM" today, "Nov 19" on other days
+function listTime(timestamp: string) {
+  const date = new Date(timestamp);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : shortDate(timestamp);
+}
+
+// A chat row's second line: the last message, or a nudge if nobody has written yet
+function previewText(chat: StudyChat) {
+  if (chat.last_body === null) return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
+  return chat.last_from_me ? `You: ${chat.last_body}` : chat.last_body;
 }
 
 // "3:05 PM" today, "Nov 19, 3:05 PM" on other days
@@ -55,8 +78,11 @@ function StudyBuddy() {
   const [me, setMe] = useState<string | null>(null);
   // Courses with an upcoming deadline on my calendar. null while loading.
   const [myCourses, setMyCourses] = useState<string[] | null>(null);
+  // Loading the calendar failed, so we can't tell which courses are finished
+  const [coursesFailed, setCoursesFailed] = useState(false);
   const [requests, setRequests] = useState<StudyRequest[]>([]);
-  const [matches, setMatches] = useState<StudyMatch[]>([]);
+  // My active chats, most recent activity first
+  const [chats, setChats] = useState<StudyChat[]>([]);
   // The chat on screen. Kept even if the match ends, so we can say whose chat ended.
   const [openMatch, setOpenMatch] = useState<StudyMatch | null>(null);
   const [busyCourse, setBusyCourse] = useState<string | null>(null);
@@ -68,17 +94,24 @@ function StudyBuddy() {
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedChat = searchParams.get("chat");
 
-  // Reload my requests and matches from Supabase
+  // Reload my requests and chats from Supabase
   const refresh = useCallback(
     () =>
-      Promise.all([loadRequests(), loadMatches()])
-        .then(([newRequests, newMatches]) => {
+      Promise.all([loadRequests(), loadChats()])
+        .then(([newRequests, newChats]) => {
           setRequests(newRequests);
-          setMatches(newMatches);
+          setChats(newChats);
         })
         .catch((e) => setError(errorText(e, "Couldn't load study buddies."))),
     []
   );
+
+  // Open a chat. It's read now, so its dot goes at once instead of waiting for the server to catch up.
+  const openChat = useCallback((match: StudyMatch) => {
+    setOpenMatch(match);
+    setNotice("");
+    setChats((current) => current.map((c) => (c.id === match.id ? { ...c, unread: false } : c)));
+  }, []);
 
   // Who I am, and which courses I can look for a buddy in
   useEffect(() => {
@@ -93,24 +126,21 @@ function StudyBuddy() {
       })
       .catch((e) => {
         setMyCourses([]);
+        setCoursesFailed(true);
         setError(errorText(e, "Couldn't load your courses."));
       });
   }, []);
 
-  // Load my requests and matches, then keep them live: someone matching with me, or ending a chat
+  // Load my requests and chats, then keep them live: someone matching with me, a chat ending or being read,
+  // and new messages (for the previews). Supabase only sends my own rows. A new match shows up as an unread
+  // "New match. Say hi!" row, so there's no separate notice for it.
   useEffect(() => {
     if (!supabaseConfigured || !me) return;
     refresh();
     const channel = supabase
       .channel("study-buddy-page")
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_matches" }, (payload) => {
-        if (payload.eventType === "INSERT") {
-          const m = payload.new as StudyMatch;
-          // Whoever clicked last made the match (user_a), so only the person who was waiting needs telling
-          if (m.user_b === me) setNotice(`You're matched with ${m.user_a_name} in ${m.course}. Say hi!`);
-        }
-        refresh();
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "study_matches" }, () => refresh())
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_messages" }, () => refresh())
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
@@ -122,22 +152,19 @@ function StudyBuddy() {
   useEffect(() => {
     if (!supabaseConfigured || !linkedChat || !me) return;
     let active = true;
-    loadMatches()
-      .then((newMatches) => {
+    loadChats()
+      .then((newChats) => {
         if (!active) return;
-        setMatches(newMatches);
-        const match = newMatches.find((m) => String(m.id) === linkedChat);
-        if (match) {
-          setOpenMatch(match);
-          setNotice("");
-        }
+        setChats(newChats);
+        const chat = newChats.find((c) => String(c.id) === linkedChat);
+        if (chat) openChat(chat);
         setSearchParams({}, { replace: true });
       })
       .catch((e) => setError(errorText(e, "Couldn't open that chat.")));
     return () => {
       active = false;
     };
-  }, [linkedChat, me, setSearchParams]);
+  }, [linkedChat, me, openChat, setSearchParams]);
 
   if (!supabaseConfigured) {
     return (
@@ -150,9 +177,9 @@ function StudyBuddy() {
 
   // My calendar's courses, plus any I'm still waiting or matched in
   const courses = [
-    ...new Set([...(myCourses ?? []), ...requests.map((r) => r.course), ...matches.map((m) => m.course)]),
+    ...new Set([...(myCourses ?? []), ...requests.map((r) => r.course), ...chats.map((c) => c.course)]),
   ].sort();
-  const openIsActive = openMatch !== null && matches.some((m) => m.id === openMatch.id);
+  const openIsActive = openMatch !== null && chats.some((c) => c.id === openMatch.id);
 
   async function find(course: string) {
     setBusyCourse(course);
@@ -162,11 +189,8 @@ function StudyBuddy() {
       const match = await findBuddy(course);
       // Refresh first, so the new match is in the list before its chat opens
       await refresh();
-      if (match) {
-        setOpenMatch(match);
-      } else {
-        setNotice(`You're in the queue for ${course}. You'll be paired as soon as a classmate joins.`);
-      }
+      // No match means I'm waiting now, which the course's "Looking for a classmate" row shows
+      if (match) openChat(match);
     } catch (e) {
       setError(errorText(e, "Couldn't search for a buddy."));
     } finally {
@@ -239,79 +263,112 @@ function StudyBuddy() {
             </p>
           )}
 
-          <ul className="rows">
-            {courses.map((course) => {
-              // Oldest first, since loadMatches orders them that way
-              const courseMatches = matches.filter((m) => m.course === course);
-              const waiting = requests.find((r) => r.course === course);
-              const full = courseMatches.length >= MAX_BUDDIES_PER_COURSE;
-              const busy = busyCourse !== null;
-              return (
-                <li key={course} className="row">
-                  <div className="row-text">
-                    <p className={`row-title ${courseMatches.some((m) => m.id === openMatch?.id) ? "text-accent" : ""}`}>
-                      {course}
-                    </p>
-                    {waiting ? (
-                      <p className="row-meta">
-                        Waiting since {shortDate(waiting.created_at)}. We stop looking after {REQUEST_DAYS} days.
-                      </p>
-                    ) : (
-                      full && (
-                        <p className="row-meta">
-                          {MAX_BUDDIES_PER_COURSE} buddies is the most. Unmatch one to find someone new.
-                        </p>
-                      )
-                    )}
-                  </div>
+          {courses.map((course) => {
+            // Most recent activity first, since loadChats orders them that way
+            const courseChats = chats.filter((c) => c.course === course);
+            const waiting = requests.find((r) => r.course === course);
+            const full = courseChats.length >= MAX_BUDDIES_PER_COURSE;
+            // Finding a buddy needs an upcoming deadline in the course (find_study_buddy refuses otherwise).
+            // A finished course stays listed while you have buddies in it, and those chats keep working.
+            const finished = myCourses !== null && !coursesFailed && !myCourses.includes(course);
+            const busy = busyCourse !== null;
+            const headingId = `buddy-course-${course.replace(/\s+/g, "-")}`;
+            return (
+              <section key={course} aria-labelledby={headingId} className="buddy-course">
+                <div className="buddy-course-head">
+                  <h3 id={headingId} className="buddy-course-name">
+                    {course}
+                  </h3>
+                  {finished && !waiting ? (
+                    <p className="row-meta">No upcoming deadlines, so no new buddies here. Your chats stay open.</p>
+                  ) : full && (
+                    <p className="row-meta">{MAX_BUDDIES_PER_COURSE} buddies is the most. Unmatch one to find someone new.</p>
+                  )}
+                </div>
+                <ul className="buddy-chats">
+                  {me &&
+                    courseChats.map((chat) => {
+                      const name = partnerName(chat, me);
+                      const open = openMatch?.id === chat.id;
+                      // The open chat is being read, even if the server hasn't caught up yet
+                      const unread = chat.unread && !open;
+                      return (
+                        <li key={chat.id}>
+                          <button
+                            type="button"
+                            onClick={() => openChat(chat)}
+                            aria-current={open || undefined}
+                            className={`chat-row ${unread ? "is-unread" : ""}`}
+                          >
+                            <Avatar name={name} size="lg" />
+                            <span className="row-text">
+                              <span className="chat-row-top">
+                                <span className="row-title">{name}</span>
+                                <time dateTime={chat.last_at ?? chat.created_at} className="row-meta">
+                                  {listTime(chat.last_at ?? chat.created_at)}
+                                </time>
+                              </span>
+                              <span className="chat-row-preview">{previewText(chat)}</span>
+                            </span>
+                            {unread && (
+                              <span className="unread-dot">
+                                <span className="sr-only">Unread</span>
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
                   {waiting ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => stopSearching(course)}
-                      className="btn btn-quiet btn-sm"
-                    >
-                      <IconX size={14} />
-                      Stop searching
-                    </button>
-                  ) : (
-                    !full && (
+                    <li className="chat-row">
+                      <span className="chat-row-icon">
+                        <IconSearch size={16} />
+                      </span>
+                      <span className="row-text">
+                        <span className="row-title">Looking for a classmate</span>
+                        <span className="row-meta">
+                          Since {shortDate(waiting.created_at)}. You'll be paired as soon as one joins. We stop after{" "}
+                          {REQUEST_DAYS} days.
+                        </span>
+                      </span>
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => find(course)}
-                        className="btn btn-sm"
+                        onClick={() => stopSearching(course)}
+                        className="btn btn-quiet btn-sm"
                       >
-                        {busyCourse === course && <span className="spinner" />}
-                        {busyCourse === course ? "Searching…" : courseMatches.length ? "Find another" : "Find a buddy"}
+                        <IconX size={14} />
+                        Stop
                       </button>
+                    </li>
+                  ) : (
+                    !full &&
+                    !finished && (
+                      <li>
+                        <button type="button" disabled={busy} onClick={() => find(course)} className="chat-row chat-row-find">
+                          <span className="chat-row-icon">
+                            {busyCourse === course ? <span className="spinner" /> : <IconPlus size={16} />}
+                          </span>
+                          <span className="row-text">
+                            <span className="row-title">
+                              {busyCourse === course
+                                ? "Searching…"
+                                : courseChats.length
+                                  ? "Find another buddy"
+                                  : "Find a buddy"}
+                            </span>
+                            {courseChats.length === 0 && busyCourse !== course && (
+                              <span className="row-meta">Get paired with a classmate who's also looking</span>
+                            )}
+                          </span>
+                        </button>
+                      </li>
                     )
                   )}
-                  {courseMatches.length > 0 && me && (
-                    <div className="buddy-list">
-                      {courseMatches.map((match) => (
-                        // Each buddy shown as a person (letter + first name) instead of a "Chat with ..." sentence
-                        <button
-                          key={match.id}
-                          type="button"
-                          onClick={() => {
-                            setOpenMatch(match);
-                            setNotice("");
-                          }}
-                          aria-pressed={openMatch?.id === match.id}
-                          aria-label={`Chat with ${partnerName(match, me)}`}
-                          className={`btn btn-sm buddy-btn ${openMatch?.id === match.id ? "btn-primary" : ""}`}
-                        >
-                          <Avatar name={partnerName(match, me)} />
-                          {partnerName(match, me)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                </ul>
+              </section>
+            );
+          })}
         </section>
 
         {!isPhone && (
@@ -337,11 +394,11 @@ function StudyBuddy() {
                 <span className="icon-tile">
                   <IconUsers />
                 </span>
-                <h2 className="section-title">{matches.length ? "Pick a buddy" : "No buddies yet"}</h2>
+                <h2 className="section-title">{chats.length ? "Pick a chat" : "No buddies yet"}</h2>
                 <p className="muted mt-1">
-                  {matches.length
-                    ? "Choose a buddy's name on one of your courses to open the conversation."
-                    : "Choose Find a buddy on a course. If no one is waiting, you'll be paired with the next classmate who joins."}
+                  {chats.length
+                    ? "Choose a chat under one of your courses to open it."
+                    : "Choose Find a buddy under a course. If no one is waiting, you'll be paired with the next classmate who joins."}
                 </p>
               </div>
             )}
@@ -387,6 +444,10 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  // Their profile popup (components/BuddyProfile.tsx), opened from the header or their avatar on a message
+  const [profileOpen, setProfileOpen] = useState(false);
+  // Unmatch or Block was pressed: asks in ConfirmDialog first
+  const [asking, setAsking] = useState<"unmatch" | "block" | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const name = partnerName(match, me);
 
@@ -459,13 +520,11 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
   }
 
   function confirmUnmatch() {
-    if (!window.confirm(`Unmatch with ${name}? The chat closes for both of you, and you won't be paired again in ${match.course}.`)) return;
-    run(() => unmatch(match.id), `You unmatched with ${name}. You won't be paired again in ${match.course}.`);
+    setAsking("unmatch");
   }
 
   function confirmBlock() {
-    if (!window.confirm(`Block ${name}? The chat ends now and you'll never be paired with them again, in any course. They'll only see that the chat ended.`)) return;
-    run(() => block(match.id), `You blocked ${name}. You won't be paired with them again.`);
+    setAsking("block");
   }
 
   function sendReport(e: FormEvent) {
@@ -480,22 +539,28 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
           <button type="button" className="icon-btn" aria-label="Back to your courses" onClick={onBack}>
             <IconChevronLeft size={22} />
           </button>
-          <Avatar name={name} large />
-          <div className="row-text">
-            <p className="row-title">{name}</p>
-            <p className="row-meta">{match.course}</p>
-          </div>
+          <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
+            <Avatar name={name} size="lg" />
+            <span className="row-text">
+              <span className="row-title">{name}</span>
+              <span className="row-meta">{match.course}</span>
+            </span>
+            <span className="sr-only">View profile</span>
+          </button>
           <button type="button" className="icon-btn" aria-label="Chat options" disabled={busy} onClick={() => setMenuOpen(true)}>
             <IconMore size={22} />
           </button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-3">
-          <Avatar name={name} large />
-          <div className="row-text">
-            <p className="row-title">{name}</p>
-            <p className="row-meta">{match.course}</p>
-          </div>
+          <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
+            <Avatar name={name} size="lg" />
+            <span className="row-text">
+              <span className="row-title">{name}</span>
+              <span className="row-meta">{match.course}</span>
+            </span>
+            <span className="sr-only">View profile</span>
+          </button>
           <button
             type="button"
             disabled={busy}
@@ -521,6 +586,53 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
             Report
           </button>
         </div>
+      )}
+
+      {asking === "unmatch" && (
+        <ConfirmDialog
+          title={`Unmatch with ${name}?`}
+          confirmLabel="Unmatch"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            run(() => unmatch(match.id), `You unmatched with ${name}. You won't be paired again in ${match.course}.`);
+          }}
+        >
+          The chat closes for both of you, and you won't be paired again in {match.course}.
+        </ConfirmDialog>
+      )}
+
+      {asking === "block" && (
+        <ConfirmDialog
+          title={`Block ${name}?`}
+          confirmLabel="Block"
+          danger
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            run(() => block(match.id), `You blocked ${name}. You won't be paired with them again. You can undo this on the Manage account page.`);
+          }}
+        >
+          The chat ends now and you won't be paired with them again, in any course, unless you unblock them from
+          Manage account. They'll only see that the chat ended.
+        </ConfirmDialog>
+      )}
+
+      {profileOpen && (
+        <BuddyProfile
+          matchId={match.id}
+          name={name}
+          course={match.course}
+          onClose={() => setProfileOpen(false)}
+          onBlock={() => {
+            setProfileOpen(false);
+            confirmBlock();
+          }}
+          onReport={() => {
+            setProfileOpen(false);
+            setReporting(true);
+          }}
+        />
       )}
 
       {menuOpen && (
@@ -549,7 +661,7 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
                 }}
               >
                 Block {name}
-                <small>You'll never be paired with them again, in any course.</small>
+                <small>You won't be paired with them again, in any course, unless you unblock them.</small>
               </button>
             </li>
             <li>
@@ -614,12 +726,41 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
         {messages.length === 0 && (
           <p className="muted m-auto text-xs">No messages yet. Say hi and suggest a time and place to study.</p>
         )}
-        {messages.map((m) => {
-          const mine = m.sender === me;
-          return (
-            <div key={m.id} className={`bubble${mine ? " mine" : ""}`}>
+        {messages.map((m, i) => {
+          const bubble = (
+            <>
               {m.body}
               <time dateTime={m.created_at}>{messageTime(m.created_at)}</time>
+            </>
+          );
+          if (m.sender === me) {
+            return (
+              <div key={m.id} className="bubble mine">
+                {bubble}
+              </div>
+            );
+          }
+          const prev = messages[i - 1];
+          const startsRun =
+            !prev || prev.sender !== m.sender || Date.parse(m.created_at) - Date.parse(prev.created_at) > RUN_GAP_MS;
+          return (
+            <div key={m.id} className="msg-row">
+              {/* Out of the tab order and hidden from screen readers: the header button opens the same profile */}
+              {startsRun ? (
+                <button
+                  type="button"
+                  className="msg-avatar"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  title={`${name}'s profile`}
+                  onClick={() => setProfileOpen(true)}
+                >
+                  <Avatar name={name} size="lg" />
+                </button>
+              ) : (
+                <span className="w-8 flex-none" />
+              )}
+              <div className="bubble">{bubble}</div>
             </div>
           );
         })}

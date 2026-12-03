@@ -9,13 +9,23 @@ import {
   type NotificationSettings as Settings,
 } from "../lib/notifications";
 import { IconCheck } from "./Icons";
+import InstallSteps from "./InstallSteps";
 import Sheet from "./Sheet";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
-// The Notifications sheet: on/off for this device, and which kinds to send (to all your devices).
-// Opened from the bell in the desktop nav (App.tsx) and from the account menu on phones (AccountMenu.tsx).
+// The Notifications popup, opened from the bell in the desktop nav (App.tsx)
 function NotificationSettings({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title="Notifications" onClose={onClose}>
+      <NotificationOptions />
+    </Sheet>
+  );
+}
+
+// On/off for this device, and which kinds to send (to all your devices). In the popup above, and inline on the
+// Manage account page (pages/Account.tsx), which is where phones find it.
+export function NotificationOptions() {
   const status = usePushStatus();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,7 +80,7 @@ function NotificationSettings({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Sheet title="Notifications" onClose={onClose}>
+    <>
       <DeviceStatus status={status} busy={busy} onTurnOn={turnOn} onTurnOff={turnOff} />
 
       {error && <p className="notice notice-error mt-3">{error}</p>}
@@ -106,7 +116,7 @@ function NotificationSettings({ onClose }: { onClose: () => void }) {
         </label>
       </fieldset>
       <p className="muted mt-3 text-xs">These apply to all your devices. Nothing is sent between 11pm and 8am.</p>
-    </Sheet>
+    </>
   );
 }
 
@@ -117,7 +127,7 @@ type DeviceStatusProps = {
   onTurnOff: () => void;
 };
 
-// The top of the sheet: whether this device gets notifications, and what to do about it
+// The top: whether this device gets notifications, and what to do about it
 function DeviceStatus({ status, busy, onTurnOn, onTurnOff }: DeviceStatusProps) {
   switch (status) {
     case "loading":
@@ -132,12 +142,7 @@ function DeviceStatus({ status, busy, onTurnOn, onTurnOff }: DeviceStatusProps) 
     case "unsupported":
       return <p className="notice">This browser can't show notifications from Cohort. Chrome, Edge, Firefox and Safari can.</p>;
     case "install-first":
-      return (
-        <p className="notice">
-          On iPhone and iPad, Cohort can only send notifications once it's on your Home Screen. Add it from the account
-          menu, open Cohort from the new icon, then turn them on here.
-        </p>
-      );
+      return <InstallFirst />;
     case "blocked":
       return (
         <p className="notice">
@@ -166,6 +171,24 @@ function DeviceStatus({ status, busy, onTurnOn, onTurnOff }: DeviceStatusProps) 
         </div>
       );
   }
+}
+
+// iPhone and iPad in Safari: notifications only work from the Home Screen app. This is the one place left to
+// find the steps once the calendar's notifications card has been dismissed.
+function InstallFirst() {
+  const [showSteps, setShowSteps] = useState(false);
+  return (
+    <div className="notice flex-col items-start gap-2">
+      <p>
+        On iPhone and iPad, Cohort can only send notifications once it's on your Home Screen. Add it, open Cohort from
+        the new icon, then turn them on here.
+      </p>
+      <button type="button" className="btn btn-sm" onClick={() => setShowSteps(true)}>
+        Show me how
+      </button>
+      {showSteps && <InstallSteps onClose={() => setShowSteps(false)} />}
+    </div>
+  );
 }
 
 export default NotificationSettings;

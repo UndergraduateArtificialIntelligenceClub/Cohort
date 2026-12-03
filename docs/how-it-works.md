@@ -1,0 +1,182 @@
+# How Cohort works
+
+How each feature works, and what has to be set up by hand on Supabase, Vercel or Render for it. To run the app on your computer, see [setup.md](setup.md).
+
+- [The live site](#the-live-site)
+- [Data shape](#data-shape)
+- [Parser eval](#parser-eval)
+- [Course library](#course-library)
+- [Study buddy](#study-buddy)
+- [Terms and Privacy](#terms-and-privacy)
+- [Launch metrics](#launch-metrics)
+- [Notifications](#notifications)
+
+## The live site
+Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.app, redirects there and keeps the path and `?utm_source=`, so old links and QR codes still work ([frontend/vercel.json](../frontend/vercel.json)). Don't remove the old address in Vercel, or they stop. The redirect is temporary (307) for now so it's easy to undo. Once the new address has run fine for a while, set `permanent` to `true`.
+
+The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
+
+## Data shape
+Every deadline looks like this, in both the frontend ([frontend/src/types.ts](../frontend/src/types.ts)) and the backend ([backend/models.py](../backend/models.py)). If you change it, change both files in the same pull request.
+
+| Field | Type | Example |
+|---|---|---|
+| `course` | string | `"CMPUT 174"` |
+| `title` | string | `"Assignment 2"` |
+| `date` | string, `YYYY-MM-DD` | `"2026-10-15"` |
+| `time` | string `HH:MM` (24-hour, Edmonton time) or null (optional): when it's due, or when an exam starts. null when the syllabus doesn't say | `"23:59"` |
+| `category` | `assignment`, `lab`, `quiz`, `midterm`, `final`, or `other` | `"assignment"` |
+| `source_text` | string, the exact sentence from the syllabus | `"Assignment 2 is due October 15."` |
+| `weight` | number or null (optional), percent of final grade | `15` |
+
+```json
+{
+  "course": "CMPUT 174",
+  "title": "Assignment 2",
+  "date": "2026-10-15",
+  "time": "23:59",
+  "category": "assignment",
+  "source_text": "Assignment 2 is due October 15 at 11:59 PM and is worth 15% of your final grade.",
+  "weight": 15
+}
+```
+
+Saved deadlines can also be dates people add themselves on the calendar. Those have `source_text: null`, and personal ones (a dentist appointment, a shift) also have `course: null`, `category: "personal"` and `weight: null`. The parser never returns these, so `backend/models.py` doesn't have them. Anything keyed on course (study buddy, the course library) leaves personal items out. See [supabase/migrations/20261122000000_own_dates.sql](../supabase/migrations/20261122000000_own_dates.sql).
+
+`time` is a time of day next to `date`, not a timestamp: everything that works on days (the sidebar, reminders, the unique key) only looks at `date`. A missing time is shown as no time, never as "11:59 PM". See [supabase/migrations/20261124120000_due_times.sql](../supabase/migrations/20261124120000_due_times.sql).
+
+Each person's course colors are saved in `course_colors`, so adding or removing a course never changes the others' colors, and clicking a course chip's color dot above the calendar picks a new one (clicking the course name shows or hides that course). A saved color is a position in the 12-color palette in [frontend/src/lib/courseColors.ts](../frontend/src/lib/courseColors.ts), not a hex value. Run [supabase/migrations/20261126120000_course_colors.sql](../supabase/migrations/20261126120000_course_colors.sql) in the SQL Editor to turn this on. Until then the calendar uses the old alphabetical colors, and picking a color shows an error.
+
+`POST /parse` and `POST /parse-pdf` return a `SyllabusParse`:
+
+```
+{
+  "deadlines": [ ...Deadline objects like the one above... ],
+  "undated": [
+    {
+      "course": "CMPUT 174",
+      "title": "Final exam",
+      "category": "final",
+      "source_text": "Final exam (40%): date and time set by the Office of the Registrar.",
+      "weight": 40
+    }
+  ],
+  "instructor": "Dr. Smith",
+  "text": "CMPUT 174: Introduction to ..."
+}
+```
+
+`undated` lists graded items the syllabus gives no date for (a final scheduled later, participation, anything TBA). The review popup warns about each one so the student can add a date. Ones they skip aren't saved, and dates they add aren't shared to the course library. `instructor` is `null` when the syllabus doesn't name one. `text` is the syllabus text that was read (the first 100,000 characters), so the review popup can warn when a course name the student typed doesn't appear in it.
+
+Gemini only gets `ParseResponse`'s schema (`deadlines`, `undated`, `instructor`), so it's never asked to copy the text back. `POST /import-canvas` returns a `ParseResponse` with `undated` always empty.
+
+Course names are stored normalized: trimmed, upper case, single spaces, and a space where the subject's letters first meet the number (`"cmput174"` → `"CMPUT 174"`, while `"INT D 137B"` stays as it is). The rule is `normalizeCourse()` in [frontend/src/lib/courses.ts](../frontend/src/lib/courses.ts) and `public.normalize_course()` in [supabase/migrations/20261127120000_course_code_spacing.sql](../supabase/migrations/20261127120000_course_code_spacing.sql), which every table's CHECK uses. To set it up, deploy the frontend first, then run that migration (an older page saving `"cmput174"` would be refused). [supabase/scripts/test_course_code_spacing.sql](../supabase/scripts/test_course_code_spacing.sql) checks it.
+
+## Parser eval
+Changing the parser prompt or how PDFs are read? Run the parser eval before and after, and put both scores in your pull request. It runs the parser on a small set of syllabus excerpts in [backend/eval/](../backend/eval/) and scores what comes out (issue #109).
+
+From `backend/` with the venv active (it only needs `GEMINI_API_KEY`):
+```bash
+python eval/run_eval.py                 # every case
+python eval/run_eval.py cmput274_fall2026  # only the cases you name
+python eval/run_eval.py --show NAME     # also print what the parser returned
+python eval/run_eval.py --delay 5       # wait between cases if your free key hits its rate limit
+python eval/run_eval.py --runs 3        # run everything 3 times and report the average
+```
+Each case prints what it missed, what it added that isn't in the syllabus, any wrong dates, times, weights, categories or courses, and titles used for more than one item. The overall score counts extra items against it, so a parser that invents deadlines can't get 100%. Gemini doesn't answer the same way every time (the same code has scored anywhere from 75% to 87%), so compare `--runs 3` averages before and after your change, not single runs.
+
+To add a case, put a `<name>.txt` with the syllabus text next to a `<name>.expected.json` listing the right `deadlines` (title, date, weight, category) and `undated` items (title, weight, category). Optionally add a top-level `course`, and a `time` on deadlines (`null` when the syllabus gives none, so a guessed time fails). When more than one answer is fair, write a list, like `"category": ["lab", "other"]`. `--show` gives you a starting point, but check every value against the syllabus yourself. Write years into the text or name the term, or the answer changes with the year. The repo is public: copy only the grading and schedule text, never a PDF, and remove names, emails and anything personal.
+
+## Course library
+The library has one entry per course and prof, because everyone in the same prof's class gets the same syllabus. The first person to share a course and prof owns the entry. Anyone who uploads the same course and prof after them is counted as a classmate using it ("used by N") instead of adding a copy. Prof names are matched ignoring case, spacing, dots and "Dr."/"Prof.", using `public.normalize_instructor()`. Syllabi that name no prof can't be matched, so they stay one entry per uploader. Sharing goes through the `share_syllabus` function in [supabase/migrations/20261130120000_library_one_per_prof.sql](../supabase/migrations/20261130120000_library_one_per_prof.sql).
+
+To set it up, run that migration **before** deploying the frontend. It also merges entries already in the library that have the same course and prof. Until it runs, the new frontend can't share uploads to the library (the user's own deadlines still save). [supabase/scripts/test_library_one_per_prof.sql](../supabase/scripts/test_library_one_per_prof.sql) checks it.
+
+## Study buddy
+You can have up to 5 buddies per course at once, and find up to 3 new ones per course per day (Edmonton time). Unmatching frees a place but doesn't give back one of the day's 3, so nobody can work through a whole class in one evening. Being paired with someone while you wait in the queue doesn't count toward your 3. Both limits are in `find_study_buddy`, in [supabase/migrations/20261129120000_multiple_study_buddies.sql](../supabase/migrations/20261129120000_multiple_study_buddies.sql). Change them there and in `MAX_BUDDIES_PER_COURSE` and `MAX_NEW_PER_DAY` in [frontend/src/lib/studyBuddy.ts](../frontend/src/lib/studyBuddy.ts) together.
+
+To set it up, run that migration, then deploy the frontend. Until the migration runs, "Find another" just reopens the buddy you already have. [supabase/scripts/test_multiple_study_buddies.sql](../supabase/scripts/test_multiple_study_buddies.sql) checks it.
+
+### The chat list
+The study buddy page lists your chats under each course, like a messaging app's inbox: each row shows the buddy's name, the last message (with "You:" if you sent it), its time and a dot if it's unread. In each course the newest chat comes first, and the course ends with a "Find a buddy" row, or "Looking for a classmate" while you're in the queue. "Unread" is the same rule as the nav badge. The preview is only shown in the app; notifications still never show message text. The list comes from `my_study_chats` in [supabase/migrations/20261201140000_study_buddy_inbox.sql](../supabase/migrations/20261201140000_study_buddy_inbox.sql).
+
+To set it up, run that migration (after the unblocking one) **before** deploying the frontend. Until it runs, the study buddy page can't load your chats. [supabase/scripts/test_study_buddy_inbox.sql](../supabase/scripts/test_study_buddy_inbox.sql) checks it.
+
+### Unblocking
+Manage account has a "Blocked people" section that lists everyone you've blocked, with an Unblock button. Unblocking lets you be paired with that person again in your other courses, but never in a course where you already chatted, so the old chat stays closed. If they also blocked you, you still won't be paired. A report you made stays with the team. Nobody is told about a block or an unblock. The functions are `my_study_blocks` and `unblock_study_buddy` in [supabase/migrations/20261201130000_unblock_study_buddy.sql](../supabase/migrations/20261201130000_unblock_study_buddy.sql).
+
+To set it up, run that migration (after the bios one) **before** deploying the frontend. Until it runs, the Blocked people section shows an error. [supabase/scripts/test_unblock_study_buddy.sql](../supabase/scripts/test_unblock_study_buddy.sql) checks it.
+
+### Bios and the profile popup
+Clicking a buddy's avatar or the chat's header opens their profile: their initial, first name, the course and their bio. People write a bio (up to 200 words) under "About you" on the Manage account page, which the account menu opens. Only people you have an active match with can read your bio, through `study_buddy_bio`. Unmatching, blocking or reporting hides it again. Reports save a copy of the reported person's bio. All of this is in [supabase/migrations/20261201120000_profiles_bio.sql](../supabase/migrations/20261201120000_profiles_bio.sql). The 200 is there and in `MAX_BIO_WORDS` in [frontend/src/lib/profile.ts](../frontend/src/lib/profile.ts); change them together.
+
+To set it up, run that migration **before** deploying the frontend. Until it runs, the Manage account page can't load or save a bio, and the profile popup shows an error instead of the bio. [supabase/scripts/test_profiles_bio.sql](../supabase/scripts/test_profiles_bio.sql) checks it.
+
+The Privacy Policy and Terms now mention bios.
+
+## Terms and Privacy
+The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
+
+To set it up, run [supabase/migrations/20261127130000_terms_acceptances.sql](../supabase/migrations/20261127130000_terms_acceptances.sql) **before** deploying the frontend. Without it, every logged in user is stuck on the agree screen. [supabase/scripts/test_terms_acceptances.sql](../supabase/scripts/test_terms_acceptances.sql) checks it.
+
+When the wording changes, change `TERMS_VERSION` and `LEGAL_UPDATED` (the "Last updated" date) in [frontend/src/lib/legal.ts](../frontend/src/lib/legal.ts). `TERMS_VERSION` is only a record of which text each person agreed to; nobody is asked to agree again. While the version starts with `draft`, the pages show a "Draft, not final" banner.
+
+## Launch metrics
+`/admin` shows the team the numbers that say whether launch is working. It isn't in the nav, and only accounts in `metrics_admins` can load it. Everything on it is a total from `admin_metrics()`, with the team's own accounts left out. It never shows names, emails or anyone's own data, as the Privacy Policy promises.
+
+Most numbers come from tables we already have. The rest come from small events the app logs through `log_event()` into `usage_events` ([frontend/src/lib/metrics.ts](../frontend/src/lib/metrics.ts)): one app open per day, whether an upload or Canvas import worked, and how many dates people removed or fixed in the review popup. Events only hold counts. Never add syllabus text, deadlines, course names or messages to one, and update the Privacy Policy if you add a new kind.
+
+What to watch, most important first:
+- **Activated in 24h:** new accounts that saved a school deadline within a day. Signups that never get a calendar don't count.
+- **Courses per student:** 4 or 5 means they rely on Cohort for the term. 1 means they tried it.
+- **Uploads:** how many reads fail, and how many dates people remove before saving. That's how accurate the parser really is.
+- **Biggest courses:** the library and study buddy only work once a course has enough students.
+- **Active this week, week 1 and week 4 retention, notifications on, study buddy chats where both people wrote.**
+
+To see where signups come from, put `?utm_source=` on every link you share, for example `https://<app>/?utm_source=reddit`, `discord`, `instagram` or `poster` (use a QR code for posters). The app keeps the first source a new account arrived with.
+
+To set it up, run [supabase/migrations/20261127140000_usage_events.sql](../supabase/migrations/20261127140000_usage_events.sql), after the Terms and Privacy one, then deploy the frontend. If the frontend goes first nothing breaks, but events are lost until the migration runs. Then add each team member who should see the page, in the SQL Editor:
+
+```sql
+INSERT INTO public.metrics_admins (user_id)
+SELECT id FROM auth.users WHERE email = 'you@ualberta.ca' ON CONFLICT DO NOTHING;
+```
+
+Then run [supabase/migrations/20261127150000_admin_metrics_since.sql](../supabase/migrations/20261127150000_admin_metrics_since.sql) **before** deploying the frontend that goes with it, or `/admin` shows an error until it runs. It makes the page say when counting started: active students, uploads and retention only exist from then, so earlier days show as "not recorded" instead of 0. It also adds the "Include team accounts" switch, so you can check your own activity is being recorded. [supabase/scripts/test_usage_events.sql](../supabase/scripts/test_usage_events.sql) checks both.
+
+## Notifications
+Cohort sends push notifications: a reminder the evening before everything on your calendar, personal dates included (plus 3 days' notice for exams and anything worth 15% or more; personal dates never get this), and study buddy alerts for new matches and messages. The installed app's icon also shows how many study buddy chats are unread.
+
+How it fits together:
+- [frontend/public/sw.js](../frontend/public/sw.js) shows the notifications. [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts) turns them on and off.
+- [supabase/migrations/20261121120000_notifications.sql](../supabase/migrations/20261121120000_notifications.sql) decides what's due. A `pg_cron` job checks every minute.
+- [supabase/functions/send-notifications](../supabase/functions/send-notifications) sends the pushes.
+
+Working on something else? You can skip all of this. Without `VITE_VAPID_PUBLIC_KEY`, the Notifications panel just says it isn't set up.
+
+### Testing notifications locally
+1. Ask the project lead for `VITE_VAPID_PUBLIC_KEY` and add it to `frontend/.env`.
+2. Open http://localhost:5173 in Chrome or Edge (iPhones only get notifications from the Home Screen app, so use the live site for those).
+3. Turn them on from the bell in the top bar.
+
+### Setting it up on a Supabase project (project lead, once)
+1. Run the migration. It turns on `pg_cron` and `pg_net` and schedules the job.
+2. Make the keys. This prints a private `VAPID_KEYS` and a public `VITE_VAPID_PUBLIC_KEY`:
+   ```bash
+   node supabase/scripts/generate-vapid-keys.mjs
+   ```
+3. Deploy the function and give it its secrets. Pick any long random string for `NOTIFY_SECRET` (e.g. `openssl rand -hex 32`):
+   ```bash
+   supabase functions deploy send-notifications --no-verify-jwt
+   supabase secrets set VAPID_KEYS='<from step 2>' NOTIFY_SECRET='<random string>' VAPID_CONTACT='mailto:<a team email>'
+   ```
+4. Tell the database where the function is. Run this in the Supabase SQL editor, using the same `NOTIFY_SECRET`:
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1', 'cohort_functions_url');
+   select vault.create_secret('<random string>', 'cohort_notify_secret');
+   ```
+5. Add `VITE_VAPID_PUBLIC_KEY` to Vercel's environment variables and redeploy the frontend.
+
+Already set up before due times were added? Run [20261124120000_due_times.sql](../supabase/migrations/20261124120000_due_times.sql), then redeploy the function (`supabase functions deploy send-notifications --no-verify-jwt`) so reminders say the time. [supabase/scripts/test_due_times.sql](../supabase/scripts/test_due_times.sql) checks the migration.
+
+Check it's working: Supabase dashboard → Edge Functions → send-notifications → Logs. Each run logs how many notifications it sent. If you make new VAPID keys later, everyone has to turn notifications on again.

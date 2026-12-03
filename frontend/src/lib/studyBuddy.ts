@@ -14,6 +14,15 @@ export type StudyMatch = {
   created_at: string;
 };
 
+// A match as the study buddy page lists it: the match plus its last message and whether it's unread
+// (my_study_chats in 20261201140000_study_buddy_inbox.sql)
+export type StudyChat = StudyMatch & {
+  last_body: string | null; // cut to 140 characters; null if nobody has written yet
+  last_from_me: boolean | null;
+  last_at: string | null;
+  unread: boolean;
+};
+
 export type StudyMessage = {
   id: number;
   match_id: number;
@@ -36,7 +45,6 @@ export const MAX_NEW_PER_DAY = 3;
 export const MAX_MESSAGE = 2000;
 export const MAX_REPORT = 1000;
 
-const MATCH_COLUMNS = "id, course, user_a, user_b, user_a_name, user_b_name, ended_at, created_at";
 const MESSAGE_COLUMNS = "id, match_id, sender, body, created_at";
 
 // The other person's first name, from my side of the match
@@ -56,15 +64,11 @@ export async function loadRequests(): Promise<StudyRequest[]> {
   return data;
 }
 
-// My active matches (row-level security only returns my own), oldest first
-export async function loadMatches(): Promise<StudyMatch[]> {
-  const { data, error } = await supabase
-    .from("study_matches")
-    .select(MATCH_COLUMNS)
-    .is("ended_at", null)
-    .order("created_at");
+// My active chats, most recent activity first, each with its last message and unread flag
+export async function loadChats(): Promise<StudyChat[]> {
+  const { data, error } = await supabase.rpc("my_study_chats");
   if (error) throw new Error(`Couldn't load your study buddies: ${error.message}`);
-  return data;
+  return (data as StudyChat[] | null) ?? [];
 }
 
 // Match with whoever has waited longest in this course, or join the queue.
@@ -103,6 +107,29 @@ export async function report(matchId: number, reason: string): Promise<void> {
     p_reason: text.slice(0, MAX_REPORT),
   });
   if (error) throw new Error(`Couldn't send the report: ${error.message}`);
+}
+
+// Someone I've blocked, for "Blocked people" on the Manage account page (20261201130000_unblock_study_buddy.sql).
+// First name and course come from our latest chat.
+export type BlockedPerson = {
+  user_id: string;
+  name: string;
+  course: string | null;
+  blocked_at: string;
+  reported: boolean;
+};
+
+// The people I've blocked, newest first. Only ever my own blocks; nobody can see who blocked them.
+export async function loadBlocked(): Promise<BlockedPerson[]> {
+  const { data, error } = await supabase.rpc("my_study_blocks");
+  if (error) throw new Error(`Couldn't load the people you've blocked: ${error.message}`);
+  return (data as BlockedPerson[] | null) ?? [];
+}
+
+// Lifts my block. We can be paired again in other courses, never in one where we already chatted.
+export async function unblock(userId: string): Promise<void> {
+  const { error } = await supabase.rpc("unblock_study_buddy", { p_user: userId });
+  if (error) throw new Error(`Couldn't unblock: ${error.message}`);
 }
 
 // I've seen this chat, so it stops counting toward the nav badge

@@ -1,27 +1,28 @@
 import { supabase } from "./supabase";
 
 // Terms of Service and Privacy Policy agreement: issue #61 (supabase/migrations/20261127130000_terms_acceptances.sql).
-// The version people agree to. Change it whenever the wording changes in a way people need to agree to again:
-// everyone is asked once more the next time they open the app.
+// People agree once, when they first sign up, and are never asked again: changes go live on the Terms and
+// Privacy pages, which anyone can read. This is only a record of which text someone agreed to, so change it
+// (with LEGAL_UPDATED below) whenever either page's wording changes.
 // While it starts with "draft", the Terms and Privacy pages show a "Draft, not final" banner.
-export const TERMS_VERSION = "2026-11-27";
+export const TERMS_VERSION = "2026-12-02";
 export const LEGAL_IS_DRAFT = TERMS_VERSION.startsWith("draft");
 
 // Shown as "Last updated" on both pages. Change it together with TERMS_VERSION.
-export const LEGAL_UPDATED = "November 27, 2026";
+export const LEGAL_UPDATED = "December 2, 2026";
 
 // Where the Terms and Privacy pages send questions, reports and data requests.
-export const CONTACT_EMAIL = "cohort.app.team@gmail.com";
+// Cloudflare Email Routing forwards it to the team Gmail.
+export const CONTACT_EMAIL = "hello@mycohort.ca";
 
-// "current": agreed to this version. "updated": agreed only to an older one. "never": hasn't agreed yet.
-export type TermsStatus = "current" | "updated" | "never";
+// "agreed": agreed to any version, ever. "never": hasn't agreed yet (a new account).
+export type TermsStatus = "agreed" | "never";
 
-// Has the logged in user agreed to the current version?
+// Has the logged in user ever agreed? Any version counts, so changing the wording never asks again.
 export async function loadTermsStatus(): Promise<TermsStatus> {
-  const { data, error } = await supabase.from("terms_acceptances").select("version");
+  const { data, error } = await supabase.from("terms_acceptances").select("version").limit(1);
   if (error) throw new Error(`Couldn't check the Terms: ${error.message}`);
-  if (data.some((row) => row.version === TERMS_VERSION)) return "current";
-  return data.length > 0 ? "updated" : "never";
+  return data.length > 0 ? "agreed" : "never";
 }
 
 // Save that the logged in user agreed to the current version. The database records the time.

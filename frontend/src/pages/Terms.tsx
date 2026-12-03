@@ -5,7 +5,8 @@ import { CONTACT_EMAIL } from "../lib/legal";
 // Terms of Service: issue #61. Opens logged in and logged out (see App.tsx).
 // Everything here should match what the app actually does. If a feature changes what these terms describe
 // (who can sign up, what's shared, the upload limit, reports), update this page in the same PR and change
-// TERMS_VERSION in src/lib/legal.ts so everyone is asked to agree again.
+// TERMS_VERSION and LEGAL_UPDATED in src/lib/legal.ts. Nobody is asked to agree again: people agree once, at
+// sign up, and the current version is always on this page.
 function Terms() {
   return (
     <LegalPage title="Terms of Service">
@@ -58,10 +59,12 @@ function Terms() {
         Study buddy pairs you with another student in one of your courses so you can chat. Be respectful. Don't
         harass, threaten or pressure anyone, don't send sexual or hateful content, and don't ask for or share
         anything that would break the University's rules on academic integrity, such as answers to graded work.
+        The same goes for your bio, which your study buddies see.
       </p>
       <p>
-        You can unmatch or block someone at any time, and they won't be paired with you again. If you report
-        someone, they're blocked and our team reads your note and a copy of the chat to decide what to do. We may
+        You can unmatch or block someone at any time, and they won't be paired with you again. You can unblock
+        someone from the Manage account page. If you report
+        someone, they're blocked and our team reads your note, a copy of the chat and their bio to decide what to do. We may
         warn, suspend or remove an account that breaks these terms.
       </p>
 
@@ -81,7 +84,7 @@ function Terms() {
 
       <h2>Ending your account</h2>
       <p>
-        You can delete your account at any time from the account menu (Delete account). That removes your account
+        You can delete your account at any time from the Manage account page (Delete account). That removes your account
         and your data as described in the Privacy Policy. We may suspend or remove an account that breaks these
         terms, or that we need to remove to protect other students or Cohort itself.
       </p>
@@ -98,8 +101,8 @@ function Terms() {
 
       <h2>Changes to these terms</h2>
       <p>
-        If we change these terms in a way that matters, Cohort asks you to read and agree to the new version the
-        next time you open the app. The date at the top of this page shows when they last changed.
+        We may change these terms. When we do, we update this page and the date at the top of it, and the new version
+        applies from that date. You can read the current version here at any time.
       </p>
 
       <h2>Contact</h2>

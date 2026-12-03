@@ -6,7 +6,8 @@ import { CONTACT_EMAIL } from "../lib/legal";
 // (study buddy first name only, library never shows the uploader), what's kept after an account is deleted
 // (study buddy reports), and the usage counts (usage_events, which must never hold syllabus text, deadlines or
 // messages). If a change makes any of it untrue, update this page in the same PR and change
-// TERMS_VERSION in src/lib/legal.ts so everyone is asked to agree again.
+// TERMS_VERSION and LEGAL_UPDATED in src/lib/legal.ts. Nobody is asked to agree again: people agree once, at
+// sign up, and the current version is always on this page.
 function Privacy() {
   return (
     <LegalPage title="Privacy Policy">
@@ -17,57 +18,41 @@ function Privacy() {
         and how to delete it. We don't sell your data, show ads or use outside analytics services.
       </p>
 
-      <h2>What data we collect</h2>
+      <h2>What we collect</h2>
+      <p>Mostly what you give us, so Cohort can work:</p>
       <ul>
         <li>
-          <strong>Your account:</strong> your @ualberta.ca email address and password (stored scrambled, so nobody
-          can read it). If you sign in with Google, we also get the name and profile details Google sends, such as a
-          link to your profile picture.
+          <strong>Your account:</strong> your @ualberta.ca email and password (stored scrambled, so nobody can read
+          it). If you sign in with Google, also your name and basic profile details, like your photo link.
         </li>
         <li>
-          <strong>Your deadlines:</strong> each deadline's course, title, date, time, type and weight, the sentence
-          from the syllabus it was read from, and whether you've marked it done. Also any dates you add yourself,
-          including personal ones.
+          <strong>Your calendar:</strong> your deadlines and the syllabus line each came from, dates you add, what
+          you've marked done, and your settings.
         </li>
         <li>
-          <strong>Your settings:</strong> your course colors and your notification choices.
+          <strong>Study buddy:</strong> your courses, bio, matches and chats, and anyone you block or report.
         </li>
         <li>
-          <strong>What you share:</strong> syllabi you share to the course library, and mistakes you report on
-          someone else's.
+          <strong>Course library:</strong> syllabi you share and mistakes you report.
         </li>
         <li>
-          <strong>Study buddy:</strong> the courses you're looking for a buddy in, your matches, the messages you
-          send and when you last read each chat, plus anyone you block or report.
+          <strong>Notifications:</strong> if you turn them on, what we need to send them without repeats.
         </li>
         <li>
-          <strong>Notifications:</strong> if you turn them on, the address your browser gives us for sending them,
-          and which reminders we've already sent so you don't get one twice.
-        </li>
-        <li>
-          <strong>Your agreement:</strong> which version of these Terms and this Privacy Policy you agreed to, and
-          when.
-        </li>
-        <li>
-          <strong>How Cohort gets used:</strong> simple counts, kept in our own database. For example, which days you
-          open the app, whether a syllabus upload or Canvas import worked, how many dates it found and how many you
-          removed or fixed before saving, and the link that brought you to Cohort (like a post on Reddit). These
-          counts never include your syllabus, your deadlines or your messages.
+          <strong>Basic usage counts:</strong> like app opens, whether uploads worked, and which link brought you
+          here. Never your syllabus, deadlines or messages.
         </li>
       </ul>
       <p>
-        Our hosting providers also keep standard technical logs, such as IP addresses, browser type and times of
-        requests, which are used for security and fixing problems. Your browser stores your login and a few small
-        settings (like your calendar filters) on your own device, plus the link that brought you to Cohort until you
-        log in.
+        Our hosting providers keep standard logs, like IP addresses, for security and fixing problems. Your browser
+        remembers your login and a few small settings, plus the link that brought you here until you log in.
       </p>
 
       <h2>How syllabus text is used</h2>
       <p>
         When you upload a syllabus, its text is sent to our server and on to Google's Gemini AI, which reads out the
         deadlines. We don't keep the file or the full text, only the deadlines you save and the sentence each one
-        came from. We use Gemini's paid service, so Google doesn't use your syllabus to train or improve its models.
-        Google may keep it for a short time to detect abuse, as its terms allow.
+        came from. Google may keep it for a short time to detect abuse, as its terms allow.
       </p>
       <p>
         If you import from Canvas, our server uses your calendar feed link once to download your due dates. We don't
@@ -90,7 +75,8 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), the course you matched in, and the messages you send them. They never see your
+          you signed up with email), your bio if you've written one, the course you matched in, and the messages you
+          send them. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. They never see your
           email address, CCID or photo, and they aren't told if you block or report them, only that the chat ended.
         </li>
       </ul>
@@ -99,8 +85,8 @@ function Privacy() {
       <p>
         A few members of the Cohort team can reach the database to run and fix the app. They only look at someone's
         data when they need to, for example to answer your request or to deal with a report. When you report a
-        study buddy, we save your note, both of your email addresses and first names, and the last 100 messages of
-        the chat, so the team can decide whether to suspend that account. To see what's working, the team looks at
+        study buddy, we save your note, both of your email addresses and first names, the reported person's bio, and
+        the last 100 messages of the chat, so the team can decide whether to suspend that account. To see what's working, the team looks at
         the usage counts added up across everyone, not person by person.
       </p>
 
@@ -116,6 +102,9 @@ function Privacy() {
         </li>
         <li>
           <strong>Google sign-in:</strong> if you choose to log in with Google.
+        </li>
+        <li>
+          <strong>Resend:</strong> sends our signup and password reset emails, so it gets your email address.
         </li>
         <li>
           <strong>Vercel</strong> hosts the website and <strong>Render</strong> runs our syllabus reader.
@@ -136,7 +125,7 @@ function Privacy() {
         deadline reminders (the evening before something is due, and a heads-up 3 days before exams and anything
         worth 15% or more) and study buddy alerts (a new match or new messages). A study buddy alert says who and which
         course, never what they wrote. Nothing is sent between 11 PM and 8 AM Edmonton time. You can turn either kind
-        off in the account menu under Notifications, or block notifications in your browser.
+        off under Notifications on the Manage account page, or block notifications in your browser.
       </p>
 
       <h2>Your agreement record</h2>
@@ -156,8 +145,8 @@ function Privacy() {
 
       <h2>How to delete your account</h2>
       <p>
-        Open the account menu and choose Delete account. That permanently deletes your account and everything linked
-        to it: your deadlines, settings, notification sign-ups, study buddy requests, matches and chats (for both of
+        Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
+        and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests, matches and chats (for both of
         you), the syllabi you shared to the course library, your usage counts and your agreement record. It can't be undone. The only
         thing kept is any study buddy report made by you or about you, as explained above.
       </p>
@@ -171,8 +160,8 @@ function Privacy() {
 
       <h2>Changes to this policy</h2>
       <p>
-        If we change this policy in a way that matters, Cohort asks you to read and agree to the new version the next
-        time you open the app. The date at the top of this page shows when it last changed.
+        We may change this policy. When we do, we update this page and the date at the top of it, and the new version
+        applies from that date. You can read the current version here at any time.
       </p>
 
       <h2>Contact</h2>

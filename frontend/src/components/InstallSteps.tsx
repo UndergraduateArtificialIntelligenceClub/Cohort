@@ -2,7 +2,8 @@ import { IconShare } from "./Icons";
 import Sheet from "./Sheet";
 
 // How to add Cohort to the Home Screen by hand (iPhone, and phones without an install dialog).
-// Opened from the account menu (AccountMenu.tsx) and the iPhone notifications card (NotificationPrompt.tsx).
+// Opened from the iPhone notifications card (NotificationPrompt.tsx) and from Notifications on the Manage account
+// page (NotificationSettings.tsx).
 function InstallSteps({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Add Cohort to your Home Screen" onClose={onClose}>

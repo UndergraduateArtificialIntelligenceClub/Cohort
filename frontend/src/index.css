@@ -693,27 +693,177 @@
   .avatar-lg {
     width: 32px;
     height: 32px;
-    margin-right: var(--space-2);
     font-size: var(--text-md);
   }
 
-  /* Study buddy: the button for a course you have a buddy in. On the open chat (dark button) the circle goes light. */
-  .buddy-btn {
-    padding-left: 4px;
+  /* The top of the profile popup (components/BuddyProfile.tsx) */
+  .avatar-xl {
+    width: 64px;
+    height: 64px;
+    font: 600 var(--text-xl) / 1 var(--font-heading);
   }
 
-  /* A course's buddies, on their own line under the course name, since there can be up to 5 */
-  .buddy-list {
+  /* A chat's header (avatar, name and course) opens the buddy's profile. Looks like plain text until hovered. */
+  .chat-profile {
     display: flex;
-    flex-basis: 100%;
-    flex-wrap: wrap;
-    gap: var(--space-1);
+    flex: 1;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
   }
 
-  .buddy-btn.btn-primary .avatar {
-    border-color: transparent;
-    background: color-mix(in srgb, var(--surface) 18%, transparent);
-    color: var(--surface);
+  .chat-profile:hover {
+    background: var(--subtle);
+  }
+
+  /* One of the buddy's messages, with their avatar on the first of a run and a same-width gap on the rest */
+  .msg-row {
+    display: flex;
+    align-items: flex-start;
+    align-self: flex-start;
+    gap: var(--space-2);
+    max-width: 80%;
+  }
+
+  .msg-row .bubble {
+    min-width: 0;
+    max-width: none;
+  }
+
+  .msg-avatar {
+    flex: none;
+    width: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+
+  .msg-avatar:hover .avatar {
+    border-color: var(--border-strong);
+    color: var(--ink);
+  }
+
+  /* Study buddy list: an inbox grouped by course (pages/StudyBuddy.tsx) */
+  .buddy-course + .buddy-course {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+
+  .buddy-course-head {
+    padding: var(--space-2) 0 var(--space-1);
+  }
+
+  .buddy-course-name {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .buddy-chats {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* One chat in a course, or its Find a buddy / Looking for a classmate row. Bleeds into the panel's padding
+     so the hover fill lines up with the panel edge. */
+  .chat-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: calc(100% + 2 * var(--space-2));
+    margin-inline: calc(-1 * var(--space-2));
+    padding: var(--space-2);
+    border: 0;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
+  button.chat-row {
+    cursor: pointer;
+  }
+
+  button.chat-row:not(:disabled):hover {
+    background: var(--subtle);
+  }
+
+  button.chat-row:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  /* The chat open on the right */
+  .chat-row[aria-current="true"],
+  .chat-row[aria-current="true"]:hover {
+    background: var(--accent-subtle);
+  }
+
+  /* Name on the left, time on the right */
+  .chat-row-top {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .chat-row-top .row-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .chat-row-preview {
+    overflow: hidden;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-row.is-unread .row-title,
+  .chat-row.is-unread .chat-row-preview {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .unread-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* Same size as a chat's avatar, so the Find and Looking rows line up with the chats above them */
+  .chat-row-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 50%;
+    color: var(--ink-2);
+  }
+
+  .chat-row-find .row-title,
+  .chat-row-find .chat-row-icon {
+    color: var(--accent);
   }
 
   /* Course color dot. Set --c on it or a parent. */
@@ -1015,10 +1165,6 @@
   }
 
   /* Label with a line of explanation under it */
-  .sheet-item-danger {
-    color: var(--danger);
-  }
-
   .sheet-item-2 {
     flex-direction: column;
     align-items: flex-start;
