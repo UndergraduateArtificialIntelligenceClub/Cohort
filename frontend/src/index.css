@@ -1211,6 +1211,187 @@
     font-weight: 600;
   }
 
+  /* ---------- Term wrapped (pages/Wrapped.tsx) ---------- */
+  .wrap {
+    max-width: 880px;
+  }
+
+  .wrap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wrap-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* The headline number gets the full width and the accent color */
+  .wrap-hero {
+    grid-column: 1 / -1;
+    border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+    background: var(--accent-subtle);
+  }
+
+  .wrap-num {
+    font: 600 48px / 1.1 var(--font-heading);
+    letter-spacing: -0.02em;
+  }
+
+  .wrap-hero .wrap-num {
+    color: var(--accent);
+    font-size: 72px;
+  }
+
+  /* A date range or a name instead of a number */
+  .wrap-num-text {
+    font-size: var(--text-xl);
+    line-height: 1.2;
+  }
+
+  .wrap-what {
+    font-weight: 600;
+  }
+
+  /* ---------- "How cooked are you?" after an exam (components/CookedCard.tsx) ---------- */
+  .cooked {
+    margin-bottom: var(--space-4);
+    padding: var(--space-4);
+    border-left: 3px solid var(--c, var(--border-strong));
+  }
+
+  .cooked-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  .cooked-course {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+
+  .cooked-title {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: 600;
+  }
+
+  .cooked-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* One row per answer: its words, a bar, the percent. Yours is in the accent color. */
+  .cooked-bars {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 480px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cooked-bars li {
+    display: grid;
+    grid-template-columns: 9.5em 1fr 3em;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ink-2);
+    font-size: var(--text-md);
+  }
+
+  .cooked-bars li.is-mine {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .cooked-track {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--subtle);
+  }
+
+  .cooked-track > span {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--border-hover);
+  }
+
+  .is-mine .cooked-track > span {
+    background: var(--accent);
+  }
+
+  .cooked-percent {
+    text-align: right;
+  }
+
+  /* The steps next to a little drawing of where the first tap is (components/InstallSteps.tsx) */
+  .install-guide {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .install-guide .steps {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .install-hint {
+    flex: none;
+  }
+
+  .install-hint-phone {
+    stroke: var(--border-strong);
+    stroke-width: 1.5;
+    fill: var(--bg);
+  }
+
+  .install-hint-bar {
+    fill: var(--border);
+  }
+
+  .install-hint-ring {
+    fill: var(--accent-subtle);
+    stroke: var(--accent);
+    stroke-width: 1;
+  }
+
+  .install-hint-dot {
+    fill: var(--accent);
+  }
+
+  /* "Get the app" above the sign-in card on phones (components/InstallCard.tsx) */
+  .install-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    border-radius: var(--radius);
+    background: var(--accent-subtle);
+  }
+
   /* ---------- Calendar list on phones (components/AgendaList.tsx) ---------- */
   .agenda {
     display: flex;

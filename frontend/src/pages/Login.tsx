@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { GoogleIcon, IconAlert, IconCheck, IconExternal, IconEye, IconEyeOff, IconInfo, Logo } from "../components/Icons";
+import InstallCard from "../components/InstallCard";
 import LoginDemo from "../components/LoginDemo";
 import { APP_NAME } from "../lib/config";
 import { supabase } from "../lib/supabase";
@@ -160,6 +161,9 @@ function Login() {
             ))}
           </ul>
         </section>
+
+        {/* Phones only: add Cohort to the Home Screen before signing in. Sits just above the sign-in card. */}
+        <InstallCard />
 
         <section
           aria-labelledby={`${id}-heading`}

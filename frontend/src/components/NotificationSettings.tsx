@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  dismissPrompt,
+  markAsked,
   loadNotificationSettings,
   saveNotificationSettings,
   turnOffNotifications,
@@ -54,9 +54,9 @@ export function NotificationOptions() {
     setError("");
     try {
       await turnOffNotifications();
-      // They chose this, so don't ask again from the calendar or study buddy pages
-      dismissPrompt("deadlines");
-      dismissPrompt("study-buddy");
+      // They chose this, so don't ask again after an upload or a study buddy search
+      markAsked("deadlines");
+      markAsked("study-buddy");
     } catch (e) {
       setError(errorText(e, "Couldn't turn off notifications."));
     } finally {
@@ -96,7 +96,8 @@ export function NotificationOptions() {
           <span>
             <span className="option-label">Deadline reminders</span>
             <span className="muted">
-              The evening before anything on your calendar, and 3 days before exams and anything worth 15% or more.
+              The evening before anything on your calendar (24 hours before when it has a time), 3 days before
+              exams and anything worth 15% or more, and a summary of your week on Sunday morning.
             </span>
           </span>
         </label>
@@ -173,8 +174,8 @@ function DeviceStatus({ status, busy, onTurnOn, onTurnOff }: DeviceStatusProps) 
   }
 }
 
-// iPhone and iPad in Safari: notifications only work from the Home Screen app. This is the one place left to
-// find the steps once the calendar's notifications card has been dismissed.
+// iPhone and iPad in the browser: notifications only work from the Home Screen app. The login page offers the
+// steps on phones; this is where to find them after that.
 function InstallFirst() {
   const [showSteps, setShowSteps] = useState(false);
   return (

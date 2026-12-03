@@ -1,5 +1,5 @@
-// Turns a row from claim_due_notifications (supabase/migrations/20261121120000_notifications.sql) into the
-// notification people see. No Deno or network here, so it's easy to test.
+// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261203150000_more_notifications.sql)
+// into the notification people see. No Deno or network here, so it's easy to test.
 // frontend/public/sw.js reads the same fields when the push arrives.
 
 export type DueDeadline = {
@@ -13,21 +13,26 @@ export type DueDeadline = {
   weight: number | null;
 };
 
+// The Sunday "your week" summary (pending_week_summaries in 20261203150000_more_notifications.sql)
+export type WeekData = {
+  due: number; // still to do, today (Sunday) to Saturday
+  today: DueDeadline[];
+  biggest: DueDeadline | null; // the heaviest exam or 15%+ item later this week
+  next: DueDeadline | null; // the first thing due after today
+  // The heaviest week ahead, when it's this week or next week
+  hell: { when: "this" | "next"; due: number; courses: number; start_course: string | null; start_title: string | null } | null;
+};
+
+type Row<Kind extends string, Data> = { user_id: string; kind: Kind; data: Data; badge: number; subscriptions: PushTarget[] };
+
 export type DueRow =
-  | {
-      user_id: string;
-      kind: "study_buddy";
-      data: { match_id: number; course: string; partner_name: string; new_match: boolean };
-      badge: number;
-      subscriptions: PushTarget[];
-    }
-  | {
-      user_id: string;
-      kind: "deadlines";
-      data: { tomorrow: DueDeadline[]; heads_up: DueDeadline[] };
-      badge: number;
-      subscriptions: PushTarget[];
-    };
+  | Row<"study_buddy", { match_id: number; course: string; partner_name: string; new_match: boolean }>
+  | Row<"deadlines", { tomorrow: DueDeadline[]; heads_up: DueDeadline[] }>
+  | Row<"week", WeekData>
+  // Midterms and finals that are over, for the "How cooked are you?" poll
+  | Row<"cooked", { exams: { course: string; title: string; category: string }[] }>
+  // The end-of-term summary is ready. term is e.g. "2026-fall", label "Fall 2026".
+  | Row<"wrapped", { term: string; label: string; survived: number }>;
 
 export type PushTarget = { endpoint: string; keys: { p256dh: string; auth: string } };
 
@@ -103,17 +108,84 @@ function deadlineMessage(tomorrow: DueDeadline[], headsUp: DueDeadline[]): { tit
   return { title: `${headsUp.length} big deadlines in 3 days`, body: `Due ${weekday(headsUp[0].date)}: ${list(headsUp)}.` };
 }
 
-export function composeNotification(row: DueRow): PushPayload {
-  if (row.kind === "study_buddy") {
-    const { match_id, course, partner_name, new_match } = row.data;
-    // Who and which course only. The message text never leaves the app, since it would show on a lock screen.
-    return {
-      title: new_match ? "You have a study buddy" : `New message from ${partner_name}`,
-      body: new_match ? `You're matched with ${partner_name} in ${course}. Say hi!` : `Your ${course} study buddy chat`,
-      url: `/study-buddy?chat=${match_id}`,
-      tag: `chat-${match_id}`,
-      badge: row.badge,
-    };
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// "CMPUT 174 Midterm on Thursday (20%)", for the week summary
+function onDay(d: DueDeadline): string {
+  const worth = d.weight ? ` (${d.weight}%)` : "";
+  return `${name(d)} on ${weekday(d.date)}${worth}`;
+}
+
+// "5 due across 3 courses. Biggest: CMPUT 174 Project. Start early."
+function hellLine(hell: NonNullable<WeekData["hell"]>): string {
+  const biggest = hell.start_title ? ` Biggest: ${[hell.start_course, hell.start_title].filter(Boolean).join(" ")}.` : "";
+  return `${hell.due} due across ${plural(hell.courses, "course")}.${biggest} Start early.`;
+}
+
+// Sunday morning: what's left this week, and a warning when the heaviest week of the term is this one or the next
+function weekMessage(week: WeekData): { title: string; body: string } {
+  const nextIsHell = week.hell?.when === "next";
+  // Nothing due this week: the summary is only going out for the warning
+  if (week.due === 0 && week.hell) {
+    return { title: "Next week is your heaviest", body: hellLine(week.hell) };
   }
-  return { ...deadlineMessage(row.data.tomorrow, row.data.heads_up), url: "/", tag: "deadlines", badge: row.badge };
+  const title = week.hell?.when === "this" ? `Hell week: ${week.due} due` : `Your week: ${week.due} due`;
+  const parts: string[] = [];
+  if (week.today.length > 0) parts.push(`Today: ${list(week.today)}.`);
+  if (week.biggest) parts.push(`Biggest: ${onDay(week.biggest)}.`);
+  // With only one thing all week, "First:" would be odd, so it's just named
+  else if (week.next) parts.push(`${week.due === 1 ? "" : week.today.length > 0 ? "Then: " : "First: "}${onDay(week.next)}.`);
+  if (nextIsHell && week.hell) parts.push(`Next week is your heaviest: ${hellLine(week.hell)}`);
+  return { title, body: parts.join(" ") };
+}
+
+// A different tag for each batch of reminders, so a 2 PM reminder isn't replaced on the lock screen by the 7 PM
+// ones. A batch sent again (it can't be, but) would have the same tag and replace itself.
+function deadlinesTag(tomorrow: DueDeadline[], headsUp: DueDeadline[]): string {
+  const first = tomorrow[0] ?? headsUp[0];
+  return first ? `deadlines-${first.date}-${first.time?.slice(0, 5) ?? "evening"}` : "deadlines";
+}
+
+export function composeNotification(row: DueRow): PushPayload {
+  switch (row.kind) {
+    case "study_buddy": {
+      const { match_id, course, partner_name, new_match } = row.data;
+      // Who and which course only. The message text never leaves the app, since it would show on a lock screen.
+      return {
+        title: new_match ? "You have a study buddy" : `New message from ${partner_name}`,
+        body: new_match ? `You're matched with ${partner_name} in ${course}. Say hi!` : `Your ${course} study buddy chat`,
+        url: `/study-buddy?chat=${match_id}`,
+        tag: `chat-${match_id}`,
+        badge: row.badge,
+      };
+    }
+    case "week":
+      return { ...weekMessage(row.data), url: "/", tag: "week", badge: row.badge };
+    case "cooked": {
+      const { exams } = row.data;
+      const which = exams.length === 1 ? `${exams[0].course} ${exams[0].title} is over.` : `${exams.length} exams are over.`;
+      return {
+        title: "How cooked are you?",
+        body: `${which} Answer in one tap and see how everyone else feels.`,
+        url: "/",
+        tag: "cooked",
+        badge: row.badge,
+      };
+    }
+    case "wrapped":
+      return {
+        title: `Your ${row.data.label} wrapped is ready`,
+        body: `You survived ${plural(row.data.survived, "deadline")}. See how your term went.`,
+        url: "/wrapped",
+        tag: "wrapped",
+        badge: row.badge,
+      };
+    case "deadlines":
+      return {
+        ...deadlineMessage(row.data.tomorrow, row.data.heads_up),
+        url: "/",
+        tag: deadlinesTag(row.data.tomorrow, row.data.heads_up),
+        badge: row.badge,
+      };
+  }
 }

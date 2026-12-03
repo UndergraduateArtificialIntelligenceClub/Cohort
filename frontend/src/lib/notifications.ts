@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isInstalled } from "./install";
+import { isAppleMobile, isInstalled } from "./install";
 import { supabase } from "./supabase";
 
 // Push notifications: deadline reminders and study buddy alerts, plus the number on the app icon.
@@ -17,7 +17,7 @@ const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? "";
 
 // Set while this device has notifications on, so a subscription the browser dropped gets renewed next visit
 const ON_KEY = "cohort:notifications";
-// "Not now" on a prompt, per prompt (e.g. "cohort:notification-prompt:deadlines")
+// Set once someone has been asked to turn notifications on, per place (e.g. "cohort:notification-prompt:deadlines")
 const PROMPT_KEY = "cohort:notification-prompt:";
 
 // localStorage throws when storage is blocked (some private modes). Then nothing is remembered, which is fine.
@@ -75,11 +75,6 @@ async function activeWorker(): Promise<ServiceWorkerRegistration> {
 
 function pushSupported(): boolean {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-}
-
-// iPads say they're Macs, but Macs don't have touch screens
-function isAppleMobile(): boolean {
-  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
 
 async function currentSubscription(): Promise<PushSubscription | null> {
@@ -224,14 +219,19 @@ export async function saveNotificationSettings(settings: NotificationSettings): 
   if (error) throw new Error(`Couldn't save your notification settings: ${error.message}`);
 }
 
-// ---------- Prompts ----------
+// ---------- Asking to turn them on ----------
+// Cohort asks exactly twice, ever, and only while notifications are off: once after the first syllabus is saved
+// ("deadlines", in components/SavedPopup.tsx) and once after the first study buddy search ("study-buddy", in
+// pages/StudyBuddy.tsx). Whatever the answer, that place never asks again; Notifications on the Manage account
+// page is where to change your mind. Kept per browser, so a new phone may ask once more.
+export type AskPlace = "deadlines" | "study-buddy";
 
-export function promptDismissed(id: string): boolean {
-  return readStored(PROMPT_KEY + id) !== null;
+export function wasAsked(place: AskPlace): boolean {
+  return readStored(PROMPT_KEY + place) !== null;
 }
 
-export function dismissPrompt(id: string): void {
-  store(PROMPT_KEY + id, new Date().toISOString());
+export function markAsked(place: AskPlace): void {
+  store(PROMPT_KEY + place, new Date().toISOString());
 }
 
 // ---------- Icon number and old notifications ----------

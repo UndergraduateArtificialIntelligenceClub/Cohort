@@ -1,36 +1,36 @@
 import { useState } from "react";
-import { dismissPrompt, promptDismissed, turnOnNotifications, usePushStatus } from "../lib/notifications";
+import { turnOnNotifications, usePushStatus } from "../lib/notifications";
 import { IconBell } from "./Icons";
 import InstallSteps from "./InstallSteps";
 
 type Props = {
-  // Remembers "Not now" separately for each place it's shown
-  id: "deadlines" | "study-buddy";
   title: string;
   text: string;
+  // "Not now", or they turned them on
+  onClose: () => void;
 };
 
-// Asks to turn on notifications at a moment where they're clearly useful (the calendar once there are deadlines,
-// study buddy while you wait for a match) rather than as soon as the app opens. The browser's own question only
-// appears after "Turn on". Hidden when notifications are already on, can't work here, or after "Not now".
-// iPhone and iPad in Safari: notifications only work from the Home Screen app, so the card says that instead
-// and "Show me how" opens the steps.
-function NotificationPrompt({ id, title, text }: Props) {
+// The card that asks to turn on notifications. Whoever shows it decides when, and makes sure it's only once
+// (wasAsked and markAsked in lib/notifications.ts): this card just asks. The browser's own question only appears
+// after "Turn on". Shows nothing when notifications are already on or can't work here.
+// iPhone and iPad in the browser: notifications only work from the Home Screen app, so the card says that
+// instead and "Show me how" opens the steps.
+function NotificationPrompt({ title, text, onClose }: Props) {
   const status = usePushStatus();
-  const [dismissed, setDismissed] = useState(() => promptDismissed(id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showSteps, setShowSteps] = useState(false);
 
-  if (dismissed || (status !== "off" && status !== "install-first")) return null;
+  if (status !== "off" && status !== "install-first") return null;
   const installFirst = status === "install-first";
 
   async function turnOn() {
     setBusy(true);
     setError("");
     try {
-      // Turns into "on" (prompt disappears) or "blocked" (also disappears; the Notifications sheet explains)
+      // Turns into "on" or "blocked". Either way they've answered, so the card goes.
       await turnOnNotifications();
+      onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't turn on notifications.");
     } finally {
@@ -58,14 +58,7 @@ function NotificationPrompt({ id, title, text }: Props) {
               Turn on
             </button>
           )}
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            onClick={() => {
-              dismissPrompt(id);
-              setDismissed(true);
-            }}
-          >
+          <button type="button" className="btn btn-quiet btn-sm" onClick={onClose}>
             Not now
           </button>
         </div>
