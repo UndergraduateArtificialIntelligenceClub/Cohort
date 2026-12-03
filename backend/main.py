@@ -15,7 +15,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 from pypdf import PageObject, PdfReader
 
-from models import Deadline, ParseResponse, SyllabusParse
+from models import Deadline, GeminiParse, ParseResponse, Recurring, SyllabusParse, UndatedItem
 
 
 MAX_TEXT_LENGTH = 100_000
@@ -228,13 +228,29 @@ TERM_MONTHS = {
 }
 
 
-def term_dates(text: str) -> tuple[date, date] | None:
-    """The first and last day a deadline in this syllabus could be on, from the term it names. None if it names none."""
+# The last day of classes, for a weekly deadline whose syllabus never says when it stops (#103). From the
+# U of A's academic schedule: add the next year's terms when they're published. Other terms fall back to the
+# syllabus's last dated item.
+LAST_DAY_OF_CLASSES = {
+    ("fall", 2026): date(2026, 12, 8),
+    ("winter", 2027): date(2027, 4, 9),
+}
+
+
+def term_of(text: str) -> tuple[str, int] | None:
+    """The term the syllabus names first, like ("fall", 2026). None if it names none."""
     match = TERM_PATTERN.search(text)
     if not match:
         return None
-    season = (match.group(1) or match.group(4)).lower()
-    year = int(match.group(2) or match.group(3))
+    return (match.group(1) or match.group(4)).lower(), int(match.group(2) or match.group(3))
+
+
+def term_dates(text: str) -> tuple[date, date] | None:
+    """The first and last day a deadline in this syllabus could be on, from the term it names. None if it names none."""
+    term = term_of(text)
+    if term is None:
+        return None
+    season, year = term
     (start_offset, start_month), (end_offset, end_month) = TERM_MONTHS[season]
     first = date(year + start_offset, start_month, 1)
     # The last day of end_month: the day before the next month starts
@@ -242,35 +258,108 @@ def term_dates(text: str) -> tuple[date, date] | None:
     return first, date.fromordinal(next_month.toordinal() - 1)
 
 
-def fix_years(deadlines: list[Deadline], text: str) -> None:
-    """Move a date that's outside the syllabus's term into it, if only one year fits.
+def fit_to_term(value: str, window: tuple[date, date] | None) -> str:
+    """Move a "YYYY-MM-DD" date that's outside the syllabus's term into it, if only one year fits. Else unchanged.
 
     On long PDFs Gemini sometimes reads the month and day right but writes the wrong year: STAT 151's Fall 2026
     outline came back with every lab in 2025 on 2 of 3 eval runs, even though it never mentions 2025. A student
     would never see those deadlines. Picking a year is arithmetic, so it's done here instead of with another
     prompt rule. Dates that fit no year of the term (a two-term course's Winter dates) are left alone.
     """
-    window = term_dates(text)
     if window is None:
-        return
+        return value
     first, last = window
-    for deadline in deadlines:
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return value
+    if first <= day <= last:
+        return value
+    fits = []
+    for year in range(first.year, last.year + 1):
         try:
-            day = date.fromisoformat(deadline.date)
+            candidate = day.replace(year=year)
+        except ValueError:  # Feb 29 in a year that doesn't have one
+            continue
+        if first <= candidate <= last:
+            fits.append(candidate)
+    return fits[0].isoformat() if len(fits) == 1 else value
+
+
+def fix_years(deadlines: list[Deadline], window: tuple[date, date] | None) -> None:
+    for deadline in deadlines:
+        deadline.date = fit_to_term(deadline.date, window)
+
+
+WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+# A rule that would make more than this many dates has a wrong start or end (a term is about 13 weeks)
+MAX_RECURRING_DATES = 20
+
+
+def expand_recurring(
+    rules: list[Recurring], window: tuple[date, date] | None, last_class: date | None, others: list[Deadline]
+) -> tuple[list[Deadline], list[UndatedItem]]:
+    """Turn each repeating rule into one deadline per date (#103), with the group's weight split evenly over them.
+
+    With no end date, it stops on the term's last day of classes, or if that isn't known, at the last other
+    deadline in the syllabus that isn't the final exam. A rule whose dates can't be worked out becomes one
+    undated item, so the review popup still asks the student for it instead of it disappearing.
+    """
+    deadlines, undated = [], []
+    other_days = []
+    for other in others:
+        try:
+            if other.category != "final":
+                other_days.append(date.fromisoformat(other.date))
         except ValueError:
+            pass
+
+    for rule in rules:
+        def day(value: str) -> date:
+            return date.fromisoformat(fit_to_term(value, window))
+
+        try:
+            start = day(rule.start)
+            if rule.end:
+                end = day(rule.end)
+            else:
+                end = last_class or max(other_days, default=start)
+            skip = {day(value) for value in rule.skip}
+            also = {day(value) for value in rule.also}
+        except ValueError:
+            end = None
+        if end is not None and window is not None:
+            end = min(end, window[1])
+
+        dates = set()
+        if end is not None:
+            # The first matching weekday on or after start, then every 7 days
+            current = date.fromordinal(start.toordinal() + (WEEKDAYS.index(rule.weekday) - start.weekday()) % 7)
+            while current <= end and len(dates) <= MAX_RECURRING_DATES:
+                if current not in skip:
+                    dates.add(current)
+                current = date.fromordinal(current.toordinal() + 7)
+            dates |= also
+
+        if not dates or len(dates) > MAX_RECURRING_DATES:
+            undated.append(UndatedItem(
+                course=rule.course, title=rule.title, category=rule.category,
+                source_text=rule.source_text, weight=rule.weight,
+            ))
             continue
-        if first <= day <= last:
-            continue
-        fits = []
-        for year in range(first.year, last.year + 1):
-            try:
-                candidate = day.replace(year=year)
-            except ValueError:  # Feb 29 in a year that doesn't have one
-                continue
-            if first <= candidate <= last:
-                fits.append(candidate)
-        if len(fits) == 1:
-            deadline.date = fits[0].isoformat()
+
+        each = None if rule.weight is None else rule.weight / len(dates)
+        for when in sorted(dates):
+            deadlines.append(Deadline(
+                course=rule.course,
+                title=f"{rule.title} ({when.strftime('%b')} {when.day})",  # unique: "Learning Activities (Sep 17)"
+                date=when.isoformat(),
+                time=rule.time,
+                category=rule.category,
+                source_text=rule.source_text,
+                weight=each,
+            ))
+    return deadlines, undated
 
 
 def extract_deadlines(text: str) -> SyllabusParse:
@@ -320,6 +409,14 @@ def extract_deadlines(text: str) -> SyllabusParse:
         "(e.g., when something is posted or released, help session dates). "
         "If several dates are listed for one kind of item, make one deadline per date "
         "(e.g., 'Labs: Sept 10, 17, 24, Oct 1 (20% total)' -> four lab deadlines, 5% each). "
+        # Working out every Thursday between two dates gave a different number of deadlines on every run (#103),
+        # so Gemini only describes the rule and expand_recurring() makes the dates.
+        "If the syllabus gives a repeating rule instead of listing the dates (e.g., 'quizzes are due every Thursday "
+        "starting Sept 17, except Nov 12'), don't make those deadlines yourself. Add one item to recurring instead, "
+        "with the weekday, start (the first date), skip (dates the rule leaves out), also (other dates the syllabus "
+        "gives for the same group, like 'plus one more due Tuesday, Dec 1'), time, and weight (the group's total). "
+        "end is the last date if the syllabus gives one, else the last day of classes if it gives that, "
+        "else the last date in the course schedule that isn't the final exam, else null. "
         "Ignore dates that are not deadlines: publication dates, document dates, add/drop deadlines, holidays. "
         "Ignore unfilled template text, such as 'Assignment [X] is due on [DATE].' "
         "If there is a range of dates, use the last date (e.g., 'Oct 1-5' -> Oct 5). "
@@ -340,7 +437,7 @@ def extract_deadlines(text: str) -> SyllabusParse:
             response_format={
                 "type": "text",
                 "mime_type": "application/json",
-                "schema": ParseResponse.model_json_schema(),
+                "schema": GeminiParse.model_json_schema(),
             },
         )
         raw = interaction.output_text
@@ -349,7 +446,7 @@ def extract_deadlines(text: str) -> SyllabusParse:
 
     # Check Gemini's answer has the right shape.
     try:
-        result = ParseResponse.model_validate_json(raw)
+        result = GeminiParse.model_validate_json(raw)
     except ValidationError as e:
         first = e.errors()[0]
         where = ".".join(str(part) for part in first["loc"])
@@ -358,10 +455,18 @@ def extract_deadlines(text: str) -> SyllabusParse:
             detail=f"Gemini returned deadlines in an unexpected format ({where}: {first['msg']}). Try again.",
         )
 
-    fix_years(result.deadlines, text)
+    window = term_dates(text)
+    fix_years(result.deadlines, window)
+    last_class = LAST_DAY_OF_CLASSES.get(term_of(text))
+    deadlines, undated = expand_recurring(result.recurring, window, last_class, result.deadlines)
 
     # Only the start is sent back: the course code is near the top, and a huge PDF shouldn't mean a huge reply
-    return SyllabusParse(**result.model_dump(), text=text[:MAX_TEXT_LENGTH])
+    return SyllabusParse(
+        deadlines=result.deadlines + deadlines,
+        undated=result.undated + undated,
+        instructor=result.instructor,
+        text=text[:MAX_TEXT_LENGTH],
+    )
 
 
 @app.get("/")
