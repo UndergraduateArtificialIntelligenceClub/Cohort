@@ -1,4 +1,5 @@
 import type { Deadline } from "../types";
+import { CAMPUS_LABEL } from "./campusDates";
 import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "./courses";
 
 // Calendar filters (#79): hide some courses, and hide done items, to focus on what's left. No UI here:
@@ -6,7 +7,9 @@ import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "./courses";
 // Kept in this browser, so they survive a refresh. Course colors always come from every course.
 
 export type Filters = {
-  hidden: string[]; // courseLabels that are switched off, so "Personal" can be hidden too. New courses start shown.
+  // courseLabels that are switched off, so "Personal" can be hidden too. New courses start shown.
+  // "U of A dates" (lib/campusDates.ts) is switched off through this list as well.
+  hidden: string[];
   hideDone: boolean;
 };
 
@@ -22,7 +25,7 @@ export function loadFilters(): Filters {
       hidden: Array.isArray(saved?.hidden)
         ? saved.hidden
             .filter((c: unknown) => typeof c === "string")
-            .map((c: string) => (c === PERSONAL_LABEL ? c : normalizeCourse(c)))
+            .map((c: string) => (c === PERSONAL_LABEL || c === CAMPUS_LABEL ? c : normalizeCourse(c)))
         : [],
       hideDone: saved?.hideDone === true,
     };

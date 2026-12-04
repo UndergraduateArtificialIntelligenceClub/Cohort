@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties } from "react";
 import ColorPopover from "./ColorPopover";
+import { CAMPUS_LABEL } from "../lib/campusDates";
 import { PERSONAL_LABEL } from "../lib/courses";
 import type { ColorChoices } from "../lib/courseColors";
 import { filterSummary, toggleCourse, type Filters } from "../lib/filters";
@@ -7,6 +8,7 @@ import { filterSummary, toggleCourse, type Filters } from "../lib/filters";
 // The course chips under the Calendar title (#79). Each chip is two buttons: its color dot opens the color
 // picker, and its name shows or hides that course. A hidden course's chip dims. When anything is filtered,
 // a line says so, so nobody thinks deadlines went missing. The rules live in lib/filters.ts.
+// The last chip shows or hides the U of A's own dates.
 type Props = {
   courseColors: Record<string, string>; // every course, filtered or not, keyed by courseLabel
   colorChoices: ColorChoices; // course -> palette position (no Personal: it's always grey)
@@ -22,6 +24,7 @@ function CalendarFilters({ courseColors, colorChoices, filters, onChange, onPick
   const [picking, setPicking] = useState<string | null>(null);
   const dots = useRef<Record<string, HTMLButtonElement | null>>({});
   const summary = filterSummary(filters, Object.keys(courseColors));
+  const campusShown = !filters.hidden.includes(CAMPUS_LABEL);
 
   function closePicker(refocus: boolean) {
     if (refocus && picking) dots.current[picking]?.focus();
@@ -79,6 +82,21 @@ function CalendarFilters({ courseColors, colorChoices, filters, onChange, onPick
             </li>
           );
         })}
+        {/* The university's own dates (lib/campusDates.ts): always grey, shown or hidden like a course */}
+        <li className={`chip cal-course${campusShown ? "" : " is-hidden"}`} style={courseVar("var(--ink-3)")}>
+          <span className="cal-course-dot">
+            <i className="dot" />
+          </span>
+          <button
+            type="button"
+            className="cal-course-name"
+            aria-pressed={campusShown}
+            title={campusShown ? `Hide ${CAMPUS_LABEL}` : `Show ${CAMPUS_LABEL}`}
+            onClick={() => onChange((f) => toggleCourse(f, CAMPUS_LABEL))}
+          >
+            {CAMPUS_LABEL}
+          </button>
+        </li>
       </ul>
       {summary && (
         <p className="cal-filter-note" role="status">

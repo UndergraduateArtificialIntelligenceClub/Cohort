@@ -49,6 +49,9 @@ const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 const RUN_GAP_MS = 10 * 60 * 1000;
 
 // "Nov 19"
+// The id of a course's heading in the list, also what a ?course= link scrolls to
+const courseHeadingId = (course: string) => `buddy-course-${course.replace(/\s+/g, "-")}`;
+
 function shortDate(timestamp: string) {
   return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
@@ -95,6 +98,8 @@ function StudyBuddy() {
   // Tapping a study buddy notification opens /study-buddy?chat=<match id>
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedChat = searchParams.get("chat");
+  // "Find a study buddy in CMPUT 174" on the calendar opens /study-buddy?course=CMPUT 174 (buddyLink)
+  const linkedCourse = searchParams.get("course");
 
   // Reload my requests and chats from Supabase
   const refresh = useCallback(
@@ -167,6 +172,13 @@ function StudyBuddy() {
       active = false;
     };
   }, [linkedChat, me, openChat, setSearchParams]);
+
+  // Bring the linked course into view once the list is drawn. It stays outlined until the page is left.
+  const coursesLoaded = myCourses !== null;
+  useEffect(() => {
+    if (!linkedCourse || !coursesLoaded) return;
+    document.getElementById(courseHeadingId(linkedCourse))?.scrollIntoView({ block: "center" });
+  }, [linkedCourse, coursesLoaded]);
 
   if (!supabaseConfigured) {
     return (
@@ -279,9 +291,13 @@ function StudyBuddy() {
             // A finished course stays listed while you have buddies in it, and those chats keep working.
             const finished = myCourses !== null && !coursesFailed && !myCourses.includes(course);
             const busy = busyCourse !== null;
-            const headingId = `buddy-course-${course.replace(/\s+/g, "-")}`;
+            const headingId = courseHeadingId(course);
             return (
-              <section key={course} aria-labelledby={headingId} className="buddy-course">
+              <section
+                key={course}
+                aria-labelledby={headingId}
+                className={`buddy-course${course === linkedCourse ? " is-linked" : ""}`}
+              >
                 <div className="buddy-course-head">
                   <h3 id={headingId} className="buddy-course-name">
                     {course}

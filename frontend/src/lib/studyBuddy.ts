@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { normalizeCourse } from "./courses";
 
 // Study buddy (issue #67). No UI here; pages/StudyBuddy.tsx and components/StudyBuddyBadge.tsx call these.
 // Tables, row-level security and functions come from supabase/migrations/20261119120000_study_buddy.sql.
@@ -49,6 +50,12 @@ export const MAX_REPORT = 1000;
 const MESSAGE_COLUMNS = "id, match_id, sender, body, created_at";
 
 // The other person's first name, from my side of the match
+// A link to the Study buddy page that scrolls to one course and outlines it, so "Find a study buddy in
+// CMPUT 174" lands on CMPUT 174. It doesn't start a search: that stays a button the person presses.
+export function buddyLink(course: string): string {
+  return `/study-buddy?course=${encodeURIComponent(normalizeCourse(course))}`;
+}
+
 export function partnerName(match: StudyMatch, me: string): string {
   return match.user_a === me ? match.user_b_name : match.user_a_name;
 }

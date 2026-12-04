@@ -52,6 +52,10 @@ const KEEP_SECONDS: Record<DueRow["kind"], number> = {
   today: 8 * 60 * 60,
   cooked: 12 * 60 * 60,
   wrapped: 3 * 24 * 60 * 60,
+  // Still worth getting days later: the first week of term is when syllabi come out
+  new_term: 3 * 24 * 60 * 60,
+  // An extension can matter the same day, and is still worth knowing tomorrow
+  date_change: 24 * 60 * 60,
 };
 
 // Push one notification to one browser. Returns false if the browser has dropped the subscription.

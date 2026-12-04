@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { NOT_READY, POLL_MIN, POLLS, share, type ExamPoll, type ExamVote } from "../lib/examPoll";
 import { courseLabel } from "../lib/courses";
+import { buddyLink } from "../lib/studyBuddy";
 import { IconX } from "./Icons";
 
 // One exam's card on the calendar: "How ready are you?" the day before, "How cooked are you?" once it's over.
@@ -119,8 +120,8 @@ function ExamPollCard({ poll, color, onAnswer, onClose }: Props) {
         <>
           <PollResultsView vote={vote} />
           {/* Not ready the night before is exactly when a study partner helps */}
-          {kind === "ready" && vote.answer >= NOT_READY && (
-            <Link to="/study-buddy" className="side-buddy mt-3 inline-block">
+          {kind === "ready" && vote.answer >= NOT_READY && exam.course !== null && (
+            <Link to={buddyLink(exam.course)} className="side-buddy mt-3 inline-block">
               Find a study buddy in {courseLabel(exam)} →
             </Link>
           )}

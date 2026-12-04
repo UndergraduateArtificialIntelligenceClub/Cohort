@@ -1,7 +1,8 @@
 import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import type { Deadline } from "../types";
-import { courseLabel, isPersonal } from "../lib/courses";
+import { courseLabel } from "../lib/courses";
+import { buddyLink } from "../lib/studyBuddy";
 import { dayLabel, fullDate, longDate, makeAgenda, timeLabel } from "../lib/planner";
 import { loadDismissed } from "../lib/finishAsk";
 import { IconCheck } from "./Icons";
@@ -82,9 +83,9 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
           {d.time && <span>{isExam(d) ? `Starts ${timeLabel(d.time)}` : timeLabel(d.time)}</span>}
           {d.weight != null && <span className={isHeavy(d) ? "side-heavy" : undefined}>{d.weight}% of grade</span>}
         </p>
-        {/* Heavy ones are where a study partner helps most. Study buddy has no course filter, so this opens the tab. */}
-        {isHeavy(d) && !d.done && !isPersonal(d) && (
-          <Link to="/study-buddy" className="side-buddy">
+        {/* Heavy ones are where a study partner helps most. The link lands on this course's row. */}
+        {isHeavy(d) && !d.done && d.course !== null && (
+          <Link to={buddyLink(d.course)} className="side-buddy">
             Find a study buddy in {courseLabel(d)} →
           </Link>
         )}

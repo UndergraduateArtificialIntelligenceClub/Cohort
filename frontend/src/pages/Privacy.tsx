@@ -79,6 +79,11 @@ function Privacy() {
           it. If someone reports a mistake on it, you see their message but not who sent it.
         </li>
         <li>
+          <strong>Date changes:</strong> if you add a course from the library and later move one of its dates, or
+          type in its final exam's date, classmates who added the same course can be told that some classmates did,
+          and which day. They see how many (never fewer than 2), never who.
+        </li>
+        <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
           you signed up with email), your bio if you've written one, the course you matched in, and the messages you
           send them. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. They never see your
@@ -139,7 +144,7 @@ function Privacy() {
         deadline reminders (the evening before something is due, or 24 hours before when it has a time, and a
         heads-up 3 days before exams and anything worth 15% or more), a list of what's due today at 9 AM, a
         summary of your week on Sunday morning, a
-        nudge to answer the exam poll after a midterm or final, a note when your term wrapped is ready, and study
+        nudge to answer the exam poll after a midterm or final, a note when your term wrapped is ready, one reminder to add your courses when a new term starts, a note when classmates changed a date you share, and study
         buddy alerts (a new match or new messages). A study buddy alert says who and which
         course, never what they wrote. Nothing is sent between 11 PM and 8 AM Edmonton time. You can turn each kind
         off under Notifications on the Manage account page, or block notifications in your browser.

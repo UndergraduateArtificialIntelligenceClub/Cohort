@@ -2,7 +2,18 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { addDeadline, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
 import { castExamVote, closePoll, examPolls, loadClosed, loadExamVotes, voteFor, type ExamPoll, type ExamVote } from "../lib/examPoll";
+import { CAMPUS_DATES, CAMPUS_LABEL, CAMPUS_SOURCE, campusDatesOn, campusDatesSoon, campusEnd, type CampusDate } from "../lib/campusDates";
 import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
+import {
+  addSuggestedFinal,
+  followDateChange,
+  keepMyDate,
+  loadDateSuggestions,
+  loadFinalSuggestions,
+  skipSuggestedFinal,
+  type DateSuggestion,
+  type FinalSuggestion,
+} from "../lib/dateChanges";
 import { applyFilters, loadFilters, saveFilters, toggleCourse } from "../lib/filters";
 import {
   assignColors,
@@ -21,6 +32,7 @@ import AgendaList, { AgendaRow } from "../components/AgendaList";
 import ExamPollCard, { PollSummary } from "../components/ExamPollCard";
 import CalendarSidebar from "../components/CalendarSidebar";
 import CalendarFilters from "../components/CalendarFilters";
+import DateChangeCard, { FinalDateCard } from "../components/DateChangeCard";
 import DeadlineModal from "../components/DeadlineModal";
 import SavedPopup, { type SavedSummary } from "../components/SavedPopup";
 import { IconPlus, IconX } from "../components/Icons";
@@ -82,6 +94,28 @@ function Calendar() {
       .catch(() => setExamVotes(null));
   }, []);
 
+  // Dates that classmates moved and I haven't (lib/dateChanges.ts). Empty if they can't be loaded, e.g. before
+  // the date changes migration is run: then nobody is asked anything.
+  const [dateSuggestions, setDateSuggestions] = useState<DateSuggestion[]>([]);
+  useEffect(() => {
+    loadDateSuggestions()
+      .then(setDateSuggestions)
+      .catch(() => setDateSuggestions([]));
+  }, []);
+  // "Move mine" or "Keep mine" was pressed: either way that question is answered
+  const answered = (s: DateSuggestion) => setDateSuggestions((current) => current.filter((other) => other !== s));
+  // The same for a final exam date classmates added, in a course where I have no final yet
+  const [finalSuggestions, setFinalSuggestions] = useState<FinalSuggestion[]>([]);
+  useEffect(() => {
+    loadFinalSuggestions()
+      .then(setFinalSuggestions)
+      .catch(() => setFinalSuggestions([]));
+  }, []);
+  const finalAnswered = (s: FinalSuggestion) => setFinalSuggestions((current) => current.filter((other) => other !== s));
+  // A card can outlive its suggestion (classmates moved back since it loaded). The database then refuses the
+  // "yes" button; the card just goes, since there's nothing left to answer.
+  const isGone = (e: unknown) => e instanceof Error && e.message.includes("isn't there anymore");
+
   // Load the logged in user's saved deadlines and course colors from Supabase, together so the calendar
   // never shows in one set of colors and then switches. Colors are only looks, so failing to load them
   // never stops the calendar.
@@ -117,6 +151,32 @@ function Calendar() {
       await Promise.all([setCourseColor(course, color), rememberCourseColors(unsaved)]);
     } catch (e) {
       setSavedColors(before);
+      setError((e as Error).message);
+    }
+  }
+
+  // The U of A date that was clicked on the grid, explained in a line above the calendar (lib/campusDates.ts)
+  const [campusInfo, setCampusInfo] = useState<CampusDate | null>(null);
+
+  // The last drag, for its "Moved ... Undo" line
+  const [dragged, setDragged] = useState<{ deadline: Deadline; from: string } | null>(null);
+
+  // Dragged to another day on the grid. Shown at once, put back if saving fails (say, the same thing is
+  // already on that day). Only the day changes: its time, if it has one, stays.
+  // A drag can be a slip, and a deadline quietly sitting on the wrong day is the worst thing a calendar can do.
+  // So every drag says what moved and where from, with an Undo, until it's dismissed or something else is dragged.
+  async function moveDeadline(deadline: Deadline, date: string, undoing = false) {
+    if (!deadline.id || date === deadline.date) return;
+    const put = (to: string) =>
+      setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, date: to } : d)).sort(bySchedule) ?? null);
+    setError("");
+    setDragged(null);
+    put(date);
+    try {
+      await updateDeadline(deadline.id, { date });
+      if (!undoing) setDragged({ deadline: { ...deadline, date }, from: deadline.date });
+    } catch (e) {
+      put(deadline.date);
       setError((e as Error).message);
     }
   }
@@ -205,22 +265,53 @@ function Calendar() {
     selectedDeadline?.id && examVotes
       ? (["ready", "cooked"] as const).flatMap((kind) => voteFor(selectedDeadline, kind, examVotes) ?? [])
       : [];
+  // Only while my copy is still where the question says it is and still to do: I may have moved, ticked or
+  // deleted it since the questions were loaded
+  const dateChanges = dateSuggestions.flatMap((suggestion) => {
+    const deadline = (deadlines ?? []).find((d) => d.id === suggestion.deadline_id);
+    return deadline && deadline.date === suggestion.from_date && !deadline.done ? [{ suggestion, deadline }] : [];
+  });
+  // Only while I still have nothing called a final on that very day: I may have typed it in since the
+  // questions were loaded. (A final project doesn't hide it; which finals are exams is the database's call.)
+  const finalDates = finalSuggestions.filter(
+    (s) =>
+      !(deadlines ?? []).some(
+        (d) => d.category === "final" && d.date === s.to_date && d.course !== null && normalizeCourse(d.course) === s.course
+      )
+  );
   const showList = isPhone && view === "list" && hasDeadlines;
   const pickedDeadlines = shown.filter((d) => d.date === pickedDay).sort(bySchedule);
+  // The U of A's own dates, unless their chip is switched off. Grey, and never counted in anything above.
+  const campusDates = filters.hidden.includes(CAMPUS_LABEL) ? [] : CAMPUS_DATES;
   // Convert Deadline objects into FullCalendar events.
-  const events = shown.map((deadline) => ({
-    title: deadline.title,
-    date: deadline.date,
-    extendedProps: {
-      deadline,
-      // Within a day: earliest first, untimed ones last (eventOrder below)
-      timeOrder: deadline.time ?? "99",
-    },
-  }));
+  const events = [
+    ...campusDates.map((campus) => ({
+      title: campus.title,
+      start: campus.date,
+      end: campusEnd(campus),
+      allDay: true,
+      // Not the student's to move
+      editable: false,
+      // Above the day's deadlines
+      extendedProps: { campus, timeOrder: "" },
+    })),
+    ...shown.map((deadline) => ({
+      id: deadline.id,
+      title: deadline.title,
+      start: deadline.date,
+      allDay: true,
+      extendedProps: {
+        deadline,
+        // Within a day: earliest first, untimed ones last (eventOrder below)
+        timeOrder: deadline.time ?? "99",
+      },
+    })),
+  ];
+  const pickedCampus = campusDatesOn(pickedDay, campusDates);
 
   // Course chips on their own row under the title: the dot picks a color, the name shows or hides the course.
   // The phone's List view names the course on every row and has no filters, so it doesn't get this.
-  const filterBar = !showList && Object.keys(courseColors).length > 0 && (
+  const filterBar = !showList && !!deadlines && (
     <CalendarFilters
       courseColors={courseColors}
       colorChoices={colorChoices}
@@ -289,6 +380,82 @@ function Calendar() {
           </button>
         </div>
       )}
+      {dragged && (
+        <div className="notice mb-4 items-center" role="status">
+          <span className="flex-1">
+            Moved <strong>{dragged.deadline.title}</strong> from {longDate(dragged.from)} to {longDate(dragged.deadline.date)}.
+          </span>
+          <button type="button" className="btn btn-sm" onClick={() => moveDeadline(dragged.deadline, dragged.from, true)}>
+            Undo
+          </button>
+          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setDragged(null)}>
+            <IconX size={16} />
+          </button>
+        </div>
+      )}
+      {campusInfo && (
+        <div className="notice notice-info mb-4 items-center" role="status">
+          <span className="flex-1">
+            <strong>
+              {campusInfo.title} · {campusInfo.end ? `${longDate(campusInfo.date)} to ${longDate(campusInfo.end)}` : longDate(campusInfo.date)}.
+            </strong>{" "}
+            {campusInfo.detail} <span className="muted">{CAMPUS_SOURCE}</span>
+          </span>
+          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setCampusInfo(null)}>
+            <IconX size={16} />
+          </button>
+        </div>
+      )}
+      {dateChanges.map(({ suggestion, deadline }) => (
+        <DateChangeCard
+          key={`${suggestion.deadline_id}-${suggestion.to_date}`}
+          deadline={deadline}
+          suggestion={suggestion}
+          color={courseColors[courseLabel(deadline)]}
+          onMove={async () => {
+            try {
+              await followDateChange(suggestion.deadline_id, suggestion.to_date);
+            } catch (e) {
+              if (!isGone(e)) throw e;
+              answered(suggestion);
+              return;
+            }
+            setDeadlines(
+              (current) =>
+                current?.map((d) => (d.id === deadline.id ? { ...d, date: suggestion.to_date } : d)).sort(bySchedule) ?? null
+            );
+            answered(suggestion);
+          }}
+          onKeep={async () => {
+            await keepMyDate(suggestion.deadline_id, suggestion.to_date);
+            answered(suggestion);
+          }}
+        />
+      ))}
+      {finalDates.map((suggestion) => (
+        <FinalDateCard
+          key={`${suggestion.library_id}-${suggestion.to_date}`}
+          suggestion={suggestion}
+          color={courseColors[suggestion.course]}
+          onAdd={async () => {
+            let created: Deadline;
+            try {
+              created = await addSuggestedFinal(suggestion);
+            } catch (e) {
+              if (!isGone(e)) throw e;
+              finalAnswered(suggestion);
+              return;
+            }
+            setDeadlines((current) => [...(current ?? []), created].sort(bySchedule));
+            showCourseOf(created);
+            finalAnswered(suggestion);
+          }}
+          onSkip={async () => {
+            await skipSuggestedFinal(suggestion);
+            finalAnswered(suggestion);
+          }}
+        />
+      ))}
       {polls.map((poll) => (
         <ExamPollCard
           key={`${poll.kind}-${poll.exam.id}`}
@@ -315,6 +482,20 @@ function Calendar() {
             </button>
           </div>
         </div>
+      )}
+      {/* The phone's list has no grid to show these on, so it names what's coming in the next two weeks */}
+      {showList && campusDatesSoon(today, campusDates).length > 0 && (
+        <ul className="campus-soon" aria-label={CAMPUS_LABEL}>
+          {campusDatesSoon(today, campusDates).map((campus) => (
+            <li key={campus.date + campus.title}>
+              <button type="button" onClick={() => setCampusInfo(campus)}>
+                <span className="campus-tag">U of A</span>
+                <span className="flex-1">{campus.title}</span>
+                <span className="muted">{campus.date <= today ? "Now" : longDate(campus.date)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {showList ? (
         <AgendaList
@@ -345,7 +526,20 @@ function Calendar() {
               fixedWeekCount={false}
               height="auto"
               borderless
-              eventClick={(info) => setSelectedDeadline(info.event.extendedProps.deadline)}
+              eventClick={(info) => {
+                const { campus, deadline } = info.event.extendedProps;
+                if (campus) setCampusInfo(campus);
+                else setSelectedDeadline(deadline);
+              }}
+              // Desktop: drag a deadline to another day to move it. Phones change the date in its popup: their
+              // bars are too small to grab, and a held finger there is someone scrolling.
+              editable={!isPhone}
+              eventDurationEditable={false}
+              eventDrop={(info) => {
+                const deadline: Deadline | undefined = info.event.extendedProps.deadline;
+                if (deadline && info.event.start) moveDeadline(deadline, toISO(info.event.start));
+                else info.revert();
+              }}
               eventOrder="timeOrder,title"
               // Only the heaviest week's row shows its label, in the spot FullCalendar keeps for week numbers.
               // Phones only get the tint: their cells are too narrow for it.
@@ -369,6 +563,15 @@ function Calendar() {
                   .join(" ");
               }}
               eventContent={(info) => {
+                const campus: CampusDate | undefined = info.event.extendedProps.campus;
+                // A U of A date: a plain grey label, no course color. Clicking it says what it means.
+                if (campus) {
+                  return (
+                    <span className="ev-pill ev-campus" title={campus.detail}>
+                      <span className="ev-text">{campus.title}</span>
+                    </span>
+                  );
+                }
                 const deadline: Deadline = info.event.extendedProps.deadline;
                 // A tinted bar in the course color; done ones are grey and crossed out (.ev-pill in index.css)
                 return (
@@ -416,6 +619,14 @@ function Calendar() {
           <h2 id="picked-day" className="ag-h">
             {pickedDay === today ? `Today · ${longDate(pickedDay)}` : longDate(pickedDay)}
           </h2>
+          {pickedCampus.map((campus) => (
+            <p key={campus.date + campus.title} className="campus-day">
+              <span className="campus-tag">U of A</span>
+              <span>
+                <strong>{campus.title}.</strong> {campus.detail}
+              </span>
+            </p>
+          ))}
           {pickedDeadlines.length === 0 ? (
             <p className="ag-calm muted">Nothing due this day. Tap another day to see what's due.</p>
           ) : (

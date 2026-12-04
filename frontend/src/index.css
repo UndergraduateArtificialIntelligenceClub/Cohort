@@ -759,6 +759,13 @@
     border-top: 1px solid var(--border);
   }
 
+  /* The course a "Find a study buddy in..." link pointed at (buddyLink in lib/studyBuddy.ts) */
+  .buddy-course.is-linked {
+    border-radius: var(--radius);
+    outline: 2px solid var(--accent);
+    outline-offset: var(--space-1);
+  }
+
   .buddy-course-head {
     padding: var(--space-2) 0 var(--space-1);
   }
@@ -1357,6 +1364,33 @@
     background: var(--bg);
   }
 
+  /* "3 classmates moved this..." on the calendar (components/DateChangeCard.tsx). The accent border says it
+     wants an answer; it's the only card there without a close button. */
+  .date-change {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .date-change-what {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+
+  .date-change-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+  }
+
   /* The steps next to a little drawing of where the first tap is (components/InstallSteps.tsx) */
   .install-guide {
     display: flex;
@@ -1556,6 +1590,53 @@
     display: flex;
     gap: var(--space-2);
     margin-top: var(--space-4);
+  }
+
+  /* U of A dates on phones: under the month grid for the tapped day, and above the list for the next two weeks */
+  .campus-tag {
+    flex: none;
+    padding: 1px 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .campus-day {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    color: var(--ink-2);
+    font-size: var(--text-md);
+  }
+
+  .campus-soon {
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+  }
+
+  .campus-soon li + li {
+    border-top: 1px dashed var(--border);
+  }
+
+  .campus-soon button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: var(--text-md);
+    text-align: left;
+    cursor: pointer;
   }
 
   .ag-calm {
@@ -2722,6 +2803,16 @@ html:root {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A U of A date (lib/campusDates.ts): grey and outlined, so it never reads as one of your own deadlines */
+.ev-pill.ev-campus {
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.ev-pill.ev-campus:hover {
+  background: var(--subtle);
 }
 /* "11:59p" before the title, quieter so the title still reads first */
 .ev-time {

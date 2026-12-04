@@ -9,6 +9,7 @@ import { IconAlert, IconArrowRight, IconUpload } from "../components/Icons";
 import { API } from "../lib/config";
 import { normalizeCourse } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
+import { linkLibraryDeadlines } from "../lib/dateChanges";
 import { markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
 import { logEvent, type EventCounts } from "../lib/metrics";
 import type { Deadline, ParseResponse, UndatedItem } from "../types";
@@ -57,8 +58,12 @@ function Upload() {
       let note = share && !fromShared ? whyNotInLibrary(parsed, fromCanvas) : null;
       // The library is a bonus: if it fails, the user's own deadlines are already saved, so carry on
       try {
-        if (fromShared) await markUsed(fromShared);
-        else if (share && !fromCanvas && parsed.length > 0) await shareDeadlines(parsed, instructor);
+        if (fromShared) {
+          await markUsed(fromShared);
+          // After markUsed: only people counted as using the entry are linked. This is what lets them hear
+          // when classmates move one of these dates (lib/dateChanges.ts).
+          await linkLibraryDeadlines(fromShared);
+        } else if (share && !fromCanvas && parsed.length > 0) await shareDeadlines(parsed, instructor);
       } catch (e) {
         console.error(e);
         if (!fromShared) note = "Couldn't add it to the course library.";
