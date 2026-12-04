@@ -25,6 +25,13 @@ async function currentUserId(): Promise<string> {
   return id;
 }
 
+// The database refuses a weight outside 0 to 100 (supabase/migrations/20261204120000_weight_range.sql), and one
+// such row would stop a whole upload from saving. A parser answer or a library entry can still carry one (an older
+// backend, or an entry shared before the check), so it's saved as unknown instead.
+function percentOrNull(weight: number | null | undefined): number | null {
+  return typeof weight === "number" && Number.isFinite(weight) && weight >= 0 && weight <= 100 ? weight : null;
+}
+
 // Add deadlines (e.g. the ones confirmed in the review popup) to the user's saved list.
 // Deadlines the user already has (same course, title and date) are skipped, so uploading
 // the same syllabus twice doesn't create duplicates (#64). The one thing a re-upload does change is a
@@ -40,7 +47,7 @@ export async function saveDeadlines(deadlines: Deadline[]): Promise<number> {
     ...d,
     course: d.course === null ? null : normalizeCourse(d.course),
     time: d.time ?? null,
-    weight: d.weight ?? null,
+    weight: percentOrNull(d.weight),
     user_id,
   }));
   // Matches the unique constraint in supabase/migrations/20261118000000_unique_deadlines.sql

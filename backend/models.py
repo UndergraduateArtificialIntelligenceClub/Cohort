@@ -1,5 +1,6 @@
 # The deadline shape the AI parser returns. Keep it in sync with frontend/src/types.ts.
 
+import math
 import re
 from typing import Literal
 
@@ -26,8 +27,15 @@ def clean_time(value: object) -> str | None:
 
 def round_weight(value: float | None) -> float | None:
     """Round a split weight to two decimals: 5% over 7 due dates is 0.71 each, not 0.7142857142857143,
-    which the calendar would otherwise print as is."""
-    return None if value is None else round(value, 2)
+    which the calendar would otherwise print as is.
+
+    A weight that can't be a percent (Gemini reading "out of 120 marks" as 120, a negative, NaN) becomes None,
+    meaning unknown. The database refuses anything outside 0 to 100 (20261204120000_weight_range.sql), and one
+    such weight would otherwise stop the whole upload from saving.
+    """
+    if value is None or not math.isfinite(value) or not 0 <= value <= 100:
+        return None
+    return round(value, 2)
 
 
 class Deadline(BaseModel):
@@ -95,6 +103,12 @@ class Recurring(BaseModel):
     @classmethod
     def clean_time(cls, value: object) -> str | None:
         return clean_time(value)
+
+    @field_validator("weight")
+    @classmethod
+    def clean_weight(cls, value: float | None) -> float | None:
+        # A group can't be worth more than the whole course. Not rounded here: it's split over the dates first.
+        return value if value is not None and math.isfinite(value) and 0 <= value <= 100 else None
 
 
 # What Gemini is asked to return. Only the parser sees recurring: it's turned into deadlines before anything
