@@ -63,7 +63,10 @@ function Upload() {
           // After markUsed: only people counted as using the entry are linked. This is what lets them hear
           // when classmates move one of these dates (lib/dateChanges.ts).
           await linkLibraryDeadlines(fromShared);
-        } else if (share && !fromCanvas && parsed.length > 0) await shareDeadlines(parsed, instructor);
+        }
+        // note is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
+        // hidden entry that owned this course and prof, so nobody else's upload could be listed.
+        else if (share && !fromCanvas && parsed.length > 0 && note === null) await shareDeadlines(parsed, instructor);
       } catch (e) {
         console.error(e);
         if (!fromShared) note = "Couldn't add it to the course library.";
@@ -87,6 +90,8 @@ function Upload() {
     }
     setError("");
     setFile(f);
+    // One or the other is sent, never a mix: the PDF wins while it's chosen, so the pasted text goes
+    setText("");
   }
 
   // Turns a failed backend response into a readable message.
@@ -108,7 +113,8 @@ function Upload() {
       let data: ParseResponse;
       const auth = await authHeaders(); // the backend only parses for logged in users
 
-      if (file) {
+      // Text in the box means the student has moved on from the PDF (see the textarea's onChange)
+      if (file && !text.trim()) {
         const form = new FormData();
         form.append("file", file);    // matches the /parse-pdf endpoint (#25)
         const res = await fetch(`${API}/parse-pdf`, { method: "POST", headers: auth, body: form });
@@ -248,7 +254,12 @@ function Upload() {
             <textarea
               id="syllabus-text"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                // "Couldn't read this PDF, try pasting the text": pasting has to actually switch to the text.
+                // Before, the PDF stayed chosen and was sent again, with the same error, until a reload.
+                if (e.target.value.trim()) setFile(null);
+              }}
               placeholder="Paste the schedule or assignment list from your syllabus"
               rows={9}
               className="input paste-area"

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CATEGORIES, type Category, type Deadline } from "../types";
 import { isPersonal, normalizeCourse } from "../lib/courses";
 import { IconCheck, IconX } from "./Icons";
@@ -40,6 +40,11 @@ function validate(fields: SchoolFields, personal: boolean): string {
   if (!personal && !fields.course.trim()) return "Course can't be empty.";
   if (!fields.title.trim()) return "Title can't be empty.";
   if (!fields.date) return "Pick a date.";
+  // A slip in the year box (2072, 0027, last year) saves a deadline nobody will ever see again: it's off every
+  // list and months from the page the calendar opens on
+  const year = Number(fields.date.slice(0, fields.date.indexOf("-")));
+  const thisYear = new Date().getFullYear();
+  if (!(year >= thisYear - 1 && year <= thisYear + 2)) return `Check the year: ${year} isn't near ${thisYear}.`;
   if (!personal && fields.weight != null && (fields.weight < 0 || fields.weight > 100)) {
     return "Weight must be between 0 and 100.";
   }
@@ -64,6 +69,7 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
   const [error, setError] = useState("");
   // Delete was pressed: the footer asks to confirm. On a course with other dates it asks "just this one, or the
   // whole course?" instead. In the popup, not the browser's own confirm box, so it looks like the rest of Cohort.
+  const pressedOutside = useRef(false);
   const [askDelete, setAskDelete] = useState(false);
   // "Delete all" was pressed: it sits right next to "Just this one", and a slip there would take the whole
   // course off the calendar, so it asks once more before deleting anything.
@@ -129,7 +135,17 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
   const timeFieldLabel = personal ? "Time" : edited.category === "midterm" || edited.category === "final" ? "Start time" : "Due time";
 
   return (
-    <div className="overlay" onClick={busy ? undefined : onClose}>
+    <div
+      className="overlay"
+      // Close only when the press both started and ended on the dimmed background. Selecting text in a box and
+      // letting go outside the popup also counts as a "click" on the background, and used to throw the edits away.
+      onMouseDown={(e) => {
+        pressedOutside.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (!busy && pressedOutside.current && e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"

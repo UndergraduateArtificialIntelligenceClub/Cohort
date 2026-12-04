@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { Deadline } from "../types";
 import { courseLabel } from "../lib/courses";
 import { buddyLink } from "../lib/studyBuddy";
-import { dayLabel, fullDate, longDate, makeAgenda, timeLabel } from "../lib/planner";
+import { dayLabel, fullDate, isSatExam, longDate, makeAgenda, timeLabel } from "../lib/planner";
 import { loadDismissed } from "../lib/finishAsk";
 import { IconCheck } from "./Icons";
 
@@ -26,7 +26,6 @@ const HEAVY_WEIGHT = 20;
 
 const courseVar = (color: string | undefined) => ({ "--c": color }) as CSSProperties;
 
-const isExam = (d: Deadline) => d.category === "midterm" || d.category === "final";
 const isHeavy = (d: Deadline) => d.weight != null && d.weight >= HEAVY_WEIGHT;
 const rowKey = (d: Deadline) => d.id ?? `${courseLabel(d)}-${d.title}-${d.date}`;
 
@@ -80,7 +79,7 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
             {courseLabel(d)}
           </span>
           {(overdue || withDay) && <span>{dayLabel(d.date, today)}</span>}
-          {d.time && <span>{isExam(d) ? `Starts ${timeLabel(d.time)}` : timeLabel(d.time)}</span>}
+          {d.time && <span>{isSatExam(d) ? `Starts ${timeLabel(d.time)}` : timeLabel(d.time)}</span>}
           {d.weight != null && <span className={isHeavy(d) ? "side-heavy" : undefined}>{d.weight}% of grade</span>}
         </p>
         {/* Heavy ones are where a study partner helps most. The link lands on this course's row. */}

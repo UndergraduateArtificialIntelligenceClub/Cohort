@@ -82,7 +82,8 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
 
   const plan = makePlan(deadlines, today, dismissed);
   const askFinished = plan.askFinished.filter((d) => !(d.id && polled?.has(d.id)));
-  const { hell, startEarly } = makeForecast(deadlines, today);
+  // openOnly, like the month grid's label and the Sunday notification: a week that's all ticked off isn't hell week
+  const { hell, startEarly } = makeForecast(deadlines, today, { openOnly: true });
   const hero = plan.nextUp;
 
   // Everything still to come (done ones stay in place, crossed out), apart from the Next up card

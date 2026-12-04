@@ -176,6 +176,15 @@ export async function turnOnNotifications(): Promise<PushStatus> {
   return refreshStatus();
 }
 
+// Logging out turns this device's notifications off, so the next person on it doesn't get them. That used to be
+// the end of it: logging back in left them off without a word, and Cohort never asks a third time. So logging
+// out remembers who had them on here, and syncNotifications turns them back on for that same person.
+const WAS_ON_KEY = "cohort:notifications:was-on";
+
+export function rememberNotificationsFor(userId: string | undefined): void {
+  store(WAS_ON_KEY, userId && readStored(ON_KEY) ? userId : null);
+}
+
 // "Turn off", and logging out. Only this device; the person's other devices keep theirs.
 export async function turnOffNotifications(): Promise<void> {
   store(ON_KEY, null);
@@ -195,9 +204,15 @@ export async function turnOffNotifications(): Promise<void> {
 export async function syncNotifications(): Promise<void> {
   if (!VAPID_PUBLIC_KEY || !pushSupported() || Notification.permission !== "granted") return;
   const existing = await currentSubscription();
-  if (!existing && !readStored(ON_KEY)) return;
+  if (!existing && !readStored(ON_KEY)) {
+    // Off on this device. Unless this same person had them on when they logged out: then they come back.
+    const wasOn = readStored(WAS_ON_KEY);
+    const { data } = await supabase.auth.getSession();
+    if (!wasOn || wasOn !== data.session?.user.id) return;
+  }
   await saveSubscription(await ourSubscription());
   store(ON_KEY, "on");
+  store(WAS_ON_KEY, null);
   await refreshStatus();
 }
 

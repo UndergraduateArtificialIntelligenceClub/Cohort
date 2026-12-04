@@ -45,6 +45,8 @@ export const REQUEST_DAYS = 14;
 export const MAX_BUDDIES_PER_COURSE = 5;
 export const MAX_NEW_PER_DAY = 3;
 export const MAX_MESSAGE = 2000;
+// How much of a chat is loaded: the most recent messages
+const MAX_LOADED_MESSAGES = 500;
 export const MAX_REPORT = 1000;
 
 const MESSAGE_COLUMNS = "id, match_id, sender, body, created_at";
@@ -160,9 +162,12 @@ export async function loadMessages(matchId: number): Promise<StudyMessage[]> {
     .from("study_messages")
     .select(MESSAGE_COLUMNS)
     .eq("match_id", matchId)
-    .order("created_at");
+    // Newest first with a limit, then turned around: Supabase returns at most 1,000 rows, and oldest-first
+    // would cut off the messages just sent in a very long chat
+    .order("created_at", { ascending: false })
+    .limit(MAX_LOADED_MESSAGES);
   if (error) throw new Error(`Couldn't load messages: ${error.message}`);
-  return data;
+  return data.reverse();
 }
 
 // The sender is filled in by the database from the login, so it can't be faked

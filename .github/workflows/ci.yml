@@ -38,3 +38,6 @@ jobs:
       - run: pip install -r requirements.txt
       # Fails if the app can't start (syntax error, missing package, bad import)
       - run: python -c "import main, models"
+      # The date rules (which term, wrong years, repeating rules, Canvas, Edmonton time) with made-up parser
+      # answers: no Gemini key needed
+      - run: python eval/check_dates.py

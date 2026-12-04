@@ -1,5 +1,6 @@
 import os
-from datetime import date, datetime
+import zoneinfo
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 from threading import Lock
@@ -20,6 +21,10 @@ from models import Deadline, GeminiParse, ParseResponse, Recurring, SyllabusPars
 
 MAX_TEXT_LENGTH = 100_000
 MAX_PDF_SIZE = 10_000_000   # 10 MB limit
+# A PDF's text is read with its table columns padded out by spaces, so it's longer than the same syllabus pasted.
+# Past this it isn't a syllabus, and sending it to Gemini would spend a lot of the quota on one upload.
+MAX_PDF_TEXT_LENGTH = 400_000
+MAX_PDF_PAGES = 150
 MAX_DAILY_PARSES = 20
 daily_parse_counts = dict()
 
@@ -27,15 +32,17 @@ parse_counts_lock = Lock()
 
 
 CANVAS_HOSTNAME = "canvas.ualberta.ca"
-CANVAS_TIMEZONE = ZoneInfo("America/Edmonton")
+# Alberta stopped changing its clocks in 2026. A server whose own time zone files are older than that still
+# has Edmonton an hour behind all winter, which would put a Canvas assignment due at 6:00 PM on the calendar
+# at 5:00 PM. So the rules always come from the tzdata package pinned in requirements.txt, never from the server.
+zoneinfo.reset_tzpath(to=[])
+EDMONTON = ZoneInfo("America/Edmonton")
+CANVAS_TIMEZONE = EDMONTON
 
 
-MAX_TEXT_LENGTH = 100_000
-MAX_PDF_SIZE = 10_000_000   # 10 MB limit
-MAX_DAILY_PARSES = 20
-daily_parse_counts = dict()
-
-parse_counts_lock = Lock()
+def edmonton_today() -> date:
+    """Today at the U of A. The server's own clock is UTC, which is already tomorrow by 5 or 6 PM in Edmonton."""
+    return datetime.now(EDMONTON).date()
 
 load_dotenv()
 MODEL = "gemini-3.5-flash-lite"
@@ -67,8 +74,8 @@ SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
 
 def check_parse_allowance(user_id: str) -> None:
-    # Track each user's usage separately for each server calendar day.
-    key = (user_id, date.today())
+    # Track each user's usage separately for each calendar day in Edmonton.
+    key = (user_id, edmonton_today())
 
     # Keep checking and incrementing together so concurrent requests cannot claim the same remaining allowance.
     with parse_counts_lock:
@@ -124,7 +131,8 @@ def validate_canvas_url(url: str) -> None:
 def extract_canvas_course(summary: str) -> str | None:
     # Canvas puts the course in brackets after the event name, e.g. "Assignment 1 [CMPUT 174 ...]".
     # Subjects can be more than one word ("MEC E 250", "CH E 243"), so allow spaces inside the subject.
-    match = re.search(r"\[\s*([A-Z]+(?:\s[A-Z]+)*)\s+(\d{3})\b", summary, flags=re.IGNORECASE)
+    # A number can run into the subject ("CMPUT174") or end in a letter for a two-term course ("MUSIC 151A").
+    match = re.search(r"\[\s*([A-Z]+(?:\s[A-Z]+)*)\s*(\d{3})[A-Z]?\b", summary, flags=re.IGNORECASE)
 
     if match is None:
         # No course tag usually means the student's own Canvas event. Return None so the caller skips it,
@@ -146,11 +154,16 @@ def infer_canvas_category(title: str) -> str:
     # Classify the assessment name; the title has already had the course tag removed.
     assessment_title = title.lower()
 
-    if re.search(r"\bmid[\s-]?term\b", assessment_title):
+    # "Midterm" and "final" mean an exam you sit: the calendar says "Starts at", gives a 3-day heads-up and asks
+    # how it went. A midterm is one unless the title says it's coursework about the midterm.
+    if re.search(r"\bmid[\s-]?terms?\b(?!\s+(?:review|assignment|report|project|paper|reflection|prep|practice|survey|feedback|evaluation|grades?)\b)", assessment_title):
         return "midterm"
 
-    # "Final project" or "final report" is coursework, not the final exam.
-    if re.search(r"\bfinal\b(?!\s+(?:project|paper|report|assignment|presentation))", assessment_title):
+    # "Final" is the other way round, because it's an ordinary word: "Final draft", "Final essay", "Final lab
+    # report", "Final reflection". Only "final exam" (or test), or a title that's just "Final", is the exam.
+    if re.search(r"\bfinals?\s+(?:exam(?:ination)?|test)\b", assessment_title) or re.fullmatch(
+        r"\W*finals?\W*\d*\W*", assessment_title
+    ):
         return "final"
 
     if re.search(r"\bquiz(?:zes)?\b", assessment_title):
@@ -213,11 +226,23 @@ def gemini_error(e: Exception) -> HTTPException:
     return HTTPException(status_code=502, detail="Something went wrong talking to Gemini.")
 
 
-# "Fall 2026", "Winter Term 2027", "2026-Fall". The first one in the syllabus is taken as its term.
-TERM_PATTERN = re.compile(
-    r"\b(fall|winter|spring|summer)\s*(?:term|session)?\s*[,-]?\s*(20\d\d)\b|\b(20\d\d)\s*[-–]?\s*(fall|winter|spring|summer)\b",
+# "Fall 2026", "Winter Term 2027", and "Fall/Winter 2026-2027" or "Winter 2026/27" for a school year
+SEASON_YEAR = re.compile(
+    r"\b(fall|winter|spring|summer)\s*(?:term|session)?\s*[,-]?\s*(20\d\d)(?:\s*[-–/]\s*(20\d\d|\d\d)\b)?",
     re.IGNORECASE,
 )
+# "2026-Fall", "2026 Fall": on one line, and the year mustn't be the end of something else (see terms_in)
+YEAR_SEASON = re.compile(r"(?<![\w/.-])(20\d\d)[ \t]*[-–]?[ \t]*(fall|winter|spring|summer)\b", re.IGNORECASE)
+# "December 15, " or "15 Dec " right before a year: that year belongs to a date, not to a term
+DATE_BEFORE = re.compile(
+    r"(?:\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(?:\d{1,2}(?:st|nd|rd|th)?)?,?|\d{1,2}(?:st|nd|rd|th)?,?)\s*$",
+    re.IGNORECASE,
+)
+FALL_BEFORE = re.compile(r"\bfall\s*(?:/|&|and|-|–)\s*$", re.IGNORECASE)
+
+Term = tuple[str, int]
+Window = tuple[date, date]
+
 # The months a term's dates can fall in, as (years after the term's year, month): first month, last month.
 # A month either side, so the Fall term's January deferred exams and a Winter course's December prep still fit.
 TERM_MONTHS = {
@@ -236,20 +261,48 @@ LAST_DAY_OF_CLASSES = {
     ("winter", 2027): date(2027, 4, 9),
 }
 
-
-def term_of(text: str) -> tuple[str, int] | None:
-    """The term the syllabus names first, like ("fall", 2026). None if it names none."""
-    match = TERM_PATTERN.search(text)
-    if not match:
-        return None
-    return (match.group(1) or match.group(4)).lower(), int(match.group(2) or match.group(3))
+# Weeks with no classes, first and last day. "Every Friday" doesn't mean the Friday of Reading Week, so a
+# repeating rule skips these unless the syllabus lists the date itself. Same source and same upkeep as above.
+NO_CLASSES = {
+    ("winter", 2027): (date(2027, 2, 15), date(2027, 2, 19)),
+}
 
 
-def term_dates(text: str) -> tuple[date, date] | None:
-    """The first and last day a deadline in this syllabus could be on, from the term it names. None if it names none."""
-    term = term_of(text)
-    if term is None:
-        return None
+def terms_in(text: str) -> list[Term]:
+    """Every term the syllabus names, like ("fall", 2026), in the order they first appear.
+
+    A syllabus can name more than one: a two-term course ("Fall/Winter 2026-2027"), or last year's in passing
+    ("adapted from the Fall 2025 outline"). pick_term() decides which one its dates belong to.
+    """
+    found: list[tuple[int, Term]] = []
+    for match in SEASON_YEAR.finditer(text):
+        season, year = match.group(1).lower(), int(match.group(2))
+        second = match.group(3)
+        if second is not None:
+            second_year = int(second) if len(second) == 4 else 2000 + int(second)
+            if second_year != year + 1:
+                second = None
+        if second is None:
+            found.append((match.start(), (season, year)))
+            continue
+        # A school year, "2026-2027": Fall is in its first year and every other term in its second
+        if FALL_BEFORE.search(text[: match.start()]):
+            found.append((match.start() - 1, ("fall", year)))
+        found.append((match.start(), ("fall", year) if season == "fall" else (season, year + 1)))
+    for match in YEAR_SEASON.finditer(text):
+        # "posted December 15, 2026\nWinter 2027" is not Winter 2026
+        if DATE_BEFORE.search(text[: match.start()]):
+            continue
+        found.append((match.start(), (match.group(2).lower(), int(match.group(1)))))
+    terms: list[Term] = []
+    for _, term in sorted(found, key=lambda item: item[0]):
+        if term not in terms:
+            terms.append(term)
+    return terms
+
+
+def term_window(term: Term) -> Window:
+    """The first and last day a deadline in this term could be on."""
     season, year = term
     (start_offset, start_month), (end_offset, end_month) = TERM_MONTHS[season]
     first = date(year + start_offset, start_month, 1)
@@ -258,22 +311,45 @@ def term_dates(text: str) -> tuple[date, date] | None:
     return first, date.fromordinal(next_month.toordinal() - 1)
 
 
-def fit_to_term(value: str, window: tuple[date, date] | None) -> str:
+def as_date(value: str | None) -> date | None:
+    """A real "YYYY-MM-DD" day, or None ("2026-11-31", "TBA", nothing)."""
+    try:
+        return date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+
+
+def pick_term(terms: list[Term], days: list[date]) -> Term | None:
+    """The term the syllabus is for: of the ones it names, the one most of its dates are already in.
+
+    The first one named wins a tie, which also covers a syllabus whose dates all came back in the wrong year.
+    """
+    if not terms:
+        return None
+
+    def inside(term: Term) -> int:
+        first, last = term_window(term)
+        return sum(first <= day <= last for day in days)
+
+    return max(terms, key=inside)  # max keeps the first of equals
+
+
+def fit_to_term(value: str, window: Window | None, keep: list[Window] = []) -> str:
     """Move a "YYYY-MM-DD" date that's outside the syllabus's term into it, if only one year fits. Else unchanged.
 
     On long PDFs Gemini sometimes reads the month and day right but writes the wrong year: STAT 151's Fall 2026
     outline came back with every lab in 2025 on 2 of 3 eval runs, even though it never mentions 2025. A student
     would never see those deadlines. Picking a year is arithmetic, so it's done here instead of with another
-    prompt rule. Dates that fit no year of the term (a two-term course's Winter dates) are left alone.
+    prompt rule. Dates that fit no year of the term are left alone, and so is a date inside any other term the
+    syllabus names (keep): in a two-term course the Winter dates are right where they are.
     """
     if window is None:
         return value
     first, last = window
-    try:
-        day = date.fromisoformat(value)
-    except ValueError:
+    day = as_date(value)
+    if day is None:
         return value
-    if first <= day <= last:
+    if any(start <= day <= stop for start, stop in [window, *keep]):
         return value
     fits = []
     for year in range(first.year, last.year + 1):
@@ -286,9 +362,43 @@ def fit_to_term(value: str, window: tuple[date, date] | None) -> str:
     return fits[0].isoformat() if len(fits) == 1 else value
 
 
-def fix_years(deadlines: list[Deadline], window: tuple[date, date] | None) -> None:
-    for deadline in deadlines:
-        deadline.date = fit_to_term(deadline.date, window)
+def year_fix(text: str, days: list[date], today: date) -> tuple[Term | None, Window | None, list[Window]]:
+    """Which term the syllabus is for, and the window wrong-year dates may be moved into (None: move nothing).
+
+    Moving a date is only safe toward a term that's still going on or coming up. A syllabus that only mentions
+    an old term ("last offered Winter 2026") must never have its correct dates dragged back into it, so a term
+    that ended more than a month ago moves nothing.
+    """
+    terms = terms_in(text)
+    term = pick_term(terms, days)
+    if term is None:
+        return None, None, []
+    window = term_window(term)
+    keep = [term_window(other) for other in terms if other != term]
+    if window[1] < today - timedelta(days=30):
+        return term, None, keep
+    return term, window, keep
+
+
+def add_year(day: date) -> date:
+    try:
+        return day.replace(year=day.year + 1)
+    except ValueError:  # Feb 29
+        return day.replace(year=day.year + 1, day=28)
+
+
+def assumed_last_year(text: str, days: list[date], today: date) -> bool:
+    """True when a syllabus that names no term and writes no years came back with every date long past.
+
+    With no year to go on, Gemini is told to use this year. In December that puts a Winter schedule ("Assignment 1
+    due Jan 22") eleven months in the past, when it plainly means next month. Only when every date is more than
+    half a year old, a year later would be within the coming year, and the text never writes that year itself.
+    """
+    if not days or terms_in(text):
+        return False
+    if any(str(day.year) in text for day in days):
+        return False
+    return all(day < today - timedelta(days=180) and add_year(day) <= today + timedelta(days=366) for day in days)
 
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -297,13 +407,16 @@ MAX_RECURRING_DATES = 20
 
 
 def expand_recurring(
-    rules: list[Recurring], window: tuple[date, date] | None, last_class: date | None, others: list[Deadline]
+    rules: list[Recurring], window: Window | None, last_class: date | None, others: list[Deadline],
+    keep: list[Window] = [], no_classes: Window | None = None,
 ) -> tuple[list[Deadline], list[UndatedItem]]:
     """Turn each repeating rule into one deadline per date (#103), with the group's weight split evenly over them.
 
     With no end date, it stops on the term's last day of classes, or if that isn't known, at the last other
     deadline in the syllabus that isn't the final exam. A rule whose dates can't be worked out becomes one
-    undated item, so the review popup still asks the student for it instead of it disappearing.
+    undated item, so the review popup still asks the student for it instead of it disappearing. That includes
+    a rule with nothing to say where it stops: one "Weekly Quiz" carrying all 10% would look complete and isn't.
+    Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself.
     """
     deadlines, undated = [], []
     other_days = []
@@ -316,14 +429,14 @@ def expand_recurring(
 
     for rule in rules:
         def day(value: str) -> date:
-            return date.fromisoformat(fit_to_term(value, window))
+            return date.fromisoformat(fit_to_term(value, window, keep))
 
         try:
             start = day(rule.start)
             if rule.end:
                 end = day(rule.end)
             else:
-                end = last_class or max(other_days, default=start)
+                end = last_class or max(other_days, default=None)
             skip = {day(value) for value in rule.skip}
             also = {day(value) for value in rule.also}
         except ValueError:
@@ -336,7 +449,8 @@ def expand_recurring(
             # The first matching weekday on or after start, then every 7 days
             current = date.fromordinal(start.toordinal() + (WEEKDAYS.index(rule.weekday) - start.weekday()) % 7)
             while current <= end and len(dates) <= MAX_RECURRING_DATES:
-                if current not in skip:
+                off = no_classes is not None and no_classes[0] <= current <= no_classes[1]
+                if current not in skip and not off:
                     dates.add(current)
                 current = date.fromordinal(current.toordinal() + 7)
             dates |= also
@@ -364,7 +478,7 @@ def expand_recurring(
 
 def extract_deadlines(text: str) -> SyllabusParse:
     """The shared brain: syllabus text in, deadlines out."""
-    today = date.today()
+    today = edmonton_today()
     prompt = (
         "Extract every graded deadline from this syllabus text. "
         # Fields, in the same order as the Deadline model
@@ -455,18 +569,56 @@ def extract_deadlines(text: str) -> SyllabusParse:
             detail=f"Gemini returned deadlines in an unexpected format ({where}: {first['msg']}). Try again.",
         )
 
-    window = term_dates(text)
-    fix_years(result.deadlines, window)
-    last_class = LAST_DAY_OF_CLASSES.get(term_of(text))
-    deadlines, undated = expand_recurring(result.recurring, window, last_class, result.deadlines)
+    deadlines, undated = finish_parse(result, text, today)
 
     # Only the start is sent back: the course code is near the top, and a huge PDF shouldn't mean a huge reply
     return SyllabusParse(
-        deadlines=result.deadlines + deadlines,
-        undated=result.undated + undated,
+        deadlines=deadlines,
+        undated=undated,
         instructor=result.instructor,
         text=text[:MAX_TEXT_LENGTH],
     )
+
+
+def finish_parse(result: GeminiParse, text: str, today: date) -> tuple[list[Deadline], list[UndatedItem]]:
+    """Everything done to Gemini's answer in code: no network, so it can be tested with made-up answers.
+
+    Dates that aren't real days are asked about, wrong years are fixed, and repeating rules become dates.
+    """
+    # "Nov 31" in a syllabus comes back as 2026-11-31. The database refuses it, and with it the whole upload,
+    # so it goes with the undated items, where the review popup asks the student for the date.
+    dated, undated = [], list(result.undated)
+    for deadline in result.deadlines:
+        if as_date(deadline.date) is None:
+            undated.append(UndatedItem(
+                course=deadline.course, title=deadline.title, category=deadline.category,
+                source_text=deadline.source_text, weight=deadline.weight,
+            ))
+        else:
+            dated.append(deadline)
+
+    days = [date.fromisoformat(d.date) for d in dated]
+    starts = [day for day in (as_date(rule.start) for rule in result.recurring) if day]
+
+    if assumed_last_year(text, days + starts, today):
+        for deadline in dated:
+            deadline.date = add_year(date.fromisoformat(deadline.date)).isoformat()
+        for rule in result.recurring:
+            def later(value: str) -> str:
+                day = as_date(value)
+                return add_year(day).isoformat() if day else value
+            rule.start = later(rule.start)
+            rule.end = later(rule.end) if rule.end else rule.end
+            rule.skip = [later(value) for value in rule.skip]
+            rule.also = [later(value) for value in rule.also]
+
+    term, window, keep = year_fix(text, days + starts, today)
+    for deadline in dated:
+        deadline.date = fit_to_term(deadline.date, window, keep)
+    recurring, more_undated = expand_recurring(
+        result.recurring, window, LAST_DAY_OF_CLASSES.get(term), dated, keep, NO_CLASSES.get(term)
+    )
+    return dated + recurring, undated + more_undated
 
 
 @app.get("/")
@@ -518,14 +670,22 @@ def parse_pdf(file: UploadFile, user: dict = Depends(require_user)):
 
     if file_size > MAX_PDF_SIZE:
         raise HTTPException(status_code=413, detail="That PDF is too big, try pasting the text.")
-    
+
+    # Before the PDF is read: reading a big one is the slow part, so it counts toward the day's limit too
+    if user:
+        check_parse_allowance(user["id"])
+
     try:
         reader = PdfReader(file.file)
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise HTTPException(status_code=413, detail="That PDF is too long for a syllabus. Try pasting just the schedule.")
         text = ""
 
         for page in reader.pages:
             text += read_page(page) + "\n"
 
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(
             status_code=400,
@@ -537,8 +697,10 @@ def parse_pdf(file: UploadFile, user: dict = Depends(require_user)):
             detail="Couldn't read this PDF, try pasting the text."
         )
 
-    if user:
-        check_parse_allowance(user["id"])
+    # All of it goes to Gemini, so a PDF with far more text than any syllabus would spend the quota on one upload.
+    # Refused, not cut short: the schedule is often at the end, and half a syllabus would look complete.
+    if len(text) > MAX_PDF_TEXT_LENGTH:
+        raise HTTPException(status_code=413, detail="That PDF has too much text for a syllabus. Try pasting just the schedule.")
 
     return extract_deadlines(text)
 

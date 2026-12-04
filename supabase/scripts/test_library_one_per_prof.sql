@@ -99,17 +99,19 @@ BEGIN
     IF n <> 3 THEN RAISE EXCEPTION 'FAIL: % entries after two uploads with no prof, expected 3', n; END IF;
     RAISE NOTICE 'ok: uploads with no prof name stay separate';
 
+    -- ("C's entries" and "B's entries" below are asked through my_library_entries(): since
+    -- 20261204110000_library_privacy.sql the app can't read uploaded_by.)
     -- A different prof is a different section, so a separate entry. C's no-prof copy is replaced by it.
     PERFORM pg_temp.login(c);
     got := public.share_syllabus('CMPUT 999', 'Jane Doe', one);
-    SELECT count(*) INTO n FROM public.shared_syllabi WHERE course = 'CMPUT 999' AND uploaded_by = c;
+    SELECT count(*) INTO n FROM public.shared_syllabi WHERE course = 'CMPUT 999' AND id IN (SELECT public.my_library_entries());
     IF got <> 'shared' OR n <> 1 THEN RAISE EXCEPTION 'FAIL: C sharing another prof gave % with % entries of C''s', got, n; END IF;
     RAISE NOTICE 'ok: a different prof gets its own entry';
 
     -- B now matches A's entry: B's no-prof copy of the course goes, and B is still only counted once
     PERFORM pg_temp.login(b);
     got := public.share_syllabus('CMPUT 999', 'Rob Hackman', one);
-    SELECT count(*) INTO n FROM public.shared_syllabi WHERE course = 'CMPUT 999' AND uploaded_by = b;
+    SELECT count(*) INTO n FROM public.shared_syllabi WHERE course = 'CMPUT 999' AND id IN (SELECT public.my_library_entries());
     IF got <> 'used' OR n <> 0 THEN RAISE EXCEPTION 'FAIL: B matching A''s entry gave % and left % entries of B''s', got, n; END IF;
     RAISE NOTICE 'ok: matching someone''s entry replaces your own older copy of the course';
 END $$;

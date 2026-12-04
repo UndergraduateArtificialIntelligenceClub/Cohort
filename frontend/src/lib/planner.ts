@@ -90,10 +90,26 @@ export function shortTimeLabel(time: string): string {
 }
 
 // "Due 11:59 PM", "Starts 9:00 AM" for an exam, or just "2:30 PM" for a personal item. "" with no time.
+// A midterm or final you sit in a room, as far as we can tell: not named like coursework ("Final project",
+// "Midterm report"), and not due late at night, which means it's handed in. An exam "starts" and gets asked
+// "how did it go?"; coursework is "due" and doesn't. Same rule as is_sat_exam in
+// supabase/migrations/20261204100000_review_fixes.sql and isExam() in the Edge Function's compose.ts.
+const COURSEWORK = /\b(project|presentation|paper|report|essay|assignment|draft|demo|portfolio|poster|reflection|submission|deliverable|review|practice|mock)s?\b/i;
+export function isSatExam(d: Deadline): boolean {
+  return (d.category === "midterm" || d.category === "final") && !COURSEWORK.test(d.title) && !(d.time && d.time >= "22:00");
+}
+
+// A final exam, by the looser rule the database uses for "already has one" (is_final_exam in
+// 20261203190000_date_changes.sql): category final, unless the name says it's something else
+const NOT_AN_EXAM = /\b(project|presentation|paper|report|essay|assignment|quiz|lab|review|practice|mock)\b/i;
+export function isFinalExam(d: Deadline): boolean {
+  return d.category === "final" && !NOT_AN_EXAM.test(d.title);
+}
+
 export function whenLabel(d: Deadline): string {
   if (!d.time) return "";
   if (isPersonal(d)) return timeLabel(d.time);
-  return `${d.category === "midterm" || d.category === "final" ? "Starts" : "Due"} ${timeLabel(d.time)}`;
+  return `${isSatExam(d) ? "Starts" : "Due"} ${timeLabel(d.time)}`;
 }
 
 // Soonest first: by day, then by time, with untimed ones after the timed ones on the same day

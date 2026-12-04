@@ -199,6 +199,23 @@ BEGIN
     SELECT key INTO got FROM public.term_of('2030-09-01');
     IF got IS DISTINCT FROM '2030-fall' THEN RAISE EXCEPTION 'FAIL: term_of(Sept 1) gave %', got; END IF;
 
+    -- With no final exam on the calendar, the finals are probably just not added: wait for the 25th
+    -- (20261204100000_review_fixes.sql)
+    IF EXISTS (SELECT 1 FROM public.pending_wrapped('2030-04-08 10:00 America/Edmonton') WHERE user_id = t)
+       OR EXISTS (SELECT 1 FROM public.pending_wrapped('2030-04-24 10:00 America/Edmonton') WHERE user_id = t)
+       OR NOT EXISTS (SELECT 1 FROM public.pending_wrapped('2030-04-25 10:00 America/Edmonton') WHERE user_id = t) THEN
+        RAISE EXCEPTION 'FAIL: wrapped without a final exam should wait for April 25';
+    END IF;
+    -- A final project isn't a final exam
+    UPDATE public.deadlines SET category = 'final', title = 'Final project'
+    WHERE id = (SELECT d.id FROM public.deadlines d WHERE d.user_id = t AND NOT d.personal
+                AND d.date BETWEEN '2030-01-01' AND '2030-03-14' ORDER BY d.date DESC, d.id LIMIT 1);
+    IF EXISTS (SELECT 1 FROM public.pending_wrapped('2030-04-08 10:00 America/Edmonton') WHERE user_id = t) THEN
+        RAISE EXCEPTION 'FAIL: a final project counted as the final exam for wrapped';
+    END IF;
+    -- From here on T's last deadline of the term is their final exam, so the term is over when it's passed
+    UPDATE public.deadlines SET title = 'Final exam' WHERE user_id = t AND title = 'Final project';
+
     -- T has 6 school deadlines this term, the last on March 14. Not before April 8, and not once a week of the
     -- next term has gone by.
     IF EXISTS (SELECT 1 FROM public.pending_wrapped('2030-03-20 10:00 America/Edmonton') WHERE user_id = t)

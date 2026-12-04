@@ -1,4 +1,4 @@
-// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261203200000_date_change_notifications.sql)
+// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261204100000_review_fixes.sql)
 // into the notification people see. No Deno or network here, so it's easy to test.
 // frontend/public/sw.js reads the same fields when the push arrives.
 
@@ -75,7 +75,12 @@ function clock(time: string): string {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-const isExam = (d: DueDeadline) => d.category === "midterm" || d.category === "final";
+// A midterm or final you sit, not a "Final project" or a take-home due at midnight: those are "due", they don't
+// "start". Same rule as is_sat_exam in supabase/migrations/20261204100000_review_fixes.sql and isSatExam() in
+// frontend/src/lib/examPoll.ts.
+const COURSEWORK = /\b(project|presentation|paper|report|essay|assignment|draft|demo|portfolio|poster|reflection|submission|deliverable|review|practice|mock)s?\b/i;
+const isExam = (d: DueDeadline) =>
+  (d.category === "midterm" || d.category === "final") && !COURSEWORK.test(d.title) && !(d.time && d.time.slice(0, 5) >= "22:00");
 
 // "CMPUT 174 Assignment 2 at 11:59 PM", or just the name when there's no time
 const nameAt = (d: DueDeadline) => (d.time ? `${name(d)} at ${clock(d.time)}` : name(d));
@@ -118,8 +123,12 @@ function deadlineMessage(tomorrow: DueDeadline[], headsUp: DueDeadline[]): { tit
   }
   if (headsUp.length === 1) {
     const d = headsUp[0];
-    const worth = d.weight ? ` It's worth ${d.weight}% of your grade.` : "";
-    const when = d.time ? `${isExam(d) ? "Starts" : "Due"} ${weekday(d.date)} at ${clock(d.time)}.` : `Due ${weekday(d.date)}.`;
+    // 33.33 would read oddly in a notification
+    const worth = d.weight ? ` It's worth ${Math.round(d.weight)}% of your grade.` : "";
+    // An exam isn't "due"
+    const when = d.time
+      ? `${isExam(d) ? "Starts" : "Due"} ${weekday(d.date)} at ${clock(d.time)}.`
+      : isExam(d) ? `It's on ${weekday(d.date)}.` : `Due ${weekday(d.date)}.`;
     return { title: `${name(d)} is in 3 days`, body: `${when}${worth}` };
   }
   return { title: `${headsUp.length} big deadlines in 3 days`, body: `Due ${weekday(headsUp[0].date)}: ${list(headsUp)}.` };

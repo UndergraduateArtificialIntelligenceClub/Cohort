@@ -1,6 +1,6 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
-import { addDays, courseCount, daysUntil, toISO, weekStart, weightOf } from "./planner";
+import { addDays, courseCount, daysUntil, isFinalExam, toISO, weekStart, weightOf } from "./planner";
 import { loadChats } from "./studyBuddy";
 import { supabase } from "./supabase";
 
@@ -52,11 +52,15 @@ const schoolIn = <T extends Deadline>(deadlines: T[], term: Term) =>
 //   - the term is the one a week ago was in, so it stays open for the first week of the next term
 //   - it's the 8th of the term's last month or later (nobody's term is over in October)
 //   - you have 5 or more school deadlines in it, and the last one has passed
+//   - one of them is a final exam, or it's the 25th of the term's last month or later
 export function wrappedTerm(deadlines: Deadline[], today: string): Term | null {
   const term = termOf(addDays(today, -7));
   if (today < `${term.end.slice(0, 8)}08`) return null;
   const mine = schoolIn(deadlines, term);
   if (mine.length < WRAPPED_MIN || mine.some((d) => d.date >= today)) return null;
+  // No final exam on the calendar usually means it just wasn't added (most syllabi say "TBA"), and "you
+  // survived!" two weeks before finals is wrong. So without one, wait until exams are over: the 25th.
+  if (!mine.some(isFinalExam) && today < `${term.end.slice(0, 8)}25`) return null;
   return term;
 }
 

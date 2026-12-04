@@ -43,7 +43,7 @@ function App() {
   // True until Supabase tells us whether someone is already logged in (skipped when there are no keys)
   const [checking, setChecking] = useState(supabaseConfigured);
   // Unread study buddy chats (#67), shown on the Study buddy tab
-  const unread = useUnreadCount();
+
   // Desktop: the Notifications sheet, opened from the bell in the nav (phones find it on the Manage account page)
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [recovering, setRecovering] = useState(openedFromResetLink);
@@ -51,6 +51,7 @@ function App() {
   // so logging in as someone else counts as not checked yet.
   const [terms, setTerms] = useState<{ userId: string; status: TermsStatus } | null>(null);
   const userId = session?.user.id;
+  const unread = useUnreadCount(userId);
   const termsStatus = userId && terms?.userId === userId ? terms.status : null;
 
   // On page load: are we already logged in? Then keep listening for login/logout

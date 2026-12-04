@@ -176,7 +176,7 @@ Cohort sends push notifications. All times are Edmonton time, and nothing is sen
 | Your week | Sunday at 10am: how many things are left Sunday to Saturday, what's due today and the biggest thing coming. Skipped when the week is empty. |
 | Hell week warning | A line in the Sunday summary one week before the heaviest week, and again the Sunday it starts. Not a notification of its own. |
 | How cooked are you? | The evening of a midterm or final: 5pm, or 3 hours after it starts if that's later. See [below](#how-cooked-are-you). |
-| Term wrapped | Once a term, the morning after your last deadline. See [below](#term-wrapped). |
+| Term wrapped | Once a term, the morning after your last deadline. With no final exam on the calendar it waits for the 25th of April, August or December, so it never arrives before finals that just weren't added. See [below](#term-wrapped). |
 | New term | Once, in the first week of Fall and Winter (the first weekday on or after the 3rd, at 10am), to people who were here last term and haven't added a course for this one. It opens the Upload page. Not sent for Spring/Summer. |
 | Classmates changed a date | When a date suggestion first appears for you (see [Classmate date changes](#classmate-date-changes)). Once per suggestion, several together as one, checked every 15 minutes. |
 | Study buddy | A new match or new messages, one per chat until you open it. |
@@ -231,8 +231,10 @@ Already set up before the week summary was added? Run these three in order, then
 6. [20261203180000_new_term.sql](../supabase/migrations/20261203180000_new_term.sql)
 7. [20261203190000_date_changes.sql](../supabase/migrations/20261203190000_date_changes.sql)
 8. [20261203200000_date_change_notifications.sql](../supabase/migrations/20261203200000_date_change_notifications.sql)
+9. [20261204100000_review_fixes.sql](../supabase/migrations/20261204100000_review_fixes.sql)
+10. [20261204110000_library_privacy.sql](../supabase/migrations/20261204110000_library_privacy.sql), **after** the frontend that goes with it is deployed: the older frontend reads the two columns it hides
 
-Redeploy the function right after the third, the fifth, the sixth and the eighth: it writes the words for the new kinds of notification. Run the fourth, fifth and seventh **before** deploying the frontend that goes with them: until then the poll cards don't show and the Notifications settings can't load. [supabase/scripts/test_more_notifications.sql](../supabase/scripts/test_more_notifications.sql), [test_cooked_poll.sql](../supabase/scripts/test_cooked_poll.sql), [test_due_today.sql](../supabase/scripts/test_due_today.sql) and [test_new_term.sql](../supabase/scripts/test_new_term.sql) check them.
+Redeploy the function right after the third, the fifth, the sixth, the eighth and the ninth: it writes the words for the new kinds of notification. Run the fourth, fifth and seventh **before** deploying the frontend that goes with them: until then the poll cards don't show and the Notifications settings can't load. [supabase/scripts/test_more_notifications.sql](../supabase/scripts/test_more_notifications.sql), [test_cooked_poll.sql](../supabase/scripts/test_cooked_poll.sql), [test_due_today.sql](../supabase/scripts/test_due_today.sql) and [test_new_term.sql](../supabase/scripts/test_new_term.sql) check them.
 
 ## After an upload, and installing on phones
 Saving an upload goes to the calendar and opens a popup ([frontend/src/components/SavedPopup.tsx](../frontend/src/components/SavedPopup.tsx)): which course was added, how many deadlines were new, and "Add your next course". A calendar with one course isn't worth coming back to, so this is the nudge to add the rest while the student is at it. The first time, the popup also asks about reminders.
@@ -312,3 +314,15 @@ Nobody sees who moved anything, only how many.
 All of this is in two database functions, `date_suggestions_for()` and `final_suggestions_for()`, in [20261203190000_date_changes.sql](../supabase/migrations/20261203190000_date_changes.sql). The notification ([20261203200000_date_change_notifications.sql](../supabase/migrations/20261203200000_date_change_notifications.sql)) asks the same two functions, so it's never sent for something the calendar wouldn't show. The frontend ([frontend/src/lib/dateChanges.ts](../frontend/src/lib/dateChanges.ts), [DateChangeCard.tsx](../frontend/src/components/DateChangeCard.tsx)) only shows what it returns.
 
 **Setup:** run both migrations **before** deploying the frontend that goes with them, then redeploy the `send-notifications` function. The first one also links the deadlines of people who already used a library entry, where their copy still matches the entry exactly. [supabase/scripts/test_date_changes.sql](../supabase/scripts/test_date_changes.sql) checks every rule above.
+
+## Dates the parser works out in code
+Gemini reads the syllabus; everything after that is plain code in [backend/main.py](../backend/main.py) (`finish_parse`), because a wrong date that a student trusts is the worst thing Cohort can do.
+
+- **Which term.** A syllabus can name several ("Fall/Winter 2026-2027", or "adapted from the Fall 2025 outline"). The term is the one most of its dates are already in. A year that's part of a date ("posted December 15, 2026" above "Winter 2027") is not a term.
+- **Wrong years.** A date outside the term is moved into it when only one year fits (#128), but never a date that's inside another term the syllabus names, and never into a term that ended more than a month ago.
+- **No term and no years.** Gemini is told to use this year. If every date then comes back more than half a year in the past and the text never writes that year, they're next year's (a Winter schedule pasted in December).
+- **Not a day.** "Nov 31" or "TBA" in a date goes to the undated list, where the review popup asks for it. It used to make the whole upload unsaveable.
+- **Repeating rules.** With nothing to say where a rule stops, it's asked about instead of becoming one deadline with the whole weight. Dates in Reading Week are skipped unless the syllabus lists them (`NO_CLASSES`, updated each term next to `LAST_DAY_OF_CLASSES`).
+- **Edmonton time.** Alberta stopped changing its clocks in 2026. The backend always uses the `tzdata` package pinned in `requirements.txt`, never the server's own files, which can be older and an hour off all winter.
+
+`python eval/check_dates.py` (from `backend/`) checks all of this with made-up parser answers, no Gemini key needed. CI runs it. Add a case there whenever one of these rules changes.

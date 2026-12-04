@@ -499,13 +499,20 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
         (payload) => {
           const message = payload.new as StudyMessage;
           merge([message]);
-          // I'm looking at it, so it's not unread
-          if (message.sender !== me) markRead(match.id).catch(console.error);
+          // I'm looking at it, so it's not unread. Only if I really am: a chat left open in a background tab
+          // used to mark every new message read, so no notification ever went out for it.
+          if (message.sender !== me && document.visibilityState === "visible") markRead(match.id).catch(console.error);
         }
       )
       .subscribe();
+    // Back on the tab: now it's been seen
+    const onVisible = () => {
+      if (document.visibilityState === "visible") markRead(match.id).catch(console.error);
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       supabase.removeChannel(channel);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [match.id, me, merge]);
 
