@@ -10,6 +10,9 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 - [Terms and Privacy](#terms-and-privacy)
 - [Launch metrics](#launch-metrics)
 - [Notifications](#notifications)
+- [After an upload, and installing on phones](#after-an-upload-and-installing-on-phones)
+- [How cooked are you?](#how-cooked-are-you)
+- [Term wrapped](#term-wrapped)
 
 ## The live site
 Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.app, redirects there and keeps the path and `?utm_source=`, so old links and QR codes still work ([frontend/vercel.json](../frontend/vercel.json)). Don't remove the old address in Vercel, or they stop. The redirect is temporary (307) for now so it's easy to undo. Once the new address has run fine for a while, set `permanent` to `true`.
@@ -43,7 +46,7 @@ Every deadline looks like this, in both the frontend ([frontend/src/types.ts](..
 
 Saved deadlines can also be dates people add themselves on the calendar. Those have `source_text: null`, and personal ones (a dentist appointment, a shift) also have `course: null`, `category: "personal"` and `weight: null`. The parser never returns these, so `backend/models.py` doesn't have them. Anything keyed on course (study buddy, the course library) leaves personal items out. See [supabase/migrations/20261122000000_own_dates.sql](../supabase/migrations/20261122000000_own_dates.sql).
 
-`time` is a time of day next to `date`, not a timestamp: everything that works on days (the sidebar, reminders, the unique key) only looks at `date`. A missing time is shown as no time, never as "11:59 PM". See [supabase/migrations/20261124120000_due_times.sql](../supabase/migrations/20261124120000_due_times.sql).
+`time` is a time of day next to `date`, not a timestamp: everything that works on days (the sidebar, the unique key, which day a reminder is about) only looks at `date`. The time only decides when on the day before a reminder goes out, and when an exam's poll opens. A missing time is shown as no time, never as "11:59 PM". See [supabase/migrations/20261124120000_due_times.sql](../supabase/migrations/20261124120000_due_times.sql).
 
 Each person's course colors are saved in `course_colors`, so adding or removing a course never changes the others' colors, and clicking a course chip's color dot above the calendar picks a new one (clicking the course name shows or hides that course). A saved color is a position in the 12-color palette in [frontend/src/lib/courseColors.ts](../frontend/src/lib/courseColors.ts), not a hex value. Run [supabase/migrations/20261126120000_course_colors.sql](../supabase/migrations/20261126120000_course_colors.sql) in the SQL Editor to turn this on. Until then the calendar uses the old alphabetical colors, and picking a color shows an error.
 
@@ -161,11 +164,27 @@ SELECT id FROM auth.users WHERE email = 'you@ualberta.ca' ON CONFLICT DO NOTHING
 Then run [supabase/migrations/20261127150000_admin_metrics_since.sql](../supabase/migrations/20261127150000_admin_metrics_since.sql) **before** deploying the frontend that goes with it, or `/admin` shows an error until it runs. It makes the page say when counting started: active students, uploads and retention only exist from then, so earlier days show as "not recorded" instead of 0. It also adds the "Include team accounts" switch, so you can check your own activity is being recorded. [supabase/scripts/test_usage_events.sql](../supabase/scripts/test_usage_events.sql) checks both.
 
 ## Notifications
-Cohort sends push notifications: a reminder the evening before everything on your calendar, personal dates included (plus 3 days' notice for exams and anything worth 15% or more; personal dates never get this), and study buddy alerts for new matches and messages. The installed app's icon also shows how many study buddy chats are unread.
+Cohort sends push notifications. All times are Edmonton time, and nothing is sent from 11pm to 8am.
+
+| What | When |
+|---|---|
+| Deadline reminder | With a time: exactly 24 hours before. With no time, or when 24 hours before is in quiet hours (an 11:59 PM deadline): 7pm the evening before. Personal dates too. |
+| 3-day heads-up | 7pm, three days before exams and anything worth 15% or more. Never for personal dates. |
+| Your week | Sunday at 10am: how many things are left Sunday to Saturday, what's due today and the biggest thing coming. Skipped when the week is empty. |
+| Hell week warning | A line in the Sunday summary one week before the heaviest week, and again the Sunday it starts. Not a notification of its own. |
+| How cooked are you? | The evening of a midterm or final: 5pm, or 3 hours after it starts if that's later. See [below](#how-cooked-are-you). |
+| Term wrapped | Once a term, the morning after your last deadline. See [below](#term-wrapped). |
+| Study buddy | A new match or new messages, one per chat until you open it. |
+
+Everything except study buddy is under the "Deadline reminders" switch. The installed app's icon also shows how many study buddy chats are unread.
+
+Cohort asks people to turn notifications on exactly twice, and only while they're off: once in the popup after their first upload is saved, and once after their first study buddy search. Whatever they answer, it never asks again in that place (`wasAsked()` in [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts)). Notifications on the Manage account page is where to change it later.
+
+The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other.
 
 How it fits together:
 - [frontend/public/sw.js](../frontend/public/sw.js) shows the notifications. [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts) turns them on and off.
-- [supabase/migrations/20261121120000_notifications.sql](../supabase/migrations/20261121120000_notifications.sql) decides what's due. A `pg_cron` job checks every minute.
+- [supabase/migrations/20261121120000_notifications.sql](../supabase/migrations/20261121120000_notifications.sql) set it up, and [20261203150000_more_notifications.sql](../supabase/migrations/20261203150000_more_notifications.sql) has the newest rules for what's due. A `pg_cron` job checks every minute.
 - [supabase/functions/send-notifications](../supabase/functions/send-notifications) sends the pushes.
 
 Working on something else? You can skip all of this. Without `VITE_VAPID_PUBLIC_KEY`, the Notifications panel just says it isn't set up.
@@ -196,3 +215,35 @@ Working on something else? You can skip all of this. Without `VITE_VAPID_PUBLIC_
 Already set up before due times were added? Run [20261124120000_due_times.sql](../supabase/migrations/20261124120000_due_times.sql), then redeploy the function (`supabase functions deploy send-notifications --no-verify-jwt`) so reminders say the time. [supabase/scripts/test_due_times.sql](../supabase/scripts/test_due_times.sql) checks the migration.
 
 Check it's working: Supabase dashboard → Edge Functions → send-notifications → Logs. Each run logs how many notifications it sent. If you make new VAPID keys later, everyone has to turn notifications on again.
+
+Already set up before the week summary was added? Run these three in order, then redeploy the function (`supabase functions deploy send-notifications --no-verify-jwt`), then deploy the frontend:
+1. [20261203130000_done_at.sql](../supabase/migrations/20261203130000_done_at.sql)
+2. [20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql)
+3. [20261203150000_more_notifications.sql](../supabase/migrations/20261203150000_more_notifications.sql)
+
+Run the third and redeploy the function together: the function writes the words for the new kinds of notification. [supabase/scripts/test_more_notifications.sql](../supabase/scripts/test_more_notifications.sql) and [test_cooked_poll.sql](../supabase/scripts/test_cooked_poll.sql) check them. If the frontend goes first nothing breaks: the poll cards just don't show, and wrapped leaves out its timing numbers.
+
+## After an upload, and installing on phones
+Saving an upload goes to the calendar and opens a popup ([frontend/src/components/SavedPopup.tsx](../frontend/src/components/SavedPopup.tsx)): which course was added, how many deadlines were new, and "Add your next course". A calendar with one course isn't worth coming back to, so this is the nudge to add the rest while the student is at it. The first time, the popup also asks about reminders.
+
+On phones the login page shows "Get Cohort as an app first" above the sign-in card ([frontend/src/components/InstallCard.tsx](../frontend/src/components/InstallCard.tsx)). It's asked before signing in on purpose: an iPhone's Home Screen app has its own login, so installing first means signing in once. On iPhone, notifications only work from the Home Screen app, so this matters. Android gets the browser's own install dialog. iPhone gets steps written for the browser in use (Safari, Chrome, or an app's built-in browser like Instagram's, which can't install at all), from `installGuide()` in [frontend/src/lib/install.ts](../frontend/src/lib/install.ts). **Check the steps on a real iPhone when Apple moves the Share button again.**
+
+## How cooked are you?
+After a quiz, midterm or final on your calendar, a card on the calendar asks how it went, from "Aced it" to "Burnt to a crisp". Once you answer you see how everyone else feels, and the exam is ticked done. It gives people a reason to open Cohort after an exam, not only before one.
+
+- "Your class" is everyone who answered for the same course, kind of exam and date.
+- Results only show from 5 answers. Under that, you see everyone at the U of A who wrote something that week, also only from 5.
+- You only see results for exams you answered about, and nobody sees what you picked.
+- The card appears at 5pm on the exam's day (or 3 hours after it starts) and stays 3 days. Midterms and finals also get one notification; quizzes don't, or it would be weekly.
+
+The rules are in [supabase/migrations/20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql) and [frontend/src/lib/cooked.ts](../frontend/src/lib/cooked.ts).
+
+## Term wrapped
+Near the end of term, the day after the last deadline on your calendar, `/wrapped` opens: deadlines survived, exams written, your hell week, your busiest day, how many times you said you were cooked, and how you get things done (last minute or early). A card on the calendar and a notification say it's ready. "Share a picture" makes a story-sized image with a few numbers and mycohort.ca on it, on the person's device. It has no course names, and nothing is posted for them.
+
+- It needs 5 school deadlines in the term, and stays open through the first week of the next term.
+- Terms are Winter (January to April), Spring/Summer (May to August) and Fall (September to December).
+- "How you get things done" needs the time each deadline was ticked, which is only recorded from when [20261203130000_done_at.sql](../supabase/migrations/20261203130000_done_at.sql) was run. Earlier ticks are left out.
+- To see it before a term ends, open `/wrapped?preview`: it sums up the current term so far.
+
+The numbers are worked out in the browser by [frontend/src/lib/wrapped.ts](../frontend/src/lib/wrapped.ts), and the picture by [frontend/src/lib/wrappedImage.ts](../frontend/src/lib/wrappedImage.ts). The term rule is also in the database (`term_of()` and `pending_wrapped()`), for the notification. Keep them the same.

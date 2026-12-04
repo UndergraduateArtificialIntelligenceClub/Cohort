@@ -16,6 +16,9 @@ type Props = {
   onOpen: (d: Deadline) => void; // open the deadline sheet
   onToggleDone: (d: Deadline) => void;
   onShowWeek: (start: string) => void; // switch to Month view on that week
+  // Exams with a "How cooked are you?" card waiting above the list (lib/cooked.ts). Answering that ticks them
+  // done, so they aren't also asked about under "Did you finish?".
+  polled?: Set<string>;
 };
 
 // Deadlines further out than this wait behind "Show later deadlines", so the list stays short
@@ -73,11 +76,12 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone }: RowProps
   );
 }
 
-function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek }: Props) {
+function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek, polled }: Props) {
   const [dismissed, setDismissed] = useState(loadDismissed);
   const [showLater, setShowLater] = useState(false);
 
   const plan = makePlan(deadlines, today, dismissed);
+  const askFinished = plan.askFinished.filter((d) => !(d.id && polled?.has(d.id)));
   const { hell, startEarly } = makeForecast(deadlines, today);
   const hero = plan.nextUp;
 
@@ -168,13 +172,13 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
       </section>
 
       {/* ---------- Did you finish? (unticked deadlines 1–3 days late) ---------- */}
-      {plan.askFinished.length > 0 && (
+      {askFinished.length > 0 && (
         <section className="ag-sec" aria-labelledby="ag-ask">
           <h2 id="ag-ask" className="ag-h">
             Did you finish?
           </h2>
           <ul className="ag-list">
-            {plan.askFinished.map((d) => (
+            {askFinished.map((d) => (
               <li key={d.id} className="ag-ask" style={courseVar(courseColors[courseLabel(d)])}>
                 <button type="button" className="ag-main" onClick={() => onOpen(d)}>
                   <span className="ag-title">{d.title}</span>

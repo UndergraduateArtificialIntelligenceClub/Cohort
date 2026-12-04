@@ -27,7 +27,7 @@ Cohort reads the syllabus for you, warns you about the rough weeks, and connects
 - **Spots hell week early.** Cohort looks at what's due and how much it's worth, and points out your heaviest week ahead.
 - **Shares the work.** Someone in your class already uploaded the syllabus? Use theirs from the course library. Nobody sees who shared it.
 - **Finds you a study buddy.** Get paired with a classmate in the same course and chat in the app. They see your first name, never your email.
-- **Reminds you.** Push notifications the evening before something is due, and 3 days ahead for exams and big assignments.
+- **Reminds you.** Push notifications the day before something is due, 3 days ahead for exams and big assignments, and a summary of your week every Sunday.
 
 <div align="center">
 <table>

@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { addDeadline, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
-import { courseLabel, PERSONAL_LABEL } from "../lib/courses";
+import { castCookedVote, cookedExams, loadCookedVotes, loadSkipped, saveSkipped, voteFor, type CookedVote } from "../lib/cooked";
+import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
 import { applyFilters, loadFilters, saveFilters, toggleCourse } from "../lib/filters";
 import {
   assignColors,
@@ -17,13 +18,15 @@ import themePlugin from "@fullcalendar/react/themes/monarch";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import AgendaList, { AgendaRow } from "../components/AgendaList";
+import CookedCard from "../components/CookedCard";
 import CalendarSidebar from "../components/CalendarSidebar";
 import CalendarFilters from "../components/CalendarFilters";
 import DeadlineModal from "../components/DeadlineModal";
-import NotificationPrompt from "../components/NotificationPrompt";
-import { IconInfo, IconPlus, IconX } from "../components/Icons";
+import SavedPopup, { type SavedSummary } from "../components/SavedPopup";
+import { IconPlus, IconX } from "../components/Icons";
 import { addDays, bySchedule, courseCount, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
 import { useIsPhone } from "../lib/useIsPhone";
+import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped";
 
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/monarch/theme.css";
@@ -40,8 +43,8 @@ function draft(date: string): Deadline {
 function Calendar() {
   const [deadlines, setDeadlines] = useState<Deadline[] | null>(null);
   const [error, setError] = useState("");
-  // Sent by the Upload page when what was just saved isn't in the course library (lib/library.ts says why)
-  const savedNote = (useLocation().state as { savedNote?: string } | null)?.savedNote;
+  // Sent by the Upload page right after a save: what was added, for the popup that offers the next course
+  const saved = (useLocation().state as { saved?: SavedSummary } | null)?.saved;
   const navigate = useNavigate();
   // The one open in the popup. Without an id it's a new one being added.
   const [selectedDeadline, setSelectedDeadline] = useState<Deadline | null>(null);
@@ -64,6 +67,19 @@ function Calendar() {
   function showCourseOf(d: Deadline) {
     setFilters((f) => (f.hidden.includes(courseLabel(d)) ? toggleCourse(f, courseLabel(d)) : f));
   }
+
+  // "How cooked are you?" after a quiz or exam (lib/cooked.ts). My answers so far; null until they load, and it
+  // stays null if they can't (before the cooked_poll migration is run), which just means no cards.
+  const [cookedVotes, setCookedVotes] = useState<CookedVote[] | null>(null);
+  // Cards that were skipped or closed, kept in this browser
+  const [cookedSkipped, setCookedSkipped] = useState(loadSkipped);
+  // "Your wrapped is ready" was closed just now (closing is remembered per term, lib/wrapped.ts)
+  const [wrappedClosed, setWrappedClosed] = useState(false);
+  useEffect(() => {
+    loadCookedVotes()
+      .then(setCookedVotes)
+      .catch(() => setCookedVotes(null));
+  }, []);
 
   // Load the logged in user's saved deadlines and course colors from Supabase, together so the calendar
   // never shows in one set of colors and then switches. Colors are only looks, so failing to load them
@@ -124,6 +140,29 @@ function Calendar() {
     }
   }
 
+  // An answer to "How cooked are you?". The database ticks the exam done as well, so show that too.
+  async function answerCooked(exam: Deadline, answer: number) {
+    if (!exam.id || exam.course === null) return;
+    const mine: CookedVote = {
+      deadline_id: exam.id,
+      course: normalizeCourse(exam.course),
+      category: exam.category,
+      exam_date: exam.date,
+      answer,
+      results: await castCookedVote(exam.id, answer),
+    };
+    setCookedVotes((current) => [...(current ?? []).filter((v) => voteFor(exam, [v]) === undefined), mine]);
+    setDeadlines((current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true } : d)) ?? null);
+  }
+
+  // Skip the question, or close the results: that exam's card doesn't come back in this browser
+  function closeCooked(exam: Deadline) {
+    if (!exam.id) return;
+    const next = new Set(cookedSkipped).add(exam.id);
+    setCookedSkipped(next);
+    saveSkipped(next);
+  }
+
   // The phone list's hell week card: switch to Month on that week and pick its first deadline
   function showWeek(start: string) {
     const first = (deadlines ?? [])
@@ -156,6 +195,13 @@ function Calendar() {
   const showHellLabel = !!hell && !isPhone;
   const isHellStart = (date: Date) => !!hell && toISO(date) === hell.start;
   const hasDeadlines = !!deadlines && deadlines.length > 0;
+  // The term that just ended, once its wrapped is open (lib/wrapped.ts), until the card is closed
+  const wrapped = deadlines && !wrappedClosed ? wrappedTerm(deadlines, today) : null;
+  const showWrapped = wrapped !== null && !wrappedCardClosed(wrapped);
+  // Quizzes and exams that are over and get a "How cooked are you?" card
+  const polls = cookedVotes === null ? [] : cookedExams(deadlines ?? [], cookedSkipped);
+  // The ones not answered yet. The phone list leaves these out of "Did you finish?": answering ticks them done.
+  const pollsOpen = new Set(polls.flatMap((d) => (d.id && !voteFor(d, cookedVotes ?? []) ? [d.id] : [])));
   const showList = isPhone && view === "list" && hasDeadlines;
   const pickedDeadlines = shown.filter((d) => d.date === pickedDay).sort(bySchedule);
   // Convert Deadline objects into FullCalendar events.
@@ -218,28 +264,38 @@ function Calendar() {
       </div>
       {filterBar}
       {error && <p className="notice notice-error mb-4">{error}</p>}
-      {savedNote && (
+      {!deadlines && !error && <p className="muted mb-4">Loading deadlines...</p>}
+      {wrapped && showWrapped && (
         <div className="notice notice-info mb-4 items-center" role="status">
-          <IconInfo />
-          <span className="flex-1">{savedNote}</span>
+          <span className="flex-1">
+            <strong>Your {wrapped.label} wrapped is ready.</strong> See how your term went.
+          </span>
+          <Link to="/wrapped" className="btn btn-sm">
+            See it
+          </Link>
           <button
             type="button"
             className="icon-btn"
             aria-label="Dismiss"
-            onClick={() => navigate("/", { replace: true, state: null })}
+            onClick={() => {
+              closeWrappedCard(wrapped);
+              setWrappedClosed(true);
+            }}
           >
             <IconX size={16} />
           </button>
         </div>
       )}
-      {!deadlines && !error && <p className="muted mb-4">Loading deadlines...</p>}
-      {deadlines?.some((d) => !d.done && d.date >= today) && (
-        <NotificationPrompt
-          id="deadlines"
-          title="Want a reminder before things are due?"
-          text="Cohort can remind you the evening before anything on your calendar, and 3 days before exams and anything worth 15% or more."
+      {polls.map((exam) => (
+        <CookedCard
+          key={exam.id}
+          exam={exam}
+          color={courseColors[courseLabel(exam)]}
+          vote={voteFor(exam, cookedVotes ?? [])}
+          onAnswer={(answer) => answerCooked(exam, answer)}
+          onClose={() => closeCooked(exam)}
         />
-      )}
+      ))}
       {deadlines?.length === 0 && (
         <div className="empty mb-4">
           <h2 className="modal-title">No deadlines yet</h2>
@@ -266,6 +322,7 @@ function Calendar() {
           onOpen={setSelectedDeadline}
           onToggleDone={toggleDone}
           onShowWeek={showWeek}
+          polled={pollsOpen}
         />
       ) : (
         <div className={hasDeadlines && !isPhone ? "cal-layout" : undefined}>
@@ -377,6 +434,14 @@ function Calendar() {
             Add on this day
           </button>
         </section>
+      )}
+      {saved && (
+        <SavedPopup
+          saved={saved}
+          // replace: so Back from Upload doesn't land on this popup again
+          onAddAnother={() => navigate("/upload", { replace: true })}
+          onClose={() => navigate("/", { replace: true, state: null })}
+        />
       )}
       {selectedDeadline && !selectedDeadline.id && (
         <DeadlineModal

@@ -31,8 +31,9 @@ async function currentUserId(): Promise<string> {
 // missing time: if the saved copy has none and the new one does, it's filled in. A time the user set stays.
 // Course names are stored normalized ("Stat 151" -> "STAT 151"), so a syllabus you uploaded and
 // the same course from the shared library count as the same course.
-export async function saveDeadlines(deadlines: Deadline[]): Promise<void> {
-  if (deadlines.length === 0) return;
+// Returns how many were new, for the "added" popup on the calendar (components/SavedPopup.tsx).
+export async function saveDeadlines(deadlines: Deadline[]): Promise<number> {
+  if (deadlines.length === 0) return 0;
   const user_id = await currentUserId();
   // Every row needs user_id, or the insert policy rejects it
   const rows = deadlines.map((d) => ({
@@ -43,9 +44,11 @@ export async function saveDeadlines(deadlines: Deadline[]): Promise<void> {
     user_id,
   }));
   // Matches the unique constraint in supabase/migrations/20261118000000_unique_deadlines.sql
-  const { error } = await supabase
+  // Asking for the rows back only returns the ones that were inserted, not the duplicates that were skipped
+  const { data, error } = await supabase
     .from("deadlines")
-    .upsert(rows, { onConflict: "user_id,course,title,date", ignoreDuplicates: true });
+    .upsert(rows, { onConflict: "user_id,course,title,date", ignoreDuplicates: true })
+    .select("id");
   if (error) throw new Error(`Couldn't save deadlines: ${error.message}`);
 
   // Only rows that were skipped and have no time yet match, so this never touches the ones just added
@@ -63,6 +66,7 @@ export async function saveDeadlines(deadlines: Deadline[]): Promise<void> {
   for (const { error: fillError } of await Promise.all(fills)) {
     if (fillError) throw new Error(`Couldn't save deadline times: ${fillError.message}`);
   }
+  return data.length;
 }
 
 // Add one date the user typed in on the calendar, school or personal, and return it as saved.

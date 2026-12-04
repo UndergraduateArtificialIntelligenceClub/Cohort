@@ -41,6 +41,17 @@ function pushTopic(tag: string): string {
   return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
 }
 
+// How long the push service keeps trying a phone that's offline. "Due tomorrow" goes stale overnight, so it's
+// dropped after 3 hours. A chat alert, the week summary and the poll are still worth seeing later that day,
+// and term wrapped any time in the next few days.
+const KEEP_SECONDS: Record<DueRow["kind"], number> = {
+  deadlines: 3 * 60 * 60,
+  study_buddy: 24 * 60 * 60,
+  week: 12 * 60 * 60,
+  cooked: 12 * 60 * 60,
+  wrapped: 3 * 24 * 60 * 60,
+};
+
 // Push one notification to one browser. Returns false if the browser has dropped the subscription.
 async function push(target: PushTarget, payload: PushPayload, kind: DueRow["kind"]): Promise<boolean> {
   // A fresh encryption key for every message, as the Web Push spec (RFC 8291) asks
@@ -50,10 +61,9 @@ async function push(target: PushTarget, payload: PushPayload, kind: DueRow["kind
   });
   try {
     await server.subscribe(target).pushTextMessage(JSON.stringify(payload), {
-      // A chat alert is worth waking the phone for. "Due tomorrow" goes stale overnight, so it's dropped
-      // if the phone stays offline for 3 hours; a chat alert keeps for a day.
+      // A chat alert is worth waking the phone for; the rest can wait for the phone to wake up on its own
       urgency: kind === "study_buddy" ? webpush.Urgency.High : webpush.Urgency.Normal,
-      ttl: kind === "study_buddy" ? 24 * 60 * 60 : 3 * 60 * 60,
+      ttl: KEEP_SECONDS[kind],
       // A newer push with the same topic replaces one that hasn't been delivered yet
       topic: pushTopic(payload.tag),
     });

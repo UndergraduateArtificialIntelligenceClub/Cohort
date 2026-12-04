@@ -13,7 +13,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/library";
-import { closeNotifications } from "../lib/notifications";
+import { closeNotifications, markAsked, wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,
   MAX_MESSAGE,
@@ -86,6 +86,8 @@ function StudyBuddy() {
   // The chat on screen. Kept even if the match ends, so we can say whose chat ended.
   const [openMatch, setOpenMatch] = useState<StudyMatch | null>(null);
   const [busyCourse, setBusyCourse] = useState<string | null>(null);
+  // The one-time "turn on notifications?" card, shown after the first buddy search (lib/notifications.ts)
+  const [askNotify, setAskNotify] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   // Phones: the course list fills the page, and an open chat covers the whole screen like a messaging app
@@ -191,6 +193,11 @@ function StudyBuddy() {
       await refresh();
       // No match means I'm waiting now, which the course's "Looking for a classmate" row shows
       if (match) openChat(match);
+      // Asked once, ever: the first search is when knowing about a match or a reply starts to matter
+      if (!wasAsked("study-buddy")) {
+        markAsked("study-buddy");
+        setAskNotify(true);
+      }
     } catch (e) {
       setError(errorText(e, "Couldn't search for a buddy."));
     } finally {
@@ -233,11 +240,11 @@ function StudyBuddy() {
 
       {error && <p className="notice notice-error mb-4">{error}</p>}
       {notice && <p className="notice notice-info mb-4">{notice}</p>}
-      {requests.length > 0 && (
+      {askNotify && (
         <NotificationPrompt
-          id="study-buddy"
           title="Want to know when you're matched?"
           text="Cohort can tell you as soon as a classmate pairs with you, and when your buddy sends a message."
+          onClose={() => setAskNotify(false)}
         />
       )}
 

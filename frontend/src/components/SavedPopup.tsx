@@ -1,0 +1,116 @@
+import { useEffect, useState } from "react";
+import { markAsked, turnOnNotifications, usePushStatus, wasAsked } from "../lib/notifications";
+import { IconBell, IconCheck, IconPlus } from "./Icons";
+import InstallSteps from "./InstallSteps";
+import Sheet from "./Sheet";
+
+// What the Upload page just saved. It rides along in the router's state to the calendar, which shows this popup.
+export type SavedSummary = {
+  courses: string[]; // the courses in what was saved, e.g. ["CMPUT 174"]
+  added: number; // how many deadlines were new (ones already on the calendar are skipped when saving)
+  note: string | null; // why it isn't in the course library, when that needs saying (lib/library.ts)
+};
+
+type Props = {
+  saved: SavedSummary;
+  onAddAnother: () => void; // back to Upload for the next course
+  onClose: () => void;
+};
+
+function heading({ courses, added }: SavedSummary): string {
+  if (added === 0) return "Already on your calendar";
+  if (courses.length === 1) return `${courses[0]} added`;
+  if (courses.length > 1) return `${courses.length} courses added`;
+  return "Added to your calendar";
+}
+
+// Shown on the calendar right after an upload is saved: what was added, and a nudge to add the next course
+// while the student is at it (most have 4 or 5, and a calendar with one course isn't worth coming back to).
+// It's also the one moment Cohort asks to turn on deadline reminders: the first time only, and only if they're
+// off (see "Asking to turn them on" in lib/notifications.ts).
+function SavedPopup({ saved, onAddAnother, onClose }: Props) {
+  const status = usePushStatus();
+  // Decided once, when the popup opens, so the question doesn't vanish under their thumb once it's marked
+  const [asking] = useState(() => !wasAsked("deadlines"));
+  const [busy, setBusy] = useState(false);
+  // They turned reminders on from this popup, so say it worked
+  const [turnedOn, setTurnedOn] = useState(false);
+  const [error, setError] = useState("");
+  const [showSteps, setShowSteps] = useState(false);
+
+  useEffect(() => {
+    // Only counts as asked if the question could be shown. On a browser still working out its status, or one
+    // that can't do notifications at all, there was nothing to answer.
+    if (asking && (status === "off" || status === "install-first")) markAsked("deadlines");
+  }, [asking, status]);
+
+  async function turnOn() {
+    setBusy(true);
+    setError("");
+    try {
+      // "blocked" if they said no to the browser's question: the question just goes away
+      if ((await turnOnNotifications()) === "on") setTurnedOn(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't turn on notifications.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const { added, note } = saved;
+  return (
+    <Sheet title={heading(saved)} onClose={onClose}>
+      <p className="text-ink-2">
+        {added === 0
+          ? "Those dates were saved before, so nothing changed."
+          : `${added} deadline${added === 1 ? " is" : "s are"} on your calendar.`}{" "}
+        Add your next course?
+      </p>
+      {note && <p className="muted mt-2 text-sm">{note}</p>}
+
+      {asking && (status === "off" || status === "install-first") && (
+        <div className="notice notice-info mt-4" role="region" aria-label="Reminders">
+          <IconBell className="text-accent" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Want a reminder before things are due?</p>
+            <p className="muted text-sm">
+              {status === "install-first"
+                ? "On iPhone and iPad, add Cohort to your Home Screen first, then turn reminders on there."
+                : "The evening before each deadline, and 3 days before exams and anything worth 15% or more."}
+            </p>
+            {error && <p className="error-text mt-1">{error}</p>}
+            {status === "install-first" ? (
+              <button type="button" className="btn btn-sm mt-2" onClick={() => setShowSteps(true)}>
+                Show me how
+              </button>
+            ) : (
+              <button type="button" className="btn btn-sm mt-2" disabled={busy} onClick={turnOn}>
+                {busy && <span className="spinner" />}
+                Turn on reminders
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {turnedOn && status === "on" && (
+        <p className="notice notice-info mt-4">
+          <IconCheck className="text-accent" />
+          Reminders are on for this device.
+        </p>
+      )}
+
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn btn-quiet" onClick={onClose}>
+          See my calendar
+        </button>
+        <button type="button" className="btn btn-primary" onClick={onAddAnother} autoFocus>
+          <IconPlus />
+          Add your next course
+        </button>
+      </div>
+      {showSteps && <InstallSteps onClose={() => setShowSteps(false)} />}
+    </Sheet>
+  );
+}
+
+export default SavedPopup;

@@ -3,9 +3,11 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import CanvasImport from "../components/CanvasImport";
 import ReviewPopup from "../components/ReviewPopup";
+import type { SavedSummary } from "../components/SavedPopup";
 import SharedLibrary from "../components/SharedLibrary";
 import { IconAlert, IconArrowRight, IconUpload } from "../components/Icons";
 import { API } from "../lib/config";
+import { normalizeCourse } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
 import { markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
 import { logEvent, type EventCounts } from "../lib/metrics";
@@ -37,7 +39,8 @@ function Upload() {
   const isPhone = useIsPhone();
   const [pasteOpen, setPasteOpen] = useState(false);
 
-  // Save what the user confirmed in the review popup, then show it on the calendar.
+  // Save what the user confirmed in the review popup, then show it on the calendar, where a popup says what was
+  // added and offers to add the next course (components/SavedPopup.tsx).
   // added is undated items the user gave a date. Those dates are the user's guess, not the syllabus's,
   // so they stay out of the course library for now.
   // fixes is what the student changed in the review popup, counted once the save works (lib/metrics.ts)
@@ -46,7 +49,8 @@ function Upload() {
     setSaving(true);
     setError("");
     try {
-      await saveDeadlines([...parsed, ...added]);
+      const all = [...parsed, ...added];
+      const newCount = await saveDeadlines(all);
       setUnsaved(null);
       logEvent("review_saved", fromShared ? "library" : fromCanvas ? "canvas" : "syllabus", fixes);
       // Said on the calendar when the student asked to share but classmates won't see it
@@ -59,7 +63,9 @@ function Upload() {
         console.error(e);
         if (!fromShared) note = "Couldn't add it to the course library.";
       }
-      navigate("/", { state: note && { savedNote: `Saved to your calendar. ${note}` } });
+      const courses = [...new Set(all.flatMap((d) => (d.course === null ? [] : [normalizeCourse(d.course)])))].filter(Boolean);
+      const saved: SavedSummary = { courses, added: newCount, note };
+      navigate("/", { state: { saved } });
     } catch (e) {
       setUnsaved({ parsed, added, fixes });
       setError(e instanceof Error ? e.message : "Couldn't save deadlines.");

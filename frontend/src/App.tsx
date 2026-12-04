@@ -22,6 +22,7 @@ import ResetPassword from "./pages/ResetPassword";
 import StudyBuddy from "./pages/StudyBuddy";
 import Terms from "./pages/Terms";
 import Upload from "./pages/Upload";
+import Wrapped from "./pages/Wrapped";
 
 const openedFromResetLink = new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
 
@@ -191,6 +192,8 @@ function App() {
         <Route path="/study-buddy" element={<StudyBuddy />} />
         {/* Not a tab: opened from the account menu */}
         <Route path="/account" element={<Account email={session?.user.email} />} />
+        {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
+        <Route path="/wrapped" element={<Wrapped />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}

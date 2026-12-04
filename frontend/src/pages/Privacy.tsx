@@ -3,7 +3,8 @@ import { CONTACT_EMAIL } from "../lib/legal";
 
 // Privacy Policy: issue #61. Opens logged in and logged out (see App.tsx).
 // Every promise here should match the code: what's stored (supabase/migrations/), what other students see
-// (study buddy first name only, library never shows the uploader), what's kept after an account is deleted
+// (study buddy first name only, library never shows the uploader, exam poll totals only from 5 answers), what's
+// kept after an account is deleted
 // (study buddy reports), and the usage counts (usage_events, which must never hold syllabus text, deadlines or
 // messages). If a change makes any of it untrue, update this page in the same PR and change
 // TERMS_VERSION and LEGAL_UPDATED in src/lib/legal.ts. Nobody is asked to agree again: people agree once, at
@@ -27,13 +28,17 @@ function Privacy() {
         </li>
         <li>
           <strong>Your calendar:</strong> your deadlines and the syllabus line each came from, dates you add, what
-          you've marked done, and your settings.
+          you've marked done and when, and your settings.
         </li>
         <li>
           <strong>Study buddy:</strong> your courses, bio, matches and chats, and anyone you block or report.
         </li>
         <li>
           <strong>Course library:</strong> syllabi you share and mistakes you report.
+        </li>
+        <li>
+          <strong>Exam poll:</strong> your answers to "How cooked are you?" after a quiz or exam, with the course
+          and date.
         </li>
         <li>
           <strong>Notifications:</strong> if you turn them on, what we need to send them without repeats.
@@ -79,6 +84,15 @@ function Privacy() {
           send them. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. They never see your
           email address, CCID or photo, and they aren't told if you block or report them, only that the chat ended.
         </li>
+        <li>
+          <strong>Exam poll:</strong> other students only ever see totals, like "62% said cooked", and only once
+          at least 5 people have answered. Nobody sees what you picked.
+        </li>
+        <li>
+          <strong>Term wrapped:</strong> your end-of-term summary is worked out on your device from your own
+          calendar, and only you can open it. The picture is made on your device too. Nobody sees it unless you
+          share it yourself.
+        </li>
       </ul>
 
       <h2>Who on our team can see your data</h2>
@@ -122,8 +136,10 @@ function Privacy() {
       <h2>Notifications</h2>
       <p>
         Notifications are off until you turn them on and your browser asks your permission. If you do, we send
-        deadline reminders (the evening before something is due, and a heads-up 3 days before exams and anything
-        worth 15% or more) and study buddy alerts (a new match or new messages). A study buddy alert says who and which
+        deadline reminders (the evening before something is due, or 24 hours before when it has a time, and a
+        heads-up 3 days before exams and anything worth 15% or more), a summary of your week on Sunday morning, a
+        nudge to answer the exam poll after a midterm or final, a note when your term wrapped is ready, and study
+        buddy alerts (a new match or new messages). A study buddy alert says who and which
         course, never what they wrote. Nothing is sent between 11 PM and 8 AM Edmonton time. You can turn either kind
         off under Notifications on the Manage account page, or block notifications in your browser.
       </p>
@@ -147,7 +163,7 @@ function Privacy() {
       <p>
         Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
         and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests, matches and chats (for both of
-        you), the syllabi you shared to the course library, your usage counts and your agreement record. It can't be undone. The only
+        you), the syllabi you shared to the course library, your exam poll answers, your usage counts and your agreement record. It can't be undone. The only
         thing kept is any study buddy report made by you or about you, as explained above.
       </p>
 
