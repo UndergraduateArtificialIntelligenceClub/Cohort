@@ -177,6 +177,8 @@ export async function loadWrappedExtras(term: Term): Promise<WrappedExtras> {
   const cooked = supabase
     .from("cooked_votes")
     .select("answer")
+    // Not the "How ready are you?" answers, which share the table
+    .eq("kind", "cooked")
     .gte("exam_date", term.start)
     .lte("exam_date", term.end)
     .then(({ data }) => (data ?? []).map((row) => row.answer as number));

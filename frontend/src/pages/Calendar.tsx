@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { addDeadline, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
-import { castCookedVote, cookedExams, loadCookedVotes, loadSkipped, saveSkipped, voteFor, type CookedVote } from "../lib/cooked";
+import { castExamVote, closePoll, examPolls, loadClosed, loadExamVotes, voteFor, type ExamPoll, type ExamVote } from "../lib/examPoll";
 import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
 import { applyFilters, loadFilters, saveFilters, toggleCourse } from "../lib/filters";
 import {
@@ -18,7 +18,7 @@ import themePlugin from "@fullcalendar/react/themes/monarch";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import AgendaList, { AgendaRow } from "../components/AgendaList";
-import CookedCard from "../components/CookedCard";
+import ExamPollCard, { PollSummary } from "../components/ExamPollCard";
 import CalendarSidebar from "../components/CalendarSidebar";
 import CalendarFilters from "../components/CalendarFilters";
 import DeadlineModal from "../components/DeadlineModal";
@@ -68,17 +68,18 @@ function Calendar() {
     setFilters((f) => (f.hidden.includes(courseLabel(d)) ? toggleCourse(f, courseLabel(d)) : f));
   }
 
-  // "How cooked are you?" after a quiz or exam (lib/cooked.ts). My answers so far; null until they load, and it
-  // stays null if they can't (before the cooked_poll migration is run), which just means no cards.
-  const [cookedVotes, setCookedVotes] = useState<CookedVote[] | null>(null);
+  // "How ready are you?" before an exam and "How cooked are you?" after it (lib/examPoll.ts). My answers so far;
+  // null until they load, and it stays null if they can't (before the poll migrations are run), which just
+  // means no cards.
+  const [examVotes, setExamVotes] = useState<ExamVote[] | null>(null);
   // Cards that were skipped or closed, kept in this browser
-  const [cookedSkipped, setCookedSkipped] = useState(loadSkipped);
+  const [closedPolls, setClosedPolls] = useState(loadClosed);
   // "Your wrapped is ready" was closed just now (closing is remembered per term, lib/wrapped.ts)
   const [wrappedClosed, setWrappedClosed] = useState(false);
   useEffect(() => {
-    loadCookedVotes()
-      .then(setCookedVotes)
-      .catch(() => setCookedVotes(null));
+    loadExamVotes()
+      .then(setExamVotes)
+      .catch(() => setExamVotes(null));
   }, []);
 
   // Load the logged in user's saved deadlines and course colors from Supabase, together so the calendar
@@ -140,27 +141,22 @@ function Calendar() {
     }
   }
 
-  // An answer to "How cooked are you?". The database ticks the exam done as well, so show that too.
-  async function answerCooked(exam: Deadline, answer: number) {
+  // An answer to one of the exam questions. For "cooked" the database ticks the exam done as well, so show that too.
+  async function answerPoll({ exam, kind }: ExamPoll, answer: number) {
     if (!exam.id || exam.course === null) return;
-    const mine: CookedVote = {
+    const mine: ExamVote = {
+      kind,
       deadline_id: exam.id,
       course: normalizeCourse(exam.course),
       category: exam.category,
       exam_date: exam.date,
       answer,
-      results: await castCookedVote(exam.id, answer),
+      results: await castExamVote(exam.id, kind, answer),
     };
-    setCookedVotes((current) => [...(current ?? []).filter((v) => voteFor(exam, [v]) === undefined), mine]);
-    setDeadlines((current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true } : d)) ?? null);
-  }
-
-  // Skip the question, or close the results: that exam's card doesn't come back in this browser
-  function closeCooked(exam: Deadline) {
-    if (!exam.id) return;
-    const next = new Set(cookedSkipped).add(exam.id);
-    setCookedSkipped(next);
-    saveSkipped(next);
+    setExamVotes((current) => [...(current ?? []).filter((v) => voteFor(exam, kind, [v]) === undefined), mine]);
+    if (kind === "cooked") {
+      setDeadlines((current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true } : d)) ?? null);
+    }
   }
 
   // The phone list's hell week card: switch to Month on that week and pick its first deadline
@@ -198,10 +194,17 @@ function Calendar() {
   // The term that just ended, once its wrapped is open (lib/wrapped.ts), until the card is closed
   const wrapped = deadlines && !wrappedClosed ? wrappedTerm(deadlines, today) : null;
   const showWrapped = wrapped !== null && !wrappedCardClosed(wrapped);
-  // Quizzes and exams that are over and get a "How cooked are you?" card
-  const polls = cookedVotes === null ? [] : cookedExams(deadlines ?? [], cookedSkipped);
-  // The ones not answered yet. The phone list leaves these out of "Did you finish?": answering ticks them done.
-  const pollsOpen = new Set(polls.flatMap((d) => (d.id && !voteFor(d, cookedVotes ?? []) ? [d.id] : [])));
+  // Exams with a question to ask or results to show right now
+  const polls = examVotes === null ? [] : examPolls(deadlines ?? [], examVotes, closedPolls);
+  // The "cooked" ones not answered yet. The phone list leaves these out of "Did you finish?": answering ticks
+  // them done.
+  const pollsOpen = new Set(polls.flatMap((p) => (p.kind === "cooked" && !p.vote && p.exam.id ? [p.exam.id] : [])));
+  // My answers about the deadline that's open in the popup, so the results can be found again after its card
+  // was closed
+  const selectedVotes =
+    selectedDeadline?.id && examVotes
+      ? (["ready", "cooked"] as const).flatMap((kind) => voteFor(selectedDeadline, kind, examVotes) ?? [])
+      : [];
   const showList = isPhone && view === "list" && hasDeadlines;
   const pickedDeadlines = shown.filter((d) => d.date === pickedDay).sort(bySchedule);
   // Convert Deadline objects into FullCalendar events.
@@ -286,14 +289,13 @@ function Calendar() {
           </button>
         </div>
       )}
-      {polls.map((exam) => (
-        <CookedCard
-          key={exam.id}
-          exam={exam}
-          color={courseColors[courseLabel(exam)]}
-          vote={voteFor(exam, cookedVotes ?? [])}
-          onAnswer={(answer) => answerCooked(exam, answer)}
-          onClose={() => closeCooked(exam)}
+      {polls.map((poll) => (
+        <ExamPollCard
+          key={`${poll.kind}-${poll.exam.id}`}
+          poll={poll}
+          color={courseColors[courseLabel(poll.exam)]}
+          onAnswer={(answer) => answerPoll(poll, answer)}
+          onClose={() => setClosedPolls((closed) => closePoll(closed, poll))}
         />
       ))}
       {deadlines?.length === 0 && (
@@ -465,6 +467,7 @@ function Calendar() {
           key={selectedDeadline.id}
           deadline={selectedDeadline}
           courses={myCourses}
+          extra={selectedVotes.length > 0 && selectedVotes.map((vote) => <PollSummary key={vote.kind} vote={vote} />)}
           onClose={() => setSelectedDeadline(null)}
           // Stays open after marking done, so unsaved edits in the popup aren't lost
           onDone={async () => {

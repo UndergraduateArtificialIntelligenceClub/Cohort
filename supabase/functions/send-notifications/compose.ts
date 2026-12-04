@@ -1,4 +1,4 @@
-// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261203150000_more_notifications.sql)
+// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261203170000_due_today.sql)
 // into the notification people see. No Deno or network here, so it's easy to test.
 // frontend/public/sw.js reads the same fields when the push arrives.
 
@@ -28,6 +28,8 @@ type Row<Kind extends string, Data> = { user_id: string; kind: Kind; data: Data;
 export type DueRow =
   | Row<"study_buddy", { match_id: number; course: string; partner_name: string; new_match: boolean }>
   | Row<"deadlines", { tomorrow: DueDeadline[]; heads_up: DueDeadline[] }>
+  // The 9am list of what's due today (20261203170000_due_today.sql). It has its own switch.
+  | Row<"today", { today: DueDeadline[] }>
   | Row<"week", WeekData>
   // Midterms and finals that are over, for the "How cooked are you?" poll
   | Row<"cooked", { exams: { course: string; title: string; category: string }[] }>
@@ -139,6 +141,19 @@ function weekMessage(week: WeekData): { title: string; body: string } {
   return { title, body: parts.join(" ") };
 }
 
+// 9am: what's still to do today. Like the evening-before wording, "due" is only said when it's all schoolwork.
+function todayMessage(today: DueDeadline[]): { title: string; body: string } {
+  const allSchool = today.every((d) => d.course !== null);
+  if (today.length === 1) {
+    const only = today[0];
+    return {
+      title: `${allSchool ? "Due today" : "Today"}: ${name(only)}`,
+      body: only.time ? atSentence(only, only.time) : allSchool ? "Open Cohort to check it off when it's done." : "Open Cohort to see your calendar.",
+    };
+  }
+  return { title: allSchool ? `${today.length} deadlines due today` : `${today.length} things today`, body: `${list(today)}.` };
+}
+
 // A different tag for each batch of reminders, so a 2 PM reminder isn't replaced on the lock screen by the 7 PM
 // ones. A batch sent again (it can't be, but) would have the same tag and replace itself.
 function deadlinesTag(tomorrow: DueDeadline[], headsUp: DueDeadline[]): string {
@@ -161,6 +176,8 @@ export function composeNotification(row: DueRow): PushPayload {
     }
     case "week":
       return { ...weekMessage(row.data), url: "/", tag: "week", badge: row.badge };
+    case "today":
+      return { ...todayMessage(row.data.today), url: "/", tag: "today", badge: row.badge };
     case "cooked": {
       const { exams } = row.data;
       const which = exams.length === 1 ? `${exams[0].course} ${exams[0].title} is over.` : `${exams.length} exams are over.`;

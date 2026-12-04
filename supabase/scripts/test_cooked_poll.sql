@@ -1,7 +1,7 @@
--- Tests for "How cooked are you?" and the done time:
--- supabase/migrations/20261203130000_done_at.sql and 20261203140000_cooked_poll.sql.
+-- Tests for "How cooked are you?", "How ready are you?" and the done time:
+-- supabase/migrations/20261203130000_done_at.sql, 20261203140000_cooked_poll.sql and 20261203160000_ready_poll.sql.
 --
--- How to run: after running both migrations, paste the whole file into Supabase → SQL Editor and run it,
+-- How to run: after running all three migrations, paste the whole file into Supabase → SQL Editor and run it,
 -- or `psql "$DATABASE_URL" -f supabase/scripts/test_cooked_poll.sql`.
 --
 -- It adds seven test users who all wrote the same made-up midterm today, and has them answer one at a time.
@@ -140,17 +140,65 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.my_cooked_votes()) THEN RAISE EXCEPTION 'FAIL: results without answering'; END IF;
     RAISE NOTICE 'ok: answer first';
 
+    -- ---------- How ready are you? ----------
+    -- User 6 has the midterm today, so can still say how ready they feel. It's a separate count from "cooked":
+    -- nobody else has answered it, so there are no totals, and the exam isn't ticked done.
+    result := public.cast_exam_vote('00000000-0000-4000-8000-0000000ce006', 'ready', 5);
+    IF result IS DISTINCT FROM '{"scope":"none","total":1}'::jsonb THEN RAISE EXCEPTION 'FAIL: first ready answer got %', result; END IF;
+    IF (SELECT done FROM public.deadlines WHERE id = '00000000-0000-4000-8000-0000000ce006') THEN
+        RAISE EXCEPTION 'FAIL: saying how ready you are ticked the exam done';
+    END IF;
+    -- The "cooked" totals for the class are unchanged by it
+    PERFORM set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000c005","role":"authenticated"}', true);
+    SELECT string_agg(kind || ' ' || (results->>'total'), ', ' ORDER BY kind) INTO got FROM public.my_exam_votes();
+    IF got IS DISTINCT FROM 'cooked 5' THEN RAISE EXCEPTION 'FAIL: my_exam_votes gave %', got; END IF;
+    -- One person can answer both questions about the same exam
+    result := public.cast_exam_vote('00000000-0000-4000-8000-0000000ce005', 'ready', 1);
+    SELECT string_agg(kind || ' ' || answer, ', ' ORDER BY kind) INTO got FROM public.my_exam_votes();
+    IF got IS DISTINCT FROM 'cooked 3, ready 1' THEN RAISE EXCEPTION 'FAIL: both answers gave %', got; END IF;
+    -- The older function still only returns the "cooked" one
+    SELECT count(*)::text INTO got FROM public.my_cooked_votes();
+    IF got IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'FAIL: my_cooked_votes returned % rows', got; END IF;
+
+    -- Ready opens 3 days before and closes once the exam day has passed
+    PERFORM set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000c001","role":"authenticated"}', true);
+    BEGIN
+        PERFORM public.cast_exam_vote('00000000-0000-4000-8000-0000000ce011', 'ready', 3);
+        RAISE EXCEPTION 'FAIL: said how ready a week before the exam';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM LIKE 'FAIL:%' THEN RAISE; END IF;
+    END;
+    BEGIN
+        PERFORM public.cast_exam_vote('00000000-0000-4000-8000-0000000ce012', 'ready', 3);
+        RAISE EXCEPTION 'FAIL: said how ready after the exam';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM LIKE 'FAIL:%' THEN RAISE; END IF;
+    END;
+    BEGIN
+        PERFORM public.cast_exam_vote('00000000-0000-4000-8000-0000000ce001', 'vibes', 3);
+        RAISE EXCEPTION 'FAIL: took a made-up question';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM LIKE 'FAIL:%' THEN RAISE; END IF;
+    END;
+    UPDATE public.deadlines SET date = date - 4 WHERE id = '00000000-0000-4000-8000-0000000ce011';
+    result := public.cast_exam_vote('00000000-0000-4000-8000-0000000ce011', 'ready', 3);
+    IF result->>'scope' IS NULL THEN RAISE EXCEPTION 'FAIL: ready answer 3 days before got %', result; END IF;
+    RAISE NOTICE 'ok: how ready are you';
+
     -- Deleting the exam keeps the answer (for term wrapped), without the link
     DELETE FROM public.deadlines WHERE id = '00000000-0000-4000-8000-0000000ce001';
     IF NOT EXISTS (SELECT 1 FROM public.cooked_votes
-                   WHERE user_id = '00000000-0000-4000-8000-00000000c001' AND deadline_id IS NULL AND answer = 4) THEN
+                   WHERE user_id = '00000000-0000-4000-8000-00000000c001' AND kind = 'cooked' AND deadline_id IS NULL AND answer = 4) THEN
         RAISE EXCEPTION 'FAIL: the answer went with its deadline';
     END IF;
     RAISE NOTICE 'ok: answers outlive their deadline';
 
     -- ---------- Grants ----------
-    IF has_function_privilege('authenticated', 'public.cooked_results_for(text, text, date)', 'EXECUTE')
+    IF has_function_privilege('authenticated', 'public.exam_poll_results(text, text, text, date)', 'EXECUTE')
        OR has_function_privilege('anon', 'public.cast_cooked_vote(uuid, int)', 'EXECUTE')
+       OR has_function_privilege('anon', 'public.cast_exam_vote(uuid, text, int)', 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', 'public.cast_exam_vote(uuid, text, int)', 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', 'public.my_exam_votes()', 'EXECUTE')
        OR has_table_privilege('authenticated', 'public.cooked_votes', 'INSERT')
        OR has_table_privilege('authenticated', 'public.cooked_votes', 'UPDATE')
        OR has_table_privilege('anon', 'public.cooked_votes', 'SELECT') THEN
@@ -164,7 +212,8 @@ SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000c002","role":"authenticated"}';
 DO $$
 BEGIN
-    IF (SELECT count(*) FROM public.cooked_votes) <> 1 THEN
+    IF (SELECT count(*) FROM public.cooked_votes WHERE user_id <> '00000000-0000-4000-8000-00000000c002') <> 0
+       OR (SELECT count(*) FROM public.cooked_votes) <> 1 THEN
         RAISE EXCEPTION 'FAIL: a user can read % answers, expected only their own', (SELECT count(*) FROM public.cooked_votes);
     END IF;
     RAISE NOTICE 'ok: answers are private';

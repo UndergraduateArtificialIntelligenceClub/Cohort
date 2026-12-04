@@ -156,6 +156,14 @@ export const IconShare = (p: IconProps) => (
   </Icon>
 );
 
+// Safari's page menu on newer iPhones: three lines, the bottom one shorter. Only used in the install steps,
+// so people can match it to what's on their screen.
+export const IconPageMenu = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 7h14M5 12h14M5 17h8" />
+  </Icon>
+);
+
 export const IconLogout = (p: IconProps) => (
   <Icon {...p}>
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />

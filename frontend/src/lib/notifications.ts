@@ -48,7 +48,8 @@ export type PushStatus =
   | "on";
 
 export type NotificationSettings = {
-  deadlines: boolean;
+  deadlines: boolean; // the day before, the 3-day heads-up, the Sunday summary, the exam poll, term wrapped
+  due_today: boolean; // the 9am list of what's due today (supabase/migrations/20261203170000_due_today.sql)
   study_buddy: boolean;
 };
 
@@ -203,10 +204,13 @@ export async function syncNotifications(): Promise<void> {
 // ---------- What to send (the same for all of a person's devices) ----------
 
 export async function loadNotificationSettings(): Promise<NotificationSettings> {
-  const { data, error } = await supabase.from("notification_settings").select("deadlines, study_buddy").maybeSingle();
+  const { data, error } = await supabase
+    .from("notification_settings")
+    .select("deadlines, due_today, study_buddy")
+    .maybeSingle();
   if (error) throw new Error(`Couldn't load your notification settings: ${error.message}`);
   // No row yet means everything is on
-  return data ?? { deadlines: true, study_buddy: true };
+  return data ?? { deadlines: true, due_today: true, study_buddy: true };
 }
 
 export async function saveNotificationSettings(settings: NotificationSettings): Promise<void> {
