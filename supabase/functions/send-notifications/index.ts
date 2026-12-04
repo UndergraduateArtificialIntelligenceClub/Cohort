@@ -65,18 +65,29 @@ async function push(target: PushTarget, payload: PushPayload, kind: DueRow["kind
     contactInformation: env("VAPID_CONTACT"),
     vapidKeys: await loadVapidKeys(),
   });
-  try {
-    await server.subscribe(target).pushTextMessage(JSON.stringify(payload), {
+  const send = () =>
+    server.subscribe(target).pushTextMessage(JSON.stringify(payload), {
       // A chat alert is worth waking the phone for; the rest can wait for the phone to wake up on its own
       urgency: kind === "study_buddy" ? webpush.Urgency.High : webpush.Urgency.Normal,
       ttl: KEEP_SECONDS[kind],
       // A newer push with the same topic replaces one that hasn't been delivered yet
       topic: pushTopic(payload.tag),
     });
+  try {
+    await send();
     return true;
   } catch (e) {
     if (e instanceof webpush.PushMessageError && [404, 410].includes(e.response.status)) return false;
-    throw e;
+    // The database has already marked this as sent, so a push service's hiccup (429, 500, a dropped connection)
+    // would otherwise lose the reminder for good. One more try a moment later; a second failure is logged.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      await send();
+      return true;
+    } catch (again) {
+      if (again instanceof webpush.PushMessageError && [404, 410].includes(again.response.status)) return false;
+      throw again;
+    }
   }
 }
 
@@ -92,7 +103,11 @@ Deno.serve(async (req) => {
   }
 
   // Everything due right now. The database marks it as sent in the same step, so it never goes out twice.
-  const { data, error } = await db.rpc("claim_due_notifications");
+  // Asked for as one JSON list: the API returns at most 1,000 rows of a table, and the ones past that would be
+  // marked as sent without ever being pushed. Before 20261204100000_review_fixes.sql has run, that function
+  // doesn't exist yet (nothing was claimed by the failed call), so the older one is used.
+  let { data, error } = await db.rpc("claim_due_notifications_json");
+  if (error?.code === "PGRST202") ({ data, error } = await db.rpc("claim_due_notifications"));
   if (error) {
     console.error("claim_due_notifications failed:", error.message);
     return new Response(error.message, { status: 500 });
@@ -104,7 +119,17 @@ Deno.serve(async (req) => {
   const gone: string[] = [];
   await Promise.all(
     rows.flatMap((row) => {
-      const payload = composeNotification(row);
+      // One row that can't be put into words (a kind this deployed copy doesn't know yet) mustn't take every
+      // other person's notification down with it
+      let payload: PushPayload;
+      try {
+        payload = composeNotification(row);
+        if (!payload) throw new Error(`no wording for kind "${row.kind}"`);
+      } catch (e) {
+        failed++;
+        console.error("Couldn't write a notification:", String(e));
+        return [];
+      }
       return row.subscriptions.map(async (target) => {
         try {
           if (await push(target, payload, row.kind)) sent++;

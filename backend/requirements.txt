@@ -18,3 +18,4 @@ pypdf==7.0.1
 python-multipart==0.0.33
 httpx==0.28.1
 icalendar==7.3.2
+tzdata==2026.6

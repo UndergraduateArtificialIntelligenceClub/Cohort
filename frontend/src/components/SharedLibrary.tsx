@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase, supabaseConfigured } from "../lib/supabase";
+import { supabaseConfigured } from "../lib/supabase";
 import { loadMyCourses } from "../lib/deadlines";
 import {
   dismissReport,
@@ -30,7 +30,6 @@ function ago(timestamp: string) {
 }
 
 function SharedLibrary({ disabled, onUse }: Props) {
-  const [userId, setUserId] = useState<string | null>(null);
   // Courses already on the user's calendar (normalized, like shared courses)
   const [myCourses, setMyCourses] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
@@ -49,7 +48,6 @@ function SharedLibrary({ disabled, onUse }: Props) {
 
   useEffect(() => {
     if (!supabaseConfigured) return;
-    supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null));
     // If this fails, every course just shows "Use"; saving still skips deadlines you already have
     loadMyCourses().then(setMyCourses).catch(console.error);
   }, []);
@@ -105,7 +103,7 @@ function SharedLibrary({ disabled, onUse }: Props) {
   if (results.length === 0 && !query && !error) return null;
 
   // Never fold away classmates' reports on something you shared
-  const reportsOnMine = results.some((s) => s.uploaded_by === userId && reports.some((r) => r.syllabus_id === s.id));
+  const reportsOnMine = results.some((s) => s.mine && reports.some((r) => r.syllabus_id === s.id));
   const expanded = !isPhone || open || reportsOnMine;
 
   return (
@@ -164,9 +162,9 @@ function SharedLibrary({ disabled, onUse }: Props) {
 
         <ul className="rows">
           {results.map((s) => {
-            const mine = s.uploaded_by === userId;
+            const mine = s.mine;
             const added = myCourses.has(s.course);
-            const myReport = reports.find((r) => r.syllabus_id === s.id && r.reported_by === userId);
+            const myReport = reports.find((r) => r.syllabus_id === s.id && r.mine);
             // Reports from classmates on your own entry
             const onMine = mine ? reports.filter((r) => r.syllabus_id === s.id) : [];
             return (

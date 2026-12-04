@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { addDeadline, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
 import { castExamVote, closePoll, examPolls, loadClosed, loadExamVotes, voteFor, type ExamPoll, type ExamVote } from "../lib/examPoll";
@@ -58,6 +58,31 @@ function Calendar() {
   // Sent by the Upload page right after a save: what was added, for the popup that offers the next course
   const saved = (useLocation().state as { saved?: SavedSummary } | null)?.saved;
   const navigate = useNavigate();
+  // Goes up by one whenever everything should be loaded again: on coming back to a tab that's been in the
+  // background for a while, and when a notification is tapped while Cohort is already open. Without it a
+  // calendar left open all day never showed what was added on another device, and tapping "a date may have
+  // moved" opened a calendar with no card on it.
+  const [fresh, setFresh] = useState(0);
+  useEffect(() => {
+    let loadedAt = Date.now();
+    const reload = () => {
+      loadedAt = Date.now();
+      setFresh((n) => n + 1);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - loadedAt > 60_000) reload();
+    };
+    // components/NotificationListener.tsx switches the page for the same message; this refreshes what's on it
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === "cohort:open") reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      navigator.serviceWorker?.removeEventListener("message", onMessage);
+    };
+  }, []);
   // The one open in the popup. Without an id it's a new one being added.
   const [selectedDeadline, setSelectedDeadline] = useState<Deadline | null>(null);
   // The day a sidebar row is hovered over, outlined on the grid
@@ -73,7 +98,12 @@ function Calendar() {
   // course_colors migration is run: colors are then worked out the old way and nothing is saved.
   const [savedColors, setSavedColors] = useState<ColorChoices | null>(null);
   // Courses switched off and Hide done (#79), kept in this browser
-  const [filters, setFilters] = useState(loadFilters);
+  const [filters, setFilters] = useState(() => {
+    const kept = loadFilters();
+    // Arriving from an upload: dates just added to a course that's switched off in the chips would be
+    // "added" and nowhere to be seen, so that course is shown again
+    return saved ? { ...kept, hidden: kept.hidden.filter((c) => !saved.courses.includes(c)) } : kept;
+  });
   useEffect(() => saveFilters(filters), [filters]);
   // Something just added or moved into a hidden course would seem to vanish, so show that course again
   function showCourseOf(d: Deadline) {
@@ -92,7 +122,7 @@ function Calendar() {
     loadExamVotes()
       .then(setExamVotes)
       .catch(() => setExamVotes(null));
-  }, []);
+  }, [fresh]);
 
   // Dates that classmates moved and I haven't (lib/dateChanges.ts). Empty if they can't be loaded, e.g. before
   // the date changes migration is run: then nobody is asked anything.
@@ -101,7 +131,7 @@ function Calendar() {
     loadDateSuggestions()
       .then(setDateSuggestions)
       .catch(() => setDateSuggestions([]));
-  }, []);
+  }, [fresh]);
   // "Move mine" or "Keep mine" was pressed: either way that question is answered
   const answered = (s: DateSuggestion) => setDateSuggestions((current) => current.filter((other) => other !== s));
   // The same for a final exam date classmates added, in a course where I have no final yet
@@ -110,7 +140,7 @@ function Calendar() {
     loadFinalSuggestions()
       .then(setFinalSuggestions)
       .catch(() => setFinalSuggestions([]));
-  }, []);
+  }, [fresh]);
   const finalAnswered = (s: FinalSuggestion) => setFinalSuggestions((current) => current.filter((other) => other !== s));
   // A card can outlive its suggestion (classmates moved back since it loaded). The database then refuses the
   // "yes" button; the card just goes, since there's nothing left to answer.
@@ -124,9 +154,13 @@ function Calendar() {
       .then(([loaded, colors]) => {
         setSavedColors(colors);
         setDeadlines(loaded);
+        setError("");
       })
-      .catch((e: Error) => setError(e.message));
-  }, []);
+      // A refresh in the background that fails says nothing: what's on screen is still right, just not new
+      .catch((e: Error) => {
+        if (fresh === 0) setError(e.message);
+      });
+  }, [fresh]);
 
   // A course that's new to the calendar (first load, an upload, a typed-in course) gets its color saved,
   // so adding or removing other courses never changes it. Saved colors win over these.
@@ -185,10 +219,18 @@ function Calendar() {
   function replaceDeadline(updated: Deadline) {
     setDeadlines((current) => current?.map((d) => (d.id === updated.id ? updated : d)) ?? null);
     setSelectedDeadline(updated);
+    // Its "Moved ... Undo" line is about an older copy now, and Undo would write that copy's date over this edit
+    setDragged((was) => (was?.deadline.id === updated.id ? null : was));
   }
 
   // Tick or untick from the sidebar. Shown at once, put back if saving fails.
+  // A ticked row leaves the list at once and the next one slides up under the pointer, so the second click of
+  // a double-click used to tick that one too, silently ending its reminders. Clicks that close together are one.
+  const lastToggle = useRef(0);
   async function toggleDone(deadline: Deadline) {
+    if (Date.now() - lastToggle.current < 500) return;
+    lastToggle.current = Date.now();
+    setError("");
     const done = !deadline.done;
     const apply = (value: boolean) =>
       setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, done: value } : d)) ?? null);
@@ -684,10 +726,13 @@ function Calendar() {
           onDone={async () => {
             const done = !selectedDeadline.done;
             await setDone(selectedDeadline.id!, done);
-            replaceDeadline({ ...selectedDeadline, done });
+            // From the list's own copy: the popup's can be older (opened just before a drag was undone)
+            const current = deadlines?.find((d) => d.id === selectedDeadline.id) ?? selectedDeadline;
+            replaceDeadline({ ...current, done });
           }}
           onDelete={async () => {
             await deleteDeadline(selectedDeadline.id!);
+            setDragged((was) => (was?.deadline.id === selectedDeadline.id ? null : was));
             setDeadlines((current) => current?.filter((d) => d.id !== selectedDeadline.id) ?? null);
             setSelectedDeadline(null);
           }}

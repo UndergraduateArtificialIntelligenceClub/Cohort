@@ -1,6 +1,6 @@
 import type { Deadline } from "../types";
 import { normalizeCourse } from "./courses";
-import { daysUntil, toISO } from "./planner";
+import { daysUntil, isSatExam, toISO } from "./planner";
 import { supabase } from "./supabase";
 
 // The two one-tap questions around an exam: "How ready are you?" the day before, and "How cooked are you?"
@@ -64,7 +64,8 @@ export function isSatQuiz(d: Deadline): boolean {
 // Missing a real quiz costs nothing; asking about a routine one every week is what makes people close the tab.
 function pollable(d: Deadline, quizzesIn: Map<string, number>): boolean {
   if (!d.id || d.course === null) return false;
-  if (d.category === "midterm" || d.category === "final") return true;
+  // Not a "Final project" or a take-home due at midnight (isSatExam in lib/planner.ts)
+  if (d.category === "midterm" || d.category === "final") return isSatExam(d);
   return isSatQuiz(d) && (quizzesIn.get(normalizeCourse(d.course)) ?? 0) <= QUIZ_POLL_MAX;
 }
 
@@ -104,7 +105,9 @@ function cookedOpen(d: Deadline, now: Date): boolean {
 export function voteFor(d: Deadline, kind: PollKind, votes: ExamVote[]): ExamVote | undefined {
   const mine = votes.filter((v) => v.kind === kind);
   return (
-    mine.find((v) => v.deadline_id !== null && v.deadline_id === d.id) ??
+    // Same day as well: an answer given before the exam was moved belongs to the old date's class, and the
+    // moved exam should be asked about afresh
+    mine.find((v) => v.deadline_id !== null && v.deadline_id === d.id && v.exam_date === d.date) ??
     mine.find(
       (v) => d.course !== null && v.course === normalizeCourse(d.course) && v.category === d.category && v.exam_date === d.date
     )
@@ -119,7 +122,8 @@ export function voteFor(d: Deadline, kind: PollKind, votes: ExamVote[]): ExamVot
 //   "seen"     closed with the results on screen
 export type Closed = Record<string, "skipped" | "waiting" | "seen">;
 const CLOSED_KEY = "cohort:exam-poll:closed";
-const closedKey = (poll: Pick<ExamPoll, "exam" | "kind">) => `${poll.kind}:${poll.exam.id}`;
+// The date is part of it, so a card closed before the exam was moved doesn't stay closed for the new date
+const closedKey = (poll: Pick<ExamPoll, "exam" | "kind">) => `${poll.kind}:${poll.exam.id}:${poll.exam.date}`;
 
 export function loadClosed(): Closed {
   try {
@@ -157,7 +161,8 @@ export function examPolls(deadlines: Deadline[], votes: ExamVote[], closed: Clos
     const kind: PollKind | null = cookedOpen(exam, now) ? "cooked" : !exam.done && readyOpen(exam, now) ? "ready" : null;
     if (!kind) continue;
     const vote = voteFor(exam, kind, votes);
-    const was = closed[closedKey({ exam, kind })];
+    // The second key is how closed cards were remembered before the date was part of it
+    const was = closed[closedKey({ exam, kind })] ?? closed[`${kind}:${exam.id}`];
     const resultsCameIn = was === "waiting" && vote !== undefined && vote.results.scope !== "none";
     if (was === undefined || resultsCameIn) polls.push({ exam, kind, vote });
   }

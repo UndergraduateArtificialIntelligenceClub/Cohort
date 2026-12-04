@@ -10,7 +10,9 @@ export type SharedSyllabus = {
   course: string; // normalized, e.g. "CMPUT 174"
   instructor: string | null;
   deadlines: Deadline[];
-  uploaded_by: string;
+  // Did I share this one? The library never says who shared an entry, not even as an id
+  // (supabase/migrations/20261204110000_library_privacy.sql), so this is all the app knows.
+  mine: boolean;
   use_count: number;
   updated_at: string;
 };
@@ -19,12 +21,32 @@ export type SharedSyllabus = {
 export type MistakeReport = {
   id: string;
   syllabus_id: string;
-  reported_by: string;
+  mine: boolean; // I filed it. Whoever shared the entry sees the message, never who sent it.
   message: string;
   created_at: string;
 };
 
 const MAX_RESULTS = 8;
+
+// PostgREST's "no such function": the library privacy migration hasn't been run yet
+const NO_FUNCTION = "PGRST202";
+
+async function myId(): Promise<string | undefined> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id;
+}
+
+// The ids of the entries I shared. Before the privacy migration is run the database has no function for it,
+// and the column it replaces can still be read, so that's used instead.
+async function myEntries(): Promise<Set<string>> {
+  const { data, error } = await supabase.rpc("my_library_entries");
+  if (!error) return new Set((data as string[] | null) ?? []);
+  if (error.code !== NO_FUNCTION) throw new Error(`Couldn't check which entries are yours: ${error.message}`);
+  const me = await myId();
+  if (!me) return new Set();
+  const old = await supabase.from("shared_syllabi").select("id").eq("uploaded_by", me);
+  return new Set((old.data ?? []).map((row) => row.id as string));
+}
 
 // Today as YYYY-MM-DD in the user's own timezone (toISOString would use UTC and flip a day early in the evening)
 export function todayISO(): string {
@@ -65,7 +87,7 @@ export async function searchLibrary(query: string): Promise<SharedSyllabus[]> {
   const today = todayISO();
   let request = supabase
     .from("shared_syllabi")
-    .select("id, course, instructor, deadlines, uploaded_by, use_count, updated_at")
+    .select("id, course, instructor, deadlines, use_count, updated_at")
     // last_deadline is kept up to date by a trigger (supabase/migrations/20261118130000_shared_syllabi_last_deadline.sql)
     .gte("last_deadline", today)
     .order("use_count", { ascending: false })
@@ -79,13 +101,14 @@ export async function searchLibrary(query: string): Promise<SharedSyllabus[]> {
     request = request.or(`search_key.ilike."*${key}*",instructor.ilike."*${q}*"`);
   }
 
-  const { data, error } = await request;
+  const [{ data, error }, mine] = await Promise.all([request, myEntries()]);
   if (error) throw new Error(`Couldn't search the course library: ${error.message}`);
   // Only upcoming deadlines, so "Use" doesn't bring in ones that already passed.
   // YYYY-MM-DD strings compare correctly as text.
   return data
     .map((row) => ({
       ...row,
+      mine: mine.has(row.id),
       deadlines: cleanDeadlines(row.deadlines, row.course).filter((d) => d.date >= today),
     }))
     .filter((s) => s.deadlines.length > 0);
@@ -166,22 +189,31 @@ export async function stopSharing(id: string): Promise<void> {
 export async function reportMistake(syllabusId: string, message: string): Promise<void> {
   const text = message.trim();
   if (!text) throw new Error("Say what's wrong first.");
-  const { error } = await supabase
-    .from("shared_syllabus_reports")
-    .upsert({ syllabus_id: syllabusId, message: text.slice(0, 1000) }, { onConflict: "syllabus_id,reported_by" });
+  let { error } = await supabase.rpc("report_library_mistake", { p_syllabus: syllabusId, p_message: text.slice(0, 1000) });
+  // Before the privacy migration is run: the way it was done until then
+  if (error?.code === NO_FUNCTION) {
+    ({ error } = await supabase
+      .from("shared_syllabus_reports")
+      .upsert({ syllabus_id: syllabusId, message: text.slice(0, 1000) }, { onConflict: "syllabus_id,reported_by" }));
+  }
   if (error) throw new Error(`Couldn't send the report: ${error.message}`);
 }
 
-// Reports on these entries that the user can see: their own, and any on entries they uploaded
+// Reports on these entries that the user can see: their own, and any on entries they shared
 export async function loadReports(syllabusIds: string[]): Promise<MistakeReport[]> {
   if (syllabusIds.length === 0) return [];
-  const { data, error } = await supabase
+  const { data, error } = await supabase.rpc("library_reports", { p_ids: syllabusIds });
+  if (!error) return (data as MistakeReport[] | null) ?? [];
+  if (error.code !== NO_FUNCTION) throw new Error(`Couldn't load reports: ${error.message}`);
+  // Before the privacy migration is run
+  const me = await myId();
+  const old = await supabase
     .from("shared_syllabus_reports")
     .select("id, syllabus_id, reported_by, message, created_at")
     .in("syllabus_id", syllabusIds)
     .order("created_at", { ascending: false });
-  if (error) throw new Error(`Couldn't load reports: ${error.message}`);
-  return data;
+  if (old.error) throw new Error(`Couldn't load reports: ${old.error.message}`);
+  return old.data.map(({ reported_by, ...report }) => ({ ...report, mine: reported_by === me }));
 }
 
 // Uploader marks a report as dealt with (or a reporter withdraws theirs)

@@ -26,7 +26,10 @@ type Busy = Mode | "google" | null;
 function oauthError(): Message | null {
   const params = new URLSearchParams(window.location.search + "&" + window.location.hash.slice(1));
   const text = params.get("error_description");
-  return text ? { text, kind: "error" } : null;
+  // Supabase always sends an error code with it. Text alone is someone's made-up link ("?error_description=
+  // Sign in at another site"), which would otherwise show in our own error box.
+  if (!text || !(params.get("error") || params.get("error_code"))) return null;
+  return { text: text.slice(0, 200), kind: "error" };
 }
 
 const FACTS = [
