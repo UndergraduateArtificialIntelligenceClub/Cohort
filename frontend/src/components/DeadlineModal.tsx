@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { CATEGORIES, type Category, type Deadline } from "../types";
 import { isPersonal, normalizeCourse } from "../lib/courses";
 import { IconCheck, IconX } from "./Icons";
@@ -25,6 +25,8 @@ type Props = {
   // (this one included), so the choice is only offered when there's more than one.
   onDeleteCourse?: () => Promise<void>;
   courseDates?: number;
+  // Shown above the fields: an exam's poll results (components/ExamPollCard.tsx)
+  extra?: ReactNode;
 };
 
 // The school fields, kept while the switch is on Personal so flipping back doesn't lose them
@@ -44,7 +46,7 @@ function validate(fields: SchoolFields, personal: boolean): string {
   return "";
 }
 
-function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, onDeleteCourse, courseDates = 0 }: Props) {
+function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, onDeleteCourse, courseDates = 0, extra }: Props) {
   const id = useId();
   const isNew = !deadline.id;
   const [personal, setPersonal] = useState(isPersonal(deadline));
@@ -139,6 +141,8 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
             <IconX />
           </button>
         </div>
+
+        {extra}
 
         {/* Personal items have no course, so study buddy and the course library never see them */}
         <div className="seg mb-1" role="group" aria-label="What kind of date">

@@ -27,7 +27,8 @@ export function isAppleMobile(): boolean {
 }
 
 export type InstallGuide =
-  | "iphone-safari" // Share is in the bottom bar (inside ••• on newer versions)
+  | "iphone-safari" // Share is in the bar at the bottom
+  | "iphone-safari-new" // Safari 26 and later: Share is inside the page menu (three lines), then View More
   | "iphone-chrome" // Share is at the top right, in the address bar
   | "iphone-other" // Firefox, Edge and the rest: easiest is to switch to Safari
   | "in-app" // opened inside Instagram, Discord, Snapchat...: those browsers can't add to the Home Screen at all
@@ -42,7 +43,10 @@ export function installGuide(ua: string = navigator.userAgent): InstallGuide {
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
     if (/CriOS/.test(ua)) return "iphone-chrome";
     if (/FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua)) return "iphone-other";
-    return "iphone-safari";
+    // Safari says its own version as "Version/26.1". Each guide also says what to do if the button it names
+    // isn't there, in case this guess is off.
+    const version = Number(/Version\/(\d+)/.exec(ua)?.[1] ?? 0);
+    return version >= 26 ? "iphone-safari-new" : "iphone-safari";
   }
   if (/Android/.test(ua)) return "android";
   return "other";

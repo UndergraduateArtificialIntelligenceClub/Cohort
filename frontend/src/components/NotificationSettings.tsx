@@ -104,6 +104,17 @@ export function NotificationOptions() {
         <label className="option">
           <input
             type="checkbox"
+            checked={settings?.due_today ?? true}
+            onChange={(e) => change("due_today", e.target.checked)}
+          />
+          <span>
+            <span className="option-label">Due today</span>
+            <span className="muted">A list at 9 AM of what's due that day. Nothing on quiet days.</span>
+          </span>
+        </label>
+        <label className="option">
+          <input
+            type="checkbox"
             checked={settings?.study_buddy ?? true}
             onChange={(e) => change("study_buddy", e.target.checked)}
           />

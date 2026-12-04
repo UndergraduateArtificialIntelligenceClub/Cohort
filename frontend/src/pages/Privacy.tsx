@@ -37,8 +37,8 @@ function Privacy() {
           <strong>Course library:</strong> syllabi you share and mistakes you report.
         </li>
         <li>
-          <strong>Exam poll:</strong> your answers to "How cooked are you?" after a quiz or exam, with the course
-          and date.
+          <strong>Exam poll:</strong> your answers to "How ready are you?" before an exam and "How cooked are
+          you?" after it, with the course and date.
         </li>
         <li>
           <strong>Notifications:</strong> if you turn them on, what we need to send them without repeats.
@@ -137,10 +137,11 @@ function Privacy() {
       <p>
         Notifications are off until you turn them on and your browser asks your permission. If you do, we send
         deadline reminders (the evening before something is due, or 24 hours before when it has a time, and a
-        heads-up 3 days before exams and anything worth 15% or more), a summary of your week on Sunday morning, a
+        heads-up 3 days before exams and anything worth 15% or more), a list of what's due today at 9 AM, a
+        summary of your week on Sunday morning, a
         nudge to answer the exam poll after a midterm or final, a note when your term wrapped is ready, and study
         buddy alerts (a new match or new messages). A study buddy alert says who and which
-        course, never what they wrote. Nothing is sent between 11 PM and 8 AM Edmonton time. You can turn either kind
+        course, never what they wrote. Nothing is sent between 11 PM and 8 AM Edmonton time. You can turn each kind
         off under Notifications on the Manage account page, or block notifications in your browser.
       </p>
 

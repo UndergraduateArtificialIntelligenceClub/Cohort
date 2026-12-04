@@ -48,6 +48,8 @@ const KEEP_SECONDS: Record<DueRow["kind"], number> = {
   deadlines: 3 * 60 * 60,
   study_buddy: 24 * 60 * 60,
   week: 12 * 60 * 60,
+  // "Due today" is still true until the evening
+  today: 8 * 60 * 60,
   cooked: 12 * 60 * 60,
   wrapped: 3 * 24 * 60 * 60,
 };

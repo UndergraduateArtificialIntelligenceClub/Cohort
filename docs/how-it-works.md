@@ -170,13 +170,14 @@ Cohort sends push notifications. All times are Edmonton time, and nothing is sen
 |---|---|
 | Deadline reminder | With a time: exactly 24 hours before. With no time, or when 24 hours before is in quiet hours (an 11:59 PM deadline): 7pm the evening before. Personal dates too. |
 | 3-day heads-up | 7pm, three days before exams and anything worth 15% or more. Never for personal dates. |
+| Due today | 9am: one list of what's still to do today. Skipped on quiet days, and on Sundays for people who get the week summary. Has its own switch. |
 | Your week | Sunday at 10am: how many things are left Sunday to Saturday, what's due today and the biggest thing coming. Skipped when the week is empty. |
 | Hell week warning | A line in the Sunday summary one week before the heaviest week, and again the Sunday it starts. Not a notification of its own. |
 | How cooked are you? | The evening of a midterm or final: 5pm, or 3 hours after it starts if that's later. See [below](#how-cooked-are-you). |
 | Term wrapped | Once a term, the morning after your last deadline. See [below](#term-wrapped). |
 | Study buddy | A new match or new messages, one per chat until you open it. |
 
-Everything except study buddy is under the "Deadline reminders" switch. The installed app's icon also shows how many study buddy chats are unread.
+There are three switches: "Deadline reminders" (everything in the table except the next two), "Due today" and "Study buddy". The installed app's icon also shows how many study buddy chats are unread.
 
 Cohort asks people to turn notifications on exactly twice, and only while they're off: once in the popup after their first upload is saved, and once after their first study buddy search. Whatever they answer, it never asks again in that place (`wasAsked()` in [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts)). Notifications on the Manage account page is where to change it later.
 
@@ -221,22 +222,30 @@ Already set up before the week summary was added? Run these three in order, then
 2. [20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql)
 3. [20261203150000_more_notifications.sql](../supabase/migrations/20261203150000_more_notifications.sql)
 
-Run the third and redeploy the function together: the function writes the words for the new kinds of notification. [supabase/scripts/test_more_notifications.sql](../supabase/scripts/test_more_notifications.sql) and [test_cooked_poll.sql](../supabase/scripts/test_cooked_poll.sql) check them. If the frontend goes first nothing breaks: the poll cards just don't show, and wrapped leaves out its timing numbers.
+4. [20261203160000_ready_poll.sql](../supabase/migrations/20261203160000_ready_poll.sql)
+5. [20261203170000_due_today.sql](../supabase/migrations/20261203170000_due_today.sql)
+
+Redeploy the function right after the third and again after the fifth: it writes the words for the new kinds of notification. Run the fourth and fifth **before** deploying the frontend that goes with them: until then the poll cards don't show and the Notifications settings can't load. [supabase/scripts/test_more_notifications.sql](../supabase/scripts/test_more_notifications.sql), [test_cooked_poll.sql](../supabase/scripts/test_cooked_poll.sql) and [test_due_today.sql](../supabase/scripts/test_due_today.sql) check them.
 
 ## After an upload, and installing on phones
 Saving an upload goes to the calendar and opens a popup ([frontend/src/components/SavedPopup.tsx](../frontend/src/components/SavedPopup.tsx)): which course was added, how many deadlines were new, and "Add your next course". A calendar with one course isn't worth coming back to, so this is the nudge to add the rest while the student is at it. The first time, the popup also asks about reminders.
 
-On phones the login page shows "Get Cohort as an app first" above the sign-in card ([frontend/src/components/InstallCard.tsx](../frontend/src/components/InstallCard.tsx)). It's asked before signing in on purpose: an iPhone's Home Screen app has its own login, so installing first means signing in once. On iPhone, notifications only work from the Home Screen app, so this matters. Android gets the browser's own install dialog. iPhone gets steps written for the browser in use (Safari, Chrome, or an app's built-in browser like Instagram's, which can't install at all), from `installGuide()` in [frontend/src/lib/install.ts](../frontend/src/lib/install.ts). **Check the steps on a real iPhone when Apple moves the Share button again.**
+On phones the login page shows "Get Cohort as an app first" above the sign-in card ([frontend/src/components/InstallCard.tsx](../frontend/src/components/InstallCard.tsx)). It's asked before signing in on purpose: an iPhone's Home Screen app has its own login, so installing first means signing in once. On iPhone, notifications only work from the Home Screen app, so this matters. Android gets the browser's own install dialog. iPhone gets steps written for the browser in use (Safari before and after version 26, Chrome, or an app's built-in browser like Instagram's, which can't install at all), from `installGuide()` in [frontend/src/lib/install.ts](../frontend/src/lib/install.ts). **Check the steps on a real iPhone when Apple moves the Share button again.**
 
 ## How cooked are you?
-After a quiz, midterm or final on your calendar, a card on the calendar asks how it went, from "Aced it" to "Burnt to a crisp". Once you answer you see how everyone else feels, and the exam is ticked done. It gives people a reason to open Cohort after an exam, not only before one.
+Two one-tap questions around an exam, each a card at the top of the calendar:
+- **How ready are you?** The day before, and on the day until the exam starts: "Ready" to "Not at all". Someone who answers "Not really" or worse gets a link to study buddy.
+- **How cooked are you?** Once it's over: "Aced it" to "Burnt to a crisp". Answering ticks the exam done.
 
-- "Your class" is everyone who answered for the same course, kind of exam and date.
-- Results only show from 5 answers. Under that, you see everyone at the U of A who wrote something that week, also only from 5.
-- You only see results for exams you answered about, and nobody sees what you picked.
-- The card appears at 5pm on the exam's day (or 3 hours after it starts) and stays 3 days. Midterms and finals also get one notification; quizzes don't, or it would be weekly.
+After answering you see how everyone else feels. It gives people a reason to open Cohort around an exam, not only when a reminder arrives.
 
-The rules are in [supabase/migrations/20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql) and [frontend/src/lib/cooked.ts](../frontend/src/lib/cooked.ts).
+- **Which exams:** midterms and finals, and quizzes only in a course with 5 or fewer quizzes. Weekly and pre-class quizzes are never asked about (`QUIZ_POLL_MAX` in [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts)).
+- **"Your class"** is everyone who answered for the same course, kind of exam and date. The two questions are counted separately.
+- **At least 5.** Results only show from 5 answers. Under that, you see everyone at the U of A who wrote something that week, also only from 5. You only see results for exams you answered about, and nobody sees what you picked.
+- **When.** "Cooked" appears at 5pm on the exam's day (or 3 hours after it starts) and stays 3 days. Midterms and finals also get one notification then.
+- **Closing a card.** Skipped or closed cards stay closed, with one exception: answer, close it while it still says "results show once 5 have", and it comes back by itself when there are results. The results are also in the exam's own popup (click it on the calendar) for a week after the exam.
+
+The rules are in [20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql), [20261203160000_ready_poll.sql](../supabase/migrations/20261203160000_ready_poll.sql) and [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts).
 
 ## Term wrapped
 Near the end of term, the day after the last deadline on your calendar, `/wrapped` opens: deadlines survived, exams written, your hell week, your busiest day, how many times you said you were cooked, and how you get things done (last minute or early). A card on the calendar and a notification say it's ready. "Share a picture" makes a story-sized image with a few numbers and mycohort.ca on it, on the person's device. It has no course names, and nothing is posted for them.

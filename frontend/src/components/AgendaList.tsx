@@ -16,7 +16,7 @@ type Props = {
   onOpen: (d: Deadline) => void; // open the deadline sheet
   onToggleDone: (d: Deadline) => void;
   onShowWeek: (start: string) => void; // switch to Month view on that week
-  // Exams with a "How cooked are you?" card waiting above the list (lib/cooked.ts). Answering that ticks them
+  // Exams with a "How cooked are you?" card waiting above the list (lib/examPoll.ts). Answering that ticks them
   // done, so they aren't also asked about under "Did you finish?".
   polled?: Set<string>;
 };

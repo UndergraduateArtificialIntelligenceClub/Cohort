@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { installGuide, type InstallGuide } from "../lib/install";
-import { IconShare } from "./Icons";
+import { IconPageMenu, IconShare } from "./Icons";
 import Sheet from "./Sheet";
 
 // How to add Cohort to the Home Screen by hand, with the exact taps for the browser in use (lib/install.ts
@@ -10,6 +10,7 @@ import Sheet from "./Sheet";
 // iOS versions, and notifications don't work until it's done.
 
 const share = <IconShare size={16} className="inline align-[-3px]" />;
+const pageMenu = <IconPageMenu size={16} className="inline align-[-3px]" />;
 
 // Where the first tap is, drawn on a little phone: the bar at the bottom (Safari) or the top right (Chrome)
 function PhoneHint({ where }: { where: "bottom" | "top" }) {
@@ -29,9 +30,10 @@ function PhoneHint({ where }: { where: "bottom" | "top" }) {
 
 type Guide = { intro?: ReactNode; hint?: "bottom" | "top"; steps: ReactNode[] };
 
+// "View More" is how newer iPhones fold the long list of share actions away
 const HOME_SCREEN = (
   <>
-    Scroll down the list and tap <strong>Add to Home Screen</strong>
+    Tap <strong>View More</strong> if you see it, scroll down a little, then tap <strong>Add to Home Screen</strong>
   </>
 );
 const ADD = (
@@ -50,14 +52,29 @@ const GUIDES: Record<InstallGuide, Guide> = {
     hint: "bottom",
     steps: [
       <>
-        Tap the Share button {share} in the bar at the bottom. Can't see it? Tap <strong>•••</strong> first, then{" "}
-        <strong>Share</strong>
+        Tap the Share button {share} in the bar at the bottom. Can't see it? Tap {pageMenu} or <strong>•••</strong>{" "}
+        first, then <strong>Share</strong>
       </>,
       HOME_SCREEN,
       ADD,
       OPEN,
     ],
   },
+  // Checked by the maintainer on their own iPhone, December 2026
+  "iphone-safari-new": {
+    steps: [
+      <>
+        Tap the menu button {pageMenu} beside the address bar: three short lines, the bottom one shorter
+      </>,
+      <>
+        Tap <strong>Share</strong> {share}. No menu button? Tap {share} in the bar at the bottom instead
+      </>,
+      HOME_SCREEN,
+      ADD,
+      OPEN,
+    ],
+  },
+  // Checked by the maintainer on their own iPhone, December 2026
   "iphone-chrome": {
     hint: "top",
     steps: [
