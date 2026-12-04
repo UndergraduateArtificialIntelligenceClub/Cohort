@@ -65,17 +65,21 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
   // Delete was pressed: the footer asks to confirm. On a course with other dates it asks "just this one, or the
   // whole course?" instead. In the popup, not the browser's own confirm box, so it looks like the rest of Cohort.
   const [askDelete, setAskDelete] = useState(false);
+  // "Delete all" was pressed: it sits right next to "Just this one", and a slip there would take the whole
+  // course off the calendar, so it asks once more before deleting anything.
+  const [askCourse, setAskCourse] = useState(false);
 
   // Escape closes the popup, like clicking outside it. While asking about delete, it only backs out of that.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape" || busy) return;
-      if (askDelete) setAskDelete(false);
+      if (askCourse) setAskCourse(false);
+      else if (askDelete) setAskDelete(false);
       else onClose();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, askDelete, onClose]);
+  }, [busy, askDelete, askCourse, onClose]);
 
   function update<K extends keyof SchoolFields>(field: K, value: SchoolFields[K]) {
     setEdited({ ...edited, [field]: value });
@@ -268,7 +272,21 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
         {error && <p className="notice notice-error mt-4">{error}</p>}
 
         <div className="modal-actions">
-          {askDelete && onDelete && canDeleteCourse && onDeleteCourse ? (
+          {askDelete && askCourse && canDeleteCourse && onDeleteCourse ? (
+            <>
+              <p className="w-full text-sm">
+                Delete <strong>all {courseDates} {deadline.course} dates</strong>? The whole course comes off your
+                calendar. This can't be undone.
+              </p>
+              <span className="flex-1" />
+              <button type="button" disabled={busy} className="btn btn-quiet" onClick={() => setAskCourse(false)}>
+                Back
+              </button>
+              <button type="button" disabled={busy} className="btn btn-danger" onClick={() => run(onDeleteCourse)}>
+                {busy ? "Deleting..." : `Yes, delete all ${courseDates}`}
+              </button>
+            </>
+          ) : askDelete && onDelete && canDeleteCourse ? (
             <>
               <p className="w-full text-sm">
                 Delete just <strong>{deadline.title}</strong>, or all {courseDates} {deadline.course} dates? This can't
@@ -281,8 +299,8 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
               <button type="button" disabled={busy} className="btn" onClick={() => run(onDelete)}>
                 Just this one
               </button>
-              <button type="button" disabled={busy} className="btn btn-danger" onClick={() => run(onDeleteCourse)}>
-                {busy ? "Deleting..." : `Delete all ${courseDates}`}
+              <button type="button" disabled={busy} className="btn btn-danger-text" onClick={() => setAskCourse(true)}>
+                Delete all {courseDates}...
               </button>
             </>
           ) : askDelete && onDelete ? (

@@ -13,6 +13,8 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 - [After an upload, and installing on phones](#after-an-upload-and-installing-on-phones)
 - [How cooked are you?](#how-cooked-are-you)
 - [Term wrapped](#term-wrapped)
+- [U of A dates, and moving a deadline](#u-of-a-dates-and-moving-a-deadline)
+- [Classmate date changes](#classmate-date-changes)
 
 ## The live site
 Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.app, redirects there and keeps the path and `?utm_source=`, so old links and QR codes still work ([frontend/vercel.json](../frontend/vercel.json)). Don't remove the old address in Vercel, or they stop. The redirect is temporary (307) for now so it's easy to undo. Once the new address has run fine for a while, set `permanent` to `true`.
@@ -175,6 +177,8 @@ Cohort sends push notifications. All times are Edmonton time, and nothing is sen
 | Hell week warning | A line in the Sunday summary one week before the heaviest week, and again the Sunday it starts. Not a notification of its own. |
 | How cooked are you? | The evening of a midterm or final: 5pm, or 3 hours after it starts if that's later. See [below](#how-cooked-are-you). |
 | Term wrapped | Once a term, the morning after your last deadline. See [below](#term-wrapped). |
+| New term | Once, in the first week of Fall and Winter (the first weekday on or after the 3rd, at 10am), to people who were here last term and haven't added a course for this one. It opens the Upload page. Not sent for Spring/Summer. |
+| Classmates changed a date | When a date suggestion first appears for you (see [Classmate date changes](#classmate-date-changes)). Once per suggestion, several together as one, checked every 15 minutes. |
 | Study buddy | A new match or new messages, one per chat until you open it. |
 
 There are three switches: "Deadline reminders" (everything in the table except the next two), "Due today" and "Study buddy". The installed app's icon also shows how many study buddy chats are unread.
@@ -224,8 +228,11 @@ Already set up before the week summary was added? Run these three in order, then
 
 4. [20261203160000_ready_poll.sql](../supabase/migrations/20261203160000_ready_poll.sql)
 5. [20261203170000_due_today.sql](../supabase/migrations/20261203170000_due_today.sql)
+6. [20261203180000_new_term.sql](../supabase/migrations/20261203180000_new_term.sql)
+7. [20261203190000_date_changes.sql](../supabase/migrations/20261203190000_date_changes.sql)
+8. [20261203200000_date_change_notifications.sql](../supabase/migrations/20261203200000_date_change_notifications.sql)
 
-Redeploy the function right after the third and again after the fifth: it writes the words for the new kinds of notification. Run the fourth and fifth **before** deploying the frontend that goes with them: until then the poll cards don't show and the Notifications settings can't load. [supabase/scripts/test_more_notifications.sql](../supabase/scripts/test_more_notifications.sql), [test_cooked_poll.sql](../supabase/scripts/test_cooked_poll.sql) and [test_due_today.sql](../supabase/scripts/test_due_today.sql) check them.
+Redeploy the function right after the third, the fifth, the sixth and the eighth: it writes the words for the new kinds of notification. Run the fourth, fifth and seventh **before** deploying the frontend that goes with them: until then the poll cards don't show and the Notifications settings can't load. [supabase/scripts/test_more_notifications.sql](../supabase/scripts/test_more_notifications.sql), [test_cooked_poll.sql](../supabase/scripts/test_cooked_poll.sql), [test_due_today.sql](../supabase/scripts/test_due_today.sql) and [test_new_term.sql](../supabase/scripts/test_new_term.sql) check them.
 
 ## After an upload, and installing on phones
 Saving an upload goes to the calendar and opens a popup ([frontend/src/components/SavedPopup.tsx](../frontend/src/components/SavedPopup.tsx)): which course was added, how many deadlines were new, and "Add your next course". A calendar with one course isn't worth coming back to, so this is the nudge to add the rest while the student is at it. The first time, the popup also asks about reminders.
@@ -239,7 +246,7 @@ Two one-tap questions around an exam, each a card at the top of the calendar:
 
 After answering you see how everyone else feels. It gives people a reason to open Cohort around an exam, not only when a reminder arrives.
 
-- **Which exams:** midterms and finals, and quizzes only in a course with 5 or fewer quizzes. Weekly and pre-class quizzes are never asked about (`QUIZ_POLL_MAX` in [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts)).
+- **Which exams:** midterms and finals, and quizzes only when they look like one you sit: in a course with 5 or fewer quizzes, not named like a routine one ("Pre-class quiz 7.5 due", "Weekly quiz", "Practice quiz") and not due at 10pm or later, which means it's handed in online. Weekly and pre-class quizzes are never asked about (`isSatQuiz()` and `QUIZ_POLL_MAX` in [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts)).
 - **"Your class"** is everyone who answered for the same course, kind of exam and date. The two questions are counted separately.
 - **At least 5.** Results only show from 5 answers. Under that, you see everyone at the U of A who wrote something that week, also only from 5. You only see results for exams you answered about, and nobody sees what you picked.
 - **When.** "Cooked" appears at 5pm on the exam's day (or 3 hours after it starts) and stays 3 days. Midterms and finals also get one notification then.
@@ -256,3 +263,52 @@ Near the end of term, the day after the last deadline on your calendar, `/wrappe
 - To see it before a term ends, open `/wrapped?preview`: it sums up the current term so far.
 
 The numbers are worked out in the browser by [frontend/src/lib/wrapped.ts](../frontend/src/lib/wrapped.ts), and the picture by [frontend/src/lib/wrappedImage.ts](../frontend/src/lib/wrappedImage.ts). The term rule is also in the database (`term_of()` and `pending_wrapped()`), for the notification. Keep them the same.
+
+## U of A dates, and moving a deadline
+**U of A dates.** The university's own dates (classes start, add/drop, fees, the refund and withdrawal deadlines, reading week, the last day of classes, finals) show on everyone's calendar in grey with a dashed outline. Clicking one says what it means. The "U of A dates" chip next to the course chips hides them. On phones they're listed under the month grid for the tapped day, and the list view names the ones in the next two weeks.
+
+They aren't deadlines: they can't be ticked, moved or deleted, and nothing counts them (the sidebar, hell week, reminders, term wrapped). They're a list in [frontend/src/lib/campusDates.ts](../frontend/src/lib/campusDates.ts), so there's nothing to set up.
+
+**Every term, before it starts:** add the new term's dates to that file, copied from the U of A Calendar's Academic Schedule and the Registrar's Registration Dates and Deadlines page, for standard 13-week classes. Have a person check each one against those pages. A wrong withdrawal deadline costs a student a W or a term's fees, so never guess one. Winter 2027 is in. Good Friday and Easter Monday aren't, because nobody has confirmed them yet.
+
+**Moving a deadline.** On a computer, a deadline can be dragged to another day on the month grid. Only the day changes; its time stays. A line above the calendar says what moved and from where, with Undo, because a drag can be a slip. If saving fails (the same thing is already on that day), it goes back and the error shows above the calendar. Phones change the date in the deadline's popup: the bars are too small to grab there.
+
+**Deleting a course.** Delete on a deadline asks "just this one, or all N dates?". "Delete all" then asks once more before anything is deleted, because the two buttons sit next to each other.
+
+## Classmate date changes
+A prof extends an assignment and says so in class. The students who were there fix their calendars; everyone else still has the old date. When several classmates move the same date the same way, Cohort asks the rest: "3 classmates moved this from Thu, Mar 12 to Thu, Mar 19. Move mine / Keep mine." The card sits at the top of the calendar until it's answered.
+
+A wrong suggestion is worse than none: someone who trusts a fake extension misses the real deadline. So every rule errs toward saying nothing.
+
+| Rule | What it is | Why |
+|---|---|---|
+| Who takes part | Only people who added the course from the same library entry with "Use". The person who shared the entry doesn't, and neither do uploads, Canvas imports or typed-in dates. | Their copies are known to be the same item. Matching "Assignment 3" across separately read syllabi isn't reliable. |
+| A vote | Nobody votes. A copy that's on a different day than the library had counts as one vote for that day. | Nothing to press, so nothing to spam. One per person per date. |
+| Setting up doesn't count | A move in the first 24 hours after adding the course is ignored. | That's someone fixing their own section's dates, not news. |
+| Catching up doesn't count | A move only counts if both the old and the new day were still ahead when it was made. | Dragging something overdue to tomorrow isn't an extension. |
+| Following doesn't count | Pressing "Move mine", or changing the date by hand after seeing the card, isn't a vote. | Otherwise three movers become thirty and nothing could ever cancel it. |
+| How many | 2 for a move earlier, 3 for a move later. | Wrong and earlier: you finish early. Wrong and later: you miss it. |
+| Keep mine | Each one cancels one mover, until that person moves theirs after all. | People who know better can stop a bad suggestion. |
+| Split days | Nothing is suggested unless one day has at least 3 times the movers of every other day together. | Two sections of one prof have different days, and neither is "the" new date. |
+| Who is asked | Only someone whose copy is still on the library's day and isn't done, never for labs, and only for a day that's today or later. | Labs are by section. Someone who moved theirs already knows their own date. |
+| Never automatic | Nothing moves until "Move mine" is pressed. The card says to check eClass or the prof first. | It's a hint from classmates, not the syllabus. |
+
+Nobody sees who moved anything, only how many.
+
+**A final exam's date.** Most syllabi say the final is "TBA". Once classmates have typed it in, the ones with no final in that course are asked: "3 classmates added the final on Tue, Apr 20. Add it / No thanks", with a line telling them to check Bear Tracks. The rules are the same, with these differences:
+
+| Rule | What it is | Why |
+|---|---|---|
+| A vote | A final in that course that the person typed in on the calendar. Not one from the library, their own upload, a Canvas import, or a date given to an undated item while reviewing an upload. | Only a typed-in date is someone saying "I looked it up". The rest are copies or guesses. |
+| What's an exam | Category "final", unless the name says it's a final project, presentation, paper, lab exam or review (`is_final_exam()`). | Three people with "Final project" on April 10 must never become "the final is on April 10". |
+| One final each | Someone with two final exams in the course doesn't count. | We can't tell which is which. |
+| This term only | Someone takes part while they have a library date from the last 120 days or later. | The same entry can be shared again next term; last term's students aren't classmates. |
+| How many | Always 3. | A wrong final date is the worst mistake this could make. |
+| Who is asked | Only someone with no final exam at all in that course. | If they have one, wherever it came from, it's theirs to fix. |
+| "Add it" | Adds "Final exam" on that day with no time. | The start time comes from Bear Tracks, which makes them look. |
+
+**The notification.** When a suggestion of either kind first appears for someone with notifications on, they get one push ("CMPUT 174 Assignment 3 may have moved. 3 classmates moved it from Fri, Mar 12 to Fri, Mar 19. Check before you move yours."). It's sent once per suggestion, several at once arrive as one, and tapping it opens the calendar where the card is. It's under the "Deadline reminders" switch.
+
+All of this is in two database functions, `date_suggestions_for()` and `final_suggestions_for()`, in [20261203190000_date_changes.sql](../supabase/migrations/20261203190000_date_changes.sql). The notification ([20261203200000_date_change_notifications.sql](../supabase/migrations/20261203200000_date_change_notifications.sql)) asks the same two functions, so it's never sent for something the calendar wouldn't show. The frontend ([frontend/src/lib/dateChanges.ts](../frontend/src/lib/dateChanges.ts), [DateChangeCard.tsx](../frontend/src/components/DateChangeCard.tsx)) only shows what it returns.
+
+**Setup:** run both migrations **before** deploying the frontend that goes with them, then redeploy the `send-notifications` function. The first one also links the deadlines of people who already used a library entry, where their copy still matches the entry exactly. [supabase/scripts/test_date_changes.sql](../supabase/scripts/test_date_changes.sql) checks every rule above.

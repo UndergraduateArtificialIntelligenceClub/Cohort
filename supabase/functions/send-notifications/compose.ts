@@ -1,4 +1,4 @@
-// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261203170000_due_today.sql)
+// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261203200000_date_change_notifications.sql)
 // into the notification people see. No Deno or network here, so it's easy to test.
 // frontend/public/sw.js reads the same fields when the push arrives.
 
@@ -34,7 +34,22 @@ export type DueRow =
   // Midterms and finals that are over, for the "How cooked are you?" poll
   | Row<"cooked", { exams: { course: string; title: string; category: string }[] }>
   // The end-of-term summary is ready. term is e.g. "2026-fall", label "Fall 2026".
-  | Row<"wrapped", { term: string; label: string; survived: number }>;
+  | Row<"wrapped", { term: string; label: string; survived: number }>
+  // A new term has started and none of its courses are on the calendar (20261203180000_new_term.sql)
+  | Row<"new_term", { term: string; label: string }>
+  // Classmates changed a date and this person hasn't (20261203190000_date_changes.sql)
+  | Row<"date_change", { changes: DateChange[] }>;
+
+// One suggestion. "move": classmates moved the deadline `title` from `from` to `to`. "final": classmates added
+// the course's final exam on `to`, and title and from are null.
+export type DateChange = {
+  kind: "move" | "final";
+  course: string;
+  title: string | null;
+  from: string | null;
+  to: string;
+  classmates: number;
+};
 
 export type PushTarget = { endpoint: string; keys: { p256dh: string; auth: string } };
 
@@ -108,6 +123,34 @@ function deadlineMessage(tomorrow: DueDeadline[], headsUp: DueDeadline[]): { tit
     return { title: `${name(d)} is in 3 days`, body: `${when}${worth}` };
   }
   return { title: `${headsUp.length} big deadlines in 3 days`, body: `Due ${weekday(headsUp[0].date)}: ${list(headsUp)}.` };
+}
+
+// "Thu, Mar 19" for "2027-03-19". A date change can be weeks away, so the weekday alone isn't enough.
+function shortDay(date: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+// Classmates changed a date. It only ever says "may have" and "check": this is what classmates did, not what
+// the prof said, and the calendar is where the person decides.
+function dateChangeMessage(changes: DateChange[]): { title: string; body: string } {
+  if (changes.length === 1) {
+    const c = changes[0];
+    if (c.kind === "final") {
+      return {
+        title: `${c.course}: a final exam date`,
+        body: `${c.classmates} classmates added the final on ${shortDay(c.to)}. Check Bear Tracks before you add it.`,
+      };
+    }
+    return {
+      title: `${c.course} ${c.title} may have moved`,
+      body: `${c.classmates} classmates moved it${c.from ? ` from ${shortDay(c.from)}` : ""} to ${shortDay(c.to)}. Check before you move yours.`,
+    };
+  }
+  const courses = [...new Set(changes.map((c) => c.course))];
+  return {
+    title: `${changes.length} dates may have changed`,
+    body: `Classmates changed dates in ${courses.slice(0, MAX_LISTED).join(", ")}${courses.length > MAX_LISTED ? " and more" : ""}. Open Cohort to check them.`,
+  };
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -195,6 +238,17 @@ export function composeNotification(row: DueRow): PushPayload {
         body: `You survived ${plural(row.data.survived, "deadline")}. See how your term went.`,
         url: "/wrapped",
         tag: "wrapped",
+        badge: row.badge,
+      };
+    case "date_change":
+      return { ...dateChangeMessage(row.data.changes), url: "/", tag: "date-change", badge: row.badge };
+    case "new_term":
+      return {
+        title: `${row.data.label} is starting`,
+        body: "Add your new courses and Cohort puts every deadline on your calendar.",
+        // Straight to where a syllabus goes in
+        url: "/upload",
+        tag: "new-term",
         badge: row.badge,
       };
     case "deadlines":

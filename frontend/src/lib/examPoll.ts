@@ -24,6 +24,12 @@ export const POLL_MIN = 5;
 // A course with more quizzes than this has routine ones (weekly quizzes, pre-class quizzes), and nobody wants
 // to be asked how cooked they are 30 times a term. Those courses' quizzes get no cards at all.
 export const QUIZ_POLL_MAX = 5;
+// Counting isn't enough: a course with 30 pre-class quizzes can have only the next three on the calendar
+// (a Canvas import brings what's upcoming). So a quiz is also left alone when its name says it's routine or
+// online: "Pre-class quiz 7.5 due", "Weekly quiz 4", "Practice quiz", "Reading quiz".
+const ROUTINE_QUIZ = /\bpre[- ]?(class|lecture|lab|reading)|\b(weekly|daily|practice|reading|online|participation|homework|syllabus|survey|check[- ]?in)\b|\bdue$/i;
+// Something due at the end of the day is handed in online, not sat in a room, so there's no "how did it go?"
+const ONLINE_DUE_FROM = "22:00";
 // "Not really" or worse on "How ready are you?" offers a study buddy
 export const NOT_READY = 4;
 
@@ -48,12 +54,18 @@ export type ExamPoll = { exam: Deadline; kind: PollKind; vote: ExamVote | undefi
 
 // ---------- Which exams get asked about ----------
 
-// Midterms and finals always. Quizzes only in a course with a few of them (see QUIZ_POLL_MAX).
-// Personal items have no course, so never.
+// A quiz you sit, as far as we can tell: not named like a routine or online one, and not due late at night
+export function isSatQuiz(d: Deadline): boolean {
+  return d.category === "quiz" && !ROUTINE_QUIZ.test(d.title.trim()) && !(d.time && d.time >= ONLINE_DUE_FROM);
+}
+
+// Midterms and finals always. Quizzes only when they look like one you sit (isSatQuiz) in a course with a few
+// of them (see QUIZ_POLL_MAX). Personal items have no course, so never.
+// Missing a real quiz costs nothing; asking about a routine one every week is what makes people close the tab.
 function pollable(d: Deadline, quizzesIn: Map<string, number>): boolean {
   if (!d.id || d.course === null) return false;
   if (d.category === "midterm" || d.category === "final") return true;
-  return d.category === "quiz" && (quizzesIn.get(normalizeCourse(d.course)) ?? 0) <= QUIZ_POLL_MAX;
+  return isSatQuiz(d) && (quizzesIn.get(normalizeCourse(d.course)) ?? 0) <= QUIZ_POLL_MAX;
 }
 
 function localTime(d: Deadline, hour: number, minute: number): Date {
