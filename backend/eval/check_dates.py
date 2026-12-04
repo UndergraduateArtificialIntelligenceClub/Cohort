@@ -91,6 +91,27 @@ check("unless the syllabus lists that Friday itself", "2027-02-19" in dates, Tru
 check("a rule with nothing to say where it stops is asked about",
       parse("Quizzes every Friday starting Jan 15 (10%)", [], "2027-01-05", [weekly]), ([], ["Weekly Quiz"]))
 
+# ---------- Weights ----------
+# The database refuses a weight outside 0 to 100 (20261204120000_weight_range.sql), and one such weight would
+# stop the whole upload from saving, so the parser turns it into "unknown" instead.
+def weights(given: list, recurring: list[dict] | None = None):
+    answer = GeminiParse.model_validate({
+        "deadlines": [
+            {"course": "TEST 101", "title": f"Item {n}", "date": "2027-02-01", "category": "assignment", "source_text": "s", "weight": w}
+            for n, w in enumerate(given, 1)
+        ],
+        "recurring": recurring or [],
+    })
+    deadlines, _ = backend.finish_parse(answer, "STAT 252 Winter 2027", date(2027, 1, 5))
+    return [d.weight for d in deadlines]
+
+
+check("real weights are kept, split ones rounded", weights([15, 0, 100, 0.714, None]), [15, 0, 100, 0.71, None])
+check("a weight that can't be a percent becomes unknown", weights([120, -5, 100.5, float("inf"), float("nan")]), [None] * 5)
+check("a weekly group's weight is split", weights([], [{**weekly, "end": "2027-04-09"}]), [0.83] * 12)
+check("a weekly group worth more than the course isn't split into believable ones",
+      weights([], [{**weekly, "end": "2027-04-09", "weight": 150}]), [None] * 12)
+
 # ---------- Canvas ----------
 for title, want in {
     "Final Exam": "final", "Final": "final", "Final Examination": "final", "Midterm": "midterm", "Midterm 2": "midterm",

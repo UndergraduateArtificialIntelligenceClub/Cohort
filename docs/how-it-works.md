@@ -32,7 +32,7 @@ Every deadline looks like this, in both the frontend ([frontend/src/types.ts](..
 | `time` | string `HH:MM` (24-hour, Edmonton time) or null (optional): when it's due, or when an exam starts. null when the syllabus doesn't say | `"23:59"` |
 | `category` | `assignment`, `lab`, `quiz`, `midterm`, `final`, or `other` | `"assignment"` |
 | `source_text` | string, the exact sentence from the syllabus | `"Assignment 2 is due October 15."` |
-| `weight` | number or null (optional), percent of final grade | `15` |
+| `weight` | number from 0 to 100, or null (optional), percent of final grade. The parser turns anything else into null, and the database refuses it | `15` |
 
 ```json
 {
@@ -233,6 +233,7 @@ Already set up before the week summary was added? Run these three in order, then
 8. [20261203200000_date_change_notifications.sql](../supabase/migrations/20261203200000_date_change_notifications.sql)
 9. [20261204100000_review_fixes.sql](../supabase/migrations/20261204100000_review_fixes.sql)
 10. [20261204110000_library_privacy.sql](../supabase/migrations/20261204110000_library_privacy.sql), **after** the frontend that goes with it is deployed: the older frontend reads the two columns it hides
+11. [20261204120000_weight_range.sql](../supabase/migrations/20261204120000_weight_range.sql), **after** the frontend that goes with it is deployed: it refuses a weight outside 0 to 100, which one account could otherwise use to stop everyone's Sunday notifications, and the new frontend saves such a weight from a parse or a library entry as unknown instead of failing the upload. [supabase/scripts/test_weight_range.sql](../supabase/scripts/test_weight_range.sql) checks it.
 
 Redeploy the function right after the third, the fifth, the sixth, the eighth and the ninth: it writes the words for the new kinds of notification. Run the fourth, fifth and seventh **before** deploying the frontend that goes with them: until then the poll cards don't show and the Notifications settings can't load. [supabase/scripts/test_more_notifications.sql](../supabase/scripts/test_more_notifications.sql), [test_cooked_poll.sql](../supabase/scripts/test_cooked_poll.sql), [test_due_today.sql](../supabase/scripts/test_due_today.sql) and [test_new_term.sql](../supabase/scripts/test_new_term.sql) check them.
 
