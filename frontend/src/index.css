@@ -1263,6 +1263,20 @@
     text-align: center;
   }
 
+  /* Upload tab: a spinner while a syllabus is read, then a dot until it's reviewed (UploadBadge.tsx) */
+  .tab-status {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent);
+  }
+
+  .tab-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
   /* Phone-only parts of the shell; the "Phones" rules at the end of this file turn them on */
   .nav-desktop {
     display: contents;
@@ -2714,6 +2728,12 @@
   .btab.active {
     color: var(--accent);
     font-weight: 600;
+  }
+
+  .btab .tab-status {
+    position: absolute;
+    top: 8px;
+    left: calc(50% + 8px);
   }
 
   .btab .count-badge {

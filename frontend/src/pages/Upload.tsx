@@ -1,19 +1,18 @@
 // Upload page UI: issue #28
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import CanvasImport from "../components/CanvasImport";
 import ReviewPopup from "../components/ReviewPopup";
 import type { SavedSummary } from "../components/SavedPopup";
 import SharedLibrary from "../components/SharedLibrary";
 import { IconAlert, IconArrowRight, IconUpload } from "../components/Icons";
-import { API } from "../lib/config";
 import { normalizeCourse } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
 import { linkLibraryDeadlines } from "../lib/dateChanges";
 import { markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
 import { logEvent, type EventCounts } from "../lib/metrics";
-import type { Deadline, ParseResponse, UndatedItem } from "../types";
-import { authHeaders } from "../lib/supabase";
+import { startParse, takeParseResult, useParseJob } from "../lib/parseJob";
+import type { Deadline, UndatedItem } from "../types";
 import { useIsPhone } from "../lib/useIsPhone";
 
 function Upload() {
@@ -21,7 +20,9 @@ function Upload() {
   const [file, setFile] = useState<File|null>(null);
   // A file is being dragged over the drop area (only changes how it looks)
   const [dragging, setDragging] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // The syllabus being read lives in lib/parseJob.ts, not here, so it carries on if the student switches tabs
+  const job = useParseJob();
+  const loading = job.status === "reading";
   const [error, setError] = useState("");
   // What the review popup is showing: undated items and the syllabus text only come from your own upload
   const [pending, setPending] = useState<{ deadlines: Deadline[]; undated: UndatedItem[]; text: string | null } | null>(null);
@@ -94,61 +95,27 @@ function Upload() {
     setText("");
   }
 
-  // Turns a failed backend response into a readable message.
-  // FastAPI sends errors as { "detail": "..." }
-  async function readError(res: Response) {
-    try {
-      const body = await res.json();
-      if (typeof body.detail === "string") return body.detail;
-    } catch {
-      // the body wasn't JSON, so fall through to the generic message
-    }
-    return `Server error (${res.status})`;
-  }
-
-  async function handleSubmit() {
-    setLoading(true);
+  // Text in the box means the student has moved on from the PDF (see the textarea's onChange)
+  function handleSubmit() {
     setError("");
-    try {
-      let data: ParseResponse;
-      const auth = await authHeaders(); // the backend only parses for logged in users
-
-      // Text in the box means the student has moved on from the PDF (see the textarea's onChange)
-      if (file && !text.trim()) {
-        const form = new FormData();
-        form.append("file", file);    // matches the /parse-pdf endpoint (#25)
-        const res = await fetch(`${API}/parse-pdf`, { method: "POST", headers: auth, body: form });
-        if (!res.ok) throw new Error(await readError(res));
-        data = await res.json();
-      } else {
-        const res = await fetch(`${API}/parse`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...auth },
-          body: JSON.stringify({ text }),
-        });
-        if (!res.ok) throw new Error(await readError(res));
-        data = await res.json();
-      }
-      logEvent("parsed", "syllabus", { found: data.deadlines.length, undated: data.undated?.length ?? 0 });
-
-      setFromShared(null);
-      setFromCanvas(false);
-      setInstructor(data.instructor);
-      // An older backend sends neither; fall back to what was pasted for the course name check
-      setPending({ deadlines: data.deadlines, undated: data.undated ?? [], text: data.text ?? (file ? null : text) });
-    } catch (e) {
-      logEvent("parse_failed", "syllabus");
-      if (e instanceof TypeError) {
-        setError("Couldn't reach the server. Is the backend running?");
-      } else if (e instanceof Error) {
-        setError(e.message);
-      } else {
-        setError("Something went wrong.");
-      }
-    } finally {
-      setLoading(false);
-    }
+    startParse(file && !text.trim() ? file : null, text);
   }
+
+  // When the syllabus has been read, here or while the student was on another tab, open the review popup
+  useEffect(
+    () =>
+      takeParseResult((done) => {
+        if (done.status === "failed") {
+          setError(done.error);
+          return;
+        }
+        setFromShared(null);
+        setFromCanvas(false);
+        setInstructor(done.result.instructor);
+        setPending({ deadlines: done.result.deadlines, undated: done.result.undated ?? [], text: done.text });
+      }),
+    [],
+  );
 
   // Saving status and the main button: in the paste box on desktop, pinned to the bottom on phones
   const actions = (
