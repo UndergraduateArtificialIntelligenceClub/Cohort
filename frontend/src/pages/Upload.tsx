@@ -25,7 +25,8 @@ type Source = { kind: "syllabus"; instructor: string | null } | { kind: "canvas"
 // What the review popup shows. The syllabus text only comes from your own upload; undated items come from an
 // upload or a library entry (bug 44), never Canvas.
 type Review = { deadlines: Deadline[]; undated: UndatedItem[]; text: string | null; from: Source };
-// What was confirmed in one review. share is the popup's "Share with classmates" tick (#66), only offered for a syllabus.
+// What was confirmed in one review. share is the page's "Share with classmates" tick (#66) as it was when the review
+// was confirmed, and only ever true for your own syllabus.
 // undated is every item the syllabus gave no date for, kept so a retried save still shares them (bug 44).
 type Batch = {
   parsed: Deadline[];
@@ -60,6 +61,8 @@ function Upload() {
   // Confirmed deadlines that failed to save. "Try saving again" retries them, and the next save takes them along,
   // so a later upload that saves can't drop them without a word (#46).
   const [unsaved, setUnsaved] = useState<Batch[]>([]);
+  // Share your own uploads to the course library (#66). On by default; it sits at the bottom of the page, by choice.
+  const [share, setShare] = useState(true);
   const navigate = useNavigate();
   // Phones: the paste box stays folded until asked for, and the main button is pinned above the tabs
   const isPhone = useIsPhone();
@@ -345,6 +348,19 @@ function Upload() {
 
       <CalendarFileImport ref={calendar} disabled={loading || saving} />
 
+      <fieldset className="options">
+        <legend className="section-title">Options</legend>
+        <label className="option">
+          <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+          <span>
+            <span className="option-label">Share with classmates</span>
+            <span className="muted">
+              Add the deadlines you confirm to the course library. Your name and email are never shown.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+
       {isPhone && (
         <div className="phone-bar">
           {errorNotice}
@@ -358,10 +374,12 @@ function Upload() {
           undated={review.undated}
           source={review.from.kind}
           syllabusText={review.text}
-          onDone={(parsed, added, undated, fixes, share) => {
+          onDone={(parsed, added, undated, fixes) => {
             setReview(null);
             setReviewOpen(false);
-            save([...unsaved, { parsed, added, undated, fixes, from: review.from, share }]);
+            // Canvas imports aren't shared (#62) and a library entry is already there
+            const shared = share && review.from.kind === "syllabus";
+            save([...unsaved, { parsed, added, undated, fixes, from: review.from, share: shared }]);
           }}
           onCancel={() => {
             setReviewOpen(false);
