@@ -1,3 +1,4 @@
+import { clearFilters } from "./filters";
 import { clearParseJob } from "./parseJob";
 import { rememberNotificationsFor, turnOffNotifications, turnOffNotificationsAfterLogout } from "./notifications";
 import { supabase } from "./supabase";
@@ -22,4 +23,6 @@ export function afterLogout(userId: string | undefined): void {
   turnOffNotificationsAfterLogout(userId).catch(console.error);
   // A syllabus read for this account shouldn't pop up for whoever logs in next
   clearParseJob();
+  // Nor should the calendar filters, which name this person's courses
+  clearFilters();
 }
