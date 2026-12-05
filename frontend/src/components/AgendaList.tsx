@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Deadline } from "../types";
-import { courseLabel } from "../lib/courses";
+import { courseLabel, itemName } from "../lib/courses";
 import { loadDismissed, saveDismissed } from "../lib/finishAsk";
 import { bySchedule, courseCount, daysUntil, longDate, makeForecast, makePlan, weekLabel, whenLabel } from "../lib/planner";
 import { IconCheck, IconChevronRight } from "./Icons";
@@ -69,7 +69,7 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = 
         className="ag-tick"
         onClick={() => onToggleDone(d)}
         aria-pressed={!!ticked}
-        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${courseLabel(d)} ${d.title}`}
+        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${itemName(d)}`}
       >
         <span>{ticked && <IconCheck size={14} />}</span>
       </button>
@@ -173,7 +173,12 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
                   Done
                 </button>
               ) : (
-                <button type="button" className="btn btn-primary btn-lg flex-1" onClick={() => onToggleDone(hero)}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg flex-1"
+                  onClick={() => onToggleDone(hero)}
+                  aria-label={`Mark done: ${itemName(hero)}`}
+                >
                   <IconCheck />
                   Mark done
                 </button>
@@ -209,10 +214,15 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
                     {courseLabel(d)} · {longDate(d.date)}
                   </span>
                 </button>
-                <button type="button" className="btn" onClick={() => onToggleDone(d)}>
+                <button type="button" className="btn" onClick={() => onToggleDone(d)} aria-label={`Yes, I finished ${itemName(d)}`}>
                   Yes
                 </button>
-                <button type="button" className="btn btn-quiet" onClick={() => dismiss(d)}>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={() => dismiss(d)}
+                  aria-label={`No, I didn't finish ${itemName(d)}`}
+                >
                   No
                 </button>
               </li>

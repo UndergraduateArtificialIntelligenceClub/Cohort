@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CATEGORIES, type Category, type Deadline } from "../types";
-import { isPersonal, normalizeCourse } from "../lib/courses";
+import { isPersonal, itemName, normalizeCourse } from "../lib/courses";
 import { IconCheck, IconX } from "./Icons";
 
 // Popup for one date on the calendar: issue #59, plus adding your own dates.
@@ -349,7 +349,13 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
               </button>
               <span className="flex-1" />
               {onDone && (
-                <button type="button" disabled={busy} className="btn" onClick={() => run(onDone)}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="btn"
+                  onClick={() => run(onDone)}
+                  aria-label={`${deadline.done ? "Mark undone" : "Mark done"}: ${itemName(deadline)}`}
+                >
                   <IconCheck />
                   {deadline.done ? "Mark undone" : "Mark done"}
                 </button>
