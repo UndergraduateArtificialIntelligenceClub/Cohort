@@ -327,7 +327,11 @@ function Calendar() {
     };
     setExamVotes((current) => [...(current ?? []).filter((v) => voteFor(exam, kind, [v]) === undefined), mine]);
     if (kind === "cooked") {
-      setDeadlines((current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true } : d)) ?? null);
+      // With the time it was ticked, like the database stamps it, so the term bar puts it last among the done ones
+      const at = new Date().toISOString();
+      setDeadlines(
+        (current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true, done_at: d.done ? d.done_at : at } : d)) ?? null
+      );
     }
   }
 
