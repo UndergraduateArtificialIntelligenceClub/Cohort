@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { addDeadline, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
+import { addDeadline, classmatesDone, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
 import { castExamVote, closePoll, examPolls, loadClosed, loadExamVotes, voteFor, type ExamPoll, type ExamVote } from "../lib/examPoll";
 import { CAMPUS_DATES, CAMPUS_LABEL, CAMPUS_SOURCE, campusDatesOn, campusDatesSoon, campusEnd, type CampusDate } from "../lib/campusDates";
 import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
@@ -36,6 +36,10 @@ import CalendarFilters from "../components/CalendarFilters";
 import DateChangeCard, { FinalDateCard } from "../components/DateChangeCard";
 import DeadlineEditor, { type DeadlineChanges } from "../components/DeadlineEditor";
 import SavedPopup, { type SavedSummary } from "../components/SavedPopup";
+import TermProgress from "../components/TermProgress";
+import LastWeekCard from "../components/LastWeekCard";
+import Confetti from "../components/Confetti";
+import { rewardFor } from "../lib/rewards";
 import { IconAlert, IconCheck, IconEyeOff, IconPlus, IconUpload } from "../components/Icons";
 import { Button, EmptyState, Notice, PageHeader, Segmented, Skeleton, SkeletonBlock, StateRow } from "../components/ui";
 import {
@@ -78,6 +82,25 @@ function loadView(): "list" | "month" {
   }
 }
 
+// Right after an upload, the new deadlines drop onto the calendar one at a time, this far apart, the first 20 of
+// them (more would take too long to watch); then the "added" popup opens. index.css: .is-dropping
+const DROP_STEP_MS = 45;
+const DROP_MAX = 20;
+const DROP_SETTLE_MS = 650;
+
+// The new deadlines, each with its place in the drop: earliest first, counted from the start of this month so
+// the ones on screen fall in turn (ones before it aren't shown, so their place doesn't matter)
+function dropOrder(ids: string[], deadlines: Deadline[], today: string): Map<string, number> {
+  const fresh = new Set(ids);
+  const monthStart = `${today.slice(0, 8)}01`;
+  const order = deadlines.filter((d) => d.id && fresh.has(d.id) && d.date >= monthStart).sort(bySchedule);
+  return new Map(order.map((d, i) => [d.id!, Math.min(i, DROP_MAX)]));
+}
+
+// How long a ticked row shows its cross-off before the lists treat it as done (Next up moves on to the next one).
+// index.css (.is-popping) times the tick and the line through it within this; change them together.
+const POP_MS = 2200;
+
 // A blank one for the editor's Add. It starts as a school item due at 11:59 PM; picking Personal as its course makes
 // it personal.
 function draft(date: string): Deadline {
@@ -117,6 +140,24 @@ function Calendar() {
   const addRequest = !!(draftRequest || openRequest || viewRequest);
   const [handledAdd, setHandledAdd] = useState<string | null>(null);
   const navigate = useNavigate();
+  // Ticking something done: confetti for the big moments, the term bar's newest bar, and rows that are popping
+  // (see celebrate). The line itself is a toast (lib/toast.ts).
+  const [confetti, setConfetti] = useState<number | null>(null);
+  const clearConfetti = useCallback(() => setConfetti(null), []);
+  const [justDone, setJustDone] = useState<string | null>(null);
+  const [popping, setPopping] = useState<ReadonlySet<string>>(new Set());
+  const poppingNow = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // The newest tick's toast, so a slow "classmates finished it too" never lands on a later one
+  const lastReward = useRef(0);
+  // The upload reveal (dropOrder above): the popup waits until the new deadlines have landed
+  const dropIds = saved?.newIds ?? [];
+  const [dropped, setDropped] = useState(dropIds.length === 0);
+  const hasLoaded = deadlines !== null;
+  useEffect(() => {
+    if (dropped || !hasLoaded) return;
+    const timer = setTimeout(() => setDropped(true), Math.min(dropIds.length, DROP_MAX) * DROP_STEP_MS + DROP_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [dropped, hasLoaded, dropIds.length]);
   // Goes up by one whenever everything should be loaded again: on coming back to a tab that's been in the
   // background for a while, and when a notification is tapped while Cohort is already open. Without it a
   // calendar left open all day never showed what was added on another device, and tapping "a date may have
@@ -355,28 +396,90 @@ function Calendar() {
     dismissToast(movedKey(id));
   }
 
-  // Tick or untick from the sidebar. Shown at once, put back if saving fails.
-  // A ticked row leaves the list at once and the next one slides up under the pointer, so the second click of
-  // a double-click used to tick that one too, silently ending its reminders. Clicks that close together are one.
+  // Ticking something done should feel good: the line in the toast says what it adds up to (lib/rewards.ts), with
+  // Undo; big moments get confetti; the term bar grows its new bar; and phones that can give a short buzz.
+  // Unticking is quiet.
+  function celebrate(ticked: Deadline) {
+    // Read now, not from render: the page may have been open since yesterday
+    const reward = rewardFor(deadlines ?? [], ticked, todayISO());
+    const id = Date.now();
+    lastReward.current = id;
+    // The plain line names what was ticked: "Assignment 8 done. 4 deadlines left this term."
+    const text = reward.text.startsWith("Done.") ? `${ticked.title} done.${reward.text.slice(5)}` : reward.text;
+    const key = `done:${ticked.id}`;
+    const undo = { label: "Undo", run: () => toggleDone({ ...ticked, done: true }) };
+    toast(text, undo, key);
+    if (reward.big) setConfetti(id);
+    setJustDone(ticked.id ?? null);
+    navigator.vibrate?.(reward.big ? [12, 60, 24] : 12);
+    // Then, if 5 or more classmates have ticked the same one, the toast says so too (classmates_done in
+    // 20261207100000_rewards.sql decides, and never says who)
+    if (ticked.id && ticked.course !== null) {
+      const course = courseLabel(ticked);
+      classmatesDone(ticked.id).then((count) => {
+        if (count === 0 || lastReward.current !== id) return;
+        toast(`${text} ${count} classmates in ${course} finished it too.`, undo, key);
+      });
+    }
+  }
+
+  // A ticked row shows its cross-off for a moment before the lists treat it as done (the lists get it as not done
+  // until then, so Next up stays put while it pops). Everything else, the grid and the term bar, shows it done at once.
+  function syncPopping() {
+    setPopping(new Set(poppingNow.current.keys()));
+  }
+  function startPop(id: string) {
+    poppingNow.current.set(
+      id,
+      setTimeout(() => {
+        poppingNow.current.delete(id);
+        syncPopping();
+      }, POP_MS)
+    );
+    syncPopping();
+  }
+  function stopPop(id: string) {
+    clearTimeout(poppingNow.current.get(id));
+    poppingNow.current.delete(id);
+    syncPopping();
+  }
+
+  // Tick or untick from the list. Shown at once, put back if saving fails.
+  // When Next up is ticked the next one slides up under the pointer, so the second click of a double-click used to
+  // tick that one too, silently ending its reminders. Clicks that close together are one.
+  // Clicking a row while it's still popping unticks it: the lists hand it over as not done, so it's told apart by
+  // poppingNow.
+  // 300ms: long enough to swallow a double-click's second click, short enough that a quick undo isn't ignored.
   const lastToggle = useRef(0);
   async function toggleDone(deadline: Deadline) {
-    if (Date.now() - lastToggle.current < 500) return;
+    if (Date.now() - lastToggle.current < 300) return;
     lastToggle.current = Date.now();
     setError("");
-    const done = !deadline.done;
-    const apply = (value: boolean) =>
-      setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, done: value } : d)) ?? null);
-    apply(done);
-    // Ticked by accident is easy to undo, right where the eyes are. Unticked again (from the list or with Undo), the
-    // "done" toast for it is no longer true, so it goes.
+    const undoing = !!deadline.id && poppingNow.current.has(deadline.id);
+    if (undoing) stopPop(deadline.id!);
+    const done = undoing ? false : !deadline.done;
+    // The database stamps the real time (done_at); this is the same moment, for the streak right away
+    const doneAt = done ? new Date().toISOString() : null;
+    const apply = (value: boolean, at: string | null) =>
+      setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, done: value, done_at: at } : d)) ?? null);
+    apply(done, doneAt);
+    // Ticked by accident is easy to undo, right where the eyes are (the toast's Undo). Unticked again (from the list
+    // or with Undo), the "done" toast for it is no longer true, so it goes.
     const key = `done:${deadline.id}`;
-    if (done) toast(`${deadline.title} done`, { label: "Undo", run: () => toggleDone({ ...deadline, done: true }) }, key);
-    else dismissToast(key);
+    if (done) {
+      if (deadline.id) startPop(deadline.id);
+      celebrate({ ...deadline, done: true, done_at: doneAt });
+    } else {
+      dismissToast(key);
+      setConfetti(null);
+    }
     try {
       await setDone(deadline.id!, done);
     } catch (e) {
-      apply(!done);
+      apply(!done, deadline.done_at ?? null);
+      if (deadline.id) stopPop(deadline.id);
       dismissToast(key);
+      setConfetti(null);
       setError(notSaved(`mark ${deadline.title} ${done ? "done" : "not done"}`, e));
     }
   }
@@ -395,7 +498,11 @@ function Calendar() {
     };
     setExamVotes((current) => [...(current ?? []).filter((v) => voteFor(exam, kind, [v]) === undefined), mine]);
     if (kind === "cooked") {
-      setDeadlines((current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true } : d)) ?? null);
+      // With the time it was ticked, like the database stamps it, so the term bar puts it last among the done ones
+      const at = new Date().toISOString();
+      setDeadlines(
+        (current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true, done_at: d.done ? d.done_at : at } : d)) ?? null
+      );
     }
   }
 
@@ -420,6 +527,16 @@ function Calendar() {
   // out (the old Hide done switch is gone, so a Hide done saved in this browser is ignored). The List view has no
   // filter chips, so it always shows everything. Course colors always come from every course.
   const shown = applyFilters(deadlines ?? [], { ...filters, hideDone: false });
+  // What the List view and Next up see: a row that's popping still looks undone to them, so it stays put while its
+  // cross-off plays (see startPop). The grid and the term bar show it done at once.
+  const settle = (list: Deadline[]) =>
+    popping.size === 0 ? list : list.map((d) => (d.id && popping.has(d.id) ? { ...d, done: false } : d));
+  const progress = <TermProgress deadlines={deadlines ?? []} courseColors={courseColors} today={today} justDone={justDone} />;
+  const dropping = !dropped && deadlines ? dropOrder(dropIds, deadlines, today) : null;
+  const dropStyle = (d: Deadline): CSSProperties | undefined => {
+    const place = d.id ? dropping?.get(d.id) : undefined;
+    return place === undefined ? undefined : { animationDelay: `${place * DROP_STEP_MS}ms` };
+  };
   // The heaviest week coming up (hell week, lib/planner.ts), if there is one: its row on the grid is tinted
   // and labeled. Counted like the sidebar: only what's still to do (not done, today or later) in the courses
   // being shown, so the label and the sidebar never disagree. The forecast starts at this week.
@@ -535,12 +652,32 @@ function Calendar() {
     savedDay.current = changes.date;
     return id;
   }
-  // Stays open after marking done, so unsaved edits aren't lost
+  // Stays open after marking done, so unsaved edits aren't lost. Shown at once like the list's tick, with the same
+  // reward, and put back if saving fails (the editor then says why). Waiting for the database first made the button
+  // feel stuck.
   async function markDone() {
-    const id = selectedDeadline!.id!;
-    const done = !(deadlines ?? []).find((d) => d.id === id)?.done;
-    await setDone(id, done);
-    patchDeadline(id, { done });
+    // From the list's own copy: the editor's can be older
+    const current = (deadlines ?? []).find((d) => d.id === selectedDeadline!.id) ?? selectedDeadline!;
+    const id = current.id!;
+    const done = !current.done;
+    const doneAt = done ? new Date().toISOString() : null;
+    patchDeadline(id, { done, done_at: doneAt });
+    if (done) {
+      startPop(id);
+      celebrate({ ...current, done, done_at: doneAt });
+    } else {
+      if (poppingNow.current.has(id)) stopPop(id);
+      dismissToast(`done:${id}`);
+    }
+    try {
+      await setDone(id, done);
+    } catch (e) {
+      patchDeadline(id, { done: current.done, done_at: current.done_at ?? null });
+      if (done) stopPop(id);
+      dismissToast(`done:${id}`);
+      setConfetti(null);
+      throw e;
+    }
   }
   async function removeOne() {
     const id = selectedDeadline!.id!;
@@ -697,6 +834,7 @@ function Calendar() {
           )}
         </div>
       )}
+      {deadlines && <LastWeekCard deadlines={deadlines} courseColors={courseColors} today={today} />}
       {wrapped && showWrapped && (
         <Notice
           tone="info"
@@ -830,9 +968,12 @@ function Calendar() {
       )}
       {showList ? (
         <AgendaList
-          deadlines={inPlace(deadlines!)}
+          deadlines={inPlace(settle(deadlines!))}
           courseColors={courseColors}
           today={today}
+          popping={popping}
+          progress={progress}
+          dropStyle={dropStyle}
           onOpen={openDeadline}
           onToggleDone={toggleDone}
           onShowWeek={showWeek}
@@ -915,8 +1056,12 @@ function Calendar() {
                 }
                 const deadline: Deadline = info.event.extendedProps.deadline;
                 // A tinted bar in the course color; done ones are grey and crossed out (.ev-pill in index.css)
+                const drop = dropStyle(deadline);
                 return (
-                  <span className={`ev-pill${deadline.done ? " is-done" : ""}`} style={chipVar(courseColors[courseLabel(deadline)])}>
+                  <span
+                    className={`ev-pill${deadline.done ? " is-done" : ""}${drop ? " is-dropping" : ""}`}
+                    style={{ ...chipVar(courseColors[courseLabel(deadline)]), ...drop }}
+                  >
                     <span className="ev-text">
                       {deadline.time && <span className="ev-time">{shortTimeLabel(deadline.time)}</span>}
                       {info.event.title}
@@ -930,6 +1075,8 @@ function Calendar() {
         </div>
         )
       )}
+      {/* The term bar sits under the grid in Month (the List view has it at the top of the list) */}
+      {view === "month" && hasDeadlines && <div className="mt-4">{progress}</div>}
       {view === "month" && hasDeadlines && (
         <section className="ag-sec mt-4" aria-labelledby="picked-day">
           <h2 id="picked-day" className="ag-h" style={{ "--morph": "ag-h-picked" } as CSSProperties}>
@@ -975,6 +1122,7 @@ function Calendar() {
                     onOpen={openDeadline}
                     onToggleDone={toggleDone}
                     fresh={!!d.id && d.id === fresh}
+                    popping={!!d.id && popping.has(d.id)}
                   />
                 )
               )}
@@ -998,13 +1146,16 @@ function Calendar() {
           )}
         </section>
       )}
-      {saved && (
+      {saved && dropped && (
         <SavedPopup
           saved={saved}
           // replace: so Back from Upload doesn't land on this popup again
           onAddAnother={() => navigate("/upload", { replace: true })}
           onClose={() => navigate("/", { replace: true, state: null })}
         />
+      )}
+      {confetti !== null && (
+        <Confetti key={confetti} colors={Object.values(courseColors)} onGone={clearConfetti} />
       )}
     </main>
   );

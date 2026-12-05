@@ -10,7 +10,7 @@ const DUPLICATE = "23505";
 // The deadlines table and its row-level security come from supabase/migrations (#30).
 
 // Only the columns that make up a Deadline, so loaded rows match the type
-const COLUMNS = "id, done, course, title, date, time, category, source_text, weight";
+const COLUMNS = "id, done, course, title, date, time, category, source_text, weight, done_at";
 
 // Postgres sends a TIME back as "23:59:00"; the app uses "23:59" everywhere (types.ts)
 function fromRow(row: Deadline): Deadline {
@@ -25,22 +25,30 @@ async function currentUserId(): Promise<string> {
   return id;
 }
 
+// The database refuses a weight outside 0 to 100 (supabase/migrations/20261204120000_weight_range.sql), and one
+// such row would stop a whole upload from saving. A parser answer or a library entry can still carry one (an older
+// backend, or an entry shared before the check), so it's saved as unknown instead.
+function percentOrNull(weight: number | null | undefined): number | null {
+  return typeof weight === "number" && Number.isFinite(weight) && weight >= 0 && weight <= 100 ? weight : null;
+}
+
 // Add deadlines (e.g. the ones confirmed in the review popup) to the user's saved list.
 // Deadlines the user already has (same course, title and date) are skipped, so uploading
 // the same syllabus twice doesn't create duplicates (#64). The one thing a re-upload does change is a
 // missing time: if the saved copy has none and the new one does, it's filled in. A time the user set stays.
 // Course names are stored normalized ("Stat 151" -> "STAT 151"), so a syllabus you uploaded and
 // the same course from the shared library count as the same course.
-// Returns how many were new, for the "added" popup on the calendar (components/SavedPopup.tsx).
-export async function saveDeadlines(deadlines: Deadline[]): Promise<number> {
-  if (deadlines.length === 0) return 0;
+// Returns the ids of the ones that were new: how many for the "added" popup (components/SavedPopup.tsx), and
+// which ones drop onto the calendar one by one (Calendar.tsx).
+export async function saveDeadlines(deadlines: Deadline[]): Promise<string[]> {
+  if (deadlines.length === 0) return [];
   const user_id = await currentUserId();
   // Every row needs user_id, or the insert policy rejects it
   const rows = deadlines.map((d) => ({
     ...d,
     course: d.course === null ? null : normalizeCourse(d.course),
     time: d.time ?? null,
-    weight: d.weight ?? null,
+    weight: percentOrNull(d.weight),
     user_id,
   }));
   // Matches the unique constraint in supabase/migrations/20261118000000_unique_deadlines.sql
@@ -66,7 +74,7 @@ export async function saveDeadlines(deadlines: Deadline[]): Promise<number> {
   for (const { error: fillError } of await Promise.all(fills)) {
     if (fillError) throw new Error(`Couldn't save deadline times: ${fillError.message}`);
   }
-  return data.length;
+  return data.map((row) => row.id as string);
 }
 
 // Add one date the user typed in on the calendar, school or personal, and return it as saved.
@@ -168,6 +176,13 @@ export async function deleteCourse(course: string): Promise<void> {
   if (error) {
     throw new Error(`Couldn't delete ${course}: ${error.message}`);
   }
+}
+
+// How many classmates have ticked the same deadline done (classmates_done in 20261207100000_rewards.sql), for the
+// line after ticking it. 0 under 5, and 0 if anything goes wrong: it's a nice extra, never worth an error.
+export async function classmatesDone(id: string): Promise<number> {
+  const { data, error } = await supabase.rpc("classmates_done", { p_deadline: id });
+  return error || typeof data !== "number" ? 0 : data;
 }
 
 // Mark a deadline as done or not done

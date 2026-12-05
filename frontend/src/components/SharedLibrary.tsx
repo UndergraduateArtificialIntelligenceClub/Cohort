@@ -9,6 +9,7 @@ import {
   stopSharing,
   type MistakeReport,
   type SharedSyllabus,
+  upcomingCount,
 } from "../lib/library";
 import { IconAlert, IconCheck, IconChevronRight, IconFlag, IconHistory, IconListChecks, IconPlus, IconSearch, IconTrash, IconUpload, IconUser, IconUsers } from "./Icons";
 import { fixFor } from "../lib/errors";
@@ -192,6 +193,8 @@ function SharedLibrary({ disabled, onUse }: Props) {
             const myReport = reports.find((r) => r.syllabus_id === s.id && r.mine);
             // Reports from classmates on your own entry
             const onMine = mine ? reports.filter((r) => r.syllabus_id === s.id) : [];
+            // Only said when some have passed; "12 deadlines · 12 left" would just repeat the number
+            const left = upcomingCount(s.deadlines);
             return (
               <li key={s.id} className="row shared-row flex-col items-stretch">
                 <div className="flex flex-wrap items-center gap-2">
@@ -202,10 +205,16 @@ function SharedLibrary({ disabled, onUse }: Props) {
                     </p>
                     {/* Each fact is an icon and a number; the words are there for screen readers and on hover */}
                     <p className="row-meta shared-facts">
-                      <span title="Upcoming deadlines">
+                      <span title={left < s.deadlines.length ? `Deadlines, ${left} left` : "Deadlines"}>
                         <IconListChecks size={14} />
                         {s.deadlines.length}
-                        <span className="sr-only"> upcoming {s.deadlines.length === 1 ? "deadline" : "deadlines"},</span>
+                        <span className="sr-only"> {s.deadlines.length === 1 ? "deadline" : "deadlines"},</span>
+                        {left < s.deadlines.length && (
+                          <>
+                            {" "}
+                            · {left} left<span className="sr-only">,</span>
+                          </>
+                        )}
                       </span>
                       <span title="Classmates using it">
                         <IconUsers size={14} />

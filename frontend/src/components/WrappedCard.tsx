@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { longDate, weekLabel } from "../lib/planner";
-import type { Wrapped } from "../lib/wrapped";
+import { STREAK_MIN, type Wrapped } from "../lib/wrapped";
 import { CARD_H, CARD_W, LOOKS, type Pattern } from "../lib/wrappedImage";
 
 // Term wrapped as one tall story card (Instagram story size), drawn as an SVG so the card on the page and the
@@ -26,6 +26,7 @@ function cardStats(w: Wrapped): Stat[] {
   if (w.heaviest) stats.push({ label: "My biggest week", value: weekLabel(w.heaviest.start) });
   if (w.busiestDay) stats.push({ label: "My busiest day", value: longDate(w.busiestDay.date) });
   if (w.ticked > 0) stats.push({ label: "Ticked done", value: `${Math.round((w.ticked / w.survived) * 100)}%` });
+  if (w.bestStreak >= STREAK_MIN) stats.push({ label: "In a row, on time", value: String(w.bestStreak) });
   if (w.cookedAnswers > 0) stats.push({ label: w.cookedTimes === 1 ? "Time I was cooked" : "Times I was cooked", value: String(w.cookedTimes) });
   if (w.buddies > 0) stats.push({ label: w.buddies === 1 ? "Study buddy" : "Study buddies", value: String(w.buddies) });
   if (w.helped > 0) stats.push({ label: w.helped === 1 ? "Classmate helped" : "Classmates helped", value: String(w.helped) });
@@ -215,14 +216,19 @@ export default function WrappedCard({ stats: w, look: lookIndex, shown, ref, cla
 const SCRIBBLE =
   "M 40 980 C 180 860 120 700 260 640 C 420 570 520 760 420 820 C 320 880 300 640 470 520 C 640 400 820 560 760 700 C 700 830 560 700 660 560 C 760 420 960 380 1080 300";
 
-// The Cohort mark (Logo in components/Icons.tsx): a calendar with today cut out in the card's own color
+// The Cohort mark (Logo in components/Icons.tsx): two rounded squares with their overlap cut out in the card's own color
 function Mark({ x, y, size, ink, cut }: { x: number; y: number; size: number; ink: string; cut: string }) {
   const s = size / 32;
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <rect x="3" y="6" width="26" height="23" rx="5" fill={ink} />
-      <path d="M10 3v6M22 3v6" stroke={ink} strokeWidth="2.5" strokeLinecap="round" />
-      <rect x="18" y="19" width="6" height="6" rx="1.5" fill={cut} />
+      <defs>
+        <clipPath id="wrap-mark">
+          <rect x="3" y="3" width="17" height="17" rx="4" />
+        </clipPath>
+      </defs>
+      <rect x="3" y="3" width="17" height="17" rx="4" fill={ink} />
+      <rect x="12" y="12" width="17" height="17" rx="4" fill={ink} />
+      <rect x="12" y="12" width="17" height="17" rx="4" fill={cut} clipPath="url(#wrap-mark)" />
     </g>
   );
 }

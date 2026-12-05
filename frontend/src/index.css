@@ -1,10 +1,15 @@
 @import "tailwindcss";
 
+/* Tailwind's dark: follows the same switch as everything else (lib/theme.ts) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* The look: minimal, bubbly and bright. Cool neutrals, white cards on a soft grey page, pill-shaped controls,
    a rounded sans, and one lime accent for the thing to do next (the main button, today, done).
    Colors live here once as CSS variables. Use them in Tailwind as text-ink-2, bg-subtle, border-border,
    text-accent, font-heading and so on, or through the shared classes below (.btn, .input, .panel, ...).
-   Dark mode follows the phone or computer's setting: the same names, redefined at the end of this block.
+   Dark mode: the same names, redefined after this block for <html data-theme="dark">. lib/theme.ts sets that from
+   the choice in the account menu (System, Light or Dark; System follows the phone or computer, and is the default).
+   Rules that only apply in dark mode start with :where(:root[data-theme="dark"]), which adds no specificity.
 
    Shapes, so everything matches: anything you press (buttons, chips, tabs, switches) is a pill; inputs use
    --radius; colored blocks (Next up, wrapped's stats) --radius-lg; popups --radius-xl; events and tags --radius-sm.
@@ -133,54 +138,59 @@
   --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 
-    --bg: #111312;
-    --surface: #1b1d1c;
-    --subtle: #242726;
-    --border: #2c302e;
-    --border-strong: #3a3f3c;
-    --border-hover: #4d534f;
-    --ink: #f1f3f1;
-    --ink-hover: #ffffff;
-    --ink-2: #a8aeaa;
-    --ink-3: #8a908c;
+  --bg: #111312;
+  --surface: #1b1d1c;
+  --subtle: #242726;
+  --border: #2c302e;
+  --border-strong: #3a3f3c;
+  --border-hover: #4d534f;
+  --ink: #f1f3f1;
+  --ink-hover: #ffffff;
+  --ink-2: #a8aeaa;
+  --ink-3: #8a908c;
 
-    --brand: #99f45c;
-    --brand-hover: #b3f785;
-    --brand-lip: #5aa52d;
-    --on-brand: #163300;
-    --accent: #99f45c;
-    --accent-icon: #99f45c;
-    --accent-subtle: #1f3318;
-    --danger: #ff7066;
-    --danger-subtle: #3a1b18;
-    --on-danger: #2a0a07;
-    --warn: #ffa45c;
-    --warn-subtle: #34230f;
-    --warn-fill: #ff8a3d;
-    --tint-mix: 12%;
+  --brand: #99f45c;
+  --brand-hover: #b3f785;
+  --brand-lip: #5aa52d;
+  --on-brand: #163300;
+  --accent: #99f45c;
+  --accent-icon: #99f45c;
+  --accent-subtle: #1f3318;
+  --danger: #ff7066;
+  --danger-subtle: #3a1b18;
+  --on-danger: #2a0a07;
+  --warn: #ffa45c;
+  --warn-subtle: #34230f;
+  --warn-fill: #ff8a3d;
+  --tint-mix: 12%;
 
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
-    --shadow-float: 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 44px -12px rgb(0 0 0 / 0.6);
-    --scrim: rgb(0 0 0 / 0.55);
-    --glass-edge: inset 3px -3px 7px -1px rgb(255 255 255 / 0.05), inset -3px 3px 7px -1px rgb(0 0 0 / 0.2),
-      inset 0 0.5px 0 rgb(255 255 255 / 0.06);
-    --glass-lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 14px -6px rgb(0 0 0 / 0.5);
-    --glass-edge-sm: inset 1.5px -1.5px 3px -0.5px rgb(255 255 255 / 0.045), inset -1.5px 1.5px 3px -0.5px rgb(0 0 0 / 0.16),
-      inset 0 0.5px 0 rgb(255 255 255 / 0.05);
-    --glass-lift-sm: 0 1px 2px rgb(0 0 0 / 0.35);
-    --glass-edge-soft: inset 3px -3px 7px -1px rgb(255 255 255 / 0.045), inset -3px 3px 7px -1px rgb(0 0 0 / 0.08),
-      inset 0 0.5px 0 rgb(255 255 255 / 0.05);
-    /* The lime in dark mode: a softer light than light mode's (on a dark page it glared) and a full deep-green shade */
-    --glass-edge-lime: inset 3px -3px 7px -1px rgb(255 255 255 / 0.4), inset -3px 3px 7px -1px rgb(22 51 0 / 0.42),
-      inset 0 0.5px 0 rgb(255 255 255 / 0.5);
-    --glass-edge-lime-sm: inset 1.5px -1.5px 3px -0.5px rgb(255 255 255 / 0.4),
-      inset -1.5px 1.5px 3px -0.5px rgb(22 51 0 / 0.38), inset 0 0.5px 0 rgb(255 255 255 / 0.7);
-  }
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 44px -12px rgb(0 0 0 / 0.6);
+  --scrim: rgb(0 0 0 / 0.55);
+  --glass-edge: inset 3px -3px 7px -1px rgb(255 255 255 / 0.05), inset -3px 3px 7px -1px rgb(0 0 0 / 0.2),
+    inset 0 0.5px 0 rgb(255 255 255 / 0.06);
+  --glass-lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 14px -6px rgb(0 0 0 / 0.5);
+  --glass-edge-sm: inset 1.5px -1.5px 3px -0.5px rgb(255 255 255 / 0.045), inset -1.5px 1.5px 3px -0.5px rgb(0 0 0 / 0.16),
+    inset 0 0.5px 0 rgb(255 255 255 / 0.05);
+  --glass-lift-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --glass-edge-soft: inset 3px -3px 7px -1px rgb(255 255 255 / 0.045), inset -3px 3px 7px -1px rgb(0 0 0 / 0.08),
+    inset 0 0.5px 0 rgb(255 255 255 / 0.05);
+  /* The lime in dark mode: a softer light than light mode's (on a dark page it glared) and a full deep-green shade */
+  --glass-edge-lime: inset 3px -3px 7px -1px rgb(255 255 255 / 0.4), inset -3px 3px 7px -1px rgb(22 51 0 / 0.42),
+    inset 0 0.5px 0 rgb(255 255 255 / 0.5);
+  --glass-edge-lime-sm: inset 1.5px -1.5px 3px -0.5px rgb(255 255 255 / 0.4),
+    inset -1.5px 1.5px 3px -0.5px rgb(22 51 0 / 0.38), inset 0 0.5px 0 rgb(255 255 255 / 0.7);
+}
+
+/* While light and dark swap (lib/theme.ts), nothing fades, so every color changes in the same frame */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
 }
 
 /* Fonts are loaded in index.html. Defined here so Tailwind also makes font-heading, font-body and font-mono. */
@@ -392,6 +402,42 @@
 @keyframes blob {
   50% {
     opacity: 0.55;
+  }
+}
+
+/* Ticking something done (lib/rewards.ts): the term bar's new bar grows in, numbers bump, new deadlines drop in
+   after an upload, and big moments throw confetti */
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.94);
+  }
+}
+
+@keyframes tick-grow {
+  from {
+    transform: scaleY(0.2);
+  }
+}
+
+@keyframes bump {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 60px)) rotate(calc(var(--r) * 2));
   }
 }
 
@@ -1209,11 +1255,9 @@
   }
 
   /* Dark mode: a deeper wash and the letter in a light shade of the color, like the calendar's events */
-  @media (prefers-color-scheme: dark) {
-    .avatar {
-      background: color-mix(in srgb, var(--c, var(--brand)) 24%, var(--surface));
-      color: color-mix(in oklab, var(--c, var(--brand)) 55%, white);
-    }
+  :where(:root[data-theme="dark"]) .avatar {
+    background: color-mix(in srgb, var(--c, var(--brand)) 24%, var(--surface));
+    color: color-mix(in oklab, var(--c, var(--brand)) 55%, white);
   }
 
   /* Course color dot. Set --c on it or a parent. */
@@ -1680,10 +1724,8 @@
     font-weight: 800;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .steps li::before {
-      color: var(--accent);
-    }
+  :where(:root[data-theme="dark"]) .steps li::before {
+    color: var(--accent);
   }
 
   /* ---------- Term wrapped (pages/Wrapped.tsx, components/WrappedCard.tsx) ----------
@@ -2407,14 +2449,14 @@
     box-shadow: var(--glass-edge-sm);
   }
 
-  /* Just ticked (AgendaRow adds .is-popping for a moment): the bead pops and six sparks fly out */
+  /* Just ticked (Calendar.tsx keeps the row in .is-popping for a moment): the bead pops and six sparks fly out */
   @media (prefers-reduced-motion: no-preference) {
-    .ag-tick.is-popping > span {
+    .ag-row.is-popping .ag-tick > span {
       animation: bead-pop 420ms var(--ease-pop);
     }
 
-    .ag-tick.is-popping::before,
-    .ag-tick.is-popping::after {
+    .ag-row.is-popping .ag-tick::before,
+    .ag-row.is-popping .ag-tick::after {
       content: "";
       position: absolute;
       top: 50%;
@@ -2426,7 +2468,7 @@
       animation: sparks 520ms var(--ease-out) forwards;
     }
 
-    .ag-tick.is-popping::before {
+    .ag-row.is-popping .ag-tick::before {
       box-shadow:
         0 -16px 0 var(--brand-lip),
         14px -8px 0 var(--warn-fill),
@@ -2436,7 +2478,7 @@
         -14px -8px 0 var(--tint-pink);
     }
 
-    .ag-tick.is-popping::after {
+    .ag-row.is-popping .ag-tick::after {
       scale: 0.6;
       rotate: 30deg;
       box-shadow:
@@ -2668,10 +2710,8 @@
     font-weight: 800;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .ag-hell .hell-tag {
-      color: var(--warn);
-    }
+  :where(:root[data-theme="dark"]) .ag-hell .hell-tag {
+    color: var(--warn);
   }
 
   @media (hover: hover) {
@@ -5722,12 +5762,10 @@
   }
 
   /* On the white pill of dark mode, lime words don't read: the button is lime with dark words instead */
-  @media (prefers-color-scheme: dark) {
-    .toast-action {
-      background: var(--brand);
-      box-shadow: var(--glass-edge-lime-sm);
-      color: var(--on-brand);
-    }
+  :where(:root[data-theme="dark"]) .toast-action {
+    background: var(--brand);
+    box-shadow: var(--glass-edge-lime-sm);
+    color: var(--on-brand);
   }
 
 }
@@ -5995,10 +6033,8 @@ html:root {
     color-mix(in srgb, var(--warn-subtle) 80%, transparent);
 }
 /* Dark mode: the stripes and the brown wash were the loudest thing on the calendar, so just a faint warm tint */
-@media (prefers-color-scheme: dark) {
-  .cal-hell {
-    background: color-mix(in srgb, var(--warn-fill) 7%, transparent);
-  }
+:where(:root[data-theme="dark"]) .cal-hell {
+  background: color-mix(in srgb, var(--warn-fill) 7%, transparent);
 }
 /* The day whose deadlines are listed under the grid: a soft grey wash, no outline. Today keeps its own green. */
 .cal-picked:not(.cal-today) {
@@ -6078,14 +6114,12 @@ html:root {
 }
 /* Dark mode: a strong wash of the color so the calendar stays as bright as in light mode, and the words in a
    near-white tint of it (5.3:1 or better for every course color, still 4.5:1 when hovered) */
-@media (prefers-color-scheme: dark) {
-  .ev-pill {
-    background: color-mix(in srgb, var(--c) 40%, var(--surface));
-    color: color-mix(in srgb, var(--c) 25%, white);
-  }
+:where(:root[data-theme="dark"]) .ev-pill {
+  background: color-mix(in srgb, var(--c) 40%, var(--surface));
+  color: color-mix(in srgb, var(--c) 25%, white);
 }
-@media (prefers-color-scheme: dark) and (hover: hover) {
-  .ev-pill:hover {
+@media (hover: hover) {
+  :where(:root[data-theme="dark"]) .ev-pill:hover {
     background: color-mix(in srgb, var(--c) 46%, var(--surface));
   }
 }
@@ -6309,10 +6343,8 @@ body > [role="dialog"] {
     text-wrap: balance;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .login {
-      --login-ink: #fff;
-    }
+  :where(:root[data-theme="dark"]) .login {
+    --login-ink: #fff;
   }
 
   .login-actions {
@@ -6447,12 +6479,10 @@ body > [role="dialog"] {
     animation: file-in var(--duration-3) var(--ease-pop) backwards;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .login-folder {
-      --folder-edge: inset 3px -3px 6px -1px rgb(255 255 255 / 0.37), inset -3px 3px 6px -1px rgb(0 0 0 / 0.14),
-        inset 0 0.5px 0 rgb(255 255 255 / 0.45);
-      --page-edge: inset 2px -2px 4px -1px rgb(255 255 255 / 0.22), inset -2px 2px 4px -1px rgb(0 0 0 / 0.12);
-    }
+  :where(:root[data-theme="dark"]) .login-folder {
+    --folder-edge: inset 3px -3px 6px -1px rgb(255 255 255 / 0.37), inset -3px 3px 6px -1px rgb(0 0 0 / 0.14),
+      inset 0 0.5px 0 rgb(255 255 255 / 0.45);
+    --page-edge: inset 2px -2px 4px -1px rgb(255 255 255 / 0.22), inset -2px 2px 4px -1px rgb(0 0 0 / 0.12);
   }
 
   .login-folder-back {
@@ -7434,5 +7464,512 @@ body > [role="dialog"] {
   .dp-day[aria-pressed="true"] .dp-num {
     --glass-edge: var(--glass-edge-lime);
     --glass-edge-sm: var(--glass-edge-lime-sm);
+  }
+}
+
+/* =========================================================
+   Brought over from main while the redesign was being built: light and dark mode chosen in the account menu,
+   the upload status on the +, the rewards for ticking things done, the Google Calendar import, poll standing,
+   study groups and the classes a buddy shares with you. Built from the same tokens as everything above.
+   ========================================================= */
+@layer components {
+  /* Light, dark or system, under the account menu's items (components/AccountMenu.tsx) */
+  .seg.account-theme {
+    display: flex;
+    margin-top: var(--space-2);
+  }
+
+  .seg.account-theme button {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    height: 32px;
+    padding: 0;
+  }
+
+  /* A syllabus being read in the background (components/UploadBadge.tsx): a spinner, then a lime dot until it's
+     reviewed. On the + it sits on the icon's corner like the study buddy dot. */
+  .tab-status {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    color: var(--accent-icon);
+  }
+
+  .tab-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--brand-lip);
+    animation: pop-in var(--duration-3) var(--ease-pop) backwards;
+  }
+
+  .nav-icon .tab-status {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    margin: 0;
+    border-radius: 50%;
+    background: var(--bg);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+
+  .nav-icon .tab-status .spinner {
+    width: 10px;
+    height: 10px;
+  }
+
+  /* ---------- Ticking something done (lib/rewards.ts, Calendar.tsx) ----------
+     A popping row gets the tick's pop and sparks (.ag-row.is-popping, with the list's rows) and the line through
+     its title draws itself (.ag-row.is-done); Next up's button says "Done" for the moment before the next one takes
+     its place. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ag-hero-actions .is-popping {
+      animation: bead-pop 420ms var(--ease-pop);
+    }
+
+    /* Right after an upload, each new deadline drops onto the calendar in turn (Calendar.tsx sets the delay) */
+    .ev-pill.is-dropping,
+    .ag-row.is-dropping {
+      animation: drop-in 420ms var(--ease-pop) both;
+    }
+  }
+
+  /* Next up's "Done" while it pops: not faded like a real disabled button */
+  .ag-hero-actions .is-popping:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+
+  /* Everything due today is ticked: "You're clear today" in green, its check popping in */
+  .ag-h.is-cleared {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    animation: fade-in var(--duration-3) var(--ease-out);
+  }
+
+  .ag-h.is-cleared svg {
+    color: var(--accent-icon);
+    animation: pop-in var(--duration-3) var(--ease-pop) 120ms backwards;
+  }
+
+  /* The term bar (components/TermProgress.tsx): one bar per school deadline this term, filled in its course color
+     once ticked, with the on-time streak beside the count */
+  .term {
+    margin-bottom: var(--space-5);
+  }
+
+  .term-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .term-count {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .term-num {
+    display: inline-block;
+    color: var(--ink);
+    font-size: var(--text-lg);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    animation: bump 360ms var(--ease-pop);
+  }
+
+  /* The streak is lime like everything done (warm colors mean a heavy week) */
+  .term-streak {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 var(--space-2);
+    border-radius: var(--pill);
+    background: var(--accent-subtle);
+    color: var(--accent);
+    font-size: var(--text-sm);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    animation: bump 360ms var(--ease-pop);
+  }
+
+  .term-streak svg {
+    color: var(--accent-icon);
+  }
+
+  .term-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 20px;
+    margin-top: var(--space-2);
+  }
+
+  .term-bar.is-dense {
+    gap: 1px;
+  }
+
+  .term-tick {
+    flex: 1;
+    min-width: 1px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+
+  .term-tick.is-done {
+    height: 100%;
+    background: var(--c, var(--ink-3));
+  }
+
+  .term-tick.is-new {
+    transform-origin: bottom;
+    animation: tick-grow 520ms var(--ease-pop);
+  }
+
+  /* "Last week: all 6 on time" (components/LastWeekCard.tsx), once a week: a tinted box like a notice, its bars
+     filling in one after another */
+  .week-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--subtle);
+    animation: rise-in var(--duration-3) var(--ease-out) backwards;
+  }
+
+  .week-card-label {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .week-card-big {
+    font-size: var(--text-lg);
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  .week-card-bar {
+    display: flex;
+    flex: 1 1 120px;
+    align-items: flex-end;
+    gap: 3px;
+    max-width: 220px;
+    height: 22px;
+  }
+
+  .week-card .term-tick {
+    flex: 0 0 8px;
+  }
+
+  .week-card .term-tick.is-new {
+    animation: tick-grow 520ms var(--ease-pop) both;
+  }
+
+  .week-card .icon-btn {
+    margin-left: auto;
+  }
+
+  /* Big moments after a tick (components/Confetti.tsx): a burst under the toast at the top, in the course colors */
+  .confetti {
+    position: fixed;
+    top: calc(var(--space-3) + env(safe-area-inset-top) + 24px);
+    left: 50%;
+    z-index: 61;
+    pointer-events: none;
+  }
+
+  .confetti i {
+    position: absolute;
+    width: 7px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--c);
+    opacity: 0;
+    animation: confetti 1000ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .confetti {
+      display: none;
+    }
+  }
+
+  /* "You're less cooked than 70% of your class" above the poll's results (components/ExamPollCard.tsx) */
+  .poll-standing {
+    margin-bottom: var(--space-2);
+    color: var(--ink);
+    font-size: var(--text-lg);
+    font-weight: 800;
+    line-height: 1.3;
+    animation: rise-in var(--duration-3) var(--ease-out) backwards;
+  }
+
+  /* Import from Google Calendar (components/CalendarFileImport.tsx): folded like Import from Canvas */
+  .calendar-import {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .calendar-import .canvas-sub {
+    flex: 1 1 240px;
+    margin: 0;
+  }
+
+  .calendar-import-list {
+    max-height: min(50dvh, 420px);
+    margin: 0 0 var(--space-2);
+    padding: var(--space-2) 0;
+    overflow-y: auto;
+    list-style: none;
+    -webkit-mask-image: var(--scroll-feather);
+    mask-image: var(--scroll-feather);
+  }
+
+  /* ---------- Study groups (components/StudyChatThread.tsx and StudyGroup*.tsx) ---------- */
+  /* Course name, with "Start a study group" on the right. Wraps under the name when the column is narrow. */
+  .buddy-course-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+    min-height: var(--control-sm);
+  }
+
+  .buddy-start-group {
+    color: var(--accent);
+  }
+
+  .buddy-start-group[aria-current="true"] {
+    background: var(--subtle);
+  }
+
+  /* A study group or a group invitation: a solid circle, so it doesn't read as a Find row */
+  .chat-row-icon.is-group {
+    background: var(--subtle);
+    color: var(--ink-2);
+  }
+
+  .chat-row-icon.is-group::before {
+    border: 0;
+  }
+
+  .chat-row-icon.is-big {
+    width: 64px;
+    height: 64px;
+  }
+
+  /* "Show 4 more" under a course's newest chats, lined up with the names */
+  .chat-row-more {
+    min-height: 40px;
+    padding-left: calc(var(--space-2) + 36px + var(--space-3));
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  /* In a group, the sender's first name over their run */
+  .msg-sender {
+    padding-inline: 14px;
+    color: var(--ink-3);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .msg-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: 100%;
+  }
+
+  /* Each message from someone else in a group can be reported: the flag shows on hover or focus */
+  .group-message-action {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    color: var(--ink-3);
+  }
+
+  @media (hover: hover) {
+    .group-message-action {
+      opacity: 0;
+    }
+
+    .msg-line:hover .group-message-action,
+    .group-message-action:focus-visible {
+      opacity: 1;
+    }
+  }
+
+  /* Waiting for a member to join before a group can talk, where the message box goes */
+  .composer-waiting {
+    min-height: 44px;
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+
+  /* Start a study group, in the chat's place */
+  .group-pane-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    padding: var(--space-2) 0 var(--space-4);
+    overflow-y: auto;
+  }
+
+  .group-fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .group-fieldset legend {
+    margin-bottom: var(--space-2);
+    padding: 0;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .group-pick {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .group-pane-actions {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+
+  /* One group invitation, in the chat's place */
+  .group-invite {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    max-width: 380px;
+    margin: auto;
+    padding: var(--space-5) 0;
+    text-align: center;
+    animation: rise-in var(--duration-3) var(--ease-out) backwards;
+  }
+
+  .group-invite-facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: var(--space-2) 0;
+    padding: 0;
+    color: var(--ink-2);
+    list-style: none;
+  }
+
+  .group-invite-facts li {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  .group-invite-facts svg {
+    color: var(--ink-3);
+  }
+
+  .group-invite-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+    width: 100%;
+    margin-top: var(--space-2);
+  }
+
+  /* A group's details (components/StudyGroupDetails.tsx) */
+  .group-details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  @media (min-width: 721px) {
+    .group-details {
+      max-height: 65dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+
+  .group-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-left: var(--space-3);
+    border-left: 2px solid var(--border);
+  }
+
+  .group-people {
+    margin: 0 calc(-1 * var(--space-2));
+    padding: 0;
+    list-style: none;
+  }
+
+  .group-people .chat-row {
+    min-height: 52px;
+  }
+
+  /* The message being reported, quoted above the reason */
+  .report-quote {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius);
+    background: var(--subtle);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .report-quote blockquote {
+    max-height: 8rem;
+    margin: 0;
+    overflow-y: auto;
+    white-space: pre-wrap;
+  }
+
+  /* The classes you share with a buddy, on their profile (components/BuddyProfile.tsx) */
+  .buddy-shared {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    color: var(--ink);
+    font-weight: 700;
+    list-style: none;
   }
 }

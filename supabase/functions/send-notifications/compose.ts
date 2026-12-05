@@ -1,4 +1,4 @@
-// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261204100000_review_fixes.sql)
+// Turns a row from claim_due_notifications
 // into the notification people see. No Deno or network here, so it's easy to test.
 // frontend/public/sw.js reads the same fields when the push arrives.
 
@@ -21,15 +21,25 @@ export type WeekData = {
   next: DueDeadline | null; // the first thing due after today
   // The heaviest week ahead, when it's this week or next week
   hell: { when: "this" | "next"; due: number; courses: number; start_course: string | null; start_title: string | null } | null;
+  // School deadlines due last Sunday to Saturday and how many were ticked on time (20261207100000_rewards.sql).
+  // Missing when this function is deployed before that migration has run.
+  last_week?: { due: number; on_time: number } | null;
 };
 
 type Row<Kind extends string, Data> = { user_id: string; kind: Kind; data: Data; badge: number; subscriptions: PushTarget[] };
 
+type StudyBuddyAlert =
+  // course is missing from pushes claimed before 20261206140000 was updated to send it
+  | { conversation_kind: "group"; conversation_id: string; course?: string }
+  | { conversation_kind: "invite"; conversation_id: string; invite_id: string; course: string; inviter_name: string }
+  | { conversation_kind?: "pair"; conversation_id?: string; match_id: number; course: string; partner_name: string; new_match: boolean };
+
 export type DueRow =
-  | Row<"study_buddy", { match_id: number; course: string; partner_name: string; new_match: boolean }>
-  | Row<"deadlines", { tomorrow: DueDeadline[]; heads_up: DueDeadline[] }>
+  | Row<"study_buddy", StudyBuddyAlert>
+  // streak: the on-time streak, added by index.ts after claiming (20261208100000_streak_reminders.sql)
+  | Row<"deadlines", { tomorrow: DueDeadline[]; heads_up: DueDeadline[]; streak?: number }>
   // The 9am list of what's due today (20261203170000_due_today.sql). It has its own switch.
-  | Row<"today", { today: DueDeadline[] }>
+  | Row<"today", { today: DueDeadline[]; streak?: number }>
   | Row<"week", WeekData>
   // Midterms and finals that are over, for the "How cooked are you?" poll
   | Row<"cooked", { exams: { course: string; title: string; category: string }[] }>
@@ -176,15 +186,38 @@ function hellLine(hell: NonNullable<WeekData["hell"]>): string {
   return `${hell.due} due across ${plural(hell.courses, "course")}.${biggest} Start early.`;
 }
 
-// Sunday morning: what's left this week, and a warning when the heaviest week of the term is this one or the next
+// "Last week: all 6 on time." A pat on the back only: said when at least half were on time, never as a telling-off
+export function lastWeekLine(last: WeekData["last_week"]): string | null {
+  if (!last || last.due === 0 || last.on_time * 2 < last.due) return null;
+  if (last.on_time === last.due) return last.due === 1 ? "Last week: done on time." : `Last week: all ${last.due} on time.`;
+  return `Last week: ${last.on_time} of ${last.due} on time.`;
+}
+
+// A last sentence for a message's body, when there is one
+function withLine(message: { title: string; body: string }, line: string | null): { title: string; body: string } {
+  return line ? { ...message, body: `${message.body} ${line}` } : message;
+}
+
+// "Keep your 9 in a row going." Losing a streak stings more than growing one pleases, so it's said where it can
+// be kept: the night before and the morning of. From 3, and only when what's due includes schoolwork.
+const STREAK_LINE_MIN = 3;
+export function streakLine(streak: number | undefined, items: DueDeadline[]): string | null {
+  if (!streak || streak < STREAK_LINE_MIN || !items.some((d) => d.course !== null)) return null;
+  return `Keep your ${streak} in a row going.`;
+}
+
+// Sunday morning: how last week went, what's left this week, and a warning when the heaviest week of the term is
+// this one or the next
 function weekMessage(week: WeekData): { title: string; body: string } {
   const nextIsHell = week.hell?.when === "next";
   // Nothing due this week: the summary is only going out for the warning
+  const last = lastWeekLine(week.last_week);
   if (week.due === 0 && week.hell) {
-    return { title: "Next week is your heaviest", body: hellLine(week.hell) };
+    return { title: "Next week is your heaviest", body: [last, hellLine(week.hell)].filter(Boolean).join(" ") };
   }
   const title = week.hell?.when === "this" ? `Hell week: ${week.due} due` : `Your week: ${week.due} due`;
   const parts: string[] = [];
+  if (last) parts.push(last);
   if (week.today.length > 0) parts.push(`Today: ${list(week.today)}.`);
   if (week.biggest) parts.push(`Biggest: ${onDay(week.biggest)}.`);
   // With only one thing all week, "First:" would be odd, so it's just named
@@ -216,20 +249,40 @@ function deadlinesTag(tomorrow: DueDeadline[], headsUp: DueDeadline[]): string {
 export function composeNotification(row: DueRow): PushPayload {
   switch (row.kind) {
     case "study_buddy": {
-      const { match_id, course, partner_name, new_match } = row.data;
-      // Who and which course only. The message text never leaves the app, since it would show on a lock screen.
+      const data = row.data;
+      // Group pushes name the course, never the group's name or the message: both show on a lock screen
+      if (data.conversation_kind === "group") {
+        return {
+          title: "Study Buddy",
+          body: data.course ? `New message in your ${data.course} study group.` : "New message in your study group.",
+          url: `/study-buddy?conversation=${data.conversation_id}`,
+          tag: `conv-${data.conversation_id}`,
+          badge: row.badge,
+        };
+      }
+      // Invitations are answered from the inbox, so the push opens Study Buddy, not the group
+      if (data.conversation_kind === "invite") {
+        return {
+          title: "Study group invitation",
+          body: `${data.inviter_name} invited you to a ${data.course} study group.`,
+          url: "/study-buddy",
+          tag: `invite-${data.invite_id}`,
+          badge: row.badge,
+        };
+      }
+      const { match_id, conversation_id, course, partner_name, new_match } = data;
       return {
         title: new_match ? "You have a study buddy" : `New message from ${partner_name}`,
         body: new_match ? `You're matched with ${partner_name} in ${course}. Say hi!` : `Your ${course} study buddy chat`,
-        url: `/study-buddy?chat=${match_id}`,
-        tag: `chat-${match_id}`,
+        url: conversation_id ? `/study-buddy?conversation=${conversation_id}&chat=${match_id}` : `/study-buddy?chat=${match_id}`,
+        tag: conversation_id ? `conv-${conversation_id}` : `chat-${match_id}`,
         badge: row.badge,
       };
     }
     case "week":
       return { ...weekMessage(row.data), url: "/", tag: "week", badge: row.badge };
     case "today":
-      return { ...todayMessage(row.data.today), url: "/", tag: "today", badge: row.badge };
+      return { ...withLine(todayMessage(row.data.today), streakLine(row.data.streak, row.data.today)), url: "/", tag: "today", badge: row.badge };
     case "cooked": {
       const { exams } = row.data;
       const which = exams.length === 1 ? `${exams[0].course} ${exams[0].title} is over.` : `${exams.length} exams are over.`;
@@ -262,7 +315,7 @@ export function composeNotification(row: DueRow): PushPayload {
       };
     case "deadlines":
       return {
-        ...deadlineMessage(row.data.tomorrow, row.data.heads_up),
+        ...withLine(deadlineMessage(row.data.tomorrow, row.data.heads_up), streakLine(row.data.streak, row.data.tomorrow)),
         url: "/",
         tag: deadlinesTag(row.data.tomorrow, row.data.heads_up),
         badge: row.badge,
