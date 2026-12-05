@@ -1,10 +1,12 @@
 // Manage account: opened from the account menu (components/AccountMenu.tsx).
-// Your bio for study buddies, notifications, the people you've blocked, and deleting your account, in that order,
+// Your bio for study buddies, notifications, Google Calendar sync, the people you've blocked, and deleting your
+// account, in that order,
 // so the one you can't undo is last and set apart.
 import { useEffect, useState, type FormEvent } from "react";
 import Avatar from "../components/Avatar";
 import ConfirmDialog from "../components/ConfirmDialog";
 import DeleteAccount from "../components/DeleteAccount";
+import GoogleCalendarSync from "../components/GoogleCalendarSync";
 import { IconChevronRight } from "../components/Icons";
 import { NotificationOptions } from "../components/NotificationSettings";
 import { MAX_BIO_CHARS, MAX_BIO_WORDS, countWords, loadMyBio, saveBio } from "../lib/profile";
@@ -39,6 +41,13 @@ function Account({ email }: { email: string | undefined }) {
           Notifications
         </h2>
         <NotificationOptions />
+      </section>
+
+      <section className="panel p-5" aria-labelledby="google-title">
+        <h2 id="google-title" className="section-title">
+          Google Calendar
+        </h2>
+        <GoogleCalendarSync />
       </section>
 
       {supabaseConfigured && (

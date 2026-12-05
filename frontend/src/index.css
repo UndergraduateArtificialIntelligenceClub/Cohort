@@ -2348,6 +2348,12 @@
     min-width: 0;
   }
 
+  .calendar-import-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
   .calendar-import-row {
     display: flex;
     flex: 1;

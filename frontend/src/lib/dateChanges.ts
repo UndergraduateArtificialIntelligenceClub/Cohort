@@ -1,3 +1,4 @@
+import { queueGoogleSync } from "./googleCalendar";
 import { supabase } from "./supabase";
 import type { Deadline } from "../types";
 
@@ -36,6 +37,7 @@ export async function loadDateSuggestions(): Promise<DateSuggestion[]> {
 export async function followDateChange(deadlineId: string, date: string): Promise<void> {
   const { error } = await supabase.rpc("follow_date_change", { p_deadline: deadlineId, p_date: date });
   if (error) throw new Error(error.message);
+  queueGoogleSync();
 }
 
 // "Keep mine": don't ask about this day again. It also counts against the change for everyone else.
@@ -70,6 +72,7 @@ export async function addSuggestedFinal(suggestion: FinalSuggestion): Promise<De
     p_date: suggestion.to_date,
   });
   if (error) throw new Error(error.message);
+  queueGoogleSync();
   return {
     id: data as string,
     done: false,

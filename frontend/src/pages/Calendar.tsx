@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { addDeadline, classmatesDone, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
+import { onGoogleChanges, syncGoogleCalendar } from "../lib/googleCalendar";
 import { castExamVote, closePoll, examPolls, loadClosed, loadExamVotes, voteFor, type ExamPoll, type ExamVote } from "../lib/examPoll";
 import { CAMPUS_DATES, CAMPUS_LABEL, CAMPUS_SOURCE, campusDatesOn, campusDatesSoon, campusEnd, type CampusDate } from "../lib/campusDates";
 import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
@@ -121,6 +122,14 @@ function Calendar() {
       navigator.serviceWorker?.removeEventListener("message", onMessage);
     };
   }, []);
+  // Google Calendar sync (lib/googleCalendar.ts), if connected: each time the calendar opens or refreshes (at
+  // most once a minute), and the calendar reloads when it brought in or changed a date
+  useEffect(() => onGoogleChanges(() => setFresh((n) => n + 1)), []);
+  useEffect(() => {
+    syncGoogleCalendar().catch(() => {
+      // Manage account shows when Google needs connecting again; here it's tried again next time
+    });
+  }, [fresh]);
   // The one open in the popup. Without an id it's a new one being added.
   const [selectedDeadline, setSelectedDeadline] = useState<Deadline | null>(null);
   // The day a sidebar row is hovered over, outlined on the grid

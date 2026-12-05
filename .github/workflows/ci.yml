@@ -41,3 +41,5 @@ jobs:
       # The date rules (which term, wrong years, repeating rules, Canvas, Edmonton time) with made-up parser
       # answers: no Gemini key needed
       - run: python eval/check_dates.py
+      # Google Calendar sync both ways, against made-up Google calendars: no Google account needed
+      - run: python eval/check_google_calendar.py

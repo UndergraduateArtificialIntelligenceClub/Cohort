@@ -45,6 +45,10 @@ function Privacy() {
           <strong>Notifications:</strong> if you turn them on, what we need to send them without repeats.
         </li>
         <li>
+          <strong>Google Calendar:</strong> if you connect it, a key from Google that lets Cohort keep your calendars
+          in sync, which Google account it is, and which of your Google events became dates in Cohort.
+        </li>
+        <li>
           <strong>Basic usage counts:</strong> like app opens, whether uploads worked, and which link brought you
           here. Never your syllabus, deadlines or messages.
         </li>
@@ -132,6 +136,9 @@ function Privacy() {
           <strong>Google sign-in:</strong> if you choose to log in with Google.
         </li>
         <li>
+          <strong>Google Calendar:</strong> if you choose to connect it, to keep your calendars in sync.
+        </li>
+        <li>
           <strong>Resend:</strong> sends our signup and password reset emails, so it gets your email address.
         </li>
         <li>
@@ -145,6 +152,21 @@ function Privacy() {
       <p>
         This means your information is stored and processed outside Canada, mostly in the United States, and may be
         available to authorities there under their laws.
+      </p>
+
+      <h2>Google Calendar</h2>
+      <p>
+        Connecting Google Calendar is up to you, from Manage account or the Upload page. While it's connected, Cohort
+        copies your Cohort dates into a calendar called "Cohort" in your Google account, and brings the one-time events
+        from the Google calendars you own (not repeating ones like classes, and not holidays or birthdays) into Cohort
+        as personal dates. Cohort can't change or delete anything in your other Google calendars, and Google's key is
+        kept on our server, where the app can't read it. We only use what we get from Google to keep your calendars in
+        sync, never to train AI or for ads, and we don't share it.
+      </p>
+      <p>
+        Disconnecting, from Manage account, removes the Cohort calendar from Google, takes back Cohort's access and
+        deletes the key. Events that already came in stay in Cohort until you delete them. You can also remove Cohort
+        from your Google account's settings at any time.
       </p>
 
       <h2>Notifications</h2>

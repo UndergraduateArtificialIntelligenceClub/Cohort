@@ -1,14 +1,18 @@
 // Import from Google Calendar on the Upload page: a small box for students who already keep their dates in
-// another calendar. They upload its export, tick the events they want, and those are saved as personal items.
-// The rules (which events, no duplicates) are in lib/calendarImport.ts and POST /import-calendar.
-import { useId, useRef, useState } from "react";
+// another calendar. Google Calendar users can connect it, which keeps both calendars in sync from then on
+// (components/GoogleCalendarSync.tsx, lib/googleCalendar.ts). Anyone can instead upload a calendar's export
+// once, tick the events they want, and those are saved as personal items. Both bring in the same events
+// (backend/calendar_rules.py). The file's rules (no duplicates) are in lib/calendarImport.ts and POST /import-calendar.
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { readCalendarFile, isCalendarFile, toPersonal, type CalendarImport } from "../lib/calendarImport";
+import { loadGoogleStatus, type GoogleStatus } from "../lib/googleCalendar";
 import { PERSONAL_LABEL } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
 import { logEvent } from "../lib/metrics";
 import { longDate, timeLabel } from "../lib/planner";
+import { GoogleConnectButton } from "./GoogleCalendarSync";
 import type { SavedSummary } from "./SavedPopup";
 import { IconAlert, IconCalendar, IconCheck, IconInfo, IconUpload } from "./Icons";
 
@@ -30,6 +34,13 @@ function CalendarFileImport({ disabled }: Props) {
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  // Google Calendar sync: undefined while loading, null when not connected
+  const [google, setGoogle] = useState<GoogleStatus | null | undefined>(undefined);
+
+  useEffect(() => {
+    loadGoogleStatus().then(setGoogle, () => setGoogle(null));
+  }, []);
+  const synced = Boolean(google && !google.needsReconnect);
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -109,7 +120,16 @@ function CalendarFileImport({ disabled }: Props) {
             Import from Google Calendar
           </h2>
           <p className="muted canvas-sub">
-            Already keep your dates there? Upload your calendar's export to bring in what's coming up.
+            {synced ? (
+              <>
+                Synced with {google?.email ?? "Google Calendar"}.{" "}
+                <Link to="/account" className="text-accent">
+                  Manage
+                </Link>
+              </>
+            ) : (
+              "Already keep your dates there? Connect it to keep both in sync, or upload its export once."
+            )}
           </p>
         </div>
         <input
@@ -125,17 +145,28 @@ function CalendarFileImport({ disabled }: Props) {
             e.target.value = "";
           }}
         />
-        <button type="button" className="btn" disabled={disabled || loading} onClick={() => input.current?.click()}>
-          {loading ? (
-            <>
-              <span className="spinner" /> Reading
-            </>
-          ) : (
-            <>
-              <IconUpload size={16} /> Choose file
-            </>
+        <div className="calendar-import-actions">
+          {!synced && (
+            <GoogleConnectButton
+              returnTo="/upload"
+              label={google?.needsReconnect ? "Connect again" : "Connect"}
+              className="btn btn-primary"
+              disabled={disabled || loading || google === undefined}
+              onError={(text) => setMessage({ text, kind: "error" })}
+            />
           )}
-        </button>
+          <button type="button" className="btn" disabled={disabled || loading} onClick={() => input.current?.click()}>
+            {loading ? (
+              <>
+                <span className="spinner" /> Reading
+              </>
+            ) : (
+              <>
+                <IconUpload size={16} /> {synced ? "Upload another calendar" : "Choose file"}
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {message && (

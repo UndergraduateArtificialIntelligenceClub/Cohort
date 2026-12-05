@@ -8,6 +8,7 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 - [Parser eval](#parser-eval)
 - [Course library](#course-library)
 - [Import from Google Calendar](#import-from-google-calendar)
+- [Google Calendar sync](#google-calendar-sync)
 - [Study buddy](#study-buddy)
 - [Terms and Privacy](#terms-and-privacy)
 - [Launch metrics](#launch-metrics)
@@ -127,6 +128,34 @@ A small box on the Upload page, for students who already keep their dates in ano
 The student ticks which to keep, and they're saved as personal items ([frontend/src/lib/calendarImport.ts](../frontend/src/lib/calendarImport.ts)): an event has no course we could trust, and personal items stay out of everything keyed on course. The database's duplicate check can't catch personal items (their course is null), so events already on the calendar with the same title and day are skipped before the picker opens.
 
 Setup: none beyond redeploying the backend on Render.
+
+Which events come in is decided in one place, [backend/calendar_rules.py](../backend/calendar_rules.py), shared with Google Calendar sync below, so the file and the sync always agree.
+
+## Google Calendar sync
+The live version of the import above, for Google Calendar. A student presses **Connect** (in the Upload page's Google Calendar box, or under Google Calendar on Manage account), says yes on Google's screen, and from then on:
+
+- **Cohort → Google:** every Cohort date from the last month on is copied into a calendar called "Cohort" that Cohort makes in their Google account. School dates are titled "CMPUT 174 · Assignment 3", done ones get a ✓, and a date with no time is an all-day event. That calendar is Cohort's copy: each sync makes it match Cohort again, so edits made to it in Google are replaced. Events the student adds to it themselves are left alone.
+- **Google → Cohort:** the one-time events in the Google calendars they own come in as personal dates, by the same rules as the file import (no repeating events, cancelled ones, holidays or birthdays; today through about six months; at most 300). If an event moves or is renamed in Google, the Cohort copy follows. If it's deleted in Google, it's deleted in Cohort too, unless it was ticked done; an event that only moved out of range (into the past, past six months, or into a repeating series) keeps its date in Cohort. Cohort's own copies are never read back in, even from an old Cohort calendar or after being moved to another calendar. Connecting a different Google account first disconnects the old one. If the student deletes or edits one in Cohort, that stays: it's not brought back or changed until the event changes in Google again. Dates already brought in from an export file are linked, not added twice.
+- Nothing goes round in a loop: dates that came from Google are never copied back to Google, and the Cohort calendar is never read as one of theirs.
+
+**When it syncs:** each time the calendar opens or refreshes (at most once a minute), and 4 seconds after any date is changed in the app ([frontend/src/lib/googleCalendar.ts](../frontend/src/lib/googleCalendar.ts)). There's also **Sync now** on Manage account. A change made in Google shows up the next time the student opens Cohort; nothing syncs while the app is closed.
+
+**How:** the backend does all of it ([backend/google_calendar.py](../backend/google_calendar.py)): `POST /google-calendar/start` gives the consent screen's address, Google sends the student back to the app's `/google-calendar` page, which hands the code to `POST /google-calendar/connect`, and `POST /google-calendar/sync` syncs. `DELETE /google-calendar` disconnects: it removes the Cohort calendar from Google and takes back Cohort's access, and dates that came from Google stay as personal dates. Deleting an account does the same first. The connection is tied to the Cohort account that pressed Connect, so a link to Google's screen sent by someone else can't connect your Google Calendar to their account.
+
+Google's permissions are as narrow as this allows: make and fill calendars of its own (`calendar.app.created`), see the list of calendars (`calendar.calendarlist.readonly`) and read events in calendars they own (`calendar.events.owned.readonly`). It can't change or delete anything else in their Google Calendar.
+
+**Data:** [20261208150000_google_calendar_sync.sql](../supabase/migrations/20261208150000_google_calendar_sync.sql). `google_calendar_connections` holds Google's refresh token, and `google_calendar_links` remembers which Google event became which Cohort date. The app can't read either table at all; only the backend can, with the service role key. The app asks `google_calendar_status()`, which says which Google account is connected and when it last synced, never the token. `python eval/check_google_calendar.py` (from backend/, in CI) runs the sync both ways against made-up Google calendars; [test_google_calendar_sync.sql](../supabase/scripts/test_google_calendar_sync.sql) checks the tables.
+
+### Setting it up (project lead, once)
+1. **Supabase:** run the migration in the SQL Editor, then `supabase/scripts/test_google_calendar_sync.sql` to check it.
+2. **Google Cloud console**, project `cohort-516816`:
+   - APIs & Services → Library: enable the **Google Calendar API**.
+   - Google Auth Platform → Data access: add the three scopes above.
+   - Google Auth Platform → Clients → the web client: under **Authorized redirect URIs** add `https://mycohort.ca/google-calendar`, `http://localhost:5173/google-calendar` and `http://127.0.0.1:5173/google-calendar`. Download its JSON if you need the secret; never commit it.
+   - Google Auth Platform → Audience: while the app is in **Testing**, only the test users listed there (100 at most) can connect, and Google asks them to reconnect every 7 days. For everyone, publish it and pass Google's verification for these "sensitive" scopes: it asks for the privacy policy link (https://mycohort.ca/privacy), a video of connecting, and proof you own mycohort.ca. Until then, a U of A Google account may also be blocked by the university's settings for unverified apps.
+3. **Render:** add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (from that client), check `FRONTEND_URL` is `https://mycohort.ca` (Google only sends students back to that address or localhost), and redeploy.
+
+Locally, put the same two values in `backend/.env`. Without them the app works as before, and Connect says Google Calendar isn't set up on the server.
 
 ## Study buddy
 You can have up to 5 buddies per course at once, and find up to 3 new ones per course per day (Edmonton time). Unmatching frees a place but doesn't give back one of the day's 3, so nobody can work through a whole class in one evening. Being paired with someone while you wait in the queue doesn't count toward your 3. Both limits are in `find_study_buddy_in_course` (called `find_study_buddy` until study groups, when `find_study_buddy` became a wrapper that takes the study group lock first). They were added in [supabase/migrations/20261129120000_multiple_study_buddies.sql](../supabase/migrations/20261129120000_multiple_study_buddies.sql), and the newest copy of the function is in [supabase/migrations/20261203120000_rematch_after_unmatch.sql](../supabase/migrations/20261203120000_rematch_after_unmatch.sql), renamed in [20261206130000_study_conversation_moderation.sql](../supabase/migrations/20261206130000_study_conversation_moderation.sql). Change them in a new migration that replaces the function, and in `MAX_BUDDIES_PER_COURSE` and `MAX_NEW_PER_DAY` in [frontend/src/lib/studyBuddy.ts](../frontend/src/lib/studyBuddy.ts) together.

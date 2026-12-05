@@ -15,6 +15,7 @@ import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
 import AcceptTerms from "./pages/AcceptTerms";
 import Account from "./pages/Account";
+import GoogleCalendarReturn from "./pages/GoogleCalendarReturn";
 import Admin from "./pages/Admin";
 import Calendar from "./pages/Calendar";
 import Login from "./pages/Login";
@@ -196,6 +197,8 @@ function App() {
         <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
         {/* Not a tab: opened from the account menu */}
         <Route path="/account" element={<Account email={session?.user.email} />} />
+        {/* Not a tab: where Google sends you back after connecting Google Calendar */}
+        <Route path="/google-calendar" element={<GoogleCalendarReturn />} />
         {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
         <Route path="/wrapped" element={<Wrapped />} />
         <Route path="/terms" element={<Terms />} />

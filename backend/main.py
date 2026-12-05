@@ -1,10 +1,8 @@
 import io
 import os
 import zipfile
-import zoneinfo
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from functools import lru_cache
-from zoneinfo import ZoneInfo
 from threading import Lock
 from urllib.parse import urlsplit
 from icalendar import Calendar
@@ -18,6 +16,16 @@ import httpx
 from pydantic import BaseModel, ValidationError
 from pypdf import PageObject, PdfReader
 
+from calendar_rules import (
+    MAX_CALENDAR_EVENTS,
+    SKIPPED_CALENDAR,
+    edmonton_today,
+    event_title,
+    format_canvas_date,
+    format_canvas_time,
+    upcoming_event,
+)
+import google_calendar
 from models import (
     CalendarEvent,
     CalendarImportResponse,
@@ -45,25 +53,10 @@ parse_counts_lock = Lock()
 # Calendar file import (Google Calendar's export, or any .ics). Google exports a .zip with one .ics per calendar.
 MAX_CALENDAR_FILE_SIZE = 5_000_000      # the upload, zipped or not
 MAX_CALENDAR_UNZIPPED = 25_000_000      # every .ics in a zip together, so a small zip can't unpack into gigabytes
-CALENDAR_IMPORT_DAYS = 183              # bring in about the next six months: this term and the next
-MAX_CALENDAR_EVENTS = 300               # the soonest ones; nobody ticks through more in the picker
-MAX_CALENDAR_TITLE = 200
-# Calendars Google adds to everyone's export: public holidays and contacts' birthdays. They're not the
-# student's own dates, and a holiday calendar alone would fill the picker.
-SKIPPED_CALENDAR = re.compile(r"#(?:holiday|contacts)@group\.v\.calendar\.google\.com", re.IGNORECASE)
+# Which events come in, and for how long ahead, are in calendar_rules.py, shared with Google Calendar sync.
 
 CANVAS_HOSTNAME = "canvas.ualberta.ca"
-# Alberta stopped changing its clocks in 2026. A server whose own time zone files are older than that still
-# has Edmonton an hour behind all winter, which would put a Canvas assignment due at 6:00 PM on the calendar
-# at 5:00 PM. So the rules always come from the tzdata package pinned in requirements.txt, never from the server.
-zoneinfo.reset_tzpath(to=[])
-EDMONTON = ZoneInfo("America/Edmonton")
-CANVAS_TIMEZONE = EDMONTON
-
-
-def edmonton_today() -> date:
-    """Today at the U of A. The server's own clock is UTC, which is already tomorrow by 5 or 6 PM in Edmonton."""
-    return datetime.now(EDMONTON).date()
+# Edmonton time (always from the pinned tzdata, never the server's own files) is in calendar_rules.py.
 
 load_dotenv()
 MODEL = "gemini-3.5-flash-lite"
@@ -88,6 +81,16 @@ class ParseRequest(BaseModel):
 
 class CanvasImportRequest(BaseModel):
     url: str
+
+
+class GoogleStartRequest(BaseModel):
+    origin: str            # the app's address, e.g. http://localhost:5173: Google sends the student back there
+
+
+class GoogleConnectRequest(BaseModel):
+    origin: str
+    code: str
+    state: str
 
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
@@ -201,29 +204,6 @@ def infer_canvas_category(title: str) -> str:
 
     return "other"
 
-
-def format_canvas_date(value: date | datetime) -> str:
-    if isinstance(value, datetime):
-        # Convert timezone-aware timestamps before choosing the calendar day.
-        if value.tzinfo is not None:
-            value = value.astimezone(CANVAS_TIMEZONE)
-
-        return value.date().isoformat()
-
-    # Date-only values already identify the intended calendar day.
-    return value.isoformat()
-
-
-def format_canvas_time(value: date | datetime) -> str | None:
-    # Canvas gives assignments an exact due time, so keep it as "HH:MM" Edmonton time (#93).
-    # All-day events are date-only and have no time, which the calendar shows as unknown.
-    if not isinstance(value, datetime):
-        return None
-
-    if value.tzinfo is not None:
-        value = value.astimezone(CANVAS_TIMEZONE)
-
-    return value.strftime("%H:%M")
 
 @lru_cache(maxsize=1)
 def get_client() -> genai.Client:
@@ -730,6 +710,13 @@ def delete_account(user: dict = Depends(require_user)):
     user_id = user.get("id")
     if not user_id:
         raise HTTPException(status_code=401, detail="Please log in first.")
+    # Take back Google Calendar access and remove the Cohort calendar first: deleting the user deletes the
+    # token, and after that there's no way to do either. Never stops the account being deleted.
+    try:
+        with httpx.Client(timeout=20) as http:
+            google_calendar.disconnect(google_calendar.Store(http, SUPABASE_URL, SUPABASE_KEY, user_id), http)
+    except Exception:
+        pass
     try:
         res = httpx.delete(
             f"{SUPABASE_URL}/auth/v1/admin/users/{user_id}",
@@ -846,7 +833,6 @@ def calendar_files(content: bytes) -> list[tuple[str, bytes]]:
 def calendar_events(calendar: Calendar, today: date) -> list[CalendarEvent]:
     """One-time events from today on, for about six months. Repeating events are left out: in a student's
     calendar they're classes, work shifts and the gym, not dates to keep track of."""
-    last_day = today + timedelta(days=CALENDAR_IMPORT_DAYS)
     events = []
     for event in calendar.walk("VEVENT"):
         # A series (RRULE, RDATE) or one changed day of a series (RECURRENCE-ID)
@@ -854,21 +840,15 @@ def calendar_events(calendar: Calendar, today: date) -> list[CalendarEvent]:
             continue
         if str(event.get("STATUS", "")).upper() == "CANCELLED":
             continue
-        title = " ".join(str(event.get("SUMMARY", "")).split())[:MAX_CALENDAR_TITLE].strip()
-        if not title:
-            continue
         try:
             start = event.decoded("DTSTART")
         except (KeyError, ValueError):
             continue
         if not isinstance(start, date):
             continue
-        # Same conversion as Canvas: a timed event becomes its Edmonton day and start time, an all-day one keeps
-        # its day and has no time
-        day = format_canvas_date(start)
-        if not today.isoformat() <= day <= last_day.isoformat():
-            continue
-        events.append(CalendarEvent(title=title, date=day, time=format_canvas_time(start)))
+        kept = upcoming_event(event_title(event.get("SUMMARY")), start, today)
+        if kept:
+            events.append(kept)
     return events
 
 
@@ -899,3 +879,86 @@ def import_calendar(file: UploadFile, user: dict = Depends(require_user)):
         events=ordered[:MAX_CALENDAR_EVENTS],
         left_out=max(0, len(ordered) - MAX_CALENDAR_EVENTS),
     )
+
+
+# ===== Google Calendar sync =====
+# The rules and the sync itself are in google_calendar.py. The upload-a-file import above stays for Apple
+# Calendar, Outlook and anyone who'd rather not connect.
+
+def google_user(user: dict) -> str:
+    """The student's id, once we know syncing can work here."""
+    if not google_calendar.configured():
+        raise HTTPException(status_code=503, detail="Google Calendar isn't set up on the server yet.")
+    if not user.get("id") or not SUPABASE_URL or not SUPABASE_KEY:
+        raise HTTPException(status_code=503, detail="Google Calendar needs the Supabase keys in backend/.env.")
+    return user["id"]
+
+
+def google_redirect(origin: str) -> str:
+    # Only our own app's address: the live site when deployed, localhost when running locally. Google also
+    # refuses any address that isn't listed in the Google Cloud console.
+    allowed = [os.getenv("FRONTEND_URL", "").rstrip("/")] if os.getenv("FRONTEND_URL") else origins
+    if origin.rstrip("/") not in allowed:
+        raise HTTPException(status_code=400, detail="Google Calendar can't connect from this address.")
+    return f"{origin.rstrip('/')}/google-calendar"
+
+
+@app.post("/google-calendar/start")
+def google_calendar_start(req: GoogleStartRequest, user: dict = Depends(require_user)):
+    """Where to send the student to say yes on Google's consent screen."""
+    user_id = google_user(user)
+    return {"url": google_calendar.consent_url(user_id, google_redirect(req.origin), user.get("email"))}
+
+
+@app.post("/google-calendar/connect", status_code=204)
+def google_calendar_connect(req: GoogleConnectRequest, user: dict = Depends(require_user)):
+    """Google sent the student back with a code: keep the refresh token. The page syncs right after."""
+    user_id = google_user(user)
+    # Must be the same Cohort account that pressed Connect (see make_state in google_calendar.py)
+    if google_calendar.state_user(req.state) != user_id:
+        raise HTTPException(status_code=400, detail="That link to Google ran out or wasn't yours. Press Connect again.")
+    with httpx.Client(timeout=20) as http:
+        try:
+            refresh_token = google_calendar.exchange_code(http, req.code, google_redirect(req.origin))
+            google = google_calendar.GoogleCalendar(http, google_calendar.access_token(http, refresh_token))
+            email = google.email()
+        except google_calendar.MissingPermission:
+            raise HTTPException(
+                status_code=400,
+                detail="Cohort needs every box ticked on Google's screen to sync. Press Connect and leave them all ticked.",
+            ) from None
+        except (google_calendar.GoogleError, google_calendar.Disconnected, httpx.HTTPError):
+            raise HTTPException(status_code=502, detail="Google didn't finish connecting. Try again.") from None
+        store = google_calendar.Store(http, SUPABASE_URL, SUPABASE_KEY, user_id)
+        google_calendar.save_connection(store, http, refresh_token, email)
+
+
+@app.post("/google-calendar/sync")
+def google_calendar_sync(user: dict = Depends(require_user)):
+    """Sync both ways now. The app calls it when the calendar opens and after the student changes a date."""
+    user_id = google_user(user)
+    app_url = os.getenv("FRONTEND_URL") or origins[0]
+    with httpx.Client(timeout=30) as http:
+        store = google_calendar.Store(http, SUPABASE_URL, SUPABASE_KEY, user_id)
+        try:
+            result = google_calendar.sync(
+                store,
+                lambda token: google_calendar.GoogleCalendar(http, google_calendar.access_token(http, token)),
+                app_url,
+                edmonton_today(),
+            )
+        except google_calendar.Disconnected:
+            raise HTTPException(status_code=409, detail="Google stopped letting Cohort in. Connect again.") from None
+        except (google_calendar.GoogleError, httpx.HTTPError):
+            raise HTTPException(status_code=502, detail="Couldn't reach Google Calendar. Try again in a bit.") from None
+    if result is None:
+        # Another tab is syncing right now (or it isn't connected): the app tries again in a few seconds
+        return {"changed_here": 0, "sent": 0, "busy": True}
+    return {"changed_here": result.changed_here, "sent": result.sent}
+
+
+@app.delete("/google-calendar", status_code=204)
+def google_calendar_disconnect(user: dict = Depends(require_user)):
+    user_id = google_user(user)
+    with httpx.Client(timeout=20) as http:
+        google_calendar.disconnect(google_calendar.Store(http, SUPABASE_URL, SUPABASE_KEY, user_id), http)
