@@ -57,9 +57,12 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.study_messages WHERE conversation_id = chat_id)
         OR EXISTS (SELECT 1 FROM public.conversations WHERE id = chat_id)
         OR EXISTS (SELECT 1 FROM public.my_study_conversations() WHERE conversation_id = chat_id)
-        OR public.study_group_details(chat_id) IS NOT NULL
-        OR public.study_buddy_unread_count() <> 0 THEN
-        RAISE EXCEPTION 'Pending invitation granted chat access or an unread badge.';
+        OR public.study_group_details(chat_id) IS NOT NULL THEN
+        RAISE EXCEPTION 'Pending invitation granted chat access.';
+    END IF;
+    -- The invitation itself is on the badge until it's answered
+    IF public.study_buddy_unread_count() <> 1 THEN
+        RAISE EXCEPTION 'A pending invitation was not counted on the badge.';
     END IF;
     IF public.respond_to_study_group_invite((SELECT invite_id FROM public.my_study_group_invites()), true)
         IS DISTINCT FROM 'accepted' THEN
