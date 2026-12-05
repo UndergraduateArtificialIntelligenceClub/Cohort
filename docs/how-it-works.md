@@ -220,6 +220,11 @@ To set it up, run [supabase/migrations/20261208144000_chat_files.sql](../supabas
 
 The second names GIFs and files where a message's text used to be the only thing shown: the chat list says "GIF" or "📎 notes.pdf" (`study_message_preview(body, gif_id, file_name)` in `my_study_conversations`), and a report's copy of the chat keeps each message's `gif_id`, `file_name` and `file_path`, so the team can see the GIF or open the file that was reported. Its copies of `my_study_conversations`, `report_study_buddy` and `report_study_group_message` are now the newest ones; change those, not the ones in the group chat migrations. The Privacy Policy mentions files, so the legal version is now 2026-12-05e.
 
+### Chat: code blocks
+In pair chats and study groups, text between ``` fences becomes a code block with a Copy button, and `single backticks` become inline code. The language is guessed with highlight.js ([frontend/src/lib/messageText.ts](../frontend/src/lib/messageText.ts)), which loads only when a message has a code block. In the composer, Enter inside an unfinished ``` block starts a new line instead of sending. Messages can now be up to 4000 characters, so pasted code fits.
+
+To set it up, run [supabase/migrations/20261208145000_chat_code_blocks.sql](../supabase/migrations/20261208145000_chat_code_blocks.sql) **before** deploying the frontend. Until it runs, messages over 2000 characters are refused. [supabase/scripts/test_chat_code_blocks.sql](../supabase/scripts/test_chat_code_blocks.sql) checks it.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

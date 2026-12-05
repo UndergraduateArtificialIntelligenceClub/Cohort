@@ -7,6 +7,7 @@ import type { ForwardTarget } from "../components/ForwardSheet";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
+import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/library";
@@ -47,10 +48,11 @@ function listTime(timestamp: string) {
 }
 
 // last_body names a GIF or a file ("GIF", "📎 notes.pdf"; study_message_preview in
-// 20261208144500_chat_previews.sql). It's only null for one before that migration has run.
+// 20261208144500_chat_previews.sql). It's only null for one before that migration has run. Code fences are
+// dropped so the line shows the code.
 function previewText(chat: StudyConversation) {
   if (chat.last_at !== null) {
-    const text = chat.last_body ?? "Sent a GIF or file";
+    const text = chat.last_body === null ? "Sent a GIF or file" : oneLine(chat.last_body);
     return chat.last_from_me ? `You: ${text}` : text;
   }
   if (chat.kind === "pair") return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
