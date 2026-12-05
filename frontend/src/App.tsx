@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router";
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
@@ -9,6 +9,7 @@ import { supabase, supabaseConfigured } from "./lib/supabase";
 import { useUnreadCount } from "./lib/useUnreadCount";
 import AccountMenu from "./components/AccountMenu";
 import AuthCard from "./components/AuthCard";
+import { PageErrorBoundary } from "./components/ErrorBoundary";
 import Footer from "./components/Footer";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
 import UploadBadge from "./components/UploadBadge";
@@ -20,6 +21,7 @@ import Account from "./pages/Account";
 import Admin from "./pages/Admin";
 import Calendar from "./pages/Calendar";
 import Login from "./pages/Login";
+import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
 import ResetPassword from "./pages/ResetPassword";
 import StudyBuddy from "./pages/StudyBuddy";
@@ -205,19 +207,27 @@ function App() {
           </NavLink>
         ))}
       </nav>
-      <Routes>
-        <Route path="/" element={<Calendar />} />
-        <Route path="/upload" element={<Upload />} />
-        <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
-        {/* Not a tab: opened from the account menu */}
-        <Route path="/account" element={<Account email={session?.user.email} />} />
-        {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
-        <Route path="/wrapped" element={<Wrapped />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/privacy" element={<Privacy />} />
-        {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
-        <Route path="/admin" element={<Admin />} />
-      </Routes>
+      <PageErrorBoundary>
+        <Routes>
+          <Route path="/" element={<Calendar />} />
+          <Route path="/upload" element={<Upload />} />
+          <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
+          {/* Not a tab: opened from the account menu */}
+          <Route path="/account" element={<Account email={session?.user.email} />} />
+          {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
+          <Route path="/wrapped" element={<Wrapped />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
+          {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
+          <Route path="/admin" element={<Admin />} />
+          {/* A logged-out visitor's address is kept so it opens after login, so typing /login and signing in
+              lands here. Send that, and addresses people guess for the calendar, to the calendar. */}
+          {["/login", "/signup", "/calendar", "/home"].map((path) => (
+            <Route key={path} path={path} element={<Navigate to="/" replace />} />
+          ))}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </PageErrorBoundary>
       {/* Small Terms and Privacy links at the bottom of every page, so they're always reachable (#61) */}
       <Footer inApp />
     </BrowserRouter>
