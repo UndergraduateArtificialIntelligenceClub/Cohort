@@ -4,6 +4,7 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 
 - [The live site](#the-live-site)
 - [Keeping the backend awake](#keeping-the-backend-awake)
+- [Upload size and login](#upload-size-and-login)
 - [Data shape](#data-shape)
 - [Parser eval](#parser-eval)
 - [Course library](#course-library)
@@ -23,8 +24,15 @@ Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.ap
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
 
+### Security headers
+[frontend/vercel.json](../frontend/vercel.json) sends security headers with every page. Nothing to set up: they ship with the deploy. The main one is the Content-Security-Policy, which lists the only places the app may load code from or send data to: our own site, Google Fonts, Supabase (`*.supabase.co`, including Realtime) and the backend on Render (`*.onrender.com`). The others stop other sites from showing Cohort inside a frame (so nobody can trick a click on a hidden "Delete account"), stop browsers guessing file types, and keep full page addresses out of the `Referer` sent to other sites.
+
+- **Adding an outside service** (analytics, a Supabase custom domain, moving the backend off Render): add its address to `connect-src` (or `script-src`, `img-src`...) in vercel.json in the same PR, or the browser blocks it in production. Local `npm run dev` doesn't use vercel.json, so it won't show up there; check the browser console on the Vercel preview.
+- **The theme script in index.html** is allowed by its exact text's hash. After editing it, `npm run build` fails and prints the new hash to put in `script-src`.
+- **Vercel's preview toolbar** (comments on preview deployments) is blocked by the policy. The app itself works on previews.
+
 ## Keeping the backend awake
-The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
+The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207090000_backend_heartbeat.sql](../supabase/migrations/20261207090000_backend_heartbeat.sql)). That request never calls Gemini.
 
 Setup (project lead, once): run the migration, then give the database the backend's address in the Supabase SQL editor:
 ```sql
@@ -33,6 +41,11 @@ select vault.create_secret('https://<service>.onrender.com', 'cohort_backend_url
 Until that secret exists the job does nothing. To check it's working, `select * from net._http_response order by created desc limit 5;` should show status 200 replies, and Render's logs show a `GET /` every 10 minutes.
 
 Render gives 750 free instance hours a month per workspace, and one service awake all month uses at most 744. If the workspace gets a second free service, turn the heartbeat off with `select cron.unschedule('cohort-backend-heartbeat');`.
+
+## Upload size and login
+FastAPI reads a request's whole body before it checks the login, so anyone could send 60 MB without logging in and the backend held it in memory (about 200 MB) just to say "Please log in first". A few at once would restart the free Render server, which also wipes the day's upload counts. `LoginBeforeBody` in [backend/main.py](../backend/main.py) now checks the login and the size of `/parse`, `/parse-pdf` and `/import-calendar` before reading any of the body. A new route that takes a file or long text needs a line in `UPLOAD_LIMITS` next to it.
+
+Setup: none beyond redeploying the backend on Render.
 
 ## Data shape
 Every deadline looks like this, in both the frontend ([frontend/src/types.ts](../frontend/src/types.ts)) and the backend ([backend/models.py](../backend/models.py)). If you change it, change both files in the same pull request.
@@ -90,9 +103,12 @@ Gemini gets `GeminiParse`'s schema: `ParseResponse` (`deadlines`, `undated`, `in
 
 Two things are worked out in Python after Gemini answers, because Gemini gets arithmetic wrong on long syllabi:
 - **The year.** A date outside the term the syllabus names ("Fall 2026") is moved into it when only one year fits (`fit_to_term()` in [backend/main.py](../backend/main.py)).
-- **Weekly deadlines (#103).** For "due every Thursday, starting Sept. 17, except Nov. 12", Gemini returns one `recurring` rule (weekday, start, end, skipped dates, extra dates, the group's weight), and `expand_recurring()` makes one deadline per date with the weight split evenly. `recurring` never reaches the frontend. When the syllabus doesn't say when the series stops, it stops on the term's last day of classes from `LAST_DAY_OF_CLASSES` in `main.py`. **Add each new term's last day of classes there** from the U of A academic schedule. A term that isn't listed falls back to the syllabus's last dated item.
+- **Weekly deadlines (#103).** For "due every Thursday, starting Sept. 17, except Nov. 12", Gemini returns one `recurring` rule (weekday, start, end, skipped dates, extra dates, the group's weight), and `expand_recurring()` makes one deadline per date with the weight split evenly. `recurring` never reaches the frontend. When the syllabus doesn't say when the series stops, it stops on the term's last day of classes from `LAST_DAY_OF_CLASSES` in `main.py`. **Add each new term's last day of classes there before it starts**, copied from the U of A Calendar's Academic Schedule and checked by a person (and its week with no classes in `NO_CLASSES`). If a syllabus names a term that isn't listed, its open-ended weekly items are asked about in the review popup, and the backend logs "Fall 2027 isn't in LAST_DAY_OF_CLASSES" on Render. They used to stop at the syllabus's last dated item, which can be weeks before classes end while the weights still add up to 100%. A syllabus that names no term still stops at its last dated item that isn't the final.
 
 Course names are stored normalized: trimmed, upper case, single spaces, and a space where the subject's letters first meet the number (`"cmput174"` → `"CMPUT 174"`, while `"INT D 137B"` stays as it is). The rule is `normalizeCourse()` in [frontend/src/lib/courses.ts](../frontend/src/lib/courses.ts) and `public.normalize_course()` in [supabase/migrations/20261127120000_course_code_spacing.sql](../supabase/migrations/20261127120000_course_code_spacing.sql), which every table's CHECK uses. To set it up, deploy the frontend first, then run that migration (an older page saving `"cmput174"` would be refused). [supabase/scripts/test_course_code_spacing.sql](../supabase/scripts/test_course_code_spacing.sql) checks it.
+
+### The daily upload limit
+Each account gets 20 syllabus reads a day (Edmonton time), so nobody can spend the Gemini quota on their own. A read only uses one up when it reaches Gemini and comes back with deadlines. Anything refused before Gemini (not a PDF, a scanned PDF with no text, too long) and any Gemini failure gives it back. The frontend sends each upload with an `X-Upload-Id` header, the same on the automatic resend after a phone drops the connection, so that resend counts once; only one resend per upload is free. Because failures are free, every call that reaches Gemini (failed, resent or not) also counts toward a second cap of 40 a day. Both numbers are `MAX_DAILY_PARSES` and `MAX_DAILY_GEMINI_CALLS` in [backend/main.py](../backend/main.py). The counts live in the backend's memory, so a restart or redeploy resets them. [backend/eval/check_parse_limit.py](../backend/eval/check_parse_limit.py) checks all of this with Gemini faked, and CI runs it. Nothing to set up: it ships with the backend's Render deploy.
 
 ## Parser eval
 Changing the parser prompt or how PDFs are read? Run the parser eval before and after, and put both scores in your pull request. It runs the parser on a small set of syllabus excerpts in [backend/eval/](../backend/eval/) and scores what comes out (issue #109).
@@ -112,7 +128,7 @@ The summary also splits the score up: dates right (a missed item counts as a wro
 
 The excerpts are short, but real outlines run to tens of thousands of characters and go through the PDF reader. To test those too, put `<name>.pdf` and `<name>.expected.json` in `backend/eval/private/`. Git ignores that folder, so the PDFs stay on your computer. They're scored separately, so the public score means the same thing for everyone. Put the public score in your pull request, and the private one too if you have PDFs.
 
-To add a case, put a `<name>.txt` with the syllabus text next to a `<name>.expected.json` listing the right `deadlines` (title, date, weight, category) and `undated` items (title, weight, category). Optionally add a top-level `course`, and a `time` on deadlines (`null` when the syllabus gives none, so a guessed time fails). When more than one answer is fair, write a list, like `"category": ["lab", "other"]`. `--show` gives you a starting point, but check every value against the syllabus yourself. Write years into the text or name the term, or the answer changes with the year. The repo is public: outside `private/`, copy only the grading and schedule text, never a PDF, and remove names, emails and anything personal.
+To add a case, put a `<name>.txt` with the syllabus text next to a `<name>.expected.json` listing the right `deadlines` (title, date, weight, category) and `undated` items (title, weight, category). Optionally add a top-level `course`, and a `time` on deadlines (`null` when the syllabus gives none, so a guessed time fails). When more than one answer is fair, write a list, like `"category": ["lab", "other"]`. `--show` gives you a starting point, but check every value against the syllabus yourself. Every case is parsed as if it were uploaded on 1 September 2026 (`EVAL_TODAY` in `run_eval.py`), so the score doesn't change with the day you run it. For a syllabus that names no term, that means years are 2026; a case from a term long after that can set its own top-level `"today": "YYYY-MM-DD"`. The repo is public: outside `private/`, copy only the grading and schedule text, never a PDF, and remove names, emails and anything personal.
 
 ## Course library
 The library has one entry per course and prof, because everyone in the same prof's class gets the same syllabus. The first person to share a course and prof owns the entry. Anyone who uploads the same course and prof after them is counted as a classmate using it ("used by N") instead of adding a copy. Prof names are matched ignoring case, spacing, dots and "Dr."/"Prof.", using `public.normalize_instructor()`. Syllabi that name no prof can't be matched, so they stay one entry per uploader. Sharing goes through the `share_syllabus` function in [supabase/migrations/20261130120000_library_one_per_prof.sql](../supabase/migrations/20261130120000_library_one_per_prof.sql).
@@ -122,7 +138,7 @@ The library only lists syllabi with a deadline today or later. "Use" brings in e
 To set it up, run that migration **before** deploying the frontend. It also merges entries already in the library that have the same course and prof. Until it runs, the new frontend can't share uploads to the library (the user's own deadlines still save). [supabase/scripts/test_library_one_per_prof.sql](../supabase/scripts/test_library_one_per_prof.sql) checks it.
 
 ## Import from Google Calendar
-A small box on the Upload page, for students who already keep their dates in another calendar. They upload Google Calendar's export (Settings → Import & export → Export gives a .zip with one .ics per calendar), or an .ics from Apple Calendar or Outlook. `POST /import-calendar` in [backend/main.py](../backend/main.py) reads it and sends back one-time events from today through about six months, at most 300, soonest first. Repeating events (classes, shifts), cancelled ones, and Google's holiday and birthday calendars are left out. The file is never stored, and nothing goes to Gemini.
+A small box on the Upload page, for students who already keep their dates in another calendar. They upload Google Calendar's export (Settings → Import & export → Export gives a .zip with one .ics per calendar), or an .ics from Apple Calendar or Outlook. `POST /import-calendar` in [backend/main.py](../backend/main.py) reads it and sends back one-time events from today through about six months, soonest first (at most 2,000, so a huge file can't make a huge reply). The page leaves out what's already on the student's calendar, then shows the soonest 300 to pick from; importing the same file again brings in the next 300. Repeating events (classes, shifts), cancelled ones, and Google's holiday and birthday calendars are left out. The file is never stored, and nothing goes to Gemini.
 
 The student ticks which to keep, and they're saved as personal items ([frontend/src/lib/calendarImport.ts](../frontend/src/lib/calendarImport.ts)): an event has no course we could trust, and personal items stay out of everything keyed on course. The database's duplicate check can't catch personal items (their course is null), so events already on the calendar with the same title and day are skipped before the picker opens.
 
@@ -290,6 +306,7 @@ How it fits together:
 - [frontend/public/sw.js](../frontend/public/sw.js) shows the notifications. [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts) turns them on and off.
 - [supabase/migrations/20261121120000_notifications.sql](../supabase/migrations/20261121120000_notifications.sql) set it up, and [20261203150000_more_notifications.sql](../supabase/migrations/20261203150000_more_notifications.sql) has the newest rules for what's due. A `pg_cron` job checks every minute.
 - [supabase/functions/send-notifications](../supabase/functions/send-notifications) sends the pushes.
+- Browsers sometimes replace a device's push subscription on their own. `sw.js` then moves it to the new address itself, so reminders keep coming without opening the app (#51). It has no login, so `renew_push_subscription` in [20261209100000_renew_push_subscription.sql](../supabase/migrations/20261209100000_renew_push_subscription.sql) takes the old subscription's secret as proof. Run that migration **before** deploying the frontend that goes with it; until then the worker's request fails and the app catches up on its next visit, as before. [supabase/scripts/test_renew_push_subscription.sql](../supabase/scripts/test_renew_push_subscription.sql) checks it.
 
 Working on something else? You can skip all of this. Without `VITE_VAPID_PUBLIC_KEY`, the Notifications panel just says it isn't set up.
 
@@ -392,7 +409,7 @@ Ticking a deadline done is meant to feel like a small win, so people come back t
 
 They aren't deadlines: they can't be ticked, moved or deleted, and nothing counts them (the sidebar, hell week, reminders, term wrapped). They're a list in [frontend/src/lib/campusDates.ts](../frontend/src/lib/campusDates.ts), so there's nothing to set up.
 
-**Every term, before it starts:** add the new term's dates to that file, copied from the U of A Calendar's Academic Schedule and the Registrar's Registration Dates and Deadlines page, for standard 13-week classes. Have a person check each one against those pages. A wrong withdrawal deadline costs a student a W or a term's fees, so never guess one. Winter 2027 is in. Good Friday and Easter Monday aren't, because nobody has confirmed them yet.
+**Every term, before it starts:** add the new term's dates to that file, copied from the U of A Calendar's Academic Schedule and the Registrar's Registration Dates and Deadlines page, for standard 13-week classes. Have a person check each one against those pages. A wrong withdrawal deadline costs a student a W or a term's fees, so never guess one. Winter 2027 is in. Add the term to `LAST_DAY_OF_CLASSES` and `NO_CLASSES` in `backend/main.py` at the same time. Good Friday and Easter Monday aren't, because nobody has confirmed them yet.
 
 **Moving a deadline.** On a computer, a deadline can be dragged to another day on the month grid. Only the day changes; its time stays. A line above the calendar says what moved and from where, with Undo, because a drag can be a slip. If saving fails (the same thing is already on that day), it goes back and the error shows above the calendar. Phones change the date in the deadline's popup: the bars are too small to grab there.
 
@@ -443,6 +460,7 @@ Gemini reads the syllabus; everything after that is plain code in [backend/main.
 - **Wrong years.** A date outside the term is moved into it when only one year fits (#128), but never a date that's inside another term the syllabus names, and never into a term that ended more than a month ago.
 - **No term and no years.** Gemini is told to use this year. If every date then comes back more than half a year in the past and the text never writes that year, they're next year's (a Winter schedule pasted in December). A date written more than a month away from every deadline, like "Last updated Nov 30, 2026" in a footer, doesn't count as writing the year.
 - **Not a day.** "Nov 31" or "TBA" in a date goes to the undated list, where the review popup asks for it. It used to make the whole upload unsaveable.
+- **An item Gemini wrote wrong.** One item with a missing date, a category not in the list or a broken repeating rule goes to the undated list without its date, and the rest of the syllabus is kept (`read_reply`). It used to fail the whole upload with a technical error. A reply that isn't readable at all, usually one cut off partway, is refused with "Couldn't read the deadlines this time", because what's before the cut would look like the whole syllabus.
 - **Repeating rules.** With nothing to say where a rule stops, it's asked about instead of becoming one deadline with the whole weight. Dates in Reading Week are skipped unless the syllabus lists them (`NO_CLASSES`, updated each term next to `LAST_DAY_OF_CLASSES`).
 - **Edmonton time.** Alberta stopped changing its clocks in 2026. The backend always uses the `tzdata` package pinned in `requirements.txt`, never the server's own files, which can be older and an hour off all winter.
 

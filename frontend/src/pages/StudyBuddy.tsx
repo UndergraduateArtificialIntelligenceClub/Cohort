@@ -11,8 +11,8 @@ import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
-import { todayISO } from "../lib/library";
-import { markAsked, wasAsked } from "../lib/notifications";
+import { todayISO } from "../lib/planner";
+import { wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,
   MAX_NEW_PER_DAY,
@@ -96,8 +96,14 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const hasThreadLink = linkedConversation !== null || linkedMatch !== null;
   const selected = resolveStudyConversation(chats, linkedConversation, linkedMatch);
   const unavailable = hasThreadLink && !selected && checkedLocation === locationKey;
+  // The open invitation was accepted somewhere else (another device or tab): I'm in its group now, so the
+  // group opens (the effect below) instead of the invitation saying "no longer available"
+  const openedInvite = !hasThreadLink && openedPane?.kind === "invite" ? openedPane.invite : null;
+  const joinedGroup = openedInvite && chats.some((chat) => chat.conversation_id === openedInvite.conversation_id)
+    ? openedInvite.conversation_id
+    : null;
   // A chat link (a push, or the back button) wins over a form or invitation left open
-  const pane = hasThreadLink ? null : openedPane;
+  const pane = hasThreadLink || joinedGroup !== null ? null : openedPane;
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -107,18 +113,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const refresh = useCallback((stateChanged = false) => {
     if (!mounted.current) return Promise.resolve(null);
     const version = ++refreshVersion.current;
-    if (stateChanged) {
-      void Promise.allSettled([loadRequests(), loadGroupInvites(), loadPairMatches()]).then(([nextRequests, nextInvites, nextMatches]) => {
-        if (!mounted.current || version < stateVersion.current) return;
-        stateVersion.current = version;
-        if (nextRequests.status === "fulfilled") setRequests(nextRequests.value);
-        if (nextInvites.status === "fulfilled") setInvites(nextInvites.value);
-        if (nextMatches.status === "fulfilled") setMatches(nextMatches.value);
-        const failure = [nextRequests, nextInvites, nextMatches].find((result) => result.status === "rejected");
-        if (failure?.status === "rejected") setError(errorText(failure.reason, "Couldn't load study buddies."));
-      });
-    }
-    return loadConversations()
+    const conversations = loadConversations()
       .then((newChats) => {
         if (mounted.current && version >= conversationVersion.current) {
           conversationVersion.current = version;
@@ -131,10 +126,23 @@ function StudyBuddy({ userId }: { userId?: string }) {
       .catch((e) => {
         if (mounted.current && version >= conversationVersion.current) setLoadError(errorText(e, "Couldn't load your inbox."));
         return null;
-      })
-      .finally(() => {
-        if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
       });
+    if (stateChanged) {
+      // Waits for the chats too, so an invitation accepted on another device turns into its group before it
+      // leaves the invite list. Otherwise its open card would flash "no longer available" first.
+      void Promise.allSettled([loadRequests(), loadGroupInvites(), loadPairMatches(), conversations]).then(([nextRequests, nextInvites, nextMatches]) => {
+        if (!mounted.current || version < stateVersion.current) return;
+        stateVersion.current = version;
+        if (nextRequests.status === "fulfilled") setRequests(nextRequests.value);
+        if (nextInvites.status === "fulfilled") setInvites(nextInvites.value);
+        if (nextMatches.status === "fulfilled") setMatches(nextMatches.value);
+        const failure = [nextRequests, nextInvites, nextMatches].find((result) => result.status === "rejected");
+        if (failure?.status === "rejected") setError(errorText(failure.reason, "Couldn't load study buddies."));
+      });
+    }
+    return conversations.finally(() => {
+      if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
+    });
   }, []);
 
   const refreshState = useCallback(async () => { await refresh(true); }, [refresh]);
@@ -156,18 +164,22 @@ function StudyBuddy({ userId }: { userId?: string }) {
     void refreshState();
   }, [refreshState, updateThreadLink]);
 
-  function openThread(conversationId: number) {
+  const openThread = useCallback((conversationId: number) => {
     if (!mounted.current) return;
     setNotice("");
     setPane(null);
     updateThreadLink(conversationId);
-  }
+  }, [updateThreadLink]);
 
   function openPane(next: Pane) {
     setNotice("");
     setPane(next);
     updateThreadLink(null);
   }
+
+  useEffect(() => {
+    if (joinedGroup !== null) openThread(joinedGroup);
+  }, [joinedGroup, openThread]);
 
   useEffect(() => {
     if (!userId) return;
@@ -275,10 +287,9 @@ function StudyBuddy({ userId }: { userId?: string }) {
       const chat = match && newChats?.find((candidate) => candidate.kind === "pair" && candidate.match_id === match.id);
       if (chat) openThread(chat.conversation_id);
       else if (match && mounted.current) setSearchParams({ chat: String(match.id) });
-      if (!wasAsked("study-buddy")) {
-        markAsked("study-buddy");
-        setAskNotify(true);
-      }
+      // NotificationPrompt marks it as asked once the card is on screen, so leaving mid-search or a browser
+      // where the card can't show doesn't use it up
+      if (!wasAsked("study-buddy")) setAskNotify(true);
     } catch (e) {
       setError(errorText(e, "Couldn't search for a buddy."));
     } finally {
@@ -366,6 +377,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       )}
       {askNotify && (
         <NotificationPrompt
+          place="study-buddy"
           title="Want to know when you're matched?"
           text="Cohort can tell you as soon as a classmate pairs with you, and when someone sends you a message."
           onClose={() => setAskNotify(false)}
