@@ -3,10 +3,12 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes } from "react-rou
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
+import { logOut } from "./lib/logout";
 import { logEvent, logSignupSource, rememberSource } from "./lib/metrics";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { useUnreadCount } from "./lib/useUnreadCount";
 import AccountMenu from "./components/AccountMenu";
+import AuthCard from "./components/AuthCard";
 import { PageErrorBoundary } from "./components/ErrorBoundary";
 import Footer from "./components/Footer";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
@@ -51,8 +53,10 @@ function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [recovering, setRecovering] = useState(openedFromResetLink);
   // Has this account agreed to the Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
-  // so logging in as someone else counts as not checked yet.
-  const [terms, setTerms] = useState<{ userId: string; status: TermsStatus } | null>(null);
+  // so logging in as someone else counts as not checked yet. "error": the check itself failed (#69).
+  const [terms, setTerms] = useState<{ userId: string; status: TermsStatus | "error" } | null>(null);
+  // Bumped by "Try again" to run the check once more
+  const [termsAttempt, setTermsAttempt] = useState(0);
   const userId = session?.user.id;
   const unread = useUnreadCount(userId);
   const termsStatus = userId && terms?.userId === userId ? terms.status : null;
@@ -79,13 +83,13 @@ function App() {
     let stale = false;
     loadTermsStatus()
       .then((status) => !stale && setTerms({ userId, status }))
-      // Couldn't check (offline, or the migration isn't run): ask rather than let them in unchecked.
-      // Agreeing again is harmless.
-      .catch(() => !stale && setTerms({ userId, status: "never" }));
+      // Couldn't check (offline, or a slow network): say so and offer a retry. Not the agree screen, which
+      // would ask people who already agreed to agree again (#69), and not the app, which they may not have agreed to.
+      .catch(() => !stale && setTerms({ userId, status: "error" }));
     return () => {
       stale = true;
     };
-  }, [userId]);
+  }, [userId, termsAttempt]);
 
   // Usage counts (lib/metrics.ts): one app open per day, and where a new account came from. Only once they're
   // in the app, so it isn't counted before they've agreed to the Privacy Policy that describes it.
@@ -122,6 +126,17 @@ function App() {
   // Logged in but never agreed to the Terms (issue #61): ask once before showing the app
   if (session && userId) {
     if (termsStatus === null) return <p className="muted p-8 text-center">Loading…</p>;
+    if (termsStatus === "error") {
+      return (
+        <TermsCheckFailed
+          email={session.user.email}
+          onRetry={() => {
+            setTerms(null);
+            setTermsAttempt((n) => n + 1);
+          }}
+        />
+      );
+    }
     if (termsStatus !== "agreed") {
       return (
         <OutsideApp
@@ -216,6 +231,23 @@ function App() {
       {/* Small Terms and Privacy links at the bottom of every page, so they're always reachable (#61) */}
       <Footer inApp />
     </BrowserRouter>
+  );
+}
+
+// The Terms check failed (#69), so we don't know yet whether this account has agreed
+function TermsCheckFailed({ email, onRetry }: { email: string | undefined; onRetry: () => void }) {
+  return (
+    <AuthCard title="Couldn't load your account" description="Check your connection and try again.">
+      <button type="button" onClick={onRetry} className="btn btn-primary btn-block">
+        Try again
+      </button>
+      <p className="muted text-center text-xs">
+        {email ? `Signed in as ${email}. ` : ""}
+        <button type="button" onClick={logOut} className="link">
+          Log out
+        </button>
+      </p>
+    </AuthCard>
   );
 }
 
