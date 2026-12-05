@@ -1,15 +1,31 @@
-import { useState, type ReactNode, type RefObject } from "react";
-import type { ChatMessage as Message, Draft } from "../lib/chatMessages";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  DEFAULT_REACTIONS,
+  loadQuickReactions,
+  loadReactions,
+  react,
+  saveQuickReactions,
+  type ChatMessage as Message,
+  type Draft,
+  type MessageReaction,
+  type Reaction,
+} from "../lib/chatMessages";
 import type { StudyGroupJoinMarker } from "../lib/studyBuddy";
+import { supabase } from "../lib/supabase";
 import ChatComposer from "./ChatComposer";
 import ChatMessage from "./ChatMessage";
+import EmojiPicker, { CustomizeReactions } from "./EmojiPicker";
 import ForwardSheet, { type ForwardTarget } from "./ForwardSheet";
 import Sheet from "./Sheet";
-import { IconAlert, IconCopy, IconForward, IconReply } from "./Icons";
+import { IconAlert, IconCopy, IconForward, IconPlus, IconReply } from "./Icons";
 
 // The messages and composer of one study buddy chat, pair or group: laying out the messages and join notices,
-// replies, forwarding, and the phone menu. StudyChatThread around it owns loading, live updates, access checks, scrolling,
-// marking the chat read, the header and moderation, and hands the messages in.
+// replies, reactions, forwarding, and the phone menu. StudyChatThread around it owns loading the messages, their live
+// updates, access checks, scrolling, marking the chat read, the header and moderation, and hands the messages in.
+// The reactions on those messages are loaded and kept live here.
+
+// Each mount gets its own Realtime topic, since the one before may still be unsubscribing
+let reactionChannels = 0;
 
 // Their messages are grouped like Discord: the avatar shows on the first of a run, and a pause this long starts
 // a new run
@@ -94,6 +110,91 @@ export default function ChatThread({
   const [forwarding, setForwarding] = useState<Message | null>(null);
   // Phones: the message whose press-and-hold menu is open
   const [menuFor, setMenuFor] = useState<Message | null>(null);
+  // Everyone's reactions in this chat, by message
+  const [reactions, setReactions] = useState<Map<number, MessageReaction[]>>(new Map());
+  // The full emoji picker, for reacting with one that isn't in the quick six
+  const [emojiFor, setEmojiFor] = useState<{ message: Message; anchor: DOMRect } | null>(null);
+  // My six one-tap reactions, and whether I'm changing them
+  const [quick, setQuick] = useState(DEFAULT_REACTIONS);
+  const [customizing, setCustomizing] = useState(false);
+  const [error, setError] = useState("");
+  // Messages whose reactions have been asked for, and the ids of the ones shown now (for a reload after
+  // reconnecting)
+  const reactionsAskedFor = useRef(new Set<number>());
+  const shownIds = useRef<number[]>([]);
+
+  const putReactions = useCallback((rows: MessageReaction[]) => {
+    setReactions((current) => {
+      const next = new Map(current);
+      for (const row of rows) {
+        const others = (next.get(row.message_id) ?? []).filter((r) => r.user_id !== row.user_id);
+        next.set(row.message_id, [...others, row]);
+      }
+      return next;
+    });
+  }, []);
+
+  const fetchReactions = useCallback(
+    (ids: number[]) => {
+      for (const id of ids) reactionsAskedFor.current.add(id);
+      loadReactions(ids)
+        .then(putReactions)
+        .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load reactions."));
+    },
+    [putReactions]
+  );
+
+  // Reactions on messages as they arrive
+  useEffect(() => {
+    shownIds.current = messages.map((m) => m.id);
+    const fresh = shownIds.current.filter((id) => !reactionsAskedFor.current.has(id));
+    if (fresh.length) fetchReactions(fresh);
+  }, [messages, fetchReactions]);
+
+  // Reactions can't be filtered by chat, but Supabase only sends ones on messages I can read (the same rule as the
+  // messages, so nothing from before I joined a group), and they're shown by message id, so ones from my other
+  // chats are never drawn. Not deletes: reactions are never deleted by the app, and Supabase sends every delete to
+  // anyone listening for them. After a reconnect, the shown messages' reactions are loaded again in case some
+  // were missed.
+  useEffect(() => {
+    let active = true;
+    let subscribed = false;
+    const channel = supabase
+      .channel(`study-chat-reactions-${++reactionChannels}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_message_reactions" }, (payload) => {
+        if (active) putReactions([payload.new as MessageReaction]);
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "study_message_reactions" }, (payload) => {
+        if (active) putReactions([payload.new as MessageReaction]);
+      })
+      .subscribe((status) => {
+        if (!active || status !== "SUBSCRIBED") return;
+        if (subscribed && shownIds.current.length) fetchReactions(shownIds.current);
+        subscribed = true;
+      });
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [putReactions, fetchReactions]);
+
+  useEffect(() => {
+    loadQuickReactions().then(setQuick).catch(console.error);
+  }, []);
+
+  // Tap the same reaction again to take it back; tap another to switch
+  async function toggleReaction(message: Message, emoji: Reaction) {
+    const mineNow = reactions.get(message.id)?.find((r) => r.user_id === me);
+    const next = mineNow?.emoji === emoji ? null : emoji;
+    putReactions([{ message_id: message.id, user_id: me, emoji: next }]);
+    setError("");
+    try {
+      await react(message.id, next);
+    } catch (e) {
+      putReactions([mineNow ?? { message_id: message.id, user_id: me, emoji: null }]);
+      setError(e instanceof Error ? e.message : "Couldn't react.");
+    }
+  }
 
   function jumpTo(messageId: number) {
     const el = document.getElementById(`msg-${messageId}`);
@@ -133,8 +234,12 @@ export default function ChatThread({
                 me={me}
                 nameOf={nameOf}
                 original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
+                reactions={reactions.get(m.id) ?? []}
+                quick={quick}
                 startsRun={startsRun}
                 group={group}
+                onReact={canSend ? (emoji) => toggleReaction(m, emoji) : undefined}
+                onMoreReactions={(anchor) => setEmojiFor({ message: m, anchor })}
                 onReply={canSend ? () => setReplyTo(m) : undefined}
                 onForward={() => setForwarding(m)}
                 onMenu={() => setMenuFor(m)}
@@ -147,6 +252,7 @@ export default function ChatThread({
       </div>
 
       {notices}
+      {error && <p role="alert" className="error-text px-4 pb-2">{error}</p>}
 
       {canSend ? (
         <ChatComposer
@@ -163,7 +269,35 @@ export default function ChatThread({
 
       {menuFor && (
         <Sheet title="Message actions" showTitle={false} onClose={() => setMenuFor(null)}>
-          <ul className="sheet-list">
+          {canSend && (
+            <div className="reaction-picker is-sheet">
+              {quick.map((emoji, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`React ${emoji}`}
+                  onClick={() => {
+                    toggleReaction(menuFor, emoji);
+                    setMenuFor(null);
+                  }}
+                >
+                  {emoji}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="reaction-more"
+                aria-label="More emoji"
+                onClick={(e) => {
+                  setEmojiFor({ message: menuFor, anchor: e.currentTarget.getBoundingClientRect() });
+                  setMenuFor(null);
+                }}
+              >
+                <IconPlus size={20} />
+              </button>
+            </div>
+          )}
+          <ul className={`sheet-list${canSend ? " mt-3" : ""}`}>
             {canSend && (
               <li>
                 <button
@@ -222,6 +356,35 @@ export default function ChatThread({
             )}
           </ul>
         </Sheet>
+      )}
+
+      {emojiFor && (
+        <EmojiPicker
+          anchor={emojiFor.anchor}
+          quick={quick}
+          onCustomize={() => {
+            setEmojiFor(null);
+            setCustomizing(true);
+          }}
+          onClose={() => setEmojiFor(null)}
+          onPick={(emoji) => {
+            const mine = reactions.get(emojiFor.message.id)?.find((r) => r.user_id === me);
+            // Picking the one I already have keeps it, rather than taking it back
+            if (mine?.emoji !== emoji) toggleReaction(emojiFor.message, emoji);
+            setEmojiFor(null);
+          }}
+        />
+      )}
+
+      {customizing && (
+        <CustomizeReactions
+          quick={quick}
+          onClose={() => setCustomizing(false)}
+          onSave={async (emojis) => {
+            await saveQuickReactions(emojis);
+            setQuick(emojis);
+          }}
+        />
       )}
 
       {forwarding && (

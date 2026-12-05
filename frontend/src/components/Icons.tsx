@@ -226,6 +226,13 @@ export const IconForward = (p: IconProps) => (
   </Icon>
 );
 
+export const IconSmile = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
+  </Icon>
+);
+
 export const IconCopy = (p: IconProps) => (
   <Icon {...p}>
     <rect width="14" height="14" x="8" y="8" rx="2" />
