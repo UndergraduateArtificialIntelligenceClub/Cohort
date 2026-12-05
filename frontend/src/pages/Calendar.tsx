@@ -40,7 +40,7 @@ import LastWeekCard from "../components/LastWeekCard";
 import DoneToast from "../components/DoneToast";
 import { rewardFor, type Reward } from "../lib/rewards";
 import { IconPlus, IconX } from "../components/Icons";
-import { addDays, bySchedule, courseCount, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
+import { addDays, bySchedule, courseCount, edmontonNowISO, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
 import { useIsPhone } from "../lib/useIsPhone";
 import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped";
 
@@ -304,15 +304,16 @@ function Calendar() {
   }
 
   // Tick or untick from the sidebar. Shown at once, put back if saving fails.
-  // A ticked row leaves the list and the next one slides up under the pointer, so the second click of
-  // a double-click used to tick that one too, silently ending its reminders. Clicks that close together are one.
   // Clicking a row while it's still showing crossed out unticks it: the lists hand it over as not done, so it's
-  // told apart by poppingNow.
+  // told apart by poppingNow. So a double-click's second click would untick what the first just ticked; two clicks
+  // on the same row that close together are one. Only the same row: a ticked row stays put while it pops, so a
+  // quick click on the next row down is meant for that row and ticks it.
   // 300ms: long enough to swallow a double-click's second click, short enough that a quick undo isn't ignored.
-  const lastToggle = useRef(0);
+  const lastToggle = useRef({ id: "", at: 0 });
   async function toggleDone(deadline: Deadline) {
-    if (Date.now() - lastToggle.current < 300) return;
-    lastToggle.current = Date.now();
+    const id = deadline.id ?? "";
+    if (id === lastToggle.current.id && Date.now() - lastToggle.current.at < 300) return;
+    lastToggle.current = { id, at: Date.now() };
     setError("");
     const undoing = !!deadline.id && poppingNow.current.has(deadline.id);
     if (undoing) {
@@ -676,6 +677,9 @@ function Calendar() {
               plugins={[themePlugin, dayGridPlugin, interactionPlugin]}
               firstDay={WEEK_START}
               initialView="dayGridMonth"
+              // Today on the grid (its highlight, the Today button, the month it opens on) is Edmonton's, like
+              // everything else, not the phone's (lib/planner.ts)
+              now={edmontonNowISO}
               initialDate={isPhone ? gridDate : undefined}
               // Phones: tapping a day lists its deadlines under the grid (the bars are too small to aim at).
               // Desktop: clicking a day (not one of its deadlines) adds something on that day.

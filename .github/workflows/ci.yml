@@ -43,3 +43,14 @@ jobs:
       - run: python eval/check_dates.py
       # The 20 reads a day: failed reads and a phone's resend don't use one up, the 21st is refused. Gemini is faked
       - run: python eval/check_parse_limit.py
+
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The Supabase CLI keys each migration by the timestamp before the first "_" and stops at a second file with
+      # the same one, so every migration needs its own
+      - name: No two migrations share a timestamp
+        run: |
+          dupes=$(ls supabase/migrations/*.sql | xargs -n1 basename | cut -d_ -f1 | sort | uniq -d)
+          if [ -n "$dupes" ]; then echo "These timestamps are used by more than one migration: $dupes"; exit 1; fi
