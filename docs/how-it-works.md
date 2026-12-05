@@ -32,7 +32,7 @@ The address is also set by hand in three places: Supabase (Authentication → UR
 - **Vercel's preview toolbar** (comments on preview deployments) is blocked by the policy. The app itself works on previews.
 
 ## Keeping the backend awake
-The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
+The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207090000_backend_heartbeat.sql](../supabase/migrations/20261207090000_backend_heartbeat.sql)). That request never calls Gemini.
 
 Setup (project lead, once): run the migration, then give the database the backend's address in the Supabase SQL editor:
 ```sql
