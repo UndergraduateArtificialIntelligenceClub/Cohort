@@ -483,10 +483,17 @@ def term_window(term: Term) -> Window:
     return first, date.fromordinal(next_month.toordinal() - 1)
 
 
+# Exactly "YYYY-MM-DD". Since Python 3.11, date.fromisoformat() also reads "20261210" and "2026-W50-4", which
+# the review popup shows as "Invalid Date" and the database may refuse, so the shape is checked first.
+ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
 def as_date(value: str | None) -> date | None:
-    """A real "YYYY-MM-DD" day, or None ("2026-11-31", "TBA", nothing)."""
+    """A real "YYYY-MM-DD" day, or None ("2026-11-31", "20261210", "2026-W50-4", "TBA", nothing)."""
+    if not value or not ISO_DAY.fullmatch(value):
+        return None
     try:
-        return date.fromisoformat(value) if value else None
+        return date.fromisoformat(value)
     except ValueError:
         return None
 
@@ -645,7 +652,10 @@ def expand_recurring(
 
     for rule in rules:
         def day(value: str) -> date:
-            return date.fromisoformat(fit_to_term(value, window, keep))
+            fitted = as_date(fit_to_term(value, window, keep))
+            if fitted is None:
+                raise ValueError(f"not a YYYY-MM-DD day: {value!r}")
+            return fitted
 
         try:
             start = day(rule.start)
