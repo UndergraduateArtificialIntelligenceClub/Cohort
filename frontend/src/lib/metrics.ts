@@ -26,18 +26,28 @@ export function logEvent(name: EventName, source: string | null = null, counts: 
 const SOURCE_KEY = "cohort.signupSource";
 
 // Call once on page load, before login. Keeps the first source seen on this device.
+// localStorage throws when storage is blocked (private windows, cookies off), and this runs before the app
+// renders, so a throw here would leave a blank page. Then the source just isn't counted.
 export function rememberSource(): void {
   const raw = new URLSearchParams(window.location.search).get("utm_source");
   const source = raw?.toLowerCase().replace(/[^a-z0-9_.-]/g, "").slice(0, 40);
-  if (source && !localStorage.getItem(SOURCE_KEY)) localStorage.setItem(SOURCE_KEY, source);
+  try {
+    if (source && !localStorage.getItem(SOURCE_KEY)) localStorage.setItem(SOURCE_KEY, source);
+  } catch {
+    // Storage blocked
+  }
 }
 
 // Call once someone is logged in. The database keeps it only for a new account's first source.
 export function logSignupSource(): void {
-  const source = localStorage.getItem(SOURCE_KEY);
-  if (!source) return;
-  localStorage.removeItem(SOURCE_KEY);
-  logEvent("signup_source", source);
+  let source: string | null;
+  try {
+    source = localStorage.getItem(SOURCE_KEY);
+    if (source) localStorage.removeItem(SOURCE_KEY);
+  } catch {
+    return; // Storage blocked: nothing was saved
+  }
+  if (source) logEvent("signup_source", source);
 }
 
 // Totals from admin_metrics(), for the /admin page
