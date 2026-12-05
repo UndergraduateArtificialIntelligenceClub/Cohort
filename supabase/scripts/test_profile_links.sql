@@ -1,5 +1,5 @@
 -- Tests for the Instagram, LinkedIn and email links in the study buddy profile popup:
--- supabase/migrations/20261208100000_profile_links.sql.
+-- supabase/migrations/20261208120000_profile_links.sql.
 --
 -- How to run: after running that migration, paste the whole file into Supabase → SQL Editor and run it,
 -- or `psql "$DATABASE_URL" -f supabase/scripts/test_profile_links.sql`.

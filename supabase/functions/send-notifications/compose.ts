@@ -36,9 +36,10 @@ type StudyBuddyAlert =
 
 export type DueRow =
   | Row<"study_buddy", StudyBuddyAlert>
-  | Row<"deadlines", { tomorrow: DueDeadline[]; heads_up: DueDeadline[] }>
+  // streak: the on-time streak, added by index.ts after claiming (20261208100000_streak_reminders.sql)
+  | Row<"deadlines", { tomorrow: DueDeadline[]; heads_up: DueDeadline[]; streak?: number }>
   // The 9am list of what's due today (20261203170000_due_today.sql). It has its own switch.
-  | Row<"today", { today: DueDeadline[] }>
+  | Row<"today", { today: DueDeadline[]; streak?: number }>
   | Row<"week", WeekData>
   // Midterms and finals that are over, for the "How cooked are you?" poll
   | Row<"cooked", { exams: { course: string; title: string; category: string }[] }>
@@ -192,6 +193,19 @@ export function lastWeekLine(last: WeekData["last_week"]): string | null {
   return `Last week: ${last.on_time} of ${last.due} on time.`;
 }
 
+// A last sentence for a message's body, when there is one
+function withLine(message: { title: string; body: string }, line: string | null): { title: string; body: string } {
+  return line ? { ...message, body: `${message.body} ${line}` } : message;
+}
+
+// "Keep your 9 in a row going." Losing a streak stings more than growing one pleases, so it's said where it can
+// be kept: the night before and the morning of. From 3, and only when what's due includes schoolwork.
+const STREAK_LINE_MIN = 3;
+export function streakLine(streak: number | undefined, items: DueDeadline[]): string | null {
+  if (!streak || streak < STREAK_LINE_MIN || !items.some((d) => d.course !== null)) return null;
+  return `Keep your ${streak} in a row going.`;
+}
+
 // Sunday morning: how last week went, what's left this week, and a warning when the heaviest week of the term is
 // this one or the next
 function weekMessage(week: WeekData): { title: string; body: string } {
@@ -268,7 +282,7 @@ export function composeNotification(row: DueRow): PushPayload {
     case "week":
       return { ...weekMessage(row.data), url: "/", tag: "week", badge: row.badge };
     case "today":
-      return { ...todayMessage(row.data.today), url: "/", tag: "today", badge: row.badge };
+      return { ...withLine(todayMessage(row.data.today), streakLine(row.data.streak, row.data.today)), url: "/", tag: "today", badge: row.badge };
     case "cooked": {
       const { exams } = row.data;
       const which = exams.length === 1 ? `${exams[0].course} ${exams[0].title} is over.` : `${exams.length} exams are over.`;
@@ -301,7 +315,7 @@ export function composeNotification(row: DueRow): PushPayload {
       };
     case "deadlines":
       return {
-        ...deadlineMessage(row.data.tomorrow, row.data.heads_up),
+        ...withLine(deadlineMessage(row.data.tomorrow, row.data.heads_up), streakLine(row.data.streak, row.data.tomorrow)),
         url: "/",
         tag: deadlinesTag(row.data.tomorrow, row.data.heads_up),
         badge: row.badge,

@@ -21,6 +21,8 @@ type Props = {
   polled?: Set<string>;
   popping?: ReadonlySet<string>; // just ticked: shown ticked, with the pop (Calendar.tsx)
   progress?: ReactNode; // the term bar (components/TermProgress.tsx), first thing in the list
+  // Right after an upload: when each new row drops in (Calendar.tsx, dropOrder). Undefined for the others.
+  dropStyle?: (d: Deadline) => CSSProperties | undefined;
 };
 
 // Deadlines further out than this wait behind "Show later deadlines", so the list stays short
@@ -51,13 +53,17 @@ type RowProps = {
   onOpen: (d: Deadline) => void;
   onToggleDone: (d: Deadline) => void;
   popping?: boolean; // just ticked: shown ticked, with the pop
+  drop?: CSSProperties; // just uploaded: drops in, after this delay
 };
 
 // One deadline: a big tick circle on the left, the rest opens it. Also used under the month grid.
-export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = false }: RowProps) {
+export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = false, drop }: RowProps) {
   const ticked = d.done || popping;
   return (
-    <li className={`ag-row${ticked ? " is-done" : ""}${popping ? " is-popping" : ""}`} style={courseVar(color)}>
+    <li
+      className={`ag-row${ticked ? " is-done" : ""}${popping ? " is-popping" : ""}${drop ? " is-dropping" : ""}`}
+      style={{ ...courseVar(color), ...drop }}
+    >
       <button
         type="button"
         className="ag-tick"
@@ -80,7 +86,7 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = 
   );
 }
 
-function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek, polled, popping, progress }: Props) {
+function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek, polled, popping, progress, dropStyle }: Props) {
   const [dismissed, setDismissed] = useState(loadDismissed);
   const [showLater, setShowLater] = useState(false);
 
@@ -116,6 +122,7 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
       onOpen={onOpen}
       onToggleDone={onToggleDone}
       popping={!!d.id && !!popping?.has(d.id)}
+      drop={dropStyle?.(d)}
     />
   );
 
@@ -217,7 +224,15 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
       {/* ---------- Everything coming up, by day ---------- */}
       {groups.map((g) => (
         <section key={g.date} className="ag-sec" aria-label={dayHeading(g.date, today)}>
-          <h2 className="ag-h">{dayHeading(g.date, today)}</h2>
+          {g.date === today && g.items.every((d) => d.done) ? (
+            // Everything due today is ticked (the rows stay, crossed out)
+            <h2 className="ag-h is-cleared">
+              <IconCheck size={14} />
+              You're clear today
+            </h2>
+          ) : (
+            <h2 className="ag-h">{dayHeading(g.date, today)}</h2>
+          )}
           <ul className="ag-list">{g.items.map(row)}</ul>
         </section>
       ))}

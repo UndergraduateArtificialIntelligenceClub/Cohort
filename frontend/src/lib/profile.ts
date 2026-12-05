@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 // Your bio ("About you" on the Manage account page) and your Instagram, LinkedIn and contact email ("Links on your
 // profile"), shown to your study buddies in the profile popup.
 // No UI here; pages/Account.tsx and components/BuddyProfile.tsx call these.
-// Table and functions: supabase/migrations/20261201120000_profiles_bio.sql and 20261208100000_profile_links.sql.
+// Table and functions: supabase/migrations/20261201120000_profiles_bio.sql and 20261208120000_profile_links.sql.
 // Only people you have an active match with can read them.
 
 // Keep in sync with the 200 in profiles' CHECK and save_bio(). The database also caps a bio at 2000 characters.
@@ -36,7 +36,7 @@ export type ProfileLinks = { instagram: string; linkedin: string; email: string 
 
 export type StudyBuddyProfile = { bio: string } & ProfileLinks;
 
-// Keep these three in sync with the CHECKs in 20261208100000_profile_links.sql
+// Keep these three in sync with the CHECKs in 20261208120000_profile_links.sql
 const INSTAGRAM_HANDLE = /^[A-Za-z0-9._]{1,30}$/;
 const LINKEDIN_ID = /^[A-Za-z0-9_%-]{3,100}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
