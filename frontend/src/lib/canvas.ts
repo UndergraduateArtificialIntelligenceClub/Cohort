@@ -1,6 +1,7 @@
 // Canvas calendar import (#62). Every Canvas user has a private Calendar Feed link (an .ics file of their
 // due dates). The backend downloads it and returns deadlines in the same shape as a parsed syllabus.
 import type { Deadline, ParseResponse } from "../types";
+import { responseError } from "./apiErrors";
 import { API } from "./config";
 import { todayISO } from "./planner";
 import { authHeaders } from "./supabase";
@@ -19,22 +20,11 @@ export async function importCanvas(url: string): Promise<Deadline[]> {
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ url: cleanFeedUrl(url) }),
   });
-  if (!res.ok) throw new Error(await errorMessage(res));
+  if (!res.ok) throw new Error(await responseError(res));
 
   const data: ParseResponse = await res.json();
   const today = todayISO();
   return data.deadlines
     .filter((d) => d.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "99:99").localeCompare(b.time ?? "99:99"));
-}
-
-// FastAPI sends errors as { "detail": "..." }
-async function errorMessage(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    // the body wasn't JSON, so fall through to the generic message
-  }
-  return `Server error (${res.status})`;
 }
