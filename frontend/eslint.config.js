@@ -26,6 +26,14 @@ export default defineConfig([
     },
   },
   {
+    // shadcn's API exports a few helpers next to its components (badgeVariants, useSidebar, useFormField...). They
+    // change rarely, so losing fast refresh for those files is fine.
+    files: ['src/components/ui/**/*.tsx'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
+  {
     files: ['src/**/*.tsx'],
     ignores: ['src/components/ui/**'],
     rules: {

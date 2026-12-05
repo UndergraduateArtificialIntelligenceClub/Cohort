@@ -135,6 +135,16 @@ The grey shape of a screen while it loads, so nothing jumps when it arrives.
 - `<Spinner />`: a spinning ring, for a busy area that isn't a button.
 - `toast("Assignment 8 done", { label: "Undo", run: undo })` from `lib/toast.ts`: a short message at the top with one action.
 
+## Everything else: the shadcn components
+The rest of `src/components/ui` is every [shadcn/ui](https://ui.shadcn.com/docs/components) component, restyled to look like Cohort: Accordion, Alert dialog, Aspect ratio, Attachment, Badge, Breadcrumb, Bubble, Button group, Calendar, Card, Carousel, Chart, Checkbox, Collapsible, Combobox, Command, Context menu, Dialog, Drawer, Dropdown menu, Form, Hover card, Input group, Input OTP, Item, Kbd, Label, Marker, Menubar, Message, Message scroller, Native select, Navigation menu, Pagination, Popover, Progress, Radio group, Resizable, Scroll area, Select, Separator, Side sheet, Sidebar, Slider, Table, Tabs, Toggle, Toggle group and Tooltip.
+
+They keep shadcn's names and props, so shadcn's docs and examples work as written. The differences:
+- Import them from `../components/ui` like the rest, not `@/components/ui/...`.
+- shadcn's Sheet is called `SideSheet` here, because `Sheet` is Cohort's own popup.
+- Where Cohort already had its own version, use that instead of shadcn's: `Button` (variants `primary`, `secondary`, `quiet`, `danger`, not `default`, `outline`, `ghost`, `destructive`), `IconButton` for icon-only buttons, `Input`/`Textarea`/`Field`, `Switch`, `Skeleton`, `Avatar`, `Spinner`, `Notice` for Alert, `EmptyState` for Empty and `toast()` for Sonner.
+- `AlertDialogAction` and `AlertDialogCancel` take Cohort's button variants too.
+- Don't run `npx shadcn add`: its `button.tsx` would overwrite Cohort's `Button.tsx` on a Mac. Copy a new component by hand and restyle it with the colors in `src/index.css` (`bg-primary` is the lime, `bg-subtle` the soft grey fill, `text-ink-2` quieter text).
+
 ## Adding a component
 If you need something the kit doesn't have, and you'll use it in more than one place, add it to `src/components/ui`:
 1. Put its styles in `src/index.css`, using the existing color and size variables, with a dark mode check.

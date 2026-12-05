@@ -206,6 +206,38 @@
   --color-accent-subtle: var(--accent-subtle);
   --color-danger: var(--danger);
   --color-danger-subtle: var(--danger-subtle);
+
+  /* The names the shadcn-based components in src/components/ui use, pointed at Cohort's own colors, so they get
+     the same lime, surfaces and dark mode. shadcn's "accent" (a hover fill) is "subtle" here: "accent" is already
+     Cohort's green text color. */
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--bg);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--brand);
+  --color-primary-foreground: var(--on-brand);
+  --color-secondary: var(--subtle);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--subtle);
+  --color-muted-foreground: var(--ink-2);
+  --color-destructive: var(--danger);
+  --color-input: var(--border-strong);
+  --color-ring: var(--accent);
+  --color-chart-1: #1f9bff;
+  --color-chart-2: #ff7a1a;
+  --color-chart-3: #10b981;
+  --color-chart-4: #a259ff;
+  --color-chart-5: #ff4fa8;
+  --color-sidebar: var(--bg);
+  --color-sidebar-foreground: var(--ink);
+  --color-sidebar-primary: var(--brand);
+  --color-sidebar-primary-foreground: var(--on-brand);
+  --color-sidebar-accent: var(--subtle);
+  --color-sidebar-accent-foreground: var(--ink);
+  --color-sidebar-border: var(--border);
+  --color-sidebar-ring: var(--accent);
 }
 
 /* =========================================================

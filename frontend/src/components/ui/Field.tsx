@@ -34,7 +34,6 @@ export function Field({ label, error, hint, id, className, children }: Props) {
 }
 
 // The ids from the Field around it, for any other control put inside one
-// eslint-disable-next-line react-refresh/only-export-components
 export function useFieldIds(): FieldIds | null {
   return useContext(FieldContext);
 }
