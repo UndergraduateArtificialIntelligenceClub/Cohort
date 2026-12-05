@@ -22,6 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from google import genai
+from google.genai import types
 import httpx
 from pydantic import BaseModel, ValidationError
 from pypdf import PageObject, PdfReader
@@ -125,6 +126,10 @@ def edmonton_today() -> date:
 
 load_dotenv()
 MODEL = "gemini-3.5-flash-lite"
+# How long one call to Gemini may take. The library waits forever by default, so a hung call kept the student on
+# "Reading your syllabus" and held one of the server's 40 worker threads until a restart. 90 seconds leaves room
+# for a long PDF. The frontend gives up a little later (READ_TIMEOUT_MS in lib/parseJob.ts), so this message wins.
+GEMINI_TIMEOUT_SECONDS = 90
 
 app = FastAPI()
 
@@ -388,11 +393,17 @@ def get_client() -> genai.Client:
             status_code=500,
             detail="GEMINI_API_KEY is not set. Add it to backend/.env (see .env.example).",
         )
-    return genai.Client(api_key=key)
+    return genai.Client(api_key=key, http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_SECONDS * 1000))
 
 
 def gemini_error(e: Exception) -> HTTPException:
     """Turn a Gemini crash into a clear message for the frontend."""
+    # The library wraps the timeout in its own error; the httpx one underneath is the one that's public
+    if isinstance(e, httpx.TimeoutException) or isinstance(e.__cause__, httpx.TimeoutException):
+        return HTTPException(
+            status_code=504,
+            detail="Reading this syllabus took too long, so it was stopped. Try again, or paste just the schedule.",
+        )
     message = str(e)
     if "429" in message:
         return HTTPException(status_code=429, detail="Out of Gemini requests for now. Try again later.")

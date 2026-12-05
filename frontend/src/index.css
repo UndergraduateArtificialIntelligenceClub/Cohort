@@ -3715,6 +3715,10 @@
     animation: blob 1.6s ease-in-out infinite;
   }
 
+  .busy-cancel {
+    margin-top: var(--space-3);
+  }
+
   .add-page > .notice {
     margin-top: var(--space-4);
   }

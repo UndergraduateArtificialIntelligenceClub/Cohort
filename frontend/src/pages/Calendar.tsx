@@ -222,8 +222,11 @@ function Calendar() {
   function openDraft(d: Deadline) {
     morph(() => startDraft(d));
   }
+  // With its real copy (#218): the lists hand over a row that's still popping as not done (see settle), so opening one
+  // just after ticking it offered "Mark done", which unticked it, and saving an edit showed it not done again though
+  // the database still said done
   function openDeadline(d: Deadline) {
-    morph(() => setSelectedDeadline(d));
+    morph(() => setSelectedDeadline(deadlines?.find((real) => real.id !== undefined && real.id === d.id) ?? d));
   }
   // Opening a deadline waits until they've loaded
   if (addRequest && handledAdd !== location.key && (!openRequest || deadlines)) {
@@ -542,10 +545,11 @@ function Calendar() {
     return place === undefined ? undefined : { animationDelay: `${place * DROP_STEP_MS}ms` };
   };
   // The heaviest week coming up (hell week, lib/planner.ts), if there is one: its row on the grid is tinted
-  // and labeled. Counted like the sidebar: only what's still to do (not done, today or later) in the courses
-  // being shown, so the label and the sidebar never disagree. The forecast starts at this week.
-  // Done items still count toward the term's usual week.
-  const hell = makeForecast(applyFilters(deadlines ?? [], { ...filters, hideDone: false }), today, { openOnly: true }).hell;
+  // and labeled. Only what's still to do (not done, today or later) counts. The forecast starts at this week.
+  // It counts every course, even ones hidden under Courses, because the Sunday notification (hell_week_for() in SQL)
+  // and the List view can't see that choice: hiding a course used to move the label to a different week than the
+  // notification named (bug 55a, #215). Hiding a course still hides its items from the grid.
+  const hell = makeForecast(deadlines ?? [], today, { openOnly: true }).hell;
   const inHellWeek = (date: string) => !!hell && date >= hell.start && date <= addDays(hell.start, 6);
   const hellCourses = hell ? courseCount(hell.items) : 0;
   const hellLabel = hell && `Big week ahead · ${hell.items.length} due across ${hellCourses} course${hellCourses === 1 ? "" : "s"}`;

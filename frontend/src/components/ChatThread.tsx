@@ -18,7 +18,7 @@ import ChatMessage from "./ChatMessage";
 import EmojiPicker, { CustomizeReactions } from "./EmojiPicker";
 import ForwardSheet, { type ForwardTarget } from "./ForwardSheet";
 import { IconCopy, IconFlag, IconForward, IconPlus, IconReply } from "./Icons";
-import { FieldError, MenuItem, MenuList, Sheet } from "./ui";
+import { Button, FieldError, MenuItem, MenuList, Sheet } from "./ui";
 
 // The messages and composer of one study buddy chat, pair or group: laying out the messages, the line between days
 // and join notices, replies, reactions, forwarding, and the phone menu. StudyChatThread around it owns loading the messages, their live
@@ -79,6 +79,9 @@ type Props = {
   joinMarkers: StudyGroupJoinMarker[];
   // Older messages weren't loaded
   truncated: boolean;
+  // Loads the page of messages before the oldest one shown, and whether that's running
+  onShowOlder: () => void;
+  loadingOlder: boolean;
   // Access is checked and the messages are loaded
   ready: boolean;
   // Still loading, with nothing gone wrong
@@ -117,6 +120,8 @@ export default function ChatThread({
   messages,
   joinMarkers,
   truncated,
+  onShowOlder,
+  loadingOlder,
   ready,
   loading,
   listRef,
@@ -253,6 +258,12 @@ export default function ChatThread({
           </p>
         )}
         {failed}
+        {/* Only the newest messages load when a chat opens (#216) */}
+        {ready && truncated && (
+          <Button variant="quiet" size="sm" className="shrink-0 self-center" loading={loadingOlder} onClick={onShowOlder}>
+            {loadingOlder ? "Loading older messages…" : "Show older messages"}
+          </Button>
+        )}
         {ready && rows.length === 0 && empty}
         {ready &&
           rows.map((row, i) => {
