@@ -93,7 +93,7 @@ That's the frontend only. For the backend, env files and keys, follow **[docs/se
 ## Team
 Made by students at **UAIS**, a student club at the University of Alberta.
 
-**Matthew Wang** (project lead) · Wasi Abbas · Mark Liu · Omer Abdelwahab · Kyle · Ruba Abbasi · Alice Yin · Namish Moduga
+**Matthew Wang** (project lead) · Wasi Abbas · Mark Liu · Omer Abdelwahab · Kyle · Ruba Abbasi · Alice Yin · Namish Moduga · Aryan Patel · Abdel Abdelwaly
 
 Questions or feedback? Email [hello@mycohort.ca](mailto:hello@mycohort.ca).
 
