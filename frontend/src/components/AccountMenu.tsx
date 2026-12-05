@@ -3,9 +3,9 @@ import { useNavigate } from "react-router";
 import { logOut } from "../lib/logout";
 import { useIsPhone } from "../lib/useIsPhone";
 import { IconLogout, IconUserCircle } from "./Icons";
-import Sheet from "./Sheet";
+import { MenuItem, MenuList, Sheet } from "./ui";
 
-// The account button at the right of the top bar: your email on desktop, a person icon on phones.
+// The account button at the right of the top bar: your first letter in a circle (your email is in the menu).
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
 // then Log out. The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
@@ -16,27 +16,20 @@ function AccountMenu({ email }: { email: string | undefined }) {
   const close = () => setOpen(false);
 
   const items = (
-    <ul className="sheet-list">
-      <li>
-        <button
-          type="button"
-          className="sheet-item"
-          onClick={() => {
-            close();
-            navigate("/account");
-          }}
-        >
-          <IconUserCircle size={20} />
-          Manage account
-        </button>
-      </li>
-      <li>
-        <button type="button" className="sheet-item" onClick={logOut}>
-          <IconLogout size={20} />
-          Log out
-        </button>
-      </li>
-    </ul>
+    <MenuList>
+      <MenuItem
+        icon={<IconUserCircle size={20} />}
+        onClick={() => {
+          close();
+          navigate("/account");
+        }}
+      >
+        Manage account
+      </MenuItem>
+      <MenuItem icon={<IconLogout size={20} />} onClick={logOut}>
+        Log out
+      </MenuItem>
+    </MenuList>
   );
 
   return (
@@ -50,8 +43,10 @@ function AccountMenu({ email }: { email: string | undefined }) {
         title={email}
         onClick={() => setOpen(!open)}
       >
-        <IconUserCircle size={isPhone ? 22 : 18} />
-        <span className="nav-email">{email}</span>
+        {/* Your first letter in a circle, like a study buddy's (the email is in the menu) */}
+        <span className="avatar avatar-lg" aria-hidden="true">
+          {email ? email[0].toUpperCase() : <IconUserCircle size={20} />}
+        </span>
       </button>
 
       {open &&
@@ -61,7 +56,10 @@ function AccountMenu({ email }: { email: string | undefined }) {
             {items}
           </Sheet>
         ) : (
-          <Dropdown onClose={close}>{items}</Dropdown>
+          <Dropdown onClose={close}>
+            {email && <p className="account-email">{email}</p>}
+            {items}
+          </Dropdown>
         ))}
     </div>
   );

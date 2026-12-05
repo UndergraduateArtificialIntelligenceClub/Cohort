@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { loadBuddyBio } from "../lib/profile";
-import Avatar from "./Avatar";
-import Sheet from "./Sheet";
+import { Avatar, Button, FieldError, FieldLabel, Sheet } from "./ui";
 
 type Props = {
   matchId: number;
   name: string;
+  // Their user id, so their avatar is the same color as in the chat (components/Avatar.tsx)
+  seed: string;
   course: string;
   onClose: () => void;
   // The chat's own Block and Report (pages/StudyBuddy.tsx), so they work the same from here
@@ -16,7 +17,7 @@ type Props = {
 // A study buddy's profile, opened by clicking their avatar or the chat's header: their initial, first name,
 // the course you matched in and their bio. Only ever the first name (#67); the bio is only readable while the
 // match is active (study_buddy_bio in 20261201120000_profiles_bio.sql).
-function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Props) {
+function BuddyProfile({ matchId, name, seed, course, onClose, onBlock, onReport }: Props) {
   // undefined while loading, null if the chat has ended, "" if they haven't written a bio
   const [bio, setBio] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState("");
@@ -29,8 +30,8 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
 
   return (
     <Sheet title={`${name}'s profile`} showTitle={false} onClose={onClose}>
-      <div className="flex flex-col items-center gap-2 pt-2 text-center">
-        <Avatar name={name} size="xl" />
+      <div className="buddy-card">
+        <Avatar name={name} seed={seed} size="xl" />
         <div>
           <p className="modal-title">{name}</p>
           <p className="muted text-sm">Your study buddy in {course}</p>
@@ -38,9 +39,11 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
       </div>
 
       <div className="mt-4 border-t border-border pt-4">
-        <h3 className="field-label mb-1">About</h3>
+        <FieldLabel as="h3" className="mb-1">
+          About
+        </FieldLabel>
         {error ? (
-          <p className="error-text">{error}</p>
+          <FieldError>{error}</FieldError>
         ) : bio === undefined ? (
           <p className="muted">Loading…</p>
         ) : bio === null ? (
@@ -53,15 +56,15 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
       </div>
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onBlock}>
+        <Button variant="quiet-danger" size="sm" onClick={onBlock}>
           Block
-        </button>
-        <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onReport}>
+        </Button>
+        <Button variant="quiet-danger" size="sm" onClick={onReport}>
           Report
-        </button>
-        <button type="button" className="btn btn-sm" onClick={onClose}>
+        </Button>
+        <Button size="sm" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
     </Sheet>
   );

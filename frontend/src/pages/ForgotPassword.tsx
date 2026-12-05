@@ -1,5 +1,6 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
+import { Button, Field, Input } from "../components/ui";
 import { supabase } from "../lib/supabase";
 
 type Props = {
@@ -8,7 +9,6 @@ type Props = {
 };
 
 function ForgotPassword({ email: typedEmail, onBack }: Props) {
-  const id = useId();
   const [email, setEmail] = useState(typedEmail);
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,27 +50,21 @@ function ForgotPassword({ email: typedEmail, onBack }: Props) {
       description="Enter your @ualberta.ca email and we'll send you a link to set a new password."
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
-        <div className="field">
-          <label htmlFor={`${id}-email`} className="field-label">
-            Email
-          </label>
-          <input
-            id={`${id}-email`}
+        <Field label="Email">
+          <Input
             type="email"
             autoComplete="email"
             placeholder="you@ualberta.ca"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="input"
           />
-        </div>
+        </Field>
 
         {message && <AuthMessage message={message} />}
 
-        <button type="submit" disabled={busy} className="btn btn-primary btn-block">
-          {busy && <span className="spinner" />}
+        <Button type="submit" variant="primary" block loading={busy}>
           {sent ? "Resend link" : "Send reset link"}
-        </button>
+        </Button>
       </form>
 
       {/* Styled like the "Forgot password?" button on Login.tsx that brings people here.

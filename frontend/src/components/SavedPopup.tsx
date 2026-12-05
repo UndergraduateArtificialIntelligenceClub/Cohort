@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { markAsked, turnOnNotifications, usePushStatus, wasAsked } from "../lib/notifications";
 import { IconBell, IconCheck, IconPlus } from "./Icons";
 import InstallSteps from "./InstallSteps";
-import Sheet from "./Sheet";
+import { Button, FieldError, Notice, Sheet } from "./ui";
 
 // What the Upload page just saved. It rides along in the router's state to the calendar, which shows this popup.
 export type SavedSummary = {
@@ -69,8 +69,8 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
       {note && <p className="muted mt-2 text-sm">{note}</p>}
 
       {asking && (status === "off" || status === "install-first") && (
-        <div className="notice notice-info mt-4" role="region" aria-label="Reminders">
-          <IconBell className="text-accent" />
+        <Notice tone="info" className="mt-4" role="region" aria-label="Reminders">
+          <IconBell className="text-accent-icon" />
           <div className="min-w-0 flex-1">
             <p className="font-medium">Want a reminder before things are due?</p>
             <p className="muted text-sm">
@@ -78,35 +78,33 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
                 ? "On iPhone and iPad, add Cohort to your Home Screen first, then turn reminders on there."
                 : "The evening before each deadline, and 3 days before exams and anything worth 15% or more."}
             </p>
-            {error && <p className="error-text mt-1">{error}</p>}
+            {error && <FieldError className="mt-1">{error}</FieldError>}
             {status === "install-first" ? (
-              <button type="button" className="btn btn-sm mt-2" onClick={() => setShowSteps(true)}>
+              <Button size="sm" className="mt-2" onClick={() => setShowSteps(true)}>
                 Show me how
-              </button>
+              </Button>
             ) : (
-              <button type="button" className="btn btn-sm mt-2" disabled={busy} onClick={turnOn}>
-                {busy && <span className="spinner" />}
+              <Button size="sm" className="mt-2" loading={busy} onClick={turnOn}>
                 Turn on reminders
-              </button>
+              </Button>
             )}
           </div>
-        </div>
+        </Notice>
       )}
       {turnedOn && status === "on" && (
-        <p className="notice notice-info mt-4">
-          <IconCheck className="text-accent" />
+        <Notice tone="info" className="mt-4">
+          <IconCheck className="text-accent-icon" />
           Reminders are on for this device.
-        </p>
+        </Notice>
       )}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn btn-quiet" onClick={onClose}>
+        <Button variant="quiet" onClick={onClose}>
           See my calendar
-        </button>
-        <button type="button" className="btn btn-primary" onClick={onAddAnother} autoFocus>
-          <IconPlus />
+        </Button>
+        <Button variant="primary" icon={<IconPlus />} onClick={onAddAnother} autoFocus>
           Add your next course
-        </button>
+        </Button>
       </div>
       {showSteps && <InstallSteps onClose={() => setShowSteps(false)} />}
     </Sheet>

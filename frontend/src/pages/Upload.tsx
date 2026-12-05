@@ -1,11 +1,12 @@
 // Upload page UI: issue #28
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import CanvasImport from "../components/CanvasImport";
-import ReviewPopup from "../components/ReviewPopup";
+import ReviewList from "../components/ReviewList";
 import type { SavedSummary } from "../components/SavedPopup";
 import SharedLibrary from "../components/SharedLibrary";
 import { IconAlert, IconArrowRight, IconUpload } from "../components/Icons";
+import { Button, Notice, PageHeader, Spinner, Textarea } from "../components/ui";
 import { API } from "../lib/config";
 import { normalizeCourse } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
@@ -23,28 +24,64 @@ function Upload() {
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  // What the review popup is showing: undated items and the syllabus text only come from your own upload
+  // What's being reviewed (the page turns into the review while this is set). Undated items and the syllabus text
+  // only come from your own upload.
   const [pending, setPending] = useState<{ deadlines: Deadline[]; undated: UndatedItem[]; text: string | null } | null>(null);
+  // A failed save keeps the review on screen with the error, so pressing Add again retries and nothing is lost
   const [saving, setSaving] = useState(false);
-  // Confirmed deadlines that failed to save, kept so the user can retry instead of losing them
-  const [unsaved, setUnsaved] = useState<{ parsed: Deadline[]; added: Deadline[]; fixes: EventCounts } | null>(null);
   // Where the deadlines under review came from: a classmate's shared syllabus (its id), or null for your own upload
   const [fromShared, setFromShared] = useState<string | null>(null);
   // A Canvas import only has upcoming items and no weights, so sharing it would replace a fuller syllabus in the library (#62)
   const [fromCanvas, setFromCanvas] = useState(false);
   const [instructor, setInstructor] = useState<string | null>(null);
-  // Share your own uploads to the course library (#66)
+  // Share your own uploads to the course library (#66). Asked in the review, since it's about what gets saved.
   const [share, setShare] = useState(true);
   const navigate = useNavigate();
-  // Phones: the paste box stays folded until asked for, and the main button is pinned above the tabs
+  // The paste box stays folded until asked for (or until text is pasted onto the page, below), so the PDF drop
+  // area is the one thing to look at. Phones pin the main button above the tabs.
   const isPhone = useIsPhone();
   const [pasteOpen, setPasteOpen] = useState(false);
+  const showPaste = pasteOpen || text !== "";
+  // The main button only shows once there's something to read
+  const ready = file !== null || text.trim() !== "";
 
-  // Save what the user confirmed in the review popup, then show it on the calendar, where a popup says what was
+  // The review replaces the whole page, so it starts at the top
+  const reviewing = pending !== null;
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [reviewing]);
+
+  // Pasting anywhere on the page (not into a field) is a clear "here's my syllabus": a copied PDF is picked like
+  // a dropped one, and copied text opens the paste box with it already in.
+  // Not while a syllabus is being read or reviewed, and never over text that's already in the box.
+  const busy = loading || reviewing;
+  const hasText = text !== "";
+  useEffect(() => {
+    if (busy) return;
+    function onPaste(e: ClipboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true']") || !e.clipboardData) return;
+      const pdf = [...e.clipboardData.files].find((f) => f.type === "application/pdf");
+      const pasted = e.clipboardData.getData("text");
+      if (pdf) {
+        e.preventDefault();
+        setError("");
+        setFile(pdf);
+      } else if (pasted.trim() && !hasText) {
+        e.preventDefault();
+        setText(pasted);
+        setPasteOpen(true);
+      }
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [busy, hasText]);
+
+  // Save what the user confirmed in the review, then show it on the calendar, where a popup says what was
   // added and offers to add the next course (components/SavedPopup.tsx).
   // added is undated items the user gave a date. Those dates are the user's guess, not the syllabus's,
   // so they stay out of the course library for now.
-  // fixes is what the student changed in the review popup, counted once the save works (lib/metrics.ts)
+  // fixes is what the student changed in the review, counted once the save works (lib/metrics.ts)
   async function save(parsed: Deadline[], added: Deadline[], fixes: EventCounts) {
     if (parsed.length + added.length === 0) return;
     setSaving(true);
@@ -52,7 +89,6 @@ function Upload() {
     try {
       const all = [...parsed, ...added];
       const newCount = await saveDeadlines(all);
-      setUnsaved(null);
       logEvent("review_saved", fromShared ? "library" : fromCanvas ? "canvas" : "syllabus", fixes);
       // Said on the calendar when the student asked to share but classmates won't see it
       let note = share && !fromShared ? whyNotInLibrary(parsed, fromCanvas) : null;
@@ -75,7 +111,6 @@ function Upload() {
       const saved: SavedSummary = { courses, added: newCount, note };
       navigate("/", { state: { saved } });
     } catch (e) {
-      setUnsaved({ parsed, added, fixes });
       setError(e instanceof Error ? e.message : "Couldn't save deadlines.");
     } finally {
       setSaving(false);
@@ -106,6 +141,7 @@ function Upload() {
     return `Server error (${res.status})`;
   }
 
+  // Reads what's on the page, or what the quick add bar sent (before the page's own state has caught up)
   async function handleSubmit() {
     setLoading(true);
     setError("");
@@ -124,7 +160,7 @@ function Upload() {
         const res = await fetch(`${API}/parse`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...auth },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text: text }),
         });
         if (!res.ok) throw new Error(await readError(res));
         data = await res.json();
@@ -150,62 +186,65 @@ function Upload() {
     }
   }
 
-  // Saving status and the main button: in the paste box on desktop, pinned to the bottom on phones
+  // The main button: in the paste box on desktop, pinned to the bottom on phones
   const actions = (
     <>
-      {saving && (
-        <span className="muted paste-status">
-          <span className="spinner" /> Saving deadlines
-        </span>
-      )}
-      {unsaved && !saving && (
-        <button type="button" onClick={() => save(unsaved.parsed, unsaved.added, unsaved.fixes)} className="btn">
-          Try saving again
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={loading || saving || (!text.trim() && !file)}
-        className="btn btn-primary"
-      >
+      <Button variant="primary" onClick={handleSubmit} disabled={!text.trim() && !file} loading={loading}>
         {loading ? (
-          <>
-            <span className="spinner" /> Finding deadlines
-          </>
+          "Finding deadlines"
         ) : (
           <>
             Find deadlines <IconArrowRight />
           </>
         )}
-      </button>
+      </Button>
     </>
   );
 
+  // Inside the drop area, which is one big file picker: this opens the paste box instead (and stops the click from
+  // reaching the file picker too)
+  const pasteLink = (
+    <button
+      type="button"
+      className="dz-link dz-paste"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setPasteOpen(true);
+      }}
+    >
+      paste text
+    </button>
+  );
+
+  if (pending) {
+    return (
+      <main className="page add-page home-narrow">
+        <ReviewList
+          deadlines={pending.deadlines}
+          undated={pending.undated}
+          source={fromShared ? "library" : fromCanvas ? "canvas" : "syllabus"}
+          syllabusText={pending.text}
+          share={share}
+          onShare={setShare}
+          saving={saving}
+          error={error}
+          onDone={save}
+          // Back to what was uploaded or pasted, still there, to try again or pick another
+          onCancel={() => {
+            setError("");
+            setPending(null);
+          }}
+        />
+      </main>
+    );
+  }
+
   return (
-    <main className="page add-page">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Upload</h1>
-          <p className="page-sub">
-            Upload a PDF or paste the text. Assignments, labs, quizzes and exams are pulled out, and you check them
-            before they're saved to your calendar.
-          </p>
-        </div>
-      </div>
+    <main className="page add-page home-narrow">
+      <PageHeader title="Upload" />
 
-      <SharedLibrary
-        disabled={loading || saving}
-        onUse={(s: SharedSyllabus) => {
-          setError("");
-          setFromShared(s.id);
-          setFromCanvas(false);
-          setInstructor(s.instructor);
-          setPending({ deadlines: s.deadlines, undated: [], text: null });
-        }}
-      />
-
-      <div className="add-grid">
+      <div className={`add-grid${showPaste ? "" : " is-single"}`}>
         <label
           onDragEnter={(e) => {
             e.preventDefault();
@@ -232,18 +271,20 @@ function Upload() {
             <IconUpload />
           </span>
           <span className="dz-title">{dragging ? "Drop to upload" : file ? file.name : "Upload a PDF"}</span>
-          {/* Phones and tablets can't drag files in, so they get "Tap to..." instead (see .dz-touch in index.css) */}
+          {/* One line for both ways in (the whole area is clickable, and takes a dropped file), then the other way to
+              add a syllabus. Phones and tablets can't drag files in, so they get "Tap here" instead (.dz-touch). */}
           <span className="muted dz-pointer">
-            {file ? "Drag another here or " : "Drag it here or "}
-            <span className="dz-link">{file ? "choose a different file" : "choose a file"}</span>
+            {file ? "Click or drop another here, or " : "Click or drop it here, or "}
+            {pasteLink}
           </span>
           <span className="muted dz-touch">
-            Tap to <span className="dz-link">{file ? "choose a different PDF" : "choose a PDF"}</span>
+            {file ? "Tap here for another, or " : "Tap here, or "}
+            {pasteLink}
           </span>
           <span className="dz-hint muted">The PDF needs selectable text. Scanned pages won't work.</span>
         </label>
 
-        {!isPhone || pasteOpen || text ? (
+        {showPaste ? (
           <div className="panel paste">
             <div className="section-head">
               <label className="section-title" htmlFor="syllabus-text">
@@ -251,7 +292,7 @@ function Upload() {
               </label>
               <span className="muted tabular">{text.length.toLocaleString()} characters</span>
             </div>
-            <textarea
+            <Textarea
               id="syllabus-text"
               value={text}
               onChange={(e) => {
@@ -262,21 +303,24 @@ function Upload() {
               }}
               placeholder="Paste the schedule or assignment list from your syllabus"
               rows={9}
-              className="input paste-area"
-              // Phones: it was just unfolded on purpose, so bring up the keyboard
-              autoFocus={isPhone && pasteOpen}
+              className="paste-area"
+              // It was just unfolded on purpose, so put the cursor in it
+              autoFocus={pasteOpen && !text}
             />
             {!isPhone && <div className="paste-foot">{actions}</div>}
           </div>
         ) : (
-          <button type="button" className="paste-open" onClick={() => setPasteOpen(true)}>
-            Or paste the text instead
-          </button>
+          !isPhone &&
+          ready && (
+            <div className="add-more">
+              <div className="paste-foot">{actions}</div>
+            </div>
+          )
         )}
 
         {loading && (
           <div className="busy-overlay" role="status" aria-live="polite">
-            <span className="spinner" />
+            <Spinner />
             <div>
               <p className="section-title">Reading your syllabus</p>
               <p className="muted">Finding assignments, labs, quizzes and exams. Long syllabi take longer.</p>
@@ -285,8 +329,19 @@ function Upload() {
         )}
       </div>
 
+      <SharedLibrary
+        disabled={loading}
+        onUse={(s: SharedSyllabus) => {
+          setError("");
+          setFromShared(s.id);
+          setFromCanvas(false);
+          setInstructor(s.instructor);
+          setPending({ deadlines: s.deadlines, undated: [], text: null });
+        }}
+      />
+
       <CanvasImport
-        disabled={loading || saving}
+        disabled={loading}
         onImported={(deadlines) => {
           setError("");
           setFromShared(null);
@@ -297,40 +352,13 @@ function Upload() {
       />
 
       {error && (
-        <div className="notice notice-error" role="alert">
+        <Notice tone="error" role="alert">
           <IconAlert />
           <span>{error}</span>
-        </div>
+        </Notice>
       )}
 
-      <fieldset className="options">
-        <legend className="section-title">Options</legend>
-        <label className="option">
-          <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-          <span>
-            <span className="option-label">Share with classmates</span>
-            <span className="muted">
-              Add the deadlines you confirm to the course library. Your name and email are never shown.
-            </span>
-          </span>
-        </label>
-      </fieldset>
-
-      {isPhone && <div className="phone-bar">{actions}</div>}
-
-      {pending && (
-        <ReviewPopup
-          deadlines={pending.deadlines}
-          undated={pending.undated}
-          source={fromShared ? "library" : fromCanvas ? "canvas" : "syllabus"}
-          syllabusText={pending.text}
-          onDone={(parsed, added, fixes) => {
-            setPending(null);
-            save(parsed, added, fixes);
-          }}
-          onCancel={() => setPending(null)}
-        />
-      )}
+      {isPhone && ready && <div className="phone-bar">{actions}</div>}
     </main>
   );
 }

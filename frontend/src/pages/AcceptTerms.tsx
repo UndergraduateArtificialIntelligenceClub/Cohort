@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
+import { Button, FieldError } from "../components/ui";
 import { APP_NAME } from "../lib/config";
 import { acceptTerms } from "../lib/legal";
 import { logOut } from "../lib/logout";
@@ -76,18 +77,17 @@ function AcceptTerms({ email, onAccepted }: Props) {
             </label>
           </div>
           {agreeError && (
-            <p id={`${id}-agree-error`} className="error-text text-xs">
+            <FieldError id={`${id}-agree-error`} className="text-xs">
               Please tick the box to agree first.
-            </p>
+            </FieldError>
           )}
         </div>
 
         {message && <AuthMessage message={message} />}
 
-        <button type="submit" disabled={busy} className="btn btn-primary btn-block">
-          {busy && <span className="spinner" />}
+        <Button type="submit" variant="primary" block loading={busy}>
           Continue
-        </button>
+        </Button>
 
         {/* A way out for someone who doesn't agree, or who signed in with the wrong account */}
         <p className="muted text-center text-xs">

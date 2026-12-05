@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Sheet from "./Sheet";
+import { Button, Sheet } from "./ui";
 
 type Props = {
   title: string;
@@ -20,19 +20,12 @@ function ConfirmDialog({ title, children, confirmLabel, danger = false, busy = f
     <Sheet title={title} onClose={busy ? () => {} : onCancel}>
       <div className="text-ink-2">{children}</div>
       <div className="mt-5 flex justify-end gap-2">
-        <button type="button" className="btn btn-quiet" disabled={busy} onClick={onCancel}>
+        <Button variant="quiet" disabled={busy} onClick={onCancel}>
           Cancel
-        </button>
-        <button
-          type="button"
-          className={`btn ${danger ? "btn-danger" : "btn-primary"}`}
-          disabled={busy}
-          onClick={onConfirm}
-          autoFocus
-        >
-          {busy && <span className="spinner" />}
+        </Button>
+        <Button variant={danger ? "danger" : "primary"} loading={busy} onClick={onConfirm} autoFocus>
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </Sheet>
   );

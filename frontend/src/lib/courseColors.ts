@@ -5,28 +5,43 @@ import type { Deadline } from "../types";
 // Each course's color (supabase/migrations/20261126120000_course_colors.sql). No UI here; Calendar.tsx calls these.
 // A saved color is a position in PALETTE, never a hex value, so the palette can change without touching saved rows.
 
-// The 12 course colors, in the order new courses get them (the most distinct first). Built from the
-// Okabe-Ito and Paul Tol colorblind-safe palettes: they differ in lightness as well as hue, so every pair stays
-// apart for red-green and blue-yellow colorblindness too (checked by simulating each).
-// Course names are always written next to their color anyway, so color is never the only clue.
+// The 12 course colors. A saved color is its position here, so positions never move; the order new courses get
+// them is NEW_COURSE_ORDER below. Each has three values, the way Notion Calendar draws an event: hex is the bar
+// down its left edge (and the course's dot everywhere), fill is the pale wash behind the title, text is the title.
+// The hexes are bright and saturated to sit with the app's lime, and none is a yellow-green, so a course never
+// looks like the brand lime (a selected thing). That's why slot 2 is emerald and slot 10, once lime, is now fuchsia;
+// the rest keep the hue of the color that used to sit in their spot, so saved choices still look like what was picked. fill is 20% of the hex on white, and text is the
+// hex darkened until it reads on that fill at 5.2:1 or better. Dots on white can be fainter than 3:1 (yellow, sky),
+// which is fine because a course's name is always written next to its color, so color is never the only clue.
 // Keep the length in sync with the CHECK in supabase/migrations/20261126120000_course_colors.sql.
 export const PALETTE = [
-  { name: "Blue", hex: "#0072b2" },
-  { name: "Vermillion", hex: "#d55e00" },
-  { name: "Green", hex: "#117733" },
-  { name: "Gold", hex: "#e69f00" },
-  { name: "Purple", hex: "#aa4499" },
-  { name: "Sky", hex: "#56b4e9" },
-  { name: "Wine", hex: "#882255" },
-  { name: "Teal", hex: "#44aa99" },
-  { name: "Rose", hex: "#cc6677" },
-  { name: "Indigo", hex: "#332288" },
-  { name: "Olive", hex: "#999933" },
-  { name: "Brown", hex: "#8c510a" },
+  { name: "Blue", hex: "#1f9bff", fill: "#d2ebff", text: "#1462a1" },
+  { name: "Orange", hex: "#ff7a1a", fill: "#ffe4d1", text: "#994910" },
+  { name: "Emerald", hex: "#10b981", fill: "#cff1e6", text: "#096d4c" },
+  { name: "Yellow", hex: "#ffc400", fill: "#fff3cc", text: "#7d6000" },
+  { name: "Purple", hex: "#a259ff", fill: "#ecdeff", text: "#733fb5" },
+  { name: "Sky", hex: "#00c6f0", fill: "#ccf4fc", text: "#006b82" },
+  { name: "Pink", hex: "#ff4fa8", fill: "#ffdcee", text: "#a1326a" },
+  { name: "Mint", hex: "#10d4ae", fill: "#cff6ef", text: "#086e5a" },
+  { name: "Red", hex: "#ff3b30", fill: "#ffd8d6", text: "#ab2820" },
+  { name: "Indigo", hex: "#5b5cff", fill: "#dedeff", text: "#4849c9" },
+  { name: "Fuchsia", hex: "#d946ef", fill: "#f7dafc", text: "#912fa0" },
+  { name: "Brown", hex: "#d9893a", fill: "#f7e7d8", text: "#875524" },
 ];
 
-// Personal items are all one warm grey, so they never look like another course. Not changeable.
-export const PERSONAL_COLOR = "#8a8378";
+// The order new courses get colors, as in Notion Calendar: blue (the only course gets blue), purple, orange,
+// yellow, green, then red and the rest. Positions in PALETTE.
+const NEW_COURSE_ORDER = [0, 4, 1, 3, 2, 8, 5, 6, 7, 9, 10, 11];
+
+// Personal items are all one grey (Notion Calendar's), so they never look like another course. Not changeable.
+export const PERSONAL_COLOR = "#b3b4b1";
+const PERSONAL = { fill: "#f6f4f2", text: "#6b6b69" };
+
+// The wash and title colors that go with a color from colorMap, for drawing an event
+export function chipColors(hex: string | undefined): { fill: string; text: string } | null {
+  if (hex === PERSONAL_COLOR) return PERSONAL;
+  return PALETTE.find((c) => c.hex === hex) ?? null;
+}
 
 // Course -> position in PALETTE
 export type ColorChoices = Record<string, number>;
@@ -68,7 +83,8 @@ export function assignColors(deadlines: Deadline[], saved: ColorChoices): { choi
   const added: ColorChoices = {};
   for (const course of courses) {
     if (course in choices) continue;
-    const color = uses.indexOf(Math.min(...uses));
+    // The least used color, the earliest in NEW_COURSE_ORDER on a tie
+    const color = NEW_COURSE_ORDER.reduce((best, c) => (uses[c] < uses[best] ? c : best));
     choices[course] = added[course] = color;
     uses[color] += 1;
   }

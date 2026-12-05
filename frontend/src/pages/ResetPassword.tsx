@@ -1,6 +1,7 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
 import { IconEye, IconEyeOff } from "../components/Icons";
+import { Button, Field, IconButton, Input } from "../components/ui";
 import { supabase } from "../lib/supabase";
 
 const MIN_LENGTH = 6;
@@ -11,7 +12,6 @@ type Props = {
 };
 
 function ResetPassword({ email, onDone }: Props) {
-  const id = useId();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -51,9 +51,9 @@ function ResetPassword({ email, onDone }: Props) {
     return (
       <AuthCard title="Set a new password" description={email ? `For ${email}.` : "For your account."}>
         <AuthMessage message={message} />
-        <button type="button" onClick={onDone} className="btn btn-primary btn-block">
+        <Button variant="primary" block onClick={onDone}>
           Continue to Cohort
-        </button>
+        </Button>
       </AuthCard>
     );
   }
@@ -64,51 +64,40 @@ function ResetPassword({ email, onDone }: Props) {
       description={email ? `Choose a new password for ${email}.` : "Choose a new password for your account."}
     >
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
-        <div className="field">
-          <label htmlFor={`${id}-password`} className="field-label">
-            New password
-          </label>
+        <Field label="New password">
           <div className="relative">
-            <input
-              id={`${id}-password`}
+            <Input
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               placeholder={`At least ${MIN_LENGTH} characters`}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="input pr-9"
+              className="pr-9"
             />
-            <button
-              type="button"
+            <IconButton
+              label={showPassword ? "Hide passwords" : "Show passwords"}
               onClick={() => setShowPassword((s) => !s)}
-              aria-label={showPassword ? "Hide passwords" : "Show passwords"}
-              className="icon-btn absolute top-1/2 right-0.5 -translate-y-1/2"
+              className="absolute top-1/2 right-0.5 -translate-y-1/2"
             >
               {showPassword ? <IconEyeOff /> : <IconEye />}
-            </button>
+            </IconButton>
           </div>
-        </div>
+        </Field>
 
-        <div className="field">
-          <label htmlFor={`${id}-confirm`} className="field-label">
-            Confirm password
-          </label>
-          <input
-            id={`${id}-confirm`}
+        <Field label="Confirm password">
+          <Input
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            className="input"
           />
-        </div>
+        </Field>
 
         {message && <AuthMessage message={message} />}
 
-        <button type="submit" disabled={busy} className="btn btn-primary btn-block">
-          {busy && <span className="spinner" />}
+        <Button type="submit" variant="primary" block loading={busy}>
           Save password
-        </button>
+        </Button>
       </form>
     </AuthCard>
   );

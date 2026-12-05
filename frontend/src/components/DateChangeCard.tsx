@@ -3,6 +3,7 @@ import { courseLabel } from "../lib/courses";
 import type { DateSuggestion, FinalSuggestion } from "../lib/dateChanges";
 import { longDate, timeLabel } from "../lib/planner";
 import type { Deadline } from "../types";
+import { Button, Dot, Notice } from "./ui";
 
 // "3 classmates moved this from Thu, Mar 12 to Thu, Mar 19. Move mine / Keep mine": shown on the calendar when
 // classmates who got a course from the same library entry changed one of its dates (lib/dateChanges.ts).
@@ -38,14 +39,18 @@ function Answers({ yes, no, onYes, onNo }: { yes: ReactNode; no: ReactNode; onYe
 
   return (
     <>
-      {error && <p className="notice notice-error mt-2">{error}</p>}
+      {error && (
+        <Notice tone="error" className="mt-2">
+          {error}
+        </Notice>
+      )}
       <div className="date-change-actions">
-        <button type="button" disabled={busy} className="btn btn-primary" onClick={() => run(onYes)}>
+        <Button variant="primary" disabled={busy} onClick={() => run(onYes)}>
           {yes}
-        </button>
-        <button type="button" disabled={busy} className="btn" onClick={() => run(onNo)}>
+        </Button>
+        <Button disabled={busy} onClick={() => run(onNo)}>
           {no}
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -54,9 +59,9 @@ function Answers({ yes, no, onYes, onNo }: { yes: ReactNode; no: ReactNode; onYe
 function DateChangeCard({ deadline, suggestion, color, onMove, onKeep }: Props) {
   const later = suggestion.to_date > suggestion.from_date;
   return (
-    <section className="date-change mb-4" style={courseVar(color)} aria-label={`A date change for ${deadline.title}`}>
+    <section className="date-change" style={courseVar(color)} aria-label={`A date change for ${deadline.title}`}>
       <p className="date-change-what">
-        <i className="dot" />
+        <Dot />
         {courseLabel(deadline)} · <strong>{deadline.title}</strong>
       </p>
       <p>
@@ -88,12 +93,12 @@ type FinalProps = {
 export function FinalDateCard({ suggestion, color, onAdd, onSkip }: FinalProps) {
   return (
     <section
-      className="date-change mb-4"
+      className="date-change"
       style={color ? courseVar(color) : undefined}
       aria-label={`A final exam date for ${suggestion.course}`}
     >
       <p className="date-change-what">
-        <i className="dot" />
+        <Dot />
         {suggestion.course} · <strong>Final exam</strong>
       </p>
       <p>

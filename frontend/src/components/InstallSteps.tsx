@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { installGuide, type InstallGuide } from "../lib/install";
 import { IconPageMenu, IconShare } from "./Icons";
-import Sheet from "./Sheet";
+import { Button, Sheet } from "./ui";
 
 // How to add Cohort to the Home Screen by hand, with the exact taps for the browser in use (lib/install.ts
 // works out which). Opened from the login page's card on phones (InstallCard.tsx), the notification asks, and
@@ -160,9 +160,9 @@ function InstallSteps({ onClose }: { onClose: () => void }) {
           ))}
         </ol>
       </div>
-      <button type="button" className="btn btn-primary btn-block btn-lg" onClick={onClose}>
+      <Button variant="primary" size="lg" block onClick={onClose}>
         Got it
-      </button>
+      </Button>
     </Sheet>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { IconAlert } from "./Icons";
 import { LEGAL_IS_DRAFT, LEGAL_UPDATED } from "../lib/legal";
+import { Notice, PageHeader } from "./ui";
 
 // Shared layout for the Terms and Privacy pages (issue #61). The wording lives in src/pages/Terms.tsx and Privacy.tsx.
 // The draft banner goes away on its own once TERMS_VERSION in src/lib/legal.ts no longer starts with "draft".
@@ -13,19 +14,14 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
 
   return (
     <main className="page legal-page">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">{title}</h1>
-          <p className="page-sub">Last updated: {LEGAL_UPDATED}</p>
-        </div>
-      </div>
+      <PageHeader title={title} sub={`Last updated: ${LEGAL_UPDATED}`} />
       {LEGAL_IS_DRAFT && (
-        <p role="note" className="notice notice-error mb-5">
+        <Notice role="note" tone="error" className="mb-5">
           <IconAlert />
           <span>
             <strong>Draft, not final.</strong> This page is placeholder text, not our actual {title.toLowerCase()}.
           </span>
-        </p>
+        </Notice>
       )}
       <div className="legal-body">{children}</div>
     </main>

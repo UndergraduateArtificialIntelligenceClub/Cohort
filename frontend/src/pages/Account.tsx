@@ -1,65 +1,69 @@
 // Manage account: opened from the account menu (components/AccountMenu.tsx).
 // Your bio for study buddies, notifications, the people you've blocked, and deleting your account, in that order,
-// so the one you can't undo is last and set apart.
+// so the one you can't undo is last and set apart. Plain rows on the white page, no boxes, like the rest of the app.
 import { useEffect, useState, type FormEvent } from "react";
-import Avatar from "../components/Avatar";
 import ConfirmDialog from "../components/ConfirmDialog";
 import DeleteAccount from "../components/DeleteAccount";
-import { IconChevronRight } from "../components/Icons";
+import { IconCheck, IconChevronRight, IconTrash } from "../components/Icons";
 import { NotificationOptions } from "../components/NotificationSettings";
+import { Avatar, Button, FieldError, PageTitle, Textarea } from "../components/ui";
 import { MAX_BIO_CHARS, MAX_BIO_WORDS, countWords, loadMyBio, saveBio } from "../lib/profile";
 import { loadBlocked, unblock, type BlockedPerson } from "../lib/studyBuddy";
 import { supabaseConfigured } from "../lib/supabase";
+import { toast } from "../lib/toast";
 
 function Account({ email }: { email: string | undefined }) {
   const [deleting, setDeleting] = useState(false);
 
   return (
-    <main className="page flex max-w-2xl flex-col gap-4">
-      <div className="page-head mb-0">
-        <div>
-          <h1 className="page-title">Manage account</h1>
-          {email && <p className="page-sub">Signed in as {email}</p>}
+    <main className="page acct">
+      <div className="acct-head">
+        {/* The same first-letter circle as the account button in the nav (AccountMenu.tsx), so not Avatar, which
+            would give it a study buddy's color */}
+        {email && (
+          <span className="avatar avatar-xl" aria-hidden="true">
+            {email[0].toUpperCase()}
+          </span>
+        )}
+        <div className="min-w-0">
+          <PageTitle>Manage account</PageTitle>
+          {email && <p className="acct-email">{email}</p>}
         </div>
       </div>
 
-      <section className="panel p-5" aria-labelledby="about-title">
-        <h2 id="about-title" className="section-title">
+      <section className="acct-sec" aria-labelledby="about-title">
+        <h2 id="about-title" className="acct-sec-title">
           About you
         </h2>
         {supabaseConfigured ? (
           <BioForm />
         ) : (
-          <p className="muted mt-2 text-sm">Your bio needs login. Add the Supabase keys to frontend/.env (see the README).</p>
+          <p className="set-meta">Your bio needs login. Add the Supabase keys to frontend/.env (see the README).</p>
         )}
       </section>
 
-      <section className="panel p-5" aria-labelledby="notifications-title">
-        <h2 id="notifications-title" className="section-title mb-3">
+      <section className="acct-sec" aria-labelledby="notifications-title">
+        <h2 id="notifications-title" className="acct-sec-title">
           Notifications
         </h2>
         <NotificationOptions />
       </section>
 
       {supabaseConfigured && (
-        <section className="panel p-5">
+        <section className="acct-sec" aria-label="Blocked people">
           <BlockedPeople />
         </section>
       )}
 
-      {/* Set apart in red, and it still asks you to type "delete" first */}
-      <section className="panel border-danger/30 p-5" aria-labelledby="danger-title">
-        <h2 id="danger-title" className="section-title text-danger">
-          Danger zone
-        </h2>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <p className="muted max-w-[52ch] text-sm">
-            Permanently delete your account, your deadlines, the syllabi you've shared and your study buddy chats.
-          </p>
-          <button type="button" className="btn btn-danger" onClick={() => setDeleting(true)}>
-            Delete account
-          </button>
-        </div>
+      {/* Set apart at the bottom in red, and it still asks you to type "delete" first */}
+      <section className="acct-sec acct-danger" aria-label="Delete account">
+        <button type="button" className="set-row set-row-btn set-row-danger" onClick={() => setDeleting(true)}>
+          <IconTrash size={20} />
+          <span className="set-text">
+            <span className="set-label">Delete account</span>
+            <span className="set-meta">With your deadlines, shared syllabi and study buddy chats</span>
+          </span>
+        </button>
       </section>
 
       {deleting && <DeleteAccount onClose={() => setDeleting(false)} />}
@@ -110,51 +114,56 @@ function BioForm() {
   }
 
   return (
-    <form onSubmit={save} className="mt-1 flex flex-col gap-2">
-      <p className="muted text-sm">
-        Your study buddies see this with your first name. Nobody else does. Say what you're studying, when you're free
-        or how you like to study. Leave out your phone number, socials and anything you wouldn't tell a classmate
-        you've just met.
-      </p>
-      <label className="field">
-        <span className="sr-only">About you</span>
-        <textarea
-          className="input h-32 py-2"
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setJustSaved(false);
-          }}
-          maxLength={MAX_BIO_CHARS}
-          disabled={saved === null}
-          placeholder={saved === null ? "Loading…" : "Second year CS. Free most afternoons, happy to work through labs together."}
-        />
-      </label>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={`text-xs ${tooLong ? "text-danger" : "text-ink-3"}`} aria-live="polite">
-          {words} / {MAX_BIO_WORDS} words
-        </span>
-        <div className="flex items-center gap-2">
-          {justSaved && !changed && <span className="muted text-sm">Saved</span>}
-          <button type="submit" className="btn btn-primary btn-sm" disabled={!changed || tooLong || busy}>
-            {busy && <span className="spinner" />}
-            Save
-          </button>
-        </div>
+    <form onSubmit={save} className="acct-bio">
+      <Textarea
+        aria-label="About you"
+        rows={3}
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setJustSaved(false);
+        }}
+        maxLength={MAX_BIO_CHARS}
+        disabled={saved === null}
+        aria-describedby="bio-who"
+        placeholder={saved === null ? "Loading…" : "Second year CS. Free most afternoons, happy to work through labs together."}
+      />
+      {/* Who sees it, and what to leave out: a privacy boundary, so it stays (short) */}
+      <div className="acct-bio-foot">
+        <p id="bio-who" className="set-meta">
+          Only your study buddies see this, with your first name. Leave out your phone number and socials.
+        </p>
+        {/* Save and the word count only once there's something to save */}
+        {changed ? (
+          <span className="acct-bio-save">
+            <span className={`text-xs tabular ${tooLong ? "text-danger" : "text-ink-3"}`} aria-live="polite">
+              {words} / {MAX_BIO_WORDS} words
+            </span>
+            <Button type="submit" variant="primary" size="sm" disabled={tooLong} loading={busy}>
+              Save
+            </Button>
+          </span>
+        ) : (
+          justSaved && (
+            <span className="acct-saved" role="status">
+              <IconCheck size={14} />
+              Saved
+            </span>
+          )
+        )}
       </div>
-      {error && <p className="error-text">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
     </form>
   );
 }
 
-// "Blocked people": closed until clicked, then lists everyone you've blocked in study buddy, each with Unblock.
+// "Blocked people": one row, closed until clicked, then everyone you've blocked in study buddy, each with Unblock.
 // Unblocking lets you be paired again in any course you share; only a chat that ended in the last day keeps
 // its course closed a little longer (20261203120000_rematch_after_unmatch.sql). They aren't told either way.
 function BlockedPeople() {
   // null while loading
   const [people, setPeople] = useState<BlockedPerson[] | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   // Unblock was pressed for this person: asks first
   const [asking, setAsking] = useState<BlockedPerson | null>(null);
   const [busy, setBusy] = useState(false);
@@ -176,7 +185,7 @@ function BlockedPeople() {
     try {
       await unblock(person.user_id);
       setPeople((current) => current?.filter((p) => p.user_id !== person.user_id) ?? null);
-      setNotice(`You unblocked ${person.name}.`);
+      toast(`Unblocked ${person.name}`);
       setAsking(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't unblock. Please try again.");
@@ -187,41 +196,38 @@ function BlockedPeople() {
   }
 
   return (
-    <details className="group">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-        <span>
-          <h2 className="section-title inline">Blocked people</h2>
-          {people !== null && people.length > 0 && <span className="muted ml-2 text-sm">{people.length}</span>}
+    <details className="acct-blocked">
+      <summary className="set-row set-row-btn">
+        <IconBlock />
+        <span className="set-text">
+          <span className="set-label">Blocked people</span>
         </span>
-        <IconChevronRight className="text-ink-3 transition-transform group-open:rotate-90" />
+        {people !== null && people.length > 0 && <span className="set-count tabular">{people.length}</span>}
+        <IconChevronRight size={18} className="acct-chevron" />
       </summary>
 
-      <div className="mt-2">
-        <p className="muted text-sm">
-          People you've blocked in study buddy. They aren't told if you block or unblock them.
-        </p>
-        {notice && <p className="mt-2 text-sm">{notice}</p>}
-        {error && <p className="error-text mt-2">{error}</p>}
+      <div className="acct-blocked-list">
+        {error && <FieldError>{error}</FieldError>}
         {people === null ? (
-          <p className="muted mt-3 text-sm">Loading…</p>
+          <p className="set-meta py-2">Loading…</p>
         ) : people.length === 0 ? (
-          <p className="muted mt-3 text-sm">You haven't blocked anyone.</p>
+          <p className="set-meta py-2">You haven't blocked anyone.</p>
         ) : (
-          <ul className="mt-3">
+          <ul className="rows">
             {people.map((person) => (
-              <li key={person.user_id} className="flex items-center gap-3 border-t border-border py-3">
-                <Avatar name={person.name} size="lg" />
-                <span className="row-text">
-                  <span className="row-title">{person.name}</span>
-                  <span className="row-meta">
+              <li key={person.user_id} className="set-row">
+                <Avatar name={person.name} seed={person.user_id} size="lg" />
+                <span className="set-text">
+                  <span className="set-label">{person.name}</span>
+                  <span className="set-meta">
                     {[person.course, `Blocked ${shortDate(person.blocked_at)}`, person.reported && "Reported"]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
                 </span>
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsking(person)}>
+                <Button size="sm" disabled={busy} onClick={() => setAsking(person)}>
                   Unblock
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -237,12 +243,33 @@ function BlockedPeople() {
           onConfirm={confirmUnblock}
         >
           <p>
-            You could be paired with {asking.name} again in any course you share. Your old chat stays closed.
+            You could be paired with {asking.name} again in any course you share. Your old chat stays closed, and{" "}
+            {asking.name} isn't told.
           </p>
           {asking.reported && <p className="mt-2">Your report stays with the Cohort team.</p>}
         </ConfirmDialog>
       )}
     </details>
+  );
+}
+
+// A circle with a slash, the usual "blocked" sign, in the same line style as components/Icons.tsx
+function IconBlock() {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      className="flex-none"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="m5.6 5.6 12.8 12.8" />
+    </svg>
   );
 }
 

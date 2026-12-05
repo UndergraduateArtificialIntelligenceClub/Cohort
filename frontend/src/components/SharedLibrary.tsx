@@ -10,8 +10,9 @@ import {
   type MistakeReport,
   type SharedSyllabus,
 } from "../lib/library";
-import { useIsPhone } from "../lib/useIsPhone";
-import { IconCheck, IconChevronRight, IconPlus, IconSearch, IconTrash, IconUsers } from "./Icons";
+import { IconAlert, IconCheck, IconChevronRight, IconFlag, IconHistory, IconListChecks, IconPlus, IconSearch, IconTrash, IconUpload, IconUser, IconUsers } from "./Icons";
+import { fixFor } from "../lib/errors";
+import { Button, Field, IconButton, Input, Notice, StateRow, Textarea } from "./ui";
 
 // Course library search on the upload page: issue #66
 // Find a syllabus a classmate already parsed and review its deadlines instead of uploading your own.
@@ -20,6 +21,19 @@ type Props = {
   disabled: boolean;
   onUse: (syllabus: SharedSyllabus) => void;
 };
+
+// A library call that failed, in words a student can act on. lib/library.ts says what failed before a colon
+// ("Couldn't stop sharing: <Supabase's message>"); Supabase's part ("TypeError: Failed to fetch", a Postgres error)
+// means nothing to them, so it's swapped for what to do. A message with no colon is already for people ("Say
+// what's wrong first.").
+function errorText(e: unknown) {
+  const message = e instanceof Error ? e.message : "";
+  const cut = message.indexOf(": ");
+  if (cut === -1 && message) return message;
+  console.error(e);
+  const what = cut === -1 ? "That didn't work." : `${message.slice(0, cut)}.`;
+  return `${what} ${fixFor(e)}`;
+}
 
 // "today", "yesterday", "5 days ago"
 function ago(timestamp: string) {
@@ -37,13 +51,14 @@ function SharedLibrary({ disabled, onUse }: Props) {
   const [results, setResults] = useState<SharedSyllabus[] | null>(null);
   const [reports, setReports] = useState<MistakeReport[]>([]);
   const [error, setError] = useState("");
+  // The search itself failed (not a Use, report or stop sharing), so Try again runs it again
+  const [searchFailed, setSearchFailed] = useState(false);
   const [reload, setReload] = useState(0);
   // The entry whose report form is open, and what's typed in it
   const [reporting, setReporting] = useState<string | null>(null);
   const [reportText, setReportText] = useState("");
   const [busy, setBusy] = useState(false);
   // Phones: folded into one row until tapped, so the upload button is the first thing you see
-  const isPhone = useIsPhone();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -64,10 +79,12 @@ function SharedLibrary({ disabled, onUse }: Props) {
         setResults(found);
         setReports(foundReports);
         setError("");
+        setSearchFailed(false);
       } catch (e) {
         if (stale) return;
         setResults([]);
-        setError(e instanceof Error ? e.message : "Couldn't search the course library.");
+        setError(errorText(e));
+        setSearchFailed(true);
       }
     }, 250);
     return () => {
@@ -84,7 +101,7 @@ function SharedLibrary({ disabled, onUse }: Props) {
       await action();
       setReload((n) => n + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -104,60 +121,68 @@ function SharedLibrary({ disabled, onUse }: Props) {
 
   // Never fold away classmates' reports on something you shared
   const reportsOnMine = results.some((s) => s.mine && reports.some((r) => r.syllabus_id === s.id));
-  const expanded = !isPhone || open || reportsOnMine;
+  // Folded to one row until tapped (on every screen size), so the upload area stays the one thing to look at
+  const expanded = open || reportsOnMine;
 
   return (
     <section aria-labelledby="library-heading" className="panel shared">
-      {isPhone ? (
-        <button
-          type="button"
-          className="shared-toggle"
-          aria-expanded={expanded}
-          onClick={() => setOpen(!open)}
-          disabled={reportsOnMine}
-        >
-          <IconUsers size={20} className="text-accent" />
-          <span className="flex-1">
-            <span id="library-heading" className="section-title block">
-              Shared by classmates
-            </span>
-            <span className="muted block">Someone in your course may have added it already</span>
+      <button
+        type="button"
+        className="shared-toggle"
+        aria-expanded={expanded}
+        onClick={() => setOpen(!open)}
+        disabled={reportsOnMine}
+      >
+        <IconUsers size={18} className="text-accent-icon" />
+        <span className="flex-1">
+          <span id="library-heading" className="section-title block">
+            Shared by classmates
           </span>
-          <IconChevronRight size={20} className={`text-ink-2 transition-transform ${expanded ? "rotate-90" : ""}`} />
-        </button>
-      ) : (
-        <div className="section-head">
-          <div>
-            <h2 id="library-heading" className="section-title">
-              Shared by classmates
-            </h2>
-            <p className="muted">
-              If a classmate already added your course, use their deadlines and review them before saving.
-            </p>
-          </div>
-        </div>
-      )}
+          <span className="muted block">Someone in your course may have added it already</span>
+        </span>
+        <IconChevronRight size={18} className={`text-ink-3 transition-transform ${expanded ? "rotate-90" : ""}`} />
+      </button>
 
       {expanded && (
         <>
         <div className="input-wrap">
           <IconSearch />
-          <input
+          <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Course or instructor, e.g. CMPUT 174"
             aria-label="Search the course library"
-            className="input has-icon"
+            className="has-icon"
           />
         </div>
 
-        {error && <p className="notice notice-error">{error}</p>}
+        {error && (
+          <Notice
+            tone="error"
+            role="alert"
+            icon={<IconAlert size={18} />}
+            action={
+              searchFailed && (
+                <Button size="sm" onClick={() => setReload((n) => n + 1)}>
+                  Try again
+                </Button>
+              )
+            }
+          >
+            {error}
+          </Notice>
+        )}
 
+        {/* Nobody's shared it: the upload on this page is how it gets here, for them and everyone after */}
         {results.length === 0 && query.trim() && !error && (
-          <p className="muted">
-            No one has shared “{query.trim()}” yet. Upload it below to be the first.
-          </p>
+          <StateRow
+            quiet
+            role="status"
+            icon={<IconUpload size={16} />}
+            title={`“${query.trim()}” isn't shared yet`}
+            text="Upload yours and classmates can use it too."
+          />
         )}
 
         <ul className="rows">
@@ -175,50 +200,64 @@ function SharedLibrary({ disabled, onUse }: Props) {
                       {s.course}
                       {s.instructor && <span className="font-normal text-ink-2"> · {s.instructor}</span>}
                     </p>
-                    <p className="row-meta">
-                      {s.deadlines.length} upcoming {s.deadlines.length === 1 ? "deadline" : "deadlines"} · used by{" "}
-                      {s.use_count}{" "}
-                      {s.use_count === 1 ? "classmate" : "classmates"} · updated {ago(s.updated_at)}
-                      {mine && " · shared by you"}
+                    {/* Each fact is an icon and a number; the words are there for screen readers and on hover */}
+                    <p className="row-meta shared-facts">
+                      <span title="Upcoming deadlines">
+                        <IconListChecks size={14} />
+                        {s.deadlines.length}
+                        <span className="sr-only"> upcoming {s.deadlines.length === 1 ? "deadline" : "deadlines"},</span>
+                      </span>
+                      <span title="Classmates using it">
+                        <IconUsers size={14} />
+                        <span className="sr-only">used by </span>
+                        {s.use_count}
+                        <span className="sr-only"> {s.use_count === 1 ? "classmate" : "classmates"},</span>
+                      </span>
+                      <span title="Last updated">
+                        <IconHistory size={14} />
+                        <span className="sr-only">updated </span>
+                        {ago(s.updated_at)}
+                      </span>
+                      {mine && (
+                        <span title="Shared by you">
+                          <IconUser size={14} />
+                          You<span className="sr-only"> shared this</span>
+                        </span>
+                      )}
                     </p>
                   </div>
                   {mine ? (
-                    <button
-                      type="button"
+                    <IconButton
+                      label={`Stop sharing ${s.course}`}
+                      title="Stop sharing"
                       disabled={busy}
                       onClick={() => act(() => stopSharing(s.id))}
-                      className="icon-btn"
-                      aria-label={`Stop sharing ${s.course}`}
-                      title="Stop sharing"
                     >
                       <IconTrash />
-                    </button>
+                    </IconButton>
                   ) : (
-                    <button
-                      type="button"
+                    <IconButton
+                      label={myReport ? `Edit your report on ${s.course}` : `Report a mistake in ${s.course}`}
+                      title={myReport ? "Edit report" : "Report a mistake"}
+                      className={`shared-report${myReport ? " is-on" : ""}`}
+                      aria-expanded={reporting === s.id}
                       disabled={busy}
                       onClick={() => {
                         setReporting(reporting === s.id ? null : s.id);
                         setReportText(myReport?.message ?? "");
                       }}
-                      className="btn btn-quiet btn-sm"
                     >
-                      {myReport ? "Edit report" : "Report a mistake"}
-                    </button>
+                      <IconFlag />
+                    </IconButton>
                   )}
                   {added ? (
-                    <button type="button" disabled className="btn btn-sm" title="Already on your calendar">
-                      <IconCheck size={14} /> Added
-                    </button>
+                    <Button size="sm" icon={<IconCheck size={14} />} disabled title="Already on your calendar">
+                      Added
+                    </Button>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={disabled || busy}
-                      onClick={() => onUse(s)}
-                      className="btn btn-sm"
-                    >
-                      <IconPlus size={14} /> Use
-                    </button>
+                    <Button size="sm" icon={<IconPlus size={14} />} disabled={disabled || busy} onClick={() => onUse(s)}>
+                      Use
+                    </Button>
                   )}
                 </div>
 
@@ -230,52 +269,41 @@ function SharedLibrary({ disabled, onUse }: Props) {
                       sendReport(s.id);
                     }}
                   >
-                    <label className="field">
-                      <span className="field-label">
-                        What's wrong? The person who shared it will see this, but not your name.
-                      </span>
-                      <textarea
+                    <Field label="What's wrong? The person who shared it will see this, but not your name.">
+                      <Textarea
                         value={reportText}
                         onChange={(e) => setReportText(e.target.value)}
                         maxLength={1000}
                         placeholder="e.g. Midterm is Oct 22, not Oct 15"
-                        className="input h-20"
+                        className="h-20"
                       />
-                    </label>
+                    </Field>
                     <div className="flex gap-2">
-                      <button
-                        type="submit"
-                        disabled={busy || !reportText.trim()}
-                        className="btn btn-primary btn-sm"
-                      >
+                      <Button type="submit" variant="primary" size="sm" disabled={busy || !reportText.trim()}>
                         Send report
-                      </button>
+                      </Button>
                       {myReport && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="quiet-danger"
+                          size="sm"
                           disabled={busy}
                           onClick={() => act(async () => {
                             await dismissReport(myReport.id);
                             setReporting(null);
                           })}
-                          className="btn btn-quiet btn-sm btn-danger-text"
                         >
                           Withdraw report
-                        </button>
+                        </Button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setReporting(null)}
-                        className="btn btn-quiet btn-sm"
-                      >
+                      <Button variant="quiet" size="sm" onClick={() => setReporting(null)}>
                         Cancel
-                      </button>
+                      </Button>
                     </div>
                   </form>
                 )}
 
                 {onMine.length > 0 && (
-                  <div className="notice flex-col">
+                  <Notice className="flex-col">
                     <p className="font-medium">
                       Classmates reported {onMine.length === 1 ? "a mistake" : `${onMine.length} mistakes`}. Fix it by
                       uploading the syllabus again, then dismiss.
@@ -284,18 +312,13 @@ function SharedLibrary({ disabled, onUse }: Props) {
                       {onMine.map((r) => (
                         <li key={r.id} className="flex items-start gap-2">
                           <span className="flex-1">“{r.message}” <span className="text-ink-3">({ago(r.created_at)})</span></span>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => act(() => dismissReport(r.id))}
-                            className="btn btn-quiet btn-sm"
-                          >
+                          <Button variant="quiet" size="sm" disabled={busy} onClick={() => act(() => dismissReport(r.id))}>
                             Dismiss
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </Notice>
                 )}
               </li>
             );

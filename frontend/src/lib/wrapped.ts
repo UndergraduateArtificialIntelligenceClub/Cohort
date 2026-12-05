@@ -92,7 +92,7 @@ export type Wrapped = {
   nightOwl: number; // ticked between midnight and 5 AM
   style: string | null; // a name for how you work, once there's enough to go on
   cookedAnswers: number;
-  cookedTimes: number; // answered "Cooked" or "Burnt to a crisp"
+  cookedTimes: number; // answered "Cooked" or "IT'S GENUINELY WRAPS"
   buddies: number;
   helped: number;
 };

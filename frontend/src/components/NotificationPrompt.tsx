@@ -2,6 +2,7 @@ import { useState } from "react";
 import { turnOnNotifications, usePushStatus } from "../lib/notifications";
 import { IconBell } from "./Icons";
 import InstallSteps from "./InstallSteps";
+import { Button, FieldError, Notice } from "./ui";
 
 type Props = {
   title: string;
@@ -39,32 +40,31 @@ function NotificationPrompt({ title, text, onClose }: Props) {
   }
 
   return (
-    <div className="notice notice-info mb-4" role="region" aria-label="Notifications">
-      <IconBell className="text-accent" />
+    <Notice tone="info" className="mb-4" role="region" aria-label="Notifications">
+      <IconBell className="text-accent-icon" />
       <div className="min-w-0 flex-1">
         <p className="font-medium">{title}</p>
         <p className="muted text-sm">
           {installFirst ? "On iPhone and iPad, add Cohort to your Home Screen first, then turn them on there." : text}
         </p>
-        {error && <p className="error-text mt-1">{error}</p>}
+        {error && <FieldError className="mt-1">{error}</FieldError>}
         <div className="mt-2 flex flex-wrap gap-2">
           {installFirst ? (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowSteps(true)}>
+            <Button variant="primary" size="sm" onClick={() => setShowSteps(true)}>
               Show me how
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={turnOn}>
-              {busy && <span className="spinner" />}
+            <Button variant="primary" size="sm" loading={busy} onClick={turnOn}>
               Turn on
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn btn-quiet btn-sm" onClick={onClose}>
+          <Button variant="quiet" size="sm" onClick={onClose}>
             Not now
-          </button>
+          </Button>
         </div>
       </div>
       {showSteps && <InstallSteps onClose={() => setShowSteps(false)} />}
-    </div>
+    </Notice>
   );
 }
 

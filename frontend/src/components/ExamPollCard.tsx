@@ -1,13 +1,14 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Link } from "react-router";
-import { NOT_READY, POLL_MIN, POLLS, share, type ExamPoll, type ExamVote } from "../lib/examPoll";
+import { NOT_READY, POLL_MIN, POLLS, share, type ExamPoll, type ExamVote, type PollKind } from "../lib/examPoll";
 import { courseLabel } from "../lib/courses";
 import { buddyLink } from "../lib/studyBuddy";
 import { IconX } from "./Icons";
+import { Button, Dot, FieldError, IconButton } from "./ui";
 
-// One exam's card on the calendar: "How ready are you?" the day before, "How cooked are you?" once it's over.
-// Five answers, then how everyone else feels. The rules (which exams, when, who sees totals) are in
-// lib/examPoll.ts and the two poll migrations.
+// One exam's question on the calendar: "How ready are you?" the day before, "How cooked are you?" once it's over.
+// The student drags a slider through the five answers and confirms, then sees how everyone else feels. The rules
+// (which exams, when, who sees totals) are in lib/examPoll.ts and the two poll migrations.
 type Props = {
   poll: ExamPoll;
   color: string | undefined;
@@ -17,31 +18,64 @@ type Props = {
 
 const courseVar = (color: string | undefined) => ({ "--c": color }) as CSSProperties;
 
-// What everyone said, or why there's nothing to show yet. Also used inside an exam's own popup
-// (pages/Calendar.tsx passes it to DeadlineModal), which is where to find the results after closing the card.
+// Each answer's color, 1 (best) lime to 5 (worst) red. The five --heat-n colors are in index.css.
+const heat = (answer: number) => `var(--heat-${answer})`;
+
+// A face for each answer (1 is the best), riding on the slider's thumb and next to each result
+const FACES: Record<PollKind, readonly string[]> = {
+  ready: ["💪", "😌", "🤔", "😬", "😱"],
+  cooked: ["😎", "🙂", "😐", "🥵", "💀"],
+};
+const face = (kind: PollKind, answer: number) => FACES[kind][answer - 1] ?? "";
+
+// Which answer sits at each spot on the slider (1 is the left end). "Cooked" heats up to the right, from "LOCKED IN"
+// to "IT'S GENUINELY WRAPS". "Ready" runs the other way, from a red "NOT AT ALL" to a lime "READY", so dragging right
+// feels like getting ready.
+function answerAt(kind: PollKind, spot: number, count: number): number {
+  return kind === "ready" ? count + 1 - spot : spot;
+}
+
+// What everyone said, or why there's nothing to show yet. Also shown in an exam's own editor
+// (pages/Calendar.tsx passes it to DeadlineEditor), which is where to find the results after closing the card.
 export function PollResultsView({ vote }: { vote: ExamVote }) {
   const { results } = vote;
   if (results.scope === "none") {
+    // Totals stay hidden until POLL_MIN people have answered (the database decides; this only draws it)
+    const filled = Math.min(results.total, POLL_MIN);
     return (
-      <p className="muted">
-        {results.total <= 1 ? "You're the first to answer." : `${results.total} classmates have answered so far.`} Results
-        show once {POLL_MIN} have. They'll be here, and in this exam's details, when they do.
-      </p>
+      <div className="cooked-wait">
+        <span className="cooked-wait-dots" aria-hidden="true">
+          {Array.from({ length: POLL_MIN }, (_, i) => (
+            <i key={i} className={i < filled ? "is-in" : undefined} />
+          ))}
+        </span>
+        <p>
+          {results.total <= 1 ? "You're the first to answer." : `${results.total} of ${POLL_MIN} answers so far.`} Results
+          show here, and in this exam's details, once {POLL_MIN} are in.
+        </p>
+      </div>
     );
   }
   return (
     <>
-      <p className="muted mb-2">
+      <p className="cooked-scope">
         {results.scope === "class"
-          ? `How your class feels (${results.total} answered)`
-          : `Not enough classmates have answered yet, so here's everyone at the U of A this week (${results.total} answered)`}
+          ? `How your class feels · ${results.total} answered`
+          : `Too few classmates so far, so here's everyone at the U of A this week · ${results.total} answered`}
       </p>
       <ul className="cooked-bars">
         {POLLS[vote.kind].answers.map((label, i) => {
           const percent = share(results.counts[i], results.total);
+          const mine = vote.answer === i + 1;
           return (
-            <li key={label} className={vote.answer === i + 1 ? "is-mine" : undefined}>
-              <span className="cooked-label">{label}</span>
+            <li key={label} className={mine ? "is-mine" : undefined} style={{ "--i": i } as CSSProperties}>
+              <span className="cooked-label">
+                <span className="cooked-face" aria-hidden="true">
+                  {face(vote.kind, i + 1)}
+                </span>
+                {label}
+                {mine && <span className="sr-only"> (your answer)</span>}
+              </span>
               <span className="cooked-track" aria-hidden="true">
                 <span style={{ width: `${percent}%` }} />
               </span>
@@ -54,12 +88,16 @@ export function PollResultsView({ vote }: { vote: ExamVote }) {
   );
 }
 
-// The same results, boxed with the question and your answer, for an exam's popup
+// The same results with the question and your answer, for an exam's popup
 export function PollSummary({ vote }: { vote: ExamVote }) {
   return (
     <div className="poll-summary">
-      <p className="font-medium">
-        {POLLS[vote.kind].question} <span className="muted font-normal">You said: {POLLS[vote.kind].answers[vote.answer - 1]}</span>
+      <p className="poll-summary-head">
+        {POLLS[vote.kind].question}
+        <span className="poll-summary-you">
+          <i aria-hidden="true" />
+          You said {POLLS[vote.kind].answers[vote.answer - 1]}
+        </span>
       </p>
       <PollResultsView vote={vote} />
     </div>
@@ -69,65 +107,128 @@ export function PollSummary({ vote }: { vote: ExamVote }) {
 function ExamPollCard({ poll, color, onAnswer, onClose }: Props) {
   const { exam, kind, vote } = poll;
   const { question, answers } = POLLS[kind];
-  // The answer being saved, so its button can show it
-  const [sending, setSending] = useState<number | null>(null);
+  const count = answers.length;
+  // The slider starts in the middle, which isn't an answer until the student moves it or taps it
+  const [spot, setSpot] = useState(Math.ceil(count / 2));
+  const [picked, setPicked] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  async function answer(n: number) {
-    setSending(n);
+  const answer = answerAt(kind, spot, count);
+  const words = answers[answer - 1];
+
+  function move(next: number) {
+    if (next !== spot && "vibrate" in navigator) navigator.vibrate(4); // A tiny tick per step on Android
+    setSpot(next);
+    setPicked(true);
+  }
+
+  async function confirm() {
+    if (!picked || sending) return;
+    setSending(true);
     setError("");
     try {
-      await onAnswer(n);
+      await onAnswer(answer);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save your answer.");
     } finally {
-      setSending(null);
+      setSending(false);
     }
   }
 
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") confirm();
+  }
+
+  const sliderVars = {
+    "--p": (spot - 1) / (count - 1),
+    "--from": heat(answerAt(kind, 1, count)),
+    "--to": heat(answerAt(kind, count, count)),
+    "--now": heat(answer),
+  } as CSSProperties;
+
   const name = `${courseLabel(exam)} ${exam.title}`;
   return (
-    <section className="panel cooked" style={courseVar(color)} aria-label={`${question} ${name}`}>
+    <section className="cooked" style={courseVar(color)} aria-label={`${question} ${name}`}>
       <div className="cooked-head">
         <div className="min-w-0">
+          <h2 className="cooked-title">
+            {vote ? `You said: ${face(kind, vote.answer)} ${answers[vote.answer - 1]}` : question}
+          </h2>
           <p className="cooked-course">
-            <i className="dot" />
+            <Dot />
             {name}
           </p>
-          <h2 className="cooked-title">{vote ? `You said: ${answers[vote.answer - 1]}` : question}</h2>
         </div>
-        <button type="button" className="icon-btn" aria-label={vote ? "Close" : "Skip"} onClick={onClose}>
+        <IconButton label={vote ? "Close" : "Skip"} onClick={onClose}>
           <IconX size={16} />
-        </button>
+        </IconButton>
       </div>
 
       {!vote ? (
-        <>
-          <div className="cooked-options" role="group" aria-label="Your answer">
-            {answers.map((label, i) => (
-              <button key={label} type="button" className="btn" disabled={sending !== null} onClick={() => answer(i + 1)}>
-                {sending === i + 1 && <span className="spinner" />}
-                {label}
-              </button>
-            ))}
+        <div className="cooked-answer">
+          <div className="cooked-readout">
+            {/* The answer under the thumb, on a reel that ticks over like a departures board. The slider itself
+                tells screen readers the same words (aria-valuetext). */}
+            <span className="cooked-reel" data-picked={picked} aria-hidden="true">
+              <span className="cooked-reel-strip" style={{ "--i": spot - 1 } as CSSProperties}>
+                {Array.from({ length: count }, (_, i) => (
+                  <span key={i}>{answers[answerAt(kind, i + 1, count) - 1]}</span>
+                ))}
+              </span>
+            </span>
+            {picked && (
+              <Button variant="primary" className="cooked-confirm" loading={sending} onClick={confirm}>
+                Confirm
+              </Button>
+            )}
           </div>
-          <p className="muted mt-2 text-xs">
-            Answer to see how {kind === "ready" ? "the rest of your class feels" : "everyone else who wrote it feels"}.
-            Nobody sees what you picked.
-          </p>
-        </>
+          <div className="cooked-slider">
+            {/* The thumb wears the answer's face, which swaps (and bounces) as it moves. Before a pick it's a quiet
+                thinking face. */}
+            <span
+              key={picked ? answer : 0}
+              className="cooked-thumb-face"
+              data-picked={picked}
+              style={{ "--p": (spot - 1) / (count - 1) } as CSSProperties}
+              aria-hidden="true"
+            >
+              {picked ? face(kind, answer) : "🤔"}
+            </span>
+            <input
+              type="range"
+              className="cooked-range"
+              min={1}
+              max={count}
+              step={1}
+              value={spot}
+              disabled={sending}
+              aria-label={question}
+              aria-valuetext={words}
+              data-picked={picked}
+              data-heat={picked ? answer : 0}
+              data-tick={spot % 2}
+              style={sliderVars}
+              onChange={(e) => move(Number(e.target.value))}
+              // Tapping the thumb without moving it picks the middle answer
+              onPointerUp={() => setPicked(true)}
+              onKeyDown={onKeyDown}
+            />
+          </div>
+          <p className="cooked-note">Nobody sees what you picked.</p>
+        </div>
       ) : (
         <>
           <PollResultsView vote={vote} />
           {/* Not ready the night before is exactly when a study partner helps */}
           {kind === "ready" && vote.answer >= NOT_READY && exam.course !== null && (
-            <Link to={buddyLink(exam.course)} className="side-buddy mt-3 inline-block">
-              Find a study buddy in {courseLabel(exam)} →
+            <Link to={buddyLink(exam.course)} className="cooked-buddy">
+              Find a study buddy in {courseLabel(exam)} <span aria-hidden="true">→</span>
             </Link>
           )}
         </>
       )}
-      {error && <p className="error-text mt-2">{error}</p>}
+      {error && <FieldError className="mt-2">{error}</FieldError>}
     </section>
   );
 }

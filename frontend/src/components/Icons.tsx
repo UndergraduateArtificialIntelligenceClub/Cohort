@@ -89,6 +89,30 @@ export const IconUserCircle = (p: IconProps) => (
   </Icon>
 );
 
+export const IconUser = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+  </Icon>
+);
+
+// A balance scale: how much of the grade something is worth
+export const IconWeight = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3v18M7 21h10" />
+    <path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2" />
+    <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
+    <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
+  </Icon>
+);
+
+export const IconClock = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+);
+
 export const IconPhone = (p: IconProps) => (
   <Icon {...p}>
     <rect width="14" height="20" x="5" y="2" rx="2" />
@@ -149,6 +173,14 @@ export const IconDownload = (p: IconProps) => (
 );
 
 // iOS Safari's Share button (square with an arrow out the top)
+export const IconShuffle = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m18 14 4 4-4 4M18 2l4 4-4 4" />
+    <path d="M2 18h1.97a4 4 0 0 0 3.3-1.7l5.45-8.6a4 4 0 0 1 3.3-1.7H22" />
+    <path d="M2 6h1.97a4 4 0 0 1 3.3 1.7l.71 1.12M22 18h-6.04a4 4 0 0 1-3.3-1.7l-.71-1.12" />
+  </Icon>
+);
+
 export const IconShare = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
@@ -192,11 +224,67 @@ export const IconUsers = (p: IconProps) => (
   </Icon>
 );
 
+// A to-do list: three ticks beside three lines (a course's deadlines)
+export const IconListChecks = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m3 6 1.8 1.8L8.2 4.2" />
+    <path d="m3 12 1.8 1.8 3.4-3.6" />
+    <path d="m3 18 1.8 1.8 3.4-3.6" />
+    <path d="M12 6h9M12 12h9M12 18h9" />
+  </Icon>
+);
+
+// No connection (Lucide's wifi-off)
+export const IconWifiOff = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 20h.01" />
+    <path d="M8.5 16.43a5 5 0 0 1 7 0" />
+    <path d="M5 12.86a10 10 0 0 1 5.17-2.69" />
+    <path d="M19 12.86a10 10 0 0 0-2.01-1.53" />
+    <path d="M2 8.82a15 15 0 0 1 4.18-2.65" />
+    <path d="M22 8.82a15 15 0 0 0-11.29-3.76" />
+    <path d="m2 2 20 20" />
+  </Icon>
+);
+
+// "Updated": a clock turning back
+export const IconHistory = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path d="M3 3v5h5" />
+    <path d="M12 7v5l4 2" />
+  </Icon>
+);
+
+// Report a mistake
+export const IconFlag = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+    <path d="M4 22v-7" />
+  </Icon>
+);
+
 export const IconCalendar = (p: IconProps) => (
   <Icon {...p}>
     <path d="M8 2v4M16 2v4" />
     <rect width="18" height="18" x="3" y="4" rx="2" />
     <path d="M3 10h18" />
+  </Icon>
+);
+
+// A graduation cap: a deadline's course (the editor's Course row)
+export const IconCap = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M21.42 10.92a1 1 0 0 0-.02-1.84L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.91a2 2 0 0 0 1.66 0Z" />
+    <path d="M22 10v6M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+  </Icon>
+);
+
+// A tag: what kind of deadline it is (the editor's Category row)
+export const IconTag = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42Z" />
+    <circle cx="7.5" cy="7.5" r="1" />
   </Icon>
 );
 
@@ -213,7 +301,7 @@ export function Logo({ size = 20 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true" className="flex-none">
       <rect x="3" y="6" width="26" height="23" rx="5" fill="var(--ink)" />
       <path d="M10 3v6M22 3v6" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
-      <rect x="18" y="19" width="6" height="6" rx="1.5" fill="var(--accent)" />
+      <rect x="18" y="19" width="6" height="6" rx="1.5" fill="var(--brand)" />
     </svg>
   );
 }

@@ -9,9 +9,13 @@ import { useUnreadCount } from "./lib/useUnreadCount";
 import AccountMenu from "./components/AccountMenu";
 import Footer from "./components/Footer";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
-import { IconBell, IconCalendar, IconUpload, IconUsers, Logo } from "./components/Icons";
+import Toaster from "./components/Toaster";
+import AddMenu from "./components/AddMenu";
+import CommandMenu, { useCommandMenuShortcut } from "./components/CommandMenu";
+import { IconBell, IconSearch, IconUsers, IconWifiOff, Logo } from "./components/Icons";
 import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
+import { Button, FieldError, IconButton, iconButtonClass, Spinner } from "./components/ui";
 import AcceptTerms from "./pages/AcceptTerms";
 import Account from "./pages/Account";
 import Admin from "./pages/Admin";
@@ -24,6 +28,53 @@ import Terms from "./pages/Terms";
 import Upload from "./pages/Upload";
 import Wrapped from "./pages/Wrapped";
 
+// Whether the device has a connection, kept live. Every page loads and saves through Supabase, so while it's gone
+// one quiet line says so (rather than each page failing on its own with no reason given).
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return online;
+}
+
+// Waiting on Supabase before anything can show: one small spinner, faded in only if the wait is noticeable
+// (.boot in index.css), so a quick start never flashes it
+// Whether the page has scrolled at all. The top bar's frosted backdrop (and its feathered edge) only shows then: at
+// the top nothing sits under the bar, and its blur would only smear the page title just below into a grey haze.
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 0);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return scrolled;
+}
+
+function NavWrap({ children }: { children: ReactNode }) {
+  const scrolled = useScrolled();
+  return <header className={`nav-wrap${scrolled ? " is-scrolled" : ""}`}>{children}</header>;
+}
+
+function Booting() {
+  return (
+    <div className="boot" role="status">
+      <Spinner />
+      <span className="sr-only">Loading</span>
+    </div>
+  );
+}
+
+// The search shortcut as this computer writes it
+const SEARCH_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+
 const openedFromResetLink = new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
 
 // Which link brought this visitor (?utm_source=...), saved before they log in. See lib/metrics.ts.
@@ -31,12 +82,8 @@ rememberSource();
 
 // Each page lives in its own file in src/pages so pairs don't edit the same file.
 // Popups (like the review step after upload) live in src/components.
-// Add new pages here and in the routes below. Phones show them as bottom tabs with these icons.
-const links = [
-  { to: "/", label: "Calendar", icon: IconCalendar },
-  { to: "/upload", label: "Upload", icon: IconUpload },
-  { to: "/study-buddy", label: "Study buddy", icon: IconUsers },
-];
+// There are no page tabs: the calendar is home (the logo), Study buddy is the chat icon at the top right, your
+// account is your avatar, and the + at the top right adds a date or opens Upload.
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -46,6 +93,10 @@ function App() {
 
   // Desktop: the Notifications sheet, opened from the bell in the nav (phones find it on the Manage account page)
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  // Search (⌘K / Ctrl K, or the search button): every deadline, page and action in one box
+  const [searchOpen, setSearchOpen] = useState(false);
+  useCommandMenuShortcut(setSearchOpen);
+  const online = useOnline();
   const [recovering, setRecovering] = useState(openedFromResetLink);
   // Has this account agreed to the Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
   // so logging in as someone else counts as not checked yet.
@@ -95,9 +146,9 @@ function App() {
   // No Supabase keys in frontend/.env: in development, skip login so teammates can still work on other pages.
   // On the live site, show an error instead of letting anyone in.
   if (!supabaseConfigured && !import.meta.env.DEV) {
-    return <p className="error-text p-8 text-center">Supabase isn't set up for this site. Ask the project lead.</p>;
+    return <FieldError className="p-8 text-center">Supabase isn't set up for this site. Ask the project lead.</FieldError>;
   }
-  if (checking) return <p className="muted p-8 text-center">Loading…</p>;
+  if (checking) return <Booting />;
 
   // Logged out: the login page, plus the Terms and Privacy pages so people can read them before signing up
   if (supabaseConfigured && !session) {
@@ -118,7 +169,7 @@ function App() {
   }
   // Logged in but never agreed to the Terms (issue #61): ask once before showing the app
   if (session && userId) {
-    if (termsStatus === null) return <p className="muted p-8 text-center">Loading…</p>;
+    if (termsStatus === null) return <Booting />;
     if (termsStatus !== "agreed") {
       return (
         <OutsideApp
@@ -142,51 +193,42 @@ function App() {
           Supabase isn't set up, so login is off. Add the keys to frontend/.env (see the README) to use login.
         </p>
       )}
-      {/* Sticky frosted bar: brand, page tabs (NavLink adds "active" to the current one), then the account */}
-      <header className="nav-wrap">
-        <nav className="nav">
-          <NavLink to="/" className="brand">
-            <Logo />
-            {APP_NAME}
+      {/* A quiet top bar: the logo (home), then Study buddy, notifications and your account at the right */}
+      <NavWrap>
+        <nav className="nav" aria-label="Cohort">
+          <NavLink to="/" className="brand" aria-label={`${APP_NAME}: calendar`} title="Calendar">
+            <Logo size={26} />
           </NavLink>
-          <div className="tabs">
-            {links.map((link) => (
-              <NavLink key={link.to} to={link.to} end className="tab">
-                {link.label}
-                {link.to === "/study-buddy" && <StudyBuddyBadge count={unread} />}
-              </NavLink>
-            ))}
-          </div>
           {session && (
             <div className="nav-right">
+              <button type="button" className="nav-search" aria-label="Search" onClick={() => setSearchOpen(true)}>
+                <IconSearch size={18} />
+                <span className="nav-search-label">Search</span>
+                <kbd className="nav-search-key">{SEARCH_KEY}</kbd>
+              </button>
+              <AddMenu />
+              <NavLink
+                to="/study-buddy"
+                className={iconButtonClass({ className: "nav-icon" })}
+                aria-label={unread > 0 ? `Study buddy, ${unread} unread` : "Study buddy"}
+                title="Study buddy"
+              >
+                <IconUsers size={20} />
+                <StudyBuddyBadge count={unread} />
+              </NavLink>
               {/* Desktop keeps the bell out in the bar. On phones, notifications are on the Manage account page. */}
               <span className="nav-desktop">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label="Notifications"
-                  title="Notifications"
-                  onClick={() => setNotificationsOpen(true)}
-                >
-                  <IconBell size={18} />
-                </button>
+                <IconButton label="Notifications" title="Notifications" onClick={() => setNotificationsOpen(true)}>
+                  <IconBell size={20} />
+                </IconButton>
               </span>
               <AccountMenu email={session.user.email} />
             </div>
           )}
         </nav>
-      </header>
+      </NavWrap>
       {notificationsOpen && <NotificationSettings onClose={() => setNotificationsOpen(false)} />}
-      {/* Phones: the pages as tabs along the bottom, where thumbs reach (hidden on desktop in index.css) */}
-      <nav className="bottom-tabs" aria-label="Pages">
-        {links.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end className="btab">
-            <Icon size={22} />
-            {label}
-            {to === "/study-buddy" && <StudyBuddyBadge count={unread} />}
-          </NavLink>
-        ))}
-      </nav>
+      {session && <CommandMenu open={searchOpen} onClose={() => setSearchOpen(false)} />}
       <Routes>
         <Route path="/" element={<Calendar />} />
         <Route path="/upload" element={<Upload />} />
@@ -202,6 +244,13 @@ function App() {
       </Routes>
       {/* Small Terms and Privacy links at the bottom of every page, so they're always reachable (#61) */}
       <Footer inApp />
+      <Toaster />
+      {!online && (
+        <p className="offline" role="status">
+          <IconWifiOff size={16} />
+          You're offline. Changes won't save until you're back.
+        </p>
+      )}
     </BrowserRouter>
   );
 }
@@ -228,19 +277,19 @@ function OutsideApp({ home, homeLabel }: { home: ReactNode; homeLabel: string })
 function LegalShell({ homeLabel, children }: { homeLabel: string; children: ReactNode }) {
   return (
     <>
-      <header className="nav-wrap">
+      <NavWrap>
         <nav className="nav">
           <Link to="/" className="brand">
             <Logo />
             {APP_NAME}
           </Link>
           <div className="nav-right">
-            <Link to="/" className="btn btn-sm">
+            <Button to="/" size="sm">
               {homeLabel}
-            </Link>
+            </Button>
           </div>
         </nav>
-      </header>
+      </NavWrap>
       {children}
       <Footer />
     </>

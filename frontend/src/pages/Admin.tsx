@@ -2,6 +2,7 @@
 // Everything here is a total from admin_metrics(): no names, emails or anyone's own data, as the Privacy Policy
 // promises. What each number means and why it matters is in the README's Launch metrics section.
 import { useEffect, useState } from "react";
+import { Button, Notice, PageHeader, PageSub, PageTitle } from "../components/ui";
 import { loadMetrics, type Metrics, type ParseStats } from "../lib/metrics";
 
 // "42%", or a dash when there's nothing to divide by yet
@@ -54,22 +55,23 @@ function Admin() {
   if (error === "Not allowed.") {
     return (
       <main className="page">
-        <h1 className="page-title">Not available</h1>
-        <p className="page-sub">This page is only for the Cohort team.</p>
+        <PageTitle>Not available</PageTitle>
+        <PageSub>This page is only for the Cohort team.</PageSub>
       </main>
     );
   }
 
   return (
     <main className="page admin">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Launch metrics</h1>
-          <p className="page-sub">
+      <PageHeader
+        title="Launch metrics"
+        sub={
+          <>
             Totals across everyone{includeTeam ? ", including the team's own accounts" : ", with the team's own accounts left out"}.
             {metrics && ` Updated ${timeLabel(metrics.generated_at)}.`}
-          </p>
-        </div>
+          </>
+        }
+      >
         <div className="page-actions">
           <label className="admin-switch">
             <input
@@ -83,13 +85,13 @@ function Admin() {
             />
             Include team accounts
           </label>
-          <button type="button" className="btn" onClick={() => refresh()} disabled={loading}>
-            {loading ? <span className="spinner" /> : null} Refresh
-          </button>
+          <Button loading={loading} onClick={() => refresh()}>
+            Refresh
+          </Button>
         </div>
-      </div>
+      </PageHeader>
 
-      {error && <p className="notice notice-error">{error}</p>}
+      {error && <Notice tone="error">{error}</Notice>}
       {metrics && <CountingSince since={metrics.counting_since} />}
       {!metrics && loading && <p className="muted">Loading…</p>}
       {metrics && <Dashboard m={metrics} />}
@@ -101,11 +103,11 @@ function Admin() {
 // Signups, activation, courses and study buddy come from tables with full history.
 function CountingSince({ since }: { since: string | null }) {
   return (
-    <p className="notice notice-info">
+    <Notice tone="info">
       {since
         ? `Usage counts started ${timeLabel(since)}. Active students, uploads and retention only cover the time since then, and earlier days show as not recorded. Signups, activation, courses and study buddy go back to the start.`
         : "No usage counts yet. Active students, uploads and retention start filling in once someone opens the app."}
-    </p>
+    </Notice>
   );
 }
 

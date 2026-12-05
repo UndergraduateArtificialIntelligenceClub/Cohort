@@ -1,7 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { GoogleIcon, IconAlert, IconCheck, IconExternal, IconEye, IconEyeOff, IconInfo, Logo } from "../components/Icons";
+import { GoogleIcon, IconAlert, IconChevronRight, IconExternal, IconEye, IconEyeOff, IconInfo, Logo } from "../components/Icons";
 import InstallCard from "../components/InstallCard";
-import LoginDemo from "../components/LoginDemo";
+import LoginPreview from "../components/LoginPreview";
+import { Button, Field, FieldLabel, Input, Notice } from "../components/ui";
 import { APP_NAME } from "../lib/config";
 import { supabase } from "../lib/supabase";
 import ForgotPassword from "./ForgotPassword";
@@ -10,8 +11,9 @@ import ForgotPassword from "./ForgotPassword";
 // Shown by App.tsx instead of the whole app when nobody is logged in (no route of its own).
 // The real domain check is the Supabase signup hook in supabase/migrations/. The check here just gives a faster message.
 // The same hook also blocks new Google accounts that aren't @ualberta.ca.
-// Look ported from CalendarAI Mini's login page: intro and demo on the left, sign-in card on the right.
-// Colors and fonts come from the shared tokens in index.css.
+// One promise and one way in: the headline and Continue with Google, with email and password one tap away (they open
+// by themselves when there's a message to show). Beside it, a live preview of the calendar (components/LoginPreview.tsx)
+// so you can see the app before signing in. Colors and fonts come from the shared tokens in index.css.
 const SCHOOL_DOMAIN = "ualberta.ca";
 // Sign-up is UAlberta-only, so visitors (recruiters, mostly) get a hosted walkthrough instead
 const TOUR_URL = "https://cohort-landing-pg.vercel.app/";
@@ -32,19 +34,7 @@ function oauthError(): Message | null {
   return { text: text.slice(0, 200), kind: "error" };
 }
 
-const FACTS = [
-  "Reads PDFs and pasted text",
-  "Nothing is added until you confirm it",
-  "Use deadlines a classmate already shared",
-  "Find a study buddy in the same course",
-];
-
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)";
-const btn = `inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3 font-medium transition-colors active:enabled:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
-const btnSecondary = `${btn} border-(--border-strong) bg-(--surface) shadow-[0_1px_2px_rgba(28,26,23,0.05)] hover:enabled:border-(--border-hover) hover:enabled:bg-(--subtle)`;
-const btnPrimary = `${btn} border-(--ink) bg-(--ink) text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(28,26,23,0.2)] hover:enabled:border-(--ink-hover) hover:enabled:bg-(--ink-hover)`;
-const input =
-  "h-8 w-full rounded-md border border-(--border-strong) bg-(--surface) px-2.5 shadow-[0_1px_2px_rgba(28,26,23,0.05)] transition-[border-color,box-shadow] placeholder:text-(--ink-3) hover:not-focus:border-(--border-hover) focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-subtle)] focus:outline-none";
 
 function Login() {
   const id = useId();
@@ -54,6 +44,8 @@ function Login() {
   const [message, setMessage] = useState<Message | null>(oauthError);
   const [busy, setBusy] = useState<Busy>(null);
   const [forgot, setForgot] = useState(false);
+  // Email and password stay folded behind "Use email instead" until asked for
+  const [useEmail, setUseEmail] = useState(false);
 
   // Clear a Google error out of the address bar so a refresh doesn't show it again
   useEffect(() => {
@@ -139,148 +131,121 @@ function Login() {
 
   return (
     // flex-1 (not full screen height) leaves room for the Terms/Privacy footer that App.tsx puts under this page
-    <div className="flex flex-1 flex-col bg-bg">
-      <main className="mx-auto grid w-full flex-1 max-w-[960px] grid-cols-1 content-start gap-8 px-4 py-8 md:px-6 md:py-12 lg:grid-cols-[minmax(0,1fr)_380px] lg:content-center lg:items-center lg:gap-12">
-        {/* On one column, display: contents lets the sign-in card sit between the intro and the demo */}
-        <section className="max-lg:contents">
-          <div className="inline-flex items-center gap-2 font-semibold max-lg:-mb-3 lg:mb-8">
-            <Logo />
+    <div className="login">
+      <main className="login-main">
+        <section className="login-side" aria-labelledby={`${id}-heading`}>
+          <div className="brand">
+            <Logo size={26} />
             <span>{APP_NAME}</span>
           </div>
-          <h1 className="max-w-[18ch] text-balance font-(family-name:--font-heading) text-[28px] leading-[1.2] font-semibold tracking-[-0.01em] max-lg:-mt-3">
-            Every deadline from your syllabi, on one calendar.
+          <h1 id={`${id}-heading`} className="login-title">
+            Drop in your syllabi. Every deadline lands on your calendar.
           </h1>
-          <p className="mt-3 max-w-[48ch] text-pretty text-(--ink-2) max-lg:-mt-3">
-            Upload a course syllabus and {APP_NAME} finds the assignments, labs, quizzes and exams in it. You check each
-            date before it's saved.
-          </p>
-          <LoginDemo />
-          <ul className="mt-6 grid grid-cols-1 gap-x-6 text-xs text-(--ink-2) md:grid-cols-2 max-lg:order-2 max-lg:mt-0">
-            {FACTS.map((fact) => (
-              <li key={fact} className="flex min-w-0 items-center gap-2 border-t border-(--border) py-2">
-                <IconCheck className="text-accent" size={14} />
-                {fact}
-              </li>
-            ))}
-          </ul>
-        </section>
 
-        {/* Phones only: add Cohort to the Home Screen before signing in. Sits just above the sign-in card. */}
-        <InstallCard />
+          {/* Phones only: add Cohort to the Home Screen before signing in */}
+          <InstallCard />
 
-        <section
-          aria-labelledby={`${id}-heading`}
-          className="flex flex-col gap-4 rounded-md border border-(--border) bg-(--surface) p-6 shadow-[0_1px_2px_rgba(28,26,23,0.06),0_8px_24px_rgba(28,26,23,0.1)]"
-        >
-          <div>
-            <h2 id={`${id}-heading`} className="font-semibold">
-              Sign in
-            </h2>
-            <p className="mt-1 text-(--ink-2)">
-              For University of Alberta students. Use your @{SCHOOL_DOMAIN} account.
+          <div className="login-actions">
+            {/* Works for both signing in and creating an account */}
+            <Button
+              variant="primary"
+              size="lg"
+              className="login-google"
+              icon={busy === "google" ? <Spinner /> : <GoogleIcon />}
+              disabled={busy !== null}
+              onClick={signInWithGoogle}
+            >
+              {busy === "google" ? "Opening Google…" : "Continue with Google"}
+            </Button>
+            <p className="login-hint">
+              For{" "}
+              <span className="login-school">
+                <img src="/ualberta-shield.svg" alt="" width={14} height={18} />
+                University of Alberta
+              </span>{" "}
+              students, use your @{SCHOOL_DOMAIN} account.
             </p>
-          </div>
 
-          {/* Works for both signing in and creating an account */}
-          <button type="button" onClick={signInWithGoogle} disabled={busy !== null} className={`${btnSecondary} w-full`}>
-            {busy === "google" ? <Spinner /> : <GoogleIcon />}
-            {busy === "google" ? "Opening Google…" : "Continue with Google"}
-          </button>
+            {useEmail ? (
+              <form onSubmit={handleSubmit} noValidate className="login-form">
+                <Field label="Email" id={`${id}-email`}>
+                  <Input
+                    type="email"
+                    autoComplete="email"
+                    placeholder={`you@${SCHOOL_DOMAIN}`}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoFocus
+                  />
+                </Field>
 
-          <div className="flex items-center gap-3 text-xs text-(--ink-3) before:h-px before:flex-1 before:bg-(--border) after:h-px after:flex-1 after:bg-(--border)">
-            or
-          </div>
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <FieldLabel htmlFor={`${id}-password`}>Password</FieldLabel>
+                    <button
+                      type="button"
+                      onClick={() => setForgot(true)}
+                      disabled={busy !== null}
+                      className={`text-xs text-(--accent) underline-offset-[3px] hover:underline ${focusRing}`}
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id={`${id}-password`}
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      placeholder="At least 6 characters"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="pr-9"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className={`absolute top-1/2 right-1 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-(--ink-3) hover:text-(--ink) ${focusRing}`}
+                    >
+                      {showPassword ? <IconEyeOff /> : <IconEye />}
+                    </button>
+                  </div>
+                </div>
 
-          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`${id}-email`} className="text-xs font-medium text-(--ink-2)">
-                Email
-              </label>
-              <input
-                id={`${id}-email`}
-                type="email"
-                autoComplete="email"
-                placeholder={`you@${SCHOOL_DOMAIN}`}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={input}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <label htmlFor={`${id}-password`} className="text-xs font-medium text-(--ink-2)">
-                  Password
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setForgot(true)}
-                  disabled={busy !== null}
-                  className={`text-xs font-medium text-(--accent) underline-offset-[3px] hover:underline ${focusRing}`}
-                >
-                  Forgot password?
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  id={`${id}-password`}
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  placeholder="At least 6 characters"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`${input} pr-9`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className={`absolute top-1/2 right-0.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-(--ink-3) hover:text-(--ink) ${focusRing}`}
-                >
-                  {showPassword ? <IconEyeOff /> : <IconEye />}
-                </button>
-              </div>
-            </div>
-
-            {message && (
-              <p
-                role="status"
-                className={`flex items-start gap-2 rounded-md border px-3 py-2 ${
-                  message.kind === "error"
-                    ? "border-(--danger)/25 bg-(--danger-subtle) text-(--danger)"
-                    : "border-(--border) bg-(--subtle) text-(--ink-2)"
-                }`}
-              >
-                {message.kind === "error" ? <IconAlert className="mt-0.5" /> : <IconInfo className="mt-0.5" />}
-                <span>{message.text}</span>
-              </p>
+                <div className="mt-1 flex gap-2 [&>button]:flex-1">
+                  <Button type="submit" icon={busy === "signin" && <Spinner />} disabled={busy !== null}>
+                    Sign in
+                  </Button>
+                  <Button icon={busy === "signup" && <Spinner />} disabled={busy !== null} onClick={() => submit("signup")}>
+                    Create account
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <button type="button" className="login-email-open" onClick={() => setUseEmail(true)}>
+                Use email instead
+                <IconChevronRight size={16} />
+              </button>
             )}
 
-            <div className="mt-1 flex gap-2 max-md:[&>button]:flex-1">
-              <button type="submit" disabled={busy !== null} className={btnPrimary}>
-                {busy === "signin" && <Spinner />}
-                Sign in
-              </button>
-              <button type="button" onClick={() => submit("signup")} disabled={busy !== null} className={btnSecondary}>
-                {busy === "signup" && <Spinner />}
-                Create account
-              </button>
-            </div>
-          </form>
+            {message && (
+              <Notice role="status" tone={message.kind === "error" ? "error" : undefined}>
+                {message.kind === "error" ? <IconAlert className="mt-0.5" /> : <IconInfo className="mt-0.5" />}
+                <span>{message.text}</span>
+              </Notice>
+            )}
+          </div>
 
-          <p className="border-t border-(--border) pt-4 text-xs text-(--ink-3)">
+          <p className="login-tour">
             Just exploring?{" "}
-            <a
-              href={TOUR_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex items-center gap-1 font-medium text-(--accent) no-underline underline-offset-[3px] hover:underline ${focusRing}`}
-            >
+            <a href={TOUR_URL} target="_blank" rel="noopener noreferrer" className={`login-tour-link ${focusRing}`}>
               Take a tour of the app
               <IconExternal size={13} />
             </a>
           </p>
         </section>
+
+        <LoginPreview />
       </main>
     </div>
   );

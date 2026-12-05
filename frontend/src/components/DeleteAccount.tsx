@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { API } from "../lib/config";
 import { logOut } from "../lib/logout";
 import { authHeaders } from "../lib/supabase";
-import Sheet from "./Sheet";
+import { Button, Field, FieldError, Input, Sheet } from "./ui";
 
 // The word you type to unlock the delete button.
 const CONFIRM_WORD = "delete";
@@ -51,10 +51,8 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
         This can't be undone.
       </p>
       <form onSubmit={handleDelete}>
-        <label className="field mb-3">
-          <span className="field-label">Type "{CONFIRM_WORD}" to confirm</span>
-          <input
-            className="input"
+        <Field label={`Type "${CONFIRM_WORD}" to confirm`} className="mb-3">
+          <Input
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             placeholder={CONFIRM_WORD}
@@ -64,15 +62,15 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
             autoCorrect="off"
             spellCheck={false}
           />
-        </label>
-        {error && <p className="error-text mb-3">{error}</p>}
+        </Field>
+        {error && <FieldError className="mb-3">{error}</FieldError>}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-quiet" onClick={onClose} disabled={deleting}>
+          <Button variant="quiet" onClick={onClose} disabled={deleting}>
             Cancel
-          </button>
-          <button type="submit" className="btn btn-danger" disabled={!confirmed || deleting}>
+          </Button>
+          <Button type="submit" variant="danger" disabled={!confirmed || deleting}>
             {deleting ? "Deleting…" : "Delete account"}
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>

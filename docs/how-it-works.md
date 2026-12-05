@@ -243,8 +243,8 @@ On phones the login page shows "Get Cohort as an app first" above the sign-in ca
 
 ## How cooked are you?
 Two one-tap questions around an exam, each a card at the top of the calendar:
-- **How ready are you?** The day before, and on the day until the exam starts: "Ready" to "Not at all". Someone who answers "Not really" or worse gets a link to study buddy.
-- **How cooked are you?** Once it's over: "Aced it" to "Burnt to a crisp". Answering ticks the exam done.
+- **How ready are you?** The day before, and on the day until the exam starts: "READY" to "NOT AT ALL". Someone who answers "Not really" or worse gets a link to study buddy.
+- **How cooked are you?** Once it's over: "LOCKED IN" to "IT'S GENUINELY WRAPS". Answering ticks the exam done.
 
 After answering you see how everyone else feels. It gives people a reason to open Cohort around an exam, not only when a reminder arrives.
 

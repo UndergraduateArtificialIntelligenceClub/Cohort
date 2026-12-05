@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { addDeadline, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
 import { castExamVote, closePoll, examPolls, loadClosed, loadExamVotes, voteFor, type ExamPoll, type ExamVote } from "../lib/examPoll";
 import { CAMPUS_DATES, CAMPUS_LABEL, CAMPUS_SOURCE, campusDatesOn, campusDatesSoon, campusEnd, type CampusDate } from "../lib/campusDates";
@@ -17,6 +17,7 @@ import {
 import { applyFilters, loadFilters, saveFilters, toggleCourse } from "../lib/filters";
 import {
   assignColors,
+  chipColors,
   colorMap,
   loadCourseColors,
   rememberCourseColors,
@@ -28,15 +29,32 @@ import FullCalendar from "@fullcalendar/react";
 import themePlugin from "@fullcalendar/react/themes/monarch";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
-import AgendaList, { AgendaRow } from "../components/AgendaList";
+import AgendaList, { AgendaRow, AgendaSkeleton } from "../components/AgendaList";
 import ExamPollCard, { PollSummary } from "../components/ExamPollCard";
-import CalendarSidebar from "../components/CalendarSidebar";
+import WeekStrip from "../components/WeekStrip";
 import CalendarFilters from "../components/CalendarFilters";
 import DateChangeCard, { FinalDateCard } from "../components/DateChangeCard";
-import DeadlineModal from "../components/DeadlineModal";
+import DeadlineEditor, { type DeadlineChanges } from "../components/DeadlineEditor";
 import SavedPopup, { type SavedSummary } from "../components/SavedPopup";
-import { IconPlus, IconX } from "../components/Icons";
-import { addDays, bySchedule, courseCount, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
+import { IconAlert, IconCheck, IconEyeOff, IconPlus, IconUpload } from "../components/Icons";
+import { Button, EmptyState, Notice, PageHeader, Segmented, Skeleton, SkeletonBlock, StateRow } from "../components/ui";
+import {
+  addDays,
+  bySchedule,
+  courseCount,
+  fullDate,
+  longDate,
+  makeForecast,
+  shortTimeLabel,
+  todayISO,
+  toISO,
+  weekLabel,
+  WEEK_START,
+} from "../lib/planner";
+import { DEFAULT_TIME } from "../lib/dateText";
+import { afterMorph, morph, morphName } from "../lib/morph";
+import { dismissToast, toast } from "../lib/toast";
+import { failure, FIX, type Failure } from "../lib/errors";
 import { useIsPhone } from "../lib/useIsPhone";
 import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped";
 
@@ -44,30 +62,71 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/monarch/theme.css";
 import "@fullcalendar/react/themes/monarch/palettes/purple.css";
 
-// Lets a course color be passed to CSS as --c (used by .dot and .ev-pill in index.css)
-const courseVar = (color: string) => ({ "--c": color }) as CSSProperties;
-
-// A blank one for the Add popup. It starts as a school item; the popup can switch it to personal.
-function draft(date: string): Deadline {
-  return { course: "", title: "", date, category: "assignment", source_text: null, weight: null };
+// An event's three colors (bar, wash, title) for .ev-pill, exactly as the palette lists them
+function chipVar(color: string | undefined): CSSProperties {
+  const chip = chipColors(color);
+  return { "--c": color, "--c-fill": chip?.fill, "--c-text": chip?.text } as CSSProperties;
 }
+
+// List or Month, remembered in this browser so the calendar opens the way it was last used
+const VIEW_KEY = "cohort.calendarView";
+function loadView(): "list" | "month" {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "month" ? "month" : "list";
+  } catch {
+    return "list";
+  }
+}
+
+// A blank one for the editor's Add. It starts as a school item due at 11:59 PM; picking Personal as its course makes
+// it personal.
+function draft(date: string): Deadline {
+  return { course: "", title: "", date, time: DEFAULT_TIME, category: "assignment", source_text: null, weight: null };
+}
+
+// A change that didn't save: what didn't happen and what to do about it
+function notSaved(what: string, e: unknown) {
+  console.error(e);
+  return `Couldn't ${what}. ${FIX[failure(e)]}`;
+}
+
+// The "Moved ... Undo" toast for one deadline, taken away once Undo would no longer be right
+const movedKey = (id: string) => `moved:${id}`;
+
+// The morph name for something the editor opens out of (lib/morph.ts), as a style
+const morphVar = (id?: string | null) => ({ "--morph": morphName(id) }) as CSSProperties;
 
 function Calendar() {
   const [deadlines, setDeadlines] = useState<Deadline[] | null>(null);
+  // A change that didn't save (a tick, a color), shown until it's closed
   const [error, setError] = useState("");
+  // The calendar couldn't load at all, and why (failure() in lib/errors.ts)
+  const [loadFailed, setLoadFailed] = useState<Failure | null>(null);
+  // Bumped by Try again (and by coming back online) to load again
+  const [loadCount, setLoadCount] = useState(0);
   // Sent by the Upload page right after a save: what was added, for the popup that offers the next course
-  const saved = (useLocation().state as { saved?: SavedSummary } | null)?.saved;
+  const location = useLocation();
+  const saved = (location.state as { saved?: SavedSummary } | null)?.saved;
+  // The + at the top right and the search send { draft } here to start adding one (filled in with it), right where
+  // the current view adds things. Once per navigation (each has its own key).
+  // The search (components/CommandMenu.tsx) sends { open: id } to open one deadline in place, or { view: "month" }.
+  const request = location.state as { draft?: Partial<Deadline>; open?: string; view?: "list" | "month" } | null;
+  const draftRequest = request?.draft;
+  const openRequest = request?.open;
+  const viewRequest = request?.view;
+  const addRequest = !!(draftRequest || openRequest || viewRequest);
+  const [handledAdd, setHandledAdd] = useState<string | null>(null);
   const navigate = useNavigate();
   // Goes up by one whenever everything should be loaded again: on coming back to a tab that's been in the
   // background for a while, and when a notification is tapped while Cohort is already open. Without it a
   // calendar left open all day never showed what was added on another device, and tapping "a date may have
   // moved" opened a calendar with no card on it.
-  const [fresh, setFresh] = useState(0);
+  const [refreshes, setRefreshes] = useState(0);
   useEffect(() => {
     let loadedAt = Date.now();
     const reload = () => {
       loadedAt = Date.now();
-      setFresh((n) => n + 1);
+      setRefreshes((n) => n + 1);
     };
     const onVisible = () => {
       if (document.visibilityState === "visible" && Date.now() - loadedAt > 60_000) reload();
@@ -83,17 +142,73 @@ function Calendar() {
       navigator.serviceWorker?.removeEventListener("message", onMessage);
     };
   }, []);
-  // The one open in the popup. Without an id it's a new one being added.
+  // The one open in the editor (components/DeadlineEditor.tsx), as it was when it opened. Without an id it's a new
+  // one being added. The editor opens in place: in the row it replaces, or where the view's "Add a deadline" is.
+  // Only one is open at a time.
   const [selectedDeadline, setSelectedDeadline] = useState<Deadline | null>(null);
-  // The day a sidebar row is hovered over, outlined on the grid
-  const [hoveredDate, setHoveredDate] = useState<string | null>(null);
-  // Phones: a list of what's coming (components/AgendaList.tsx) or the month grid with the tapped day's
-  // deadlines under it. Desktop always shows the grid with the sidebar.
+  // Counts new ones started, so each Add starts with a fresh, empty editor
+  const [draftCount, setDraftCount] = useState(0);
+  // The one just added, so its row glows for a moment
+  const [fresh, setFresh] = useState<string | null>(null);
+  // Added but not on the calendar yet: it's put there as the editor closes, so the editor can shrink into its row
+  const added = useRef<Deadline | null>(null);
+  // Where an edited deadline ended up, so the Month view can follow it to its new day once the editor has closed
+  const savedDay = useRef<string | null>(null);
+  // A list of what's coming (components/AgendaList.tsx) or the month grid. Phones list the tapped day's
+  // deadlines under the grid; on desktop, clicking a day adds something on it.
   const isPhone = useIsPhone();
-  const [view, setView] = useState<"list" | "month">("list");
+  const [view, setView] = useState(loadView);
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // private mode: it just won't be remembered
+    }
+  }, [view]);
   const [pickedDay, setPickedDay] = useState(todayISO);
-  // Where the month grid opens (it remounts each time Month is picked)
+  // Where the month grid opens (it remounts each time Month is picked, or this changes)
   const [gridDate, setGridDate] = useState(todayISO);
+  function showDay(date: string) {
+    setPickedDay(date);
+    setGridDate(date);
+  }
+  function startDraft(d: Deadline) {
+    setSelectedDeadline(d);
+    setDraftCount((n) => n + 1);
+  }
+  // Opening one in place grows it out of its row or the Add button (lib/morph.ts)
+  function openDraft(d: Deadline) {
+    morph(() => startDraft(d));
+  }
+  function openDeadline(d: Deadline) {
+    morph(() => setSelectedDeadline(d));
+  }
+  // Opening a deadline waits until they've loaded
+  if (addRequest && handledAdd !== location.key && (!openRequest || deadlines)) {
+    setHandledAdd(location.key);
+    const nextView = viewRequest ?? view;
+    if (viewRequest) setView(viewRequest);
+    // Month adds under the picked day, so the new one's day is picked
+    if (draftRequest) {
+      const blank = { ...draft(todayISO()), ...draftRequest };
+      startDraft(blank);
+      if (nextView === "month") showDay(blank.date);
+    }
+    // The List view starts at today, so anything earlier opens on its day in Month
+    const toOpen = openRequest && deadlines?.find((d) => d.id === openRequest);
+    if (toOpen) {
+      setSelectedDeadline(toOpen);
+      if (nextView === "month" || toOpen.date < todayISO()) {
+        setView("month");
+        showDay(toOpen.date);
+      }
+    }
+  }
+  // Then clear it, so going back or refreshing doesn't open it again
+  const handled = addRequest && handledAdd === location.key;
+  useEffect(() => {
+    if (handled) navigate("/", { replace: true, state: null });
+  }, [handled, navigate]);
   // Saved course colors (lib/courseColors.ts). null when they couldn't be loaded, e.g. before the
   // course_colors migration is run: colors are then worked out the old way and nothing is saved.
   const [savedColors, setSavedColors] = useState<ColorChoices | null>(null);
@@ -122,7 +237,7 @@ function Calendar() {
     loadExamVotes()
       .then(setExamVotes)
       .catch(() => setExamVotes(null));
-  }, [fresh]);
+  }, [refreshes]);
 
   // Dates that classmates moved and I haven't (lib/dateChanges.ts). Empty if they can't be loaded, e.g. before
   // the date changes migration is run: then nobody is asked anything.
@@ -131,7 +246,7 @@ function Calendar() {
     loadDateSuggestions()
       .then(setDateSuggestions)
       .catch(() => setDateSuggestions([]));
-  }, [fresh]);
+  }, [refreshes]);
   // "Move mine" or "Keep mine" was pressed: either way that question is answered
   const answered = (s: DateSuggestion) => setDateSuggestions((current) => current.filter((other) => other !== s));
   // The same for a final exam date classmates added, in a course where I have no final yet
@@ -140,27 +255,40 @@ function Calendar() {
     loadFinalSuggestions()
       .then(setFinalSuggestions)
       .catch(() => setFinalSuggestions([]));
-  }, [fresh]);
+  }, [refreshes]);
   const finalAnswered = (s: FinalSuggestion) => setFinalSuggestions((current) => current.filter((other) => other !== s));
   // A card can outlive its suggestion (classmates moved back since it loaded). The database then refuses the
   // "yes" button; the card just goes, since there's nothing left to answer.
   const isGone = (e: unknown) => e instanceof Error && e.message.includes("isn't there anymore");
 
+  // Loaded at least once, so a later background refresh that fails keeps what's on screen
+  const loaded = useRef(false);
   // Load the logged in user's saved deadlines and course colors from Supabase, together so the calendar
   // never shows in one set of colors and then switches. Colors are only looks, so failing to load them
   // never stops the calendar.
   useEffect(() => {
     Promise.all([loadDeadlines(), loadCourseColors().catch(() => null)])
-      .then(([loaded, colors]) => {
+      .then(([list, colors]) => {
         setSavedColors(colors);
-        setDeadlines(loaded);
-        setError("");
+        setDeadlines(list);
+        loaded.current = true;
       })
-      // A refresh in the background that fails says nothing: what's on screen is still right, just not new
-      .catch((e: Error) => {
-        if (fresh === 0) setError(e.message);
+      .catch((e) => {
+        console.error(e);
+        // A refresh in the background that fails says nothing: what's on screen is still right, just not new
+        if (!loaded.current) setLoadFailed(failure(e));
       });
-  }, [fresh]);
+  }, [loadCount, refreshes]);
+  function retryLoad() {
+    setLoadFailed(null);
+    setLoadCount((n) => n + 1);
+  }
+  // Failed because the connection dropped: load again by itself as soon as it's back
+  useEffect(() => {
+    if (!loadFailed) return;
+    window.addEventListener("online", retryLoad);
+    return () => window.removeEventListener("online", retryLoad);
+  }, [loadFailed]);
 
   // A course that's new to the calendar (first load, an upload, a typed-in course) gets its color saved,
   // so adding or removing other courses never changes it. Saved colors win over these.
@@ -185,42 +313,46 @@ function Calendar() {
       await Promise.all([setCourseColor(course, color), rememberCourseColors(unsaved)]);
     } catch (e) {
       setSavedColors(before);
-      setError((e as Error).message);
+      setError(notSaved(`change ${course}'s color`, e));
     }
   }
 
-  // The U of A date that was clicked on the grid, explained in a line above the calendar (lib/campusDates.ts)
+  // The U of A date tapped in the list's "coming up" box, explained in a line above the list (lib/campusDates.ts)
   const [campusInfo, setCampusInfo] = useState<CampusDate | null>(null);
-
-  // The last drag, for its "Moved ... Undo" line
-  const [dragged, setDragged] = useState<{ deadline: Deadline; from: string } | null>(null);
 
   // Dragged to another day on the grid. Shown at once, put back if saving fails (say, the same thing is
   // already on that day). Only the day changes: its time, if it has one, stays.
   // A drag can be a slip, and a deadline quietly sitting on the wrong day is the worst thing a calendar can do.
-  // So every drag says what moved and where from, with an Undo, until it's dismissed or something else is dragged.
+  // So every drag says what moved and where from, with an Undo.
   async function moveDeadline(deadline: Deadline, date: string, undoing = false) {
     if (!deadline.id || date === deadline.date) return;
     const put = (to: string) =>
       setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, date: to } : d)).sort(bySchedule) ?? null);
+    const key = movedKey(deadline.id);
     setError("");
-    setDragged(null);
+    dismissToast(key);
     put(date);
     try {
       await updateDeadline(deadline.id, { date });
-      if (!undoing) setDragged({ deadline: { ...deadline, date }, from: deadline.date });
+      if (!undoing) {
+        toast(
+          `Moved ${deadline.title} from ${longDate(deadline.date)} to ${longDate(date)}`,
+          { label: "Undo", run: () => moveDeadline({ ...deadline, date }, deadline.date, true) },
+          key
+        );
+      }
     } catch (e) {
       put(deadline.date);
-      setError((e as Error).message);
+      setError(notSaved(`move ${deadline.title}`, e));
     }
   }
 
-  // Put an edited deadline back into the list and the open popup
-  function replaceDeadline(updated: Deadline) {
-    setDeadlines((current) => current?.map((d) => (d.id === updated.id ? updated : d)) ?? null);
-    setSelectedDeadline(updated);
-    // Its "Moved ... Undo" line is about an older copy now, and Undo would write that copy's date over this edit
-    setDragged((was) => (was?.deadline.id === updated.id ? null : was));
+  // Change one saved deadline in the list. The editor keeps its own copy (selectedDeadline) until it closes, so the
+  // row it replaces stays put even when the date or done changes underneath it.
+  function patchDeadline(id: string, changes: Partial<Deadline>) {
+    setDeadlines((current) => current?.map((d) => (d.id === id ? { ...d, ...changes } : d)) ?? null);
+    // Its "Moved ... Undo" is about an older copy now, and Undo would write that copy's date over this edit
+    dismissToast(movedKey(id));
   }
 
   // Tick or untick from the sidebar. Shown at once, put back if saving fails.
@@ -235,11 +367,17 @@ function Calendar() {
     const apply = (value: boolean) =>
       setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, done: value } : d)) ?? null);
     apply(done);
+    // Ticked by accident is easy to undo, right where the eyes are. Unticked again (from the list or with Undo), the
+    // "done" toast for it is no longer true, so it goes.
+    const key = `done:${deadline.id}`;
+    if (done) toast(`${deadline.title} done`, { label: "Undo", run: () => toggleDone({ ...deadline, done: true }) }, key);
+    else dismissToast(key);
     try {
       await setDone(deadline.id!, done);
     } catch (e) {
       apply(!done);
-      setError((e as Error).message);
+      dismissToast(key);
+      setError(notSaved(`mark ${deadline.title} ${done ? "done" : "not done"}`, e));
     }
   }
 
@@ -278,20 +416,18 @@ function Calendar() {
   // Suggestions for the popup's course box
   const myCourses = Object.keys(courseColors).filter((c) => c !== PERSONAL_LABEL);
   const today = todayISO();
-  // What the grid, the sidebar and the phone's day list show. The phone's List view has no filter chips,
-  // so it always shows everything. Course colors always come from every course.
-  const shown = applyFilters(deadlines ?? [], filters);
+  // What the grid and the day list under it show: everything but hidden courses. Done ones always stay, crossed
+  // out (the old Hide done switch is gone, so a Hide done saved in this browser is ignored). The List view has no
+  // filter chips, so it always shows everything. Course colors always come from every course.
+  const shown = applyFilters(deadlines ?? [], { ...filters, hideDone: false });
   // The heaviest week coming up (hell week, lib/planner.ts), if there is one: its row on the grid is tinted
   // and labeled. Counted like the sidebar: only what's still to do (not done, today or later) in the courses
   // being shown, so the label and the sidebar never disagree. The forecast starts at this week.
-  // Hide done only changes the look: the label already leaves done items out, and they still count toward
-  // the term's usual week.
+  // Done items still count toward the term's usual week.
   const hell = makeForecast(applyFilters(deadlines ?? [], { ...filters, hideDone: false }), today, { openOnly: true }).hell;
   const inHellWeek = (date: string) => !!hell && date >= hell.start && date <= addDays(hell.start, 6);
   const hellCourses = hell ? courseCount(hell.items) : 0;
-  const hellLabel = hell && `Heaviest week ahead · ${hell.items.length} due across ${hellCourses} course${hellCourses === 1 ? "" : "s"}`;
-  const showHellLabel = !!hell && !isPhone;
-  const isHellStart = (date: Date) => !!hell && toISO(date) === hell.start;
+  const hellLabel = hell && `Big week ahead · ${hell.items.length} due across ${hellCourses} course${hellCourses === 1 ? "" : "s"}`;
   const hasDeadlines = !!deadlines && deadlines.length > 0;
   // The term that just ended, once its wrapped is open (lib/wrapped.ts), until the card is closed
   const wrapped = deadlines && !wrappedClosed ? wrappedTerm(deadlines, today) : null;
@@ -301,7 +437,7 @@ function Calendar() {
   // The "cooked" ones not answered yet. The phone list leaves these out of "Did you finish?": answering ticks
   // them done.
   const pollsOpen = new Set(polls.flatMap((p) => (p.kind === "cooked" && !p.vote && p.exam.id ? [p.exam.id] : [])));
-  // My answers about the deadline that's open in the popup, so the results can be found again after its card
+  // My answers about the deadline that's open in the editor, so the results can be found again after its card
   // was closed
   const selectedVotes =
     selectedDeadline?.id && examVotes
@@ -321,10 +457,131 @@ function Calendar() {
         (d) => d.category === "final" && d.date === s.to_date && d.course !== null && normalizeCourse(d.course) === s.course
       )
   );
-  const showList = isPhone && view === "list" && hasDeadlines;
-  const pickedDeadlines = shown.filter((d) => d.date === pickedDay).sort(bySchedule);
   // The U of A's own dates, unless their chip is switched off. Grey, and never counted in anything above.
   const campusDates = filters.hidden.includes(CAMPUS_LABEL) ? [] : CAMPUS_DATES;
+  const showList = view === "list" && hasDeadlines;
+
+  // A day tapped on the week strip: jump to it in the list. The list starts at today, so a past day opens the
+  // month on it instead; a coming day with nothing due starts adding something there.
+  function pickWeekDay(date: string) {
+    const section = document.querySelector<HTMLElement>(`[data-day="${date}"]`);
+    if (!section) {
+      if (date < today) {
+        setPickedDay(date);
+        setGridDate(date);
+        setView("month");
+      } else {
+        openDraft(draft(date));
+      }
+      return;
+    }
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    section.classList.remove("is-flash");
+    void section.offsetWidth; // restart the highlight if the same day is tapped twice
+    section.classList.add("is-flash");
+  }
+  // The lists show the open one as it was when it opened, so its editor stays where it opened until it closes
+  const inPlace = (list: Deadline[]) =>
+    selectedDeadline?.id ? list.map((d) => (d.id === selectedDeadline.id ? selectedDeadline : d)) : list;
+  const pickedDeadlines = inPlace(shown).filter((d) => d.date === pickedDay);
+  // Opened from the grid or the search while its course is hidden: still shown here, so it can be edited
+  if (selectedDeadline?.id && selectedDeadline.date === pickedDay && !pickedDeadlines.includes(selectedDeadline)) {
+    pickedDeadlines.push(selectedDeadline);
+  }
+  pickedDeadlines.sort(bySchedule);
+  // On the picked day, in courses switched off under Courses (Month view)
+  const hiddenOnDay = (deadlines ?? []).filter((d) => d.date === pickedDay && filters.hidden.includes(courseLabel(d))).length;
+  const editingId = selectedDeadline?.id;
+  const adding = !!selectedDeadline && !selectedDeadline.id;
+
+  // Closing the editor shrinks it back into its row (lib/morph.ts): one just added goes onto the calendar now, and an
+  // edited one onto its new day. Focus goes back where it was opened from (the row or the Add button) when it was
+  // inside the editor, so keyboard users don't land at the top of the page.
+  function closeEditor() {
+    const created = added.current;
+    const from = created?.id ?? selectedDeadline?.id ?? "add";
+    const day = created?.date ?? savedDay.current;
+    added.current = null;
+    savedDay.current = null;
+    morph(() => {
+      if (created) {
+        setDeadlines((current) => [...(current ?? []), created].sort(bySchedule));
+        showCourseOf(created);
+        setFresh(created.id ?? null);
+      }
+      setSelectedDeadline(null);
+      // Month: show the day it's on now
+      if (day && view === "month") setPickedDay(day);
+    }, "close");
+    afterMorph(() => {
+      if (document.activeElement === document.body) {
+        document.querySelector<HTMLElement>(`[data-opens="${from}"]`)?.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  // What the editor's buttons do. Saving, ticking and deleting go through the same lib/deadlines.ts calls as before.
+  async function saveNew(changes: DeadlineChanges) {
+    const created = await addDeadline({ ...selectedDeadline!, ...changes });
+    added.current = created;
+    return created.id;
+  }
+  async function saveEdit(changes: DeadlineChanges) {
+    const id = selectedDeadline!.id!;
+    await updateDeadline(id, changes);
+    patchDeadline(id, changes);
+    showCourseOf({ ...selectedDeadline!, ...changes });
+    savedDay.current = changes.date;
+    return id;
+  }
+  // Stays open after marking done, so unsaved edits aren't lost
+  async function markDone() {
+    const id = selectedDeadline!.id!;
+    const done = !(deadlines ?? []).find((d) => d.id === id)?.done;
+    await setDone(id, done);
+    patchDeadline(id, { done });
+  }
+  async function removeOne() {
+    const id = selectedDeadline!.id!;
+    await deleteDeadline(id);
+    dismissToast(movedKey(id));
+    morph(() => {
+      setDeadlines((current) => current?.filter((d) => d.id !== id) ?? null);
+      setSelectedDeadline(null);
+    }, "close");
+  }
+  // Dropped a course: delete all its dates at once instead of one by one
+  async function removeCourse() {
+    const course = selectedDeadline!.course;
+    if (course === null) return;
+    await deleteCourse(course);
+    morph(() => {
+      setDeadlines((current) => current?.filter((d) => d.course !== course) ?? null);
+      setSelectedDeadline(null);
+    }, "close");
+  }
+
+  // The editor, wherever it opens
+  const editor = selectedDeadline && (
+    <DeadlineEditor
+      key={selectedDeadline.id ?? `new-${draftCount}`}
+      deadline={selectedDeadline}
+      courses={myCourses}
+      courseColors={courseColors}
+      deadlines={deadlines ?? []}
+      today={today}
+      onClose={closeEditor}
+      onSave={selectedDeadline.id ? saveEdit : saveNew}
+      onDone={selectedDeadline.id ? markDone : undefined}
+      onDelete={selectedDeadline.id ? removeOne : undefined}
+      onDeleteCourse={selectedDeadline.id ? removeCourse : undefined}
+      courseDates={
+        selectedDeadline.course === null ? 0 : (deadlines ?? []).filter((d) => d.course === selectedDeadline.course).length
+      }
+      extra={selectedVotes.length > 0 && selectedVotes.map((vote) => <PollSummary key={vote.kind} vote={vote} />)}
+    />
+  );
   // Convert Deadline objects into FullCalendar events.
   const events = [
     ...campusDates.map((campus) => ({
@@ -351,9 +608,9 @@ function Calendar() {
   ];
   const pickedCampus = campusDatesOn(pickedDay, campusDates);
 
-  // Course chips on their own row under the title: the dot picks a color, the name shows or hides the course.
-  // The phone's List view names the course on every row and has no filters, so it doesn't get this.
-  const filterBar = !showList && !!deadlines && (
+  // The Courses button and list (Month view): show or hide each course, and change its color.
+  // The List view names the course on every row and has no filters, so it doesn't get this.
+  const filterBar = !showList && Object.keys(courseColors).length > 0 && (
     <CalendarFilters
       courseColors={courseColors}
       colorChoices={colorChoices}
@@ -364,89 +621,107 @@ function Calendar() {
   );
 
   return (
-    <main className="page">
-      <div className="page-head">
-        <h1 className="page-title">Calendar</h1>
-        <div className="page-actions">
-          {isPhone && hasDeadlines && (
-            <div className="seg" role="group" aria-label="Calendar view">
-              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
-                List
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === "month"}
-                onClick={() => {
-                  setGridDate(pickedDay);
-                  setView("month");
-                }}
-              >
-                Month
-              </button>
-            </div>
-          )}
-          {/* The page's main action, unless the calendar is empty: then it's Upload a syllabus, below.
-              Phones: just the icon, so it fits next to List / Month. */}
-          <button
-            type="button"
-            className={`btn${hasDeadlines ? " btn-primary" : ""}${isPhone ? " btn-icon" : ""}`}
-            aria-label={isPhone ? "Add an event" : undefined}
-            onClick={() => setSelectedDeadline(draft(isPhone && view === "month" ? pickedDay : today))}
-          >
-            <IconPlus />
-            {!isPhone && "Add event"}
-          </button>
-        </div>
-      </div>
-      {filterBar}
-      {error && <p className="notice notice-error mb-4">{error}</p>}
-      {!deadlines && !error && <p className="muted mb-4">Loading deadlines...</p>}
-      {wrapped && showWrapped && (
-        <div className="notice notice-info mb-4 items-center" role="status">
-          <span className="flex-1">
-            <strong>Your {wrapped.label} wrapped is ready.</strong> See how your term went.
-          </span>
-          <Link to="/wrapped" className="btn btn-sm">
-            See it
-          </Link>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Dismiss"
-            onClick={() => {
-              closeWrappedCard(wrapped);
-              setWrappedClosed(true);
+    // While it loads, the Month view already takes its wider column, so the grid doesn't jump when it arrives
+    <main
+      className={`page home ${view === "month" && (hasDeadlines || (!deadlines && !loadFailed)) ? "home-wide" : "home-narrow"}`}
+    >
+      {/* The date is the title: the logo at the top left already says this is the calendar */}
+      <PageHeader className="home-head" title={isPhone ? longDate(today) : fullDate(today)}>
+        {hasDeadlines && view === "month" && filterBar}
+        {hasDeadlines && (
+          <Segmented
+            label="Calendar view"
+            value={view}
+            options={[
+              { value: "list", label: "List" },
+              { value: "month", label: "Month" },
+            ]}
+            onChange={(next) => {
+              // Switching views closes the editor: what it opened in isn't on the other view
+              if (view !== next) setSelectedDeadline(null);
+              if (next === "month") setGridDate(pickedDay);
+              setView(next);
             }}
-          >
-            <IconX size={16} />
-          </button>
+          />
+        )}
+      </PageHeader>
+      {showList && (
+        <>
+          <WeekStrip
+            deadlines={deadlines!}
+            courseColors={courseColors}
+            today={today}
+            inHellWeek={inHellWeek}
+            onPick={pickWeekDay}
+          />
+        </>
+      )}
+      {error && (
+        // Floats at the bottom of the screen, so it's seen even when the tick that failed is far down the list
+        <Notice
+          tone="error"
+          floating
+          role="alert"
+          icon={<IconAlert size={18} />}
+          onClose={() => setError("")}
+          closeLabel="Close"
+        >
+          {error}
+        </Notice>
+      )}
+      {/* Couldn't load: say why in plain words and offer the one fix. Offline also retries by itself (above). */}
+      {loadFailed && (
+        <EmptyState
+          tone="error"
+          role="alert"
+          icon={<IconAlert size={24} />}
+          title="Couldn't load your calendar"
+          text={loadFailed === "offline" ? "You're offline. It loads again as soon as you're back." : FIX[loadFailed]}
+          actions={
+            <Button variant="primary" size="lg" onClick={retryLoad}>
+              Try again
+            </Button>
+          }
+        />
+      )}
+      {/* Loading: the view's shape in grey (it only shows if loading takes a moment) */}
+      {!deadlines && !loadFailed && (
+        <div role="status">
+          <span className="sr-only">Loading your calendar</span>
+          {view === "month" ? (
+            <Skeleton>
+              <SkeletonBlock height={560} className="block" />
+            </Skeleton>
+          ) : (
+            <AgendaSkeleton />
+          )}
         </div>
       )}
-      {dragged && (
-        <div className="notice mb-4 items-center" role="status">
-          <span className="flex-1">
-            Moved <strong>{dragged.deadline.title}</strong> from {longDate(dragged.from)} to {longDate(dragged.deadline.date)}.
-          </span>
-          <button type="button" className="btn btn-sm" onClick={() => moveDeadline(dragged.deadline, dragged.from, true)}>
-            Undo
-          </button>
-          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setDragged(null)}>
-            <IconX size={16} />
-          </button>
-        </div>
+      {wrapped && showWrapped && (
+        <Notice
+          tone="info"
+          className="mb-4"
+          role="status"
+          action={
+            <Button to="/wrapped" size="sm">
+              See it
+            </Button>
+          }
+          onClose={() => {
+            closeWrappedCard(wrapped);
+            setWrappedClosed(true);
+          }}
+        >
+          <strong>Your {wrapped.label} wrapped is ready.</strong> See how your term went.
+        </Notice>
       )}
       {campusInfo && (
-        <div className="notice notice-info mb-4 items-center" role="status">
-          <span className="flex-1">
-            <strong>
-              {campusInfo.title} · {campusInfo.end ? `${longDate(campusInfo.date)} to ${longDate(campusInfo.end)}` : longDate(campusInfo.date)}.
-            </strong>{" "}
-            {campusInfo.detail} <span className="muted">{CAMPUS_SOURCE}</span>
-          </span>
-          <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setCampusInfo(null)}>
-            <IconX size={16} />
-          </button>
-        </div>
+        <Notice tone="info" className="mb-4" role="status" onClose={() => setCampusInfo(null)}>
+          <strong>
+            {campusInfo.title} · {campusInfo.end ? `${longDate(campusInfo.date)} to ${longDate(campusInfo.end)}` : longDate(campusInfo.date)}.
+          </strong>{" "}
+          {campusInfo.detail} <span className="muted">{CAMPUS_SOURCE}</span>
+        </Notice>
       )}
       {dateChanges.map(({ suggestion, deadline }) => (
         <DateChangeCard
@@ -498,34 +773,48 @@ function Calendar() {
           }}
         />
       ))}
-      {polls.map((poll) => (
-        <ExamPollCard
-          key={`${poll.kind}-${poll.exam.id}`}
-          poll={poll}
-          color={courseColors[courseLabel(poll.exam)]}
-          onAnswer={(answer) => answerPoll(poll, answer)}
-          onClose={() => setClosedPolls((closed) => closePoll(closed, poll))}
-        />
-      ))}
+      {/* The exam polls sit in the List view only; the month stays an overview */}
+      {view === "list" &&
+        polls.map((poll) => (
+          <ExamPollCard
+            key={`${poll.kind}-${poll.exam.id}`}
+            poll={poll}
+            color={courseColors[courseLabel(poll.exam)]}
+            onAnswer={(answer) => answerPoll(poll, answer)}
+            onClose={() => setClosedPolls((closed) => closePoll(closed, poll))}
+          />
+        ))}
+      {/* Brand new: nothing to show yet, so the page is one invitation. Uploading a syllabus fills it fastest; adding
+          one by hand (school or anything else) stays right beside it. The empty grid isn't shown: it'd only compete. */}
       {deadlines?.length === 0 && (
-        <div className="empty mb-4">
-          <h2 className="modal-title">No deadlines yet</h2>
-          <p className="muted">
-            Upload a syllabus and its deadlines show up here after you check them. You can also add events yourself,
-            for school or anything else{isPhone ? "." : ": click any day."}
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Link to="/upload" className="btn btn-primary">
-              Upload a syllabus
-            </Link>
-            <button type="button" className="btn" onClick={() => setSelectedDeadline(draft(today))}>
-              <IconPlus />
-              Add an event
-            </button>
-          </div>
-        </div>
+        // Adding one by hand: the editor takes the invitation's place, so it's the one thing on screen
+        <EmptyState
+          icon={<IconUpload size={24} />}
+          title="Add your first syllabus"
+          text="Every due date in it lands here."
+          actions={
+            <>
+              <Button to="/upload" variant="primary" size="lg">
+                Upload a syllabus
+              </Button>
+              <Button
+                variant="quiet"
+                size="lg"
+                className="ag-add-empty"
+                icon={<IconPlus />}
+                data-opens="add"
+                style={morphVar()}
+                onClick={() => openDraft(draft(today))}
+              >
+                Add a deadline
+              </Button>
+            </>
+          }
+        >
+          {adding && editor}
+        </EmptyState>
       )}
-      {/* The phone's list has no grid to show these on, so it names what's coming in the next two weeks */}
+      {/* The list has no grid to show these on, so it names what's coming in the next two weeks */}
       {showList && campusDatesSoon(today, campusDates).length > 0 && (
         <ul className="campus-soon" aria-label={CAMPUS_LABEL}>
           {campusDatesSoon(today, campusDates).map((campus) => (
@@ -541,39 +830,58 @@ function Calendar() {
       )}
       {showList ? (
         <AgendaList
-          deadlines={deadlines!}
+          deadlines={inPlace(deadlines!)}
           courseColors={courseColors}
           today={today}
-          onOpen={setSelectedDeadline}
+          onOpen={openDeadline}
           onToggleDone={toggleDone}
           onShowWeek={showWeek}
+          onAdd={() => openDraft(draft(today))}
           polled={pollsOpen}
+          editing={selectedDeadline}
+          editor={editor}
+          fresh={fresh}
         />
       ) : (
-        <div className={hasDeadlines && !isPhone ? "cal-layout" : undefined}>
+        hasDeadlines && (
+        <div>
           <section className="panel cal-panel" aria-label="Month">
             {/* The label on the grid is hidden from screen readers (FullCalendar's week labels are), so say it here */}
             {hell && <p className="sr-only">{`${hellLabel}: ${weekLabel(hell.start)}`}</p>}
             <FullCalendar
+              // A new gridDate (a deadline opened from the search, a hell week) moves the grid to it
+              key={gridDate}
               plugins={[themePlugin, dayGridPlugin, interactionPlugin]}
               firstDay={WEEK_START}
               initialView="dayGridMonth"
-              initialDate={isPhone ? gridDate : undefined}
-              // Phones: tapping a day lists its deadlines under the grid (the bars are too small to aim at).
-              // Desktop: clicking a day (not one of its deadlines) adds something on that day.
-              dateClick={(info) =>
-                isPhone ? setPickedDay(toISO(info.date)) : setSelectedDeadline(draft(toISO(info.date)))
-              }
+              initialDate={gridDate}
+              // The month is a calm overview: each deadline is a small bar in its course color, and tapping a
+              // day lists that day's deadlines under the grid (with "Add a deadline").
+              dateClick={(info) => {
+                const date = toISO(info.date);
+                setPickedDay(date);
+                // The editor open on another day goes with that day's list
+                if (selectedDeadline && date !== pickedDay) setSelectedDeadline(null);
+              }}
               events={events}
               fixedWeekCount={false}
               height="auto"
               borderless
+              // A deadline opens in place in the day's list under the grid (the editor scrolls itself into view). A U of A
+              // date picks its day, where the list says what it means.
               eventClick={(info) => {
-                const { campus, deadline } = info.event.extendedProps;
-                if (campus) setCampusInfo(campus);
-                else setSelectedDeadline(deadline);
+                const { campus, deadline } = info.event.extendedProps as { campus?: CampusDate; deadline?: Deadline };
+                if (campus) {
+                  setPickedDay(campus.date);
+                  return;
+                }
+                if (!deadline) return;
+                morph(() => {
+                  setPickedDay(deadline.date);
+                  setSelectedDeadline(deadline);
+                });
               }}
-              // Desktop: drag a deadline to another day to move it. Phones change the date in its popup: their
+              // Desktop: drag a deadline to another day to move it. Phones change the date in its editor: their
               // bars are too small to grab, and a held finger there is someone scrolling.
               editable={!isPhone}
               eventDurationEditable={false}
@@ -583,23 +891,14 @@ function Calendar() {
                 else info.revert();
               }}
               eventOrder="timeOrder,title"
-              // Only the heaviest week's row shows its label, in the spot FullCalendar keeps for week numbers.
-              // Phones only get the tint: their cells are too narrow for it.
-              weekNumbers={showHellLabel}
-              inlineWeekNumberClass={(info) => (isHellStart(info.date) ? "cal-busy" : "cal-busy-none")}
-              inlineWeekNumberContent={(info) =>
-                isHellStart(info.date) ? <span className="cal-busy-text">{hellLabel}</span> : null
-              }
-              dayCellTopClass={(arg) => (showHellLabel && inHellWeek(toISO(arg.date)) ? "cal-busy-top" : "")}
+              // The heaviest week's row is only tinted; its label is the hell week line in the List view
               eventClass="cal-event"
               dayCellClass={(arg) => {
                 const date = toISO(arg.date);
                 return [
                   arg.isToday && "cal-today",
                   inHellWeek(date) && "cal-hell",
-                  date === hoveredDate && "cal-hover",
-                  isPhone && date === pickedDay && "cal-picked",
-                  !isPhone && "cal-addable",
+                  date === pickedDay && "cal-picked",
                 ]
                   .filter(Boolean)
                   .join(" ");
@@ -617,7 +916,7 @@ function Calendar() {
                 const deadline: Deadline = info.event.extendedProps.deadline;
                 // A tinted bar in the course color; done ones are grey and crossed out (.ev-pill in index.css)
                 return (
-                  <span className={`ev-pill${deadline.done ? " is-done" : ""}`} style={courseVar(courseColors[courseLabel(deadline)])}>
+                  <span className={`ev-pill${deadline.done ? " is-done" : ""}`} style={chipVar(courseColors[courseLabel(deadline)])}>
                     <span className="ev-text">
                       {deadline.time && <span className="ev-time">{shortTimeLabel(deadline.time)}</span>}
                       {info.event.title}
@@ -625,40 +924,15 @@ function Calendar() {
                   </span>
                 );
               }}
-              // Hide done changes how the calendar looks, so it sits with the calendar's own controls (#79)
-              toolbarElements={{
-                hideDone: () => (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={filters.hideDone}
-                    className="cal-switch"
-                    // From the latest filters: FullCalendar may still hold an older copy of this button
-                    onClick={() => setFilters((f) => ({ ...f, hideDone: !f.hideDone }))}
-                  >
-                    <span className="cal-switch-track" aria-hidden="true" />
-                    Hide done
-                  </button>
-                ),
-              }}
-              headerToolbar={{ start: "title", center: "", end: "hideDone today prev,next" }}
+              headerToolbar={{ start: "title", center: "", end: "today prev,next" }}
             />
           </section>
-          {hasDeadlines && !isPhone && (
-            <CalendarSidebar
-              deadlines={shown}
-              courseColors={courseColors}
-              today={today}
-              onOpen={setSelectedDeadline}
-              onToggleDone={toggleDone}
-              onHoverDate={setHoveredDate}
-            />
-          )}
         </div>
+        )
       )}
-      {isPhone && view === "month" && hasDeadlines && (
+      {view === "month" && hasDeadlines && (
         <section className="ag-sec mt-4" aria-labelledby="picked-day">
-          <h2 id="picked-day" className="ag-h">
+          <h2 id="picked-day" className="ag-h" style={{ "--morph": "ag-h-picked" } as CSSProperties}>
             {pickedDay === today ? `Today · ${longDate(pickedDay)}` : longDate(pickedDay)}
           </h2>
           {pickedCampus.map((campus) => (
@@ -670,24 +944,58 @@ function Calendar() {
             </p>
           ))}
           {pickedDeadlines.length === 0 ? (
-            <p className="ag-calm muted">Nothing due this day. Tap another day to see what's due.</p>
+            // Nothing on this day, or only things in courses switched off under Courses (then say so, and offer them
+            // back, so the day doesn't look empty when it isn't)
+            hiddenOnDay > 0 ? (
+              <StateRow
+                quiet
+                icon={<IconEyeOff size={16} />}
+                title={`${hiddenOnDay} in hidden courses`}
+                action={
+                  <Button size="sm" onClick={() => setFilters((f) => ({ ...f, hidden: [] }))}>
+                    Show all
+                  </Button>
+                }
+              />
+            ) : (
+              <StateRow icon={<IconCheck size={16} />} title={pickedDay < today ? "Nothing was due" : "Nothing due"} />
+            )
           ) : (
             <ul className="ag-list">
-              {pickedDeadlines.map((d) => (
-                <AgendaRow
-                  key={d.id ?? `${d.course}-${d.title}`}
-                  deadline={d}
-                  color={courseColors[courseLabel(d)]}
-                  onOpen={setSelectedDeadline}
-                  onToggleDone={toggleDone}
-                />
-              ))}
+              {pickedDeadlines.map((d) =>
+                d.id && d.id === editingId ? (
+                  <li key={d.id} className="ag-edit">
+                    {editor}
+                  </li>
+                ) : (
+                  <AgendaRow
+                    key={d.id ?? `${d.course}-${d.title}`}
+                    deadline={d}
+                    color={courseColors[courseLabel(d)]}
+                    onOpen={openDeadline}
+                    onToggleDone={toggleDone}
+                    fresh={!!d.id && d.id === fresh}
+                  />
+                )
+              )}
             </ul>
           )}
-          <button type="button" className="btn btn-lg btn-block" onClick={() => setSelectedDeadline(draft(pickedDay))}>
-            <IconPlus />
-            Add on this day
-          </button>
+          {/* Grows into the editor right here */}
+          {adding ? (
+            <div className="ag-day-add">{editor}</div>
+          ) : (
+            <Button
+              size="lg"
+              block
+              className="ag-day-add"
+              icon={<IconPlus />}
+              data-opens="add"
+              style={morphVar()}
+              onClick={() => openDraft(draft(pickedDay))}
+            >
+              Add a deadline
+            </Button>
+          )}
         </section>
       )}
       {saved && (
@@ -696,61 +1004,6 @@ function Calendar() {
           // replace: so Back from Upload doesn't land on this popup again
           onAddAnother={() => navigate("/upload", { replace: true })}
           onClose={() => navigate("/", { replace: true, state: null })}
-        />
-      )}
-      {selectedDeadline && !selectedDeadline.id && (
-        <DeadlineModal
-          key={`new-${selectedDeadline.date}`}
-          deadline={selectedDeadline}
-          courses={myCourses}
-          onClose={() => setSelectedDeadline(null)}
-          onSave={async (changes) => {
-            const created = await addDeadline({ ...selectedDeadline, ...changes });
-            setDeadlines((current) => [...(current ?? []), created].sort(bySchedule));
-            showCourseOf(created);
-            setSelectedDeadline(null);
-            // Phones: show the day it went on
-            if (isPhone && view === "month") setPickedDay(created.date);
-          }}
-        />
-      )}
-      {selectedDeadline?.id && (
-        <DeadlineModal
-          // A fresh popup for each deadline, so its edits start from that deadline
-          key={selectedDeadline.id}
-          deadline={selectedDeadline}
-          courses={myCourses}
-          extra={selectedVotes.length > 0 && selectedVotes.map((vote) => <PollSummary key={vote.kind} vote={vote} />)}
-          onClose={() => setSelectedDeadline(null)}
-          // Stays open after marking done, so unsaved edits in the popup aren't lost
-          onDone={async () => {
-            const done = !selectedDeadline.done;
-            await setDone(selectedDeadline.id!, done);
-            // From the list's own copy: the popup's can be older (opened just before a drag was undone)
-            const current = deadlines?.find((d) => d.id === selectedDeadline.id) ?? selectedDeadline;
-            replaceDeadline({ ...current, done });
-          }}
-          onDelete={async () => {
-            await deleteDeadline(selectedDeadline.id!);
-            setDragged((was) => (was?.deadline.id === selectedDeadline.id ? null : was));
-            setDeadlines((current) => current?.filter((d) => d.id !== selectedDeadline.id) ?? null);
-            setSelectedDeadline(null);
-          }}
-          // Dropped a course: delete all its dates at once instead of one by one
-          courseDates={selectedDeadline.course === null ? 0 : (deadlines ?? []).filter((d) => d.course === selectedDeadline.course).length}
-          onDeleteCourse={async () => {
-            const course = selectedDeadline.course;
-            if (course === null) return;
-            await deleteCourse(course);
-            setDeadlines((current) => current?.filter((d) => d.course !== course) ?? null);
-            setSelectedDeadline(null);
-          }}
-          onSave={async (changes) => {
-            await updateDeadline(selectedDeadline.id!, changes);
-            replaceDeadline({ ...selectedDeadline, ...changes });
-            showCourseOf({ ...selectedDeadline, ...changes });
-            setSelectedDeadline(null);
-          }}
         />
       )}
     </main>

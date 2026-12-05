@@ -1,86 +1,79 @@
-import { APP_NAME } from "./config";
-import { weekLabel } from "./planner";
 import type { Wrapped } from "./wrapped";
 
-// The picture people share from term wrapped: a tall card (Instagram story size) with a few of their numbers
-// and mycohort.ca on it, which is how classmates hear about Cohort. Drawn on a canvas in the browser, so
-// nothing is uploaded anywhere. Numbers only: no course names, nothing that says what they're studying.
+// The picture people share from term wrapped is the card on the page itself (components/WrappedCard.tsx): its SVG
+// is copied, given the Baloo 2 font inside it, and drawn onto a canvas at Instagram story size. Everything happens
+// in the browser, so nothing is uploaded anywhere, and what you see is exactly what gets posted.
 
-export const SITE = "mycohort.ca";
-const WIDTH = 1080;
-const HEIGHT = 1920;
-const MARGIN = 96;
+const SVG_NS = "http://www.w3.org/2000/svg";
+// Instagram story size; the card is drawn in these units
+export const CARD_W = 1080;
+export const CARD_H = 1920;
 
-// Colors and fonts come from the same CSS variables as the rest of the app (src/index.css)
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+// The card's looks, which Shuffle steps through. Each is a background, the text on it, the big number's color,
+// and the black-and-white pattern behind the number. The colors are CSS variables (src/index.css, "Term wrapped's
+// card"), read when the card draws.
+export type Pattern = "rings" | "checks" | "rays" | "dots" | "stripes";
+export type Look = { bg: string; ink: string; pop: string; pattern: Pattern };
+export const LOOKS: Look[] = [
+  { bg: "--wrap-lime", ink: "--wrap-ink", pop: "--wrap-purple", pattern: "rings" },
+  { bg: "--wrap-ink", ink: "--wrap-paper", pop: "--wrap-lime", pattern: "checks" },
+  { bg: "--wrap-purple", ink: "--wrap-ink", pop: "--wrap-butter", pattern: "rays" },
+  { bg: "--wrap-orange", ink: "--wrap-ink", pop: "--wrap-sky", pattern: "dots" },
+  { bg: "--wrap-paper", ink: "--wrap-ink", pop: "--wrap-pink", pattern: "stripes" },
+];
+
+// An SVG drawn as a picture can't load fonts from the page, so the font goes inside it. Google serves Baloo 2 in a
+// few files, one per alphabet; the latin one has every character the card uses.
+let fontRule: Promise<string> | null = null;
+function embeddedFont(): Promise<string> {
+  fontRule ??= (async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com/css2"]');
+    if (!link) throw new Error("no font link");
+    const css = await (await fetch(link.href)).text();
+    const latin = css.split("@font-face").find((block) => block.includes("U+0000-00FF"));
+    const url = latin?.match(/url\((https:[^)]+)\)/)?.[1];
+    if (!url) throw new Error("no latin font");
+    const font = await (await fetch(url)).blob();
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(font);
+    });
+    return `@font-face{font-family:"Baloo 2";font-weight:400 800;src:url(${data}) format("woff2");}`;
+  })();
+  // A failed try (offline) shouldn't stick: the next Share tries again
+  fontRule.catch(() => (fontRule = null));
+  return fontRule;
 }
 
-// The few lines that go on the picture: a big number or name, and what it means
-export function shareLines(w: Wrapped): { big: string; small: string }[] {
-  const lines = [{ big: String(w.survived), small: `deadline${w.survived === 1 ? "" : "s"} survived` }];
-  if (w.exams > 0) lines.push({ big: String(w.exams), small: `exam${w.exams === 1 ? "" : "s"} written` });
-  if (w.heaviest) lines.push({ big: weekLabel(w.heaviest.start), small: `my hell week: ${w.heaviest.due} things due` });
-  if (w.cookedTimes > 0) {
-    lines.push({ big: `${w.cookedTimes}×`, small: `said I was cooked. Survived ${w.cookedTimes === 1 ? "it" : "them all"}.` });
+export async function drawWrappedCard(card: SVGSVGElement): Promise<Blob> {
+  let font: string;
+  try {
+    font = await embeddedFont();
+  } catch {
+    throw new Error("Couldn't load the font for the picture. Check your connection and try again.");
   }
-  if (w.style) lines.push({ big: w.style, small: "how I get things done" });
-  return lines.slice(0, 4);
-}
+  const copy = card.cloneNode(true) as SVGSVGElement;
+  copy.setAttribute("xmlns", SVG_NS);
+  copy.setAttribute("width", String(CARD_W));
+  copy.setAttribute("height", String(CARD_H));
+  copy.removeAttribute("class");
+  // The page counts the big number up when it opens; the picture always has the final number
+  copy.querySelectorAll("[data-final]").forEach((el) => (el.textContent = el.getAttribute("data-final")));
+  const style = document.createElementNS(SVG_NS, "style");
+  style.textContent = font;
+  copy.prepend(style);
 
-export async function drawWrappedImage(w: Wrapped): Promise<Blob> {
-  // The heading font is a web font; wait for it, or the canvas falls back to a system one
-  await document.fonts.ready;
+  const image = new Image();
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+  await image.decode();
   const canvas = document.createElement("canvas");
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can't make the picture.");
-
-  const heading = token("--font-heading");
-  const body = token("--font-body");
-  const ink = token("--ink");
-  const accent = token("--accent");
-
-  ctx.fillStyle = token("--bg");
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  // A band of the accent color down the left edge, like a course color on the calendar
-  ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, 24, HEIGHT);
-
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = accent;
-  ctx.font = `600 44px ${body}`;
-  ctx.fillText(APP_NAME, MARGIN, 190);
-
-  ctx.fillStyle = ink;
-  ctx.font = `600 104px ${heading}`;
-  ctx.fillText(w.term.label, MARGIN, 360);
-  ctx.fillStyle = token("--ink-2");
-  ctx.font = `400 60px ${heading}`;
-  ctx.fillText("wrapped", MARGIN, 440);
-
-  let y = 680;
-  for (const line of shareLines(w)) {
-    ctx.fillStyle = ink;
-    // Names ("Last-minute legend") and week ranges are longer than a number, so they're set smaller
-    ctx.font = `600 ${line.big.length > 5 ? 84 : 168}px ${heading}`;
-    ctx.fillText(line.big, MARGIN, y, WIDTH - 2 * MARGIN);
-    ctx.fillStyle = token("--ink-2");
-    ctx.font = `400 46px ${body}`;
-    ctx.fillText(line.small, MARGIN, y + 72, WIDTH - 2 * MARGIN);
-    y += 270;
-  }
-
-  ctx.fillStyle = token("--border-strong");
-  ctx.fillRect(MARGIN, HEIGHT - 250, WIDTH - 2 * MARGIN, 2);
-  ctx.fillStyle = ink;
-  ctx.font = `600 56px ${body}`;
-  ctx.fillText(SITE, MARGIN, HEIGHT - 150);
-  ctx.fillStyle = token("--ink-3");
-  ctx.font = `400 38px ${body}`;
-  ctx.fillText("Every deadline from your syllabi, on one calendar.", MARGIN, HEIGHT - 90, WIDTH - 2 * MARGIN);
-
+  ctx.drawImage(image, 0, 0, CARD_W, CARD_H);
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Couldn't make the picture."))), "image/png")
   );
@@ -88,8 +81,8 @@ export async function drawWrappedImage(w: Wrapped): Promise<Blob> {
 
 // Hand the picture to the phone's share sheet (Instagram, Messages...). Where that isn't possible, mostly on
 // computers, download it instead. Returns which happened, for the button's message.
-export async function shareWrappedImage(w: Wrapped): Promise<"shared" | "saved" | "cancelled"> {
-  const blob = await drawWrappedImage(w);
+export async function shareWrappedCard(card: SVGSVGElement, w: Wrapped): Promise<"shared" | "saved" | "cancelled"> {
+  const blob = await drawWrappedCard(card);
   const file = new File([blob], `cohort-${w.term.key}-wrapped.png`, { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
     try {

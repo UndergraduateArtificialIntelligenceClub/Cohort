@@ -68,7 +68,7 @@ export function longDate(iso: string): string {
   return fmt(iso, { weekday: "short", month: "short", day: "numeric" });
 }
 
-// "Thursday, Nov 21", the sidebar's heading
+// "Thursday, Nov 21", the calendar page's title
 export function fullDate(iso: string): string {
   return fmt(iso, { weekday: "long", month: "short", day: "numeric" });
 }

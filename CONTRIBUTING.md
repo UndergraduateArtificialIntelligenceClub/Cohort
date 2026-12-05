@@ -56,6 +56,7 @@ npm install
 - Never commit `.env` files or API keys. This repo is public.
 - One pull request per issue. Keep them small.
 - Run the app locally before opening a pull request.
+- Building or changing a screen? Use the components in `frontend/src/components/ui`. [docs/ui.md](docs/ui.md) shows each one with an example.
 - Installed a Python package? Add just that package to `requirements.txt` by hand, pinned to the version you installed (e.g. `pypdf==6.1.0`; `pip show pypdf` tells you the version). Don't run `pip freeze > requirements.txt`, it rewrites the whole file and causes merge conflicts.
 - Installed an npm package? `package.json` updates on its own. Commit it and `package-lock.json`.
 - Conflict in `package-lock.json`? Don't fix it by hand. Take main's version with `git checkout main -- package-lock.json`, run `npm install`, then commit.
