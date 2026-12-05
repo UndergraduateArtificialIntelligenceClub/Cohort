@@ -388,16 +388,60 @@ def add_year(day: date) -> date:
         return day.replace(year=day.year + 1, day=28)
 
 
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+MONTH = rf"({'|'.join(MONTHS)})[a-z]*\.?"
+DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+# A whole date written with its year, and which groups hold its (year, month, day). "11/30/2026" is read both
+# ways round, since day-first and month-first are both used.
+WRITTEN_DATES = [
+    (re.compile(rf"\b{MONTH}\s*{DAY},?\s*(20\d\d)\b", re.IGNORECASE), [(3, 1, 2)]),
+    (re.compile(rf"\b{DAY}\s*{MONTH},?\s*(20\d\d)\b", re.IGNORECASE), [(3, 2, 1)]),
+    (re.compile(r"\b(20\d\d)-(\d\d)-(\d\d)\b"), [(1, 2, 3)]),
+    (re.compile(r"\b(\d{1,2})/(\d{1,2})/(20\d\d)\b"), [(3, 1, 2), (3, 2, 1)]),
+]
+
+
+def readings(match: re.Match, orders: list[tuple[int, int, int]]) -> list[date]:
+    """The real days a written date could mean."""
+    days = []
+    for year, month, day in orders:
+        name = match[month]
+        number = int(name) if name.isdigit() else MONTHS.index(name[:3].lower()) + 1
+        try:
+            days.append(date(int(match[year]), number, int(match[day])))
+        except ValueError:
+            pass
+    return days
+
+
+def without_other_dates(text: str, days: list[date]) -> str:
+    """The text minus the dates it writes that are more than a month away from every one of these days.
+
+    "Last updated Nov 30, 2026" in a footer says when the page was written, not which year the schedule is in.
+    A date within a month of the schedule (a day off, the first day of classes, a final exam Gemini missed)
+    still says the schedule's year, and so does a date that isn't a real day, to be safe.
+    """
+    first, last = min(days) - timedelta(days=31), max(days) + timedelta(days=31)
+    for pattern, orders in WRITTEN_DATES:
+        def keep(match: re.Match) -> str:
+            found = readings(match, orders)
+            return match[0] if not found or any(first <= day <= last for day in found) else ""
+        text = pattern.sub(keep, text)
+    return text
+
+
 def assumed_last_year(text: str, days: list[date], today: date) -> bool:
     """True when a syllabus that names no term and writes no years came back with every date long past.
 
     With no year to go on, Gemini is told to use this year. In December that puts a Winter schedule ("Assignment 1
     due Jan 22") eleven months in the past, when it plainly means next month. Only when every date is more than
-    half a year old, a year later would be within the coming year, and the text never writes that year itself.
+    half a year old, a year later would be within the coming year, and the text never writes that year itself,
+    other than in a date far from the schedule, like "Last updated Nov 30, 2026" in a footer.
     """
     if not days or terms_in(text):
         return False
-    if any(str(day.year) in text for day in days):
+    schedule = without_other_dates(text, days)
+    if any(str(day.year) in schedule for day in days):
         return False
     return all(day < today - timedelta(days=180) and add_year(day) <= today + timedelta(days=366) for day in days)
 
@@ -477,9 +521,13 @@ def expand_recurring(
     return deadlines, undated
 
 
-def extract_deadlines(text: str) -> SyllabusParse:
-    """The shared brain: syllabus text in, deadlines out."""
-    today = edmonton_today()
+def extract_deadlines(text: str, today: date | None = None) -> SyllabusParse:
+    """The shared brain: syllabus text in, deadlines out.
+
+    today decides the year used when a syllabus names none, and which wrong-year dates get fixed. The app always
+    uses the real day in Edmonton; the parser eval passes a fixed one, so its score doesn't drift with the date (#109).
+    """
+    today = today or edmonton_today()
     prompt = (
         "Extract every graded deadline from this syllabus text. "
         # Fields, in the same order as the Deadline model

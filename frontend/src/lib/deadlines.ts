@@ -118,15 +118,19 @@ export async function loadDeadlines(): Promise<Deadline[]> {
   return (data as Deadline[]).map(fromRow);
 }
 
-// The courses the user has deadlines in, normalized, e.g. {"CMPUT 174", "STAT 151"}.
-// The course library uses it to mark courses that are already on the calendar. Personal items have no course.
+// The courses the user added from a syllabus, the course library or Canvas, normalized, e.g. {"CMPUT 174"}.
+// The course library uses it to mark courses that are already on the calendar. Dates typed in on the calendar
+// (no source_text) don't count: one typed-in final used to turn every library entry for the course, from
+// every prof, into "Added". Using an entry still can't make duplicates: saveDeadlines skips the ones you already
+// have. Personal items have no course.
 export async function loadMyCourses(): Promise<Set<string>> {
   const user_id = await currentUserId();
   const { data, error } = await supabase
     .from("deadlines")
     .select("course")
     .eq("user_id", user_id)
-    .not("course", "is", null);
+    .not("course", "is", null)
+    .not("source_text", "is", null);
   if (error) throw new Error(`Couldn't load your courses: ${error.message}`);
   // Rows saved before course names were normalized may still be "Stat 151"
   return new Set(data.flatMap((row) => (row.course ? [normalizeCourse(row.course)] : [])));

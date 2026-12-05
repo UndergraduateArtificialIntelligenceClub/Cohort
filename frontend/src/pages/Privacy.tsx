@@ -90,15 +90,17 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), your bio if you've written one, the course you matched in, and the messages you
-          send them. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
+          you signed up with email), your bio if you've written one, the course you matched in, and the messages, reactions, GIFs and files you
+          send them. They can forward a message you sent to their other chats; the copy says "Forwarded" and never
+          who wrote it. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
           study buddy ever sees your email address, CCID or photo, and nobody is told if you block or report them.
         </li>
         <li>
           <strong>Study groups:</strong> if you're invited to one, you see who invited you, the course and the
           group's name. Members see the group's name, the course, each other's first names and when each person
           joined, and the person who started it sees who they invited and whether they've answered. You only see
-          messages sent after you joined, and once you leave, you can't open the group anymore.
+          messages sent after you joined, and once you leave, you can't open the group anymore. Members see your
+          reactions, and can forward a message you sent in the group to their other chats, the same way.
         </li>
         <li>
           <strong>Exam poll:</strong> other students only ever see totals, like "62% said cooked", and only once
@@ -131,6 +133,10 @@ function Privacy() {
         </li>
         <li>
           <strong>Google Gemini:</strong> reads deadlines from syllabus text.
+        </li>
+        <li>
+          <strong>GIPHY:</strong> when you search for a GIF in a chat, your search and your device's address go to
+          GIPHY to find GIFs, and GIFs in chats load from GIPHY. GIPHY never gets your name, email or messages.
         </li>
         <li>
           <strong>Google sign-in:</strong> if you choose to log in with Google.
@@ -201,10 +207,11 @@ function Privacy() {
       <p>
         Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
         and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests,
-        matches and chats (for both of you), the messages you sent in study groups, the syllabi you shared to the
-        course library, your exam poll answers, your usage counts and your agreement record. It can't be undone.
-        You leave any study groups you're in, and if you started one, whoever joined it first takes it over. The
-        only thing kept is any study buddy report made by you or about you, as explained above.
+        matches and chats (for both of you), the messages you sent in study groups, the files you sent in chats,
+        the syllabi you shared to the course library, your exam poll answers, your usage counts and your agreement
+        record. It can't be undone. You leave any study groups you're in, and if you started one, whoever joined it
+        first takes it over. The only thing kept is any study buddy report made by you or about you, as explained
+        above.
       </p>
 
       <h2>Your rights</h2>
