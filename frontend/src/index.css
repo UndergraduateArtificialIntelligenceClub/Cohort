@@ -972,6 +972,22 @@
     color: var(--accent);
   }
 
+  /* A study group or a group invitation: a solid circle, so it doesn't read as a Find row */
+  .chat-row-icon.is-group {
+    border-style: solid;
+    background: var(--subtle);
+  }
+
+  /* "Start a study group" at the end of a course */
+  .btn-start-group {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-start-group[aria-current="true"] {
+    background: var(--accent-subtle);
+  }
+
   /* Course color dot. Set --c on it or a parent. */
   .dot {
     display: inline-block;

@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   respondToGroupInvite,
   type StudyGroupInvite,
   type StudyGroupInviteStatus,
 } from "../lib/studyBuddy";
-import Avatar from "./Avatar";
+import { IconCalendar, IconChevronLeft, IconUserCircle, IconUsers } from "./Icons";
 
 const expiryFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -12,93 +12,95 @@ export function StudyGroupInviteExpiry({ expiresAt }: { expiresAt: string }) {
   return <time dateTime={expiresAt}>{expiryFormat.format(new Date(expiresAt))}</time>;
 }
 
-const outcomeText: Record<Exclude<StudyGroupInviteStatus, "pending">, string> = {
-  accepted: "This invitation was already accepted.",
-  declined: "Invitation declined.",
-  revoked: "The group owner withdrew this invitation.",
-  expired: "This invitation has expired.",
-  ineligible: "This invitation is no longer available.",
+type Ended = Exclude<StudyGroupInviteStatus, "pending" | "accepted">;
+
+const endedText: Record<Ended, { title: string; text: (inviter: string) => string }> = {
+  declined: { title: "Invitation declined", text: () => "You won't be added to this group." },
+  revoked: { title: "Invitation withdrawn", text: (inviter) => `${inviter} withdrew this invitation.` },
+  expired: { title: "Invitation expired", text: (inviter) => `This invitation has expired. Ask ${inviter} for a new one.` },
+  ineligible: { title: "Invitation no longer available", text: () => "This group can't add you anymore." },
 };
 
 type Props = {
-  invites: StudyGroupInvite[];
+  invite: StudyGroupInvite;
+  // Still in my_study_group_invites(). It drops out when it expires or the owner withdraws it.
+  open: boolean;
+  // On phones the card covers the screen, so it needs its own way back
+  showBack?: boolean;
+  onBack: () => void;
   onChanged: () => void | Promise<void>;
   onAccepted: (conversationId: number) => void;
 };
 
-export function StudyGroupInvites({ invites, onChanged, onAccepted }: Props) {
-  const [busy, setBusy] = useState<{ id: number; accept: boolean } | null>(null);
-  const [handled, setHandled] = useState<number[]>([]);
-  const [notice, setNotice] = useState("");
+// One group invitation, opened from its course on the Study buddy page. Accepting opens the group's chat.
+export function StudyGroupInvitePane({ invite, open, showBack, onBack, onChanged, onAccepted }: Props) {
+  const [busy, setBusy] = useState<boolean | null>(null);
+  const [ended, setEnded] = useState<Ended | null>(null);
   const [error, setError] = useState("");
-  const pending = invites.filter((invite) => !handled.includes(invite.invite_id));
+  // Moves on once, when the invitation expires, so an open card can tell "expired" from "withdrawn"
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, Date.parse(invite.expires_at) - Date.now()) + 500);
+    return () => window.clearTimeout(timer);
+  }, [invite.expires_at]);
+  // It left the list without being answered here: it expired, or the owner withdrew it or left
+  const gone: Ended | null = ended ?? (open ? null : Date.parse(invite.expires_at) <= now ? "expired" : "ineligible");
 
-  async function respond(invite: StudyGroupInvite, accept: boolean) {
+  async function respond(accept: boolean) {
     if (busy !== null) return;
-    setBusy({ id: invite.invite_id, accept });
-    setNotice("");
+    setBusy(accept);
     setError("");
     try {
       const status = await respondToGroupInvite(invite.invite_id, accept);
-      setHandled((current) => [...current, invite.invite_id]);
-      if (status === "accepted" && accept) {
-        onAccepted(invite.conversation_id);
-      } else {
-        setNotice(status === "declined" && accept ? "This invitation was already declined." : outcomeText[status]);
-      }
+      if (status === "accepted") onAccepted(invite.conversation_id);
+      else setEnded(status);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't respond to this invitation.");
+      setError(err instanceof Error ? err.message : "Couldn't answer this invitation.");
     } finally {
       setBusy(null);
       void onChanged();
     }
   }
 
-  if (pending.length === 0 && !notice && !error) return null;
+  if (gone) {
+    return (
+      <div className="m-auto flex max-w-sm flex-col items-center p-6 text-center">
+        <span className="icon-tile"><IconCalendar /></span>
+        <h2 className="page-title text-2xl">{endedText[gone].title}</h2>
+        <p className="muted mt-2">{endedText[gone].text(invite.inviter_name)}</p>
+        <button type="button" className="btn mt-4" onClick={onBack}>Back to Study buddy</button>
+      </div>
+    );
+  }
 
   return (
-    <section aria-label="Study group invitations" className="mb-4 border-b border-border pb-4">
-      <h3 className="section-title mb-2">Group invitations</h3>
-      {pending.length > 0 && (
-        <ul className="space-y-2">
-          {pending.map((invite) => (
-            <li key={invite.invite_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border p-3">
-              <div className="flex min-w-0 flex-[1_1_10rem] items-start gap-2">
-                <Avatar name={invite.inviter_name} />
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <p className="font-medium">{invite.label}</p>
-                  <p className="muted text-sm">{invite.course} · Invited by {invite.inviter_name}</p>
-                  <p className="muted text-xs">Expires <StudyGroupInviteExpiry expiresAt={invite.expires_at} /></p>
-                </div>
-              </div>
-              <div className="ml-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  className="btn btn-quiet btn-lg"
-                  aria-label={`Decline invitation to ${invite.label}`}
-                  disabled={busy !== null}
-                  onClick={() => void respond(invite, false)}
-                >
-                  {busy?.id === invite.invite_id && !busy.accept && <span className="spinner" aria-hidden="true" />}
-                  Decline
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-lg"
-                  aria-label={`Accept invitation to ${invite.label}`}
-                  disabled={busy !== null}
-                  onClick={() => void respond(invite, true)}
-                >
-                  {busy?.id === invite.invite_id && busy.accept && <span className="spinner" aria-hidden="true" />}
-                  Accept
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+    <div className="m-auto w-full max-w-md p-5">
+      {showBack && (
+        <button type="button" className="btn btn-quiet btn-sm mb-3" onClick={onBack}>
+          <IconChevronLeft size={16} /> Back
+        </button>
       )}
-      {notice && <p role="status" className="muted mt-2 text-sm">{notice}</p>}
-      {error && <p role="alert" className="error-text mt-2">{error}</p>}
-    </section>
+      <div className="rounded-lg border border-border p-5">
+        <p className="flex items-center gap-2 font-semibold"><IconUsers size={20} /> Group invitation</p>
+        <h2 className="page-title mt-3 text-2xl [overflow-wrap:anywhere]">{invite.label}</h2>
+        <p className="muted mt-1">{invite.course}</p>
+        <p className="mt-3 flex items-center gap-2"><IconUserCircle size={18} /> Invited by {invite.inviter_name}</p>
+        <p className="mt-1 flex items-center gap-2">
+          <IconCalendar size={18} /> <span>Expires <StudyGroupInviteExpiry expiresAt={invite.expires_at} /></span>
+        </p>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <button type="button" className="btn btn-lg" disabled={busy !== null} onClick={() => void respond(false)}>
+            {busy === false && <span className="spinner" aria-hidden="true" />}
+            Decline
+          </button>
+          <button type="button" className="btn btn-primary btn-lg" disabled={busy !== null} onClick={() => void respond(true)}>
+            {busy === true && <span className="spinner" aria-hidden="true" />}
+            Accept invitation
+          </button>
+        </div>
+        {error && <p role="alert" className="error-text mt-3">{error}</p>}
+        <p className="muted mt-3 text-center text-sm">Join to see messages sent after you accept.</p>
+      </div>
+    </div>
   );
 }

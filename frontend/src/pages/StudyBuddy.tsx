@@ -5,7 +5,7 @@ import { IconPlus, IconSearch, IconUsers, IconX } from "../components/Icons";
 import NotificationPrompt from "../components/NotificationPrompt";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
-import { StudyGroupInvites } from "../components/StudyGroupInvites";
+import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/library";
@@ -23,6 +23,7 @@ import {
   resolveStudyConversation,
   subscribeStudyInbox,
   type StudyConversation,
+  type StudyGroupInvite,
 } from "../lib/studyBuddy";
 import { supabaseConfigured } from "../lib/supabase";
 import { useIsPhone } from "../lib/useIsPhone";
@@ -48,6 +49,9 @@ function previewText(chat: StudyConversation) {
   return "No messages yet. Say hi!";
 }
 
+// What the right side shows instead of a chat: starting a group in a course, or one invitation
+type Pane = { kind: "create"; course: string } | { kind: "invite"; invite: StudyGroupInvite };
+
 function StudyBuddy({ userId }: { userId?: string }) {
   const [myCourses, setMyCourses] = useState<string[] | null>(null);
   const [coursesFailed, setCoursesFailed] = useState(false);
@@ -58,7 +62,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [inboxLoaded, setInboxLoaded] = useState(false);
   const [stateRevision, setStateRevision] = useState(0);
   const [checkedLocation, setCheckedLocation] = useState<string>();
-  const [creating, setCreating] = useState(false);
+  const [openedPane, setPane] = useState<Pane | null>(null);
   const [busyCourse, setBusyCourse] = useState<string | null>(null);
   const [askNotify, setAskNotify] = useState(false);
   const [notice, setNotice] = useState("");
@@ -77,6 +81,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const hasThreadLink = linkedConversation !== null || linkedMatch !== null;
   const selected = resolveStudyConversation(chats, linkedConversation, linkedMatch);
   const unavailable = hasThreadLink && !selected && checkedLocation === locationKey;
+  // A chat link (a push, or the back button) wins over a form or invitation left open
+  const pane = hasThreadLink ? null : openedPane;
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -138,7 +144,14 @@ function StudyBuddy({ userId }: { userId?: string }) {
   function openThread(conversationId: number) {
     if (!mounted.current) return;
     setNotice("");
+    setPane(null);
     updateThreadLink(conversationId);
+  }
+
+  function openPane(next: Pane) {
+    setNotice("");
+    setPane(next);
+    updateThreadLink(null);
   }
 
   useEffect(() => {
@@ -212,8 +225,13 @@ function StudyBuddy({ userId }: { userId?: string }) {
     );
   }
 
-  const pairCourses = [...new Set(chats.filter((chat) => chat.kind === "pair").map((chat) => chat.course))].sort();
-  const courses = [...new Set([...(myCourses ?? []), ...requests.map((request) => request.course), ...pairCourses])].sort();
+  // Every course with something in it, so a chat or invitation in a course that's over still has a place
+  const courses = [...new Set([
+    ...(myCourses ?? []),
+    ...requests.map((request) => request.course),
+    ...chats.map((chat) => chat.course),
+    ...invites.map((invite) => invite.course),
+  ])].sort();
 
   async function find(course: string) {
     setBusyCourse(course);
@@ -249,6 +267,28 @@ function StudyBuddy({ userId }: { userId?: string }) {
       setBusyCourse(null);
     }
   }
+
+  const side = pane?.kind === "create" ? (
+    <StudyGroupCreate
+      key={pane.course}
+      course={pane.course}
+      onClose={() => setPane(null)}
+      onCreated={(conversationId) => {
+        void refreshState();
+        openThread(conversationId);
+      }}
+    />
+  ) : pane?.kind === "invite" ? (
+    <StudyGroupInvitePane
+      key={pane.invite.invite_id}
+      invite={pane.invite}
+      open={invites.some((invite) => invite.invite_id === pane.invite.invite_id)}
+      showBack={isPhone}
+      onBack={() => setPane(null)}
+      onChanged={refreshState}
+      onAccepted={openThread}
+    />
+  ) : null;
 
   const thread = selected && userId && (
     <StudyChatThread
@@ -288,129 +328,144 @@ function StudyBuddy({ userId }: { userId?: string }) {
       )}
 
       <div className="grid items-start gap-4 min-[721px]:grid-cols-[minmax(250px,340px)_minmax(0,1fr)]">
-        <div className="grid min-w-0 gap-4">
-          <section aria-labelledby="buddy-inbox" className="panel min-w-0 p-4">
-            <div className="section-head mb-2">
-              <h2 id="buddy-inbox" className="section-title">Inbox</h2>
-              <button type="button" className="btn btn-sm" onClick={() => setCreating(true)} disabled={!inboxLoaded}>
-                <IconPlus size={14} />
-                Create group
-              </button>
-            </div>
+        <section aria-labelledby="buddy-courses" className="panel min-w-0 p-4">
+          <div className="section-head mb-1">
+            <h2 id="buddy-courses" className="section-title">Your courses</h2>
+            <span className="muted text-xs">Up to {MAX_BUDDIES_PER_COURSE} per course, {MAX_NEW_PER_DAY} new a day</span>
+          </div>
 
-            <StudyGroupInvites invites={invites} onChanged={refreshState} onAccepted={openThread} />
+          {(!coursesLoaded || !inboxLoaded) && <p className="muted">Loading.</p>}
+          {coursesLoaded && inboxLoaded && !courses.length && (
+            <p className="muted">
+              No upcoming deadlines yet. <Link to="/upload" className="link">Upload a syllabus</Link> and your courses show up here.
+            </p>
+          )}
 
-            {!inboxLoaded && <p className="muted text-sm">Loading chats.</p>}
-            {inboxLoaded && !chats.length && <p className="muted text-sm">Your chats will appear here.</p>}
-            <ul className="buddy-chats">
-              {chats.map((chat) => {
-                const open = selected?.conversation_id === chat.conversation_id;
-                const time = chat.last_at ?? chat.created_at;
-                return (
-                  <li key={chat.conversation_id}>
-                    <button
-                      type="button"
-                      onClick={() => openThread(chat.conversation_id)}
-                      aria-current={open || undefined}
-                      className={`chat-row${chat.unread ? " is-unread" : ""}`}
-                    >
-                      {chat.kind === "group" ? (
-                        <span className="chat-row-icon"><IconUsers size={16} /></span>
-                      ) : (
-                        <Avatar name={chat.label} size="lg" />
-                      )}
-                      <span className="row-text">
-                        <span className="chat-row-top">
-                          <span className="row-title">{chat.label}</span>
-                          <time dateTime={time} className="row-meta">{listTime(time)}</time>
-                        </span>
-                        <span className="row-meta">{chat.course}{chat.kind === "group" && ` · ${chat.member_count} ${chat.member_count === 1 ? "member" : "members"}`}</span>
-                        <span className="chat-row-preview">{previewText(chat)}</span>
-                      </span>
-                      {chat.unread && (
-                        <span className="unread-dot"><span className="sr-only">Unread</span></span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          <section aria-labelledby="buddy-courses" className="panel p-4">
-            <div className="section-head mb-1">
-              <h2 id="buddy-courses" className="section-title">Your courses</h2>
-              <span className="muted text-xs">Up to {MAX_BUDDIES_PER_COURSE} per course, {MAX_NEW_PER_DAY} new a day</span>
-            </div>
-
-            {!coursesLoaded && <p className="muted">Loading.</p>}
-            {coursesLoaded && !courses.length && (
-              <p className="muted">
-                No upcoming deadlines yet. <Link to="/upload" className="link">Upload a syllabus</Link> and your courses show up here.
-              </p>
-            )}
-
-            {courses.map((course) => {
-              const buddyCount = chats.filter((chat) => chat.kind === "pair" && chat.course === course).length;
-              const waiting = requests.find((request) => request.course === course);
-              const full = buddyCount >= MAX_BUDDIES_PER_COURSE;
-              const finished = coursesLoaded && !coursesFailed && !myCourses.includes(course);
-              const busy = busyCourse !== null;
-              const headingId = courseHeadingId(course);
-              return (
-                <section key={course} aria-labelledby={headingId} className={`buddy-course${course === linkedCourse ? " is-linked" : ""}`}>
-                  <div className="buddy-course-head">
-                    <h3 id={headingId} className="buddy-course-name">{course}</h3>
-                    {finished && !waiting ? (
-                      <p className="row-meta">No upcoming deadlines, so no new buddies here. Your chats stay open.</p>
-                    ) : full && (
-                      <p className="row-meta">{MAX_BUDDIES_PER_COURSE} buddies is the most. Unmatch one to find someone new.</p>
-                    )}
-                  </div>
-                  {waiting ? (
-                    <div className="chat-row">
-                      <span className="chat-row-icon"><IconSearch size={16} /></span>
-                      <span className="row-text">
-                        <span className="row-title">Looking for a classmate</span>
-                        <span className="row-meta">
-                          Since {shortDate(waiting.created_at)}. You'll be paired as soon as one joins. We stop after {REQUEST_DAYS} days.
-                        </span>
-                      </span>
-                      <button type="button" disabled={busy} onClick={() => stopSearching(course)} className="btn btn-quiet btn-sm">
-                        <IconX size={14} />
-                        Stop
-                      </button>
-                    </div>
-                  ) : !full && !finished && (
-                    <button type="button" disabled={busy || !inboxLoaded} onClick={() => find(course)} className="chat-row chat-row-find">
-                      <span className="chat-row-icon">
-                        {busyCourse === course ? <span className="spinner" /> : <IconPlus size={16} />}
-                      </span>
-                      <span className="row-text">
-                        <span className="row-title">
-                          {busyCourse === course ? "Searching." : buddyCount ? "Find another buddy" : "Find a buddy"}
-                        </span>
-                        {!buddyCount && busyCourse !== course && (
-                          <span className="row-meta">Get paired with a classmate who's also looking</span>
-                        )}
-                      </span>
-                    </button>
+          {courses.map((course) => {
+            const courseChats = chats.filter((chat) => chat.course === course);
+            const courseInvites = invites.filter((invite) => invite.course === course);
+            const buddyCount = courseChats.filter((chat) => chat.kind === "pair").length;
+            const waiting = requests.find((request) => request.course === course);
+            const full = buddyCount >= MAX_BUDDIES_PER_COURSE;
+            const finished = coursesLoaded && !coursesFailed && !myCourses.includes(course);
+            const busy = busyCourse !== null;
+            const headingId = courseHeadingId(course);
+            return (
+              <section key={course} aria-labelledby={headingId} className={`buddy-course${course === linkedCourse ? " is-linked" : ""}`}>
+                <div className="buddy-course-head">
+                  <h3 id={headingId} className="buddy-course-name">{course}</h3>
+                  {finished && !waiting ? (
+                    <p className="row-meta">No upcoming deadlines, so no new buddies here. Your chats stay open.</p>
+                  ) : full && (
+                    <p className="row-meta">{MAX_BUDDIES_PER_COURSE} buddies is the most. Unmatch one to find someone new.</p>
                   )}
-                </section>
-              );
-            })}
-          </section>
-        </div>
+                </div>
+
+                <ul className="buddy-chats">
+                  {courseInvites.map((invite) => (
+                    <li key={`invite-${invite.invite_id}`}>
+                      <button
+                        type="button"
+                        onClick={() => openPane({ kind: "invite", invite })}
+                        aria-current={(pane?.kind === "invite" && pane.invite.invite_id === invite.invite_id) || undefined}
+                        className="chat-row is-unread"
+                      >
+                        <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
+                        <span className="row-text">
+                          <span className="row-title">{invite.label}</span>
+                          <span className="chat-row-preview">Group invitation from {invite.inviter_name}</span>
+                        </span>
+                        <span className="unread-dot"><span className="sr-only">New</span></span>
+                      </button>
+                    </li>
+                  ))}
+                  {courseChats.map((chat) => {
+                    const time = chat.last_at ?? chat.created_at;
+                    return (
+                      <li key={chat.conversation_id}>
+                        <button
+                          type="button"
+                          onClick={() => openThread(chat.conversation_id)}
+                          aria-current={(!pane && selected?.conversation_id === chat.conversation_id) || undefined}
+                          className={`chat-row${chat.unread ? " is-unread" : ""}`}
+                        >
+                          {chat.kind === "group" ? (
+                            <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
+                          ) : (
+                            <Avatar name={chat.label} size="lg" />
+                          )}
+                          <span className="row-text">
+                            <span className="chat-row-top">
+                              <span className="row-title">{chat.label}</span>
+                              <time dateTime={time} className="row-meta">{listTime(time)}</time>
+                            </span>
+                            <span className="chat-row-preview">{previewText(chat)}</span>
+                          </span>
+                          {chat.unread && (
+                            <span className="unread-dot"><span className="sr-only">Unread</span></span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {waiting ? (
+                  <div className="chat-row">
+                    <span className="chat-row-icon"><IconSearch size={16} /></span>
+                    <span className="row-text">
+                      <span className="row-title">Looking for a classmate</span>
+                      <span className="row-meta">
+                        Since {shortDate(waiting.created_at)}. You'll be paired as soon as one joins. We stop after {REQUEST_DAYS} days.
+                      </span>
+                    </span>
+                    <button type="button" disabled={busy} onClick={() => stopSearching(course)} className="btn btn-quiet btn-sm">
+                      <IconX size={14} />
+                      Stop
+                    </button>
+                  </div>
+                ) : !full && !finished && (
+                  <button type="button" disabled={busy || !inboxLoaded} onClick={() => find(course)} className="chat-row chat-row-find">
+                    <span className="chat-row-icon">
+                      {busyCourse === course ? <span className="spinner" /> : <IconPlus size={16} />}
+                    </span>
+                    <span className="row-text">
+                      <span className="row-title">
+                        {busyCourse === course ? "Searching." : buddyCount ? "Find another buddy" : "Find a buddy"}
+                      </span>
+                      {!buddyCount && busyCourse !== course && (
+                        <span className="row-meta">Get paired with a classmate who's also looking</span>
+                      )}
+                    </span>
+                  </button>
+                )}
+
+                {/* A group needs at least 2 buddies from the course to invite */}
+                {buddyCount >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => openPane({ kind: "create", course })}
+                    aria-current={(pane?.kind === "create" && pane.course === course) || undefined}
+                    className="btn btn-start-group mt-2 w-full"
+                  >
+                    <IconUsers size={18} />
+                    Start a study group
+                  </button>
+                )}
+              </section>
+            );
+          })}
+        </section>
 
         {!isPhone && (
           <section aria-label="Chat" className="panel flex h-[min(640px,75vh)] min-h-[28rem] min-w-0 flex-col">
-            {thread || (
+            {side || thread || (
               <div className="m-auto flex max-w-sm flex-col items-center p-6 text-center">
                 <span className="icon-tile"><IconUsers /></span>
                 <h2 className="section-title">{chats.length ? "Pick a chat" : "No chats yet"}</h2>
                 <p className="muted mt-1">
                   {chats.length
-                    ? "Choose a conversation from your inbox."
+                    ? "Choose a chat under one of your courses."
                     : "Choose Find a buddy under one of your courses to get started."}
                 </p>
               </div>
@@ -419,19 +474,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
         )}
       </div>
 
-      {isPhone && thread && <section aria-label="Chat" className="chat-screen">{thread}</section>}
-
-      {creating && (
-        <StudyGroupCreate
-          courses={pairCourses}
-          initialCourse={linkedCourse && pairCourses.includes(linkedCourse) ? linkedCourse : undefined}
-          onClose={() => setCreating(false)}
-          onCreated={(conversationId) => {
-            setCreating(false);
-            openThread(conversationId);
-          }}
-        />
-      )}
+      {isPhone && (side || thread) && <section aria-label="Chat" className="chat-screen">{side || thread}</section>}
     </main>
   );
 }
