@@ -19,6 +19,28 @@ const courseVar = (color: string | undefined) => ({ "--c": color }) as CSSProper
 
 // What everyone said, or why there's nothing to show yet. Also used inside an exam's own popup
 // (pages/Calendar.tsx passes it to DeadlineModal), which is where to find the results after closing the card.
+// Where your answer sits among everyone else's: both scales run from best (Ready, Aced it) to worst. Said as a
+// win when at least half did worse ("You're less cooked than 70% of your class"), otherwise as company ("You're
+// not alone: 40% said the same or worse"). The totals already shown on the card are all it uses, and they only
+// exist from 5 answers, so it never says anything about one person.
+function standing(vote: ExamVote, counts: number[], total: number, scope: "class" | "campus"): string | null {
+  const mine = vote.answer - 1;
+  // The totals include your own answer
+  const others = total - (counts[mine] > 0 ? 1 : 0);
+  if (others < POLL_MIN - 1) return null;
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  const worse = sum(counts.slice(mine + 1));
+  const same = Math.max(0, counts[mine] - 1);
+  const who = scope === "class" ? "your class" : "everyone this week";
+  if (worse > 0 && worse * 2 >= others) {
+    const word = vote.kind === "cooked" ? "less cooked" : "more ready";
+    return `You're ${word} than ${share(worse, others)}% of ${who}.`;
+  }
+  if (same + worse === 0) return null;
+  const worseWord = vote.kind === "cooked" ? "worse" : "less ready";
+  return `You're not alone: ${share(same + worse, others)}% of ${who} said the same or ${worseWord}.`;
+}
+
 export function PollResultsView({ vote }: { vote: ExamVote }) {
   const { results } = vote;
   if (results.scope === "none") {
@@ -29,8 +51,10 @@ export function PollResultsView({ vote }: { vote: ExamVote }) {
       </p>
     );
   }
+  const line = standing(vote, results.counts, results.total, results.scope);
   return (
     <>
+      {line && <p className="poll-standing">{line}</p>}
       <p className="muted mb-2">
         {results.scope === "class"
           ? `How your class feels (${results.total} answered)`

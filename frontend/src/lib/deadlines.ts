@@ -38,9 +38,10 @@ function percentOrNull(weight: number | null | undefined): number | null {
 // missing time: if the saved copy has none and the new one does, it's filled in. A time the user set stays.
 // Course names are stored normalized ("Stat 151" -> "STAT 151"), so a syllabus you uploaded and
 // the same course from the shared library count as the same course.
-// Returns how many were new, for the "added" popup on the calendar (components/SavedPopup.tsx).
-export async function saveDeadlines(deadlines: Deadline[]): Promise<number> {
-  if (deadlines.length === 0) return 0;
+// Returns the ids of the ones that were new: how many for the "added" popup (components/SavedPopup.tsx), and
+// which ones drop onto the calendar one by one (Calendar.tsx).
+export async function saveDeadlines(deadlines: Deadline[]): Promise<string[]> {
+  if (deadlines.length === 0) return [];
   const user_id = await currentUserId();
   // Every row needs user_id, or the insert policy rejects it
   const rows = deadlines.map((d) => ({
@@ -73,7 +74,7 @@ export async function saveDeadlines(deadlines: Deadline[]): Promise<number> {
   for (const { error: fillError } of await Promise.all(fills)) {
     if (fillError) throw new Error(`Couldn't save deadline times: ${fillError.message}`);
   }
-  return data.length;
+  return data.map((row) => row.id as string);
 }
 
 // Add one date the user typed in on the calendar, school or personal, and return it as saved.
@@ -112,15 +113,19 @@ export async function loadDeadlines(): Promise<Deadline[]> {
   return (data as Deadline[]).map(fromRow);
 }
 
-// The courses the user has deadlines in, normalized, e.g. {"CMPUT 174", "STAT 151"}.
-// The course library uses it to mark courses that are already on the calendar. Personal items have no course.
+// The courses the user added from a syllabus, the course library or Canvas, normalized, e.g. {"CMPUT 174"}.
+// The course library uses it to mark courses that are already on the calendar. Dates typed in on the calendar
+// (no source_text) don't count: one typed-in final used to turn every library entry for the course, from
+// every prof, into "Added". Using an entry still can't make duplicates: saveDeadlines skips the ones you already
+// have. Personal items have no course.
 export async function loadMyCourses(): Promise<Set<string>> {
   const user_id = await currentUserId();
   const { data, error } = await supabase
     .from("deadlines")
     .select("course")
     .eq("user_id", user_id)
-    .not("course", "is", null);
+    .not("course", "is", null)
+    .not("source_text", "is", null);
   if (error) throw new Error(`Couldn't load your courses: ${error.message}`);
   // Rows saved before course names were normalized may still be "Stat 151"
   return new Set(data.flatMap((row) => (row.course ? [normalizeCourse(row.course)] : [])));

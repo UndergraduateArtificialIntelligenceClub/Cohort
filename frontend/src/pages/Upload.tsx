@@ -58,7 +58,7 @@ function Upload() {
     setError("");
     try {
       const all = [...parsed, ...added];
-      const newCount = await saveDeadlines(all);
+      const newIds = await saveDeadlines(all);
       setUnsaved(null);
       logEvent("review_saved", fromShared ? "library" : fromCanvas ? "canvas" : "syllabus", fixes);
       // Said on the calendar when the student asked to share but classmates won't see it
@@ -79,7 +79,7 @@ function Upload() {
         if (!fromShared) note = "Couldn't add it to the course library.";
       }
       const courses = [...new Set(all.flatMap((d) => (d.course === null ? [] : [normalizeCourse(d.course)])))].filter(Boolean);
-      const saved: SavedSummary = { courses, added: newCount, note };
+      const saved: SavedSummary = { courses, added: newIds.length, newIds, note };
       navigate("/", { state: { saved } });
     } catch (e) {
       setUnsaved({ parsed, added, fixes });

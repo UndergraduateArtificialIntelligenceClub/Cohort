@@ -86,7 +86,7 @@ function CalendarFileImport({ disabled, ref }: Props) {
     setSaving(true);
     setSaveError("");
     try {
-      const added = await saveDeadlines(chosen);
+      const newIds = await saveDeadlines(chosen);
       logEvent("review_saved", "calendar", {
         found: found.events.length,
         removed: skipped.size,
@@ -94,7 +94,8 @@ function CalendarFileImport({ disabled, ref }: Props) {
       // Personal is in courses so the calendar shows it again if the student had hidden it
       const saved: SavedSummary = {
         courses: [PERSONAL_LABEL],
-        added,
+        added: newIds.length,
+        newIds,
         note: null,
       };
       navigate("/", { state: { saved } });
