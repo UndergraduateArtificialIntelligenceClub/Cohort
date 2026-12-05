@@ -1,5 +1,5 @@
 import { lazy, useEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
@@ -22,6 +22,7 @@ const AcceptTerms = lazy(() => import("./pages/AcceptTerms"));
 const Account = lazy(() => import("./pages/Account"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Calendar = lazy(() => import("./pages/Calendar"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const loadStudyBuddy = () => import("./pages/StudyBuddy");
@@ -216,6 +217,12 @@ function App() {
           <Route path="/privacy" element={<Privacy />} />
           {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
           <Route path="/admin" element={<Admin />} />
+          {/* A logged-out visitor's address is kept so it opens after login, so typing /login and signing in
+              lands here. Send that, and addresses people guess for the calendar, to the calendar. */}
+          {["/login", "/signup", "/calendar", "/home"].map((path) => (
+            <Route key={path} path={path} element={<Navigate to="/" replace />} />
+          ))}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </AppPages>
       {/* Small Terms and Privacy links at the bottom of every page, so they're always reachable (#61) */}
