@@ -25,11 +25,17 @@ function Upload() {
   const job = useParseJob();
   const loading = job.status === "reading";
   const [error, setError] = useState("");
-  // What the review popup is showing: undated items and the syllabus text only come from your own upload
+  // What the review popup is showing. The syllabus text only comes from your own upload; undated items come from
+  // an upload or a library entry (bug 44), never Canvas.
   const [pending, setPending] = useState<{ deadlines: Deadline[]; undated: UndatedItem[]; text: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
   // Confirmed deadlines that failed to save, kept so the user can retry instead of losing them
-  const [unsaved, setUnsaved] = useState<{ parsed: Deadline[]; added: Deadline[]; fixes: EventCounts } | null>(null);
+  const [unsaved, setUnsaved] = useState<{
+    parsed: Deadline[];
+    added: Deadline[];
+    undated: UndatedItem[];
+    fixes: EventCounts;
+  } | null>(null);
   // Where the deadlines under review came from: a classmate's shared syllabus (its id), or null for your own upload
   const [fromShared, setFromShared] = useState<string | null>(null);
   // A Canvas import only has upcoming items and no weights, so sharing it would replace a fuller syllabus in the library (#62)
@@ -45,9 +51,10 @@ function Upload() {
   // Save what the user confirmed in the review popup, then show it on the calendar, where a popup says what was
   // added and offers to add the next course (components/SavedPopup.tsx).
   // added is undated items the user gave a date. Those dates are the user's guess, not the syllabus's,
-  // so they stay out of the course library for now.
+  // so they're shared without it. undated is every item the syllabus gave no date for, the ones the user dated too:
+  // that's what the course library keeps, so classmates who use it are asked about them as well (bug 44).
   // fixes is what the student changed in the review popup, counted once the save works (lib/metrics.ts)
-  async function save(parsed: Deadline[], added: Deadline[], fixes: EventCounts) {
+  async function save(parsed: Deadline[], added: Deadline[], undated: UndatedItem[], fixes: EventCounts) {
     if (parsed.length + added.length === 0) return;
     setSaving(true);
     setError("");
@@ -68,7 +75,7 @@ function Upload() {
         }
         // note is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
         // hidden entry that owned this course and prof, so nobody else's upload could be listed.
-        else if (share && !fromCanvas && parsed.length > 0 && note === null) await shareDeadlines(parsed, instructor);
+        else if (share && !fromCanvas && parsed.length > 0 && note === null) await shareDeadlines(parsed, undated, instructor);
       } catch (e) {
         console.error(e);
         if (!fromShared) note = "Couldn't add it to the course library.";
@@ -77,7 +84,7 @@ function Upload() {
       const saved: SavedSummary = { courses, added: newIds.length, newIds, note };
       navigate("/", { state: { saved } });
     } catch (e) {
-      setUnsaved({ parsed, added, fixes });
+      setUnsaved({ parsed, added, undated, fixes });
       setError(e instanceof Error ? e.message : "Couldn't save deadlines.");
     } finally {
       setSaving(false);
@@ -127,7 +134,7 @@ function Upload() {
         </span>
       )}
       {unsaved && !saving && (
-        <button type="button" onClick={() => save(unsaved.parsed, unsaved.added, unsaved.fixes)} className="btn">
+        <button type="button" onClick={() => save(unsaved.parsed, unsaved.added, unsaved.undated, unsaved.fixes)} className="btn">
           Try saving again
         </button>
       )}
@@ -169,7 +176,7 @@ function Upload() {
           setFromShared(s.id);
           setFromCanvas(false);
           setInstructor(s.instructor);
-          setPending({ deadlines: s.deadlines, undated: [], text: null });
+          setPending({ deadlines: s.deadlines, undated: s.undated, text: null });
         }}
       />
 
@@ -294,9 +301,9 @@ function Upload() {
           undated={pending.undated}
           source={fromShared ? "library" : fromCanvas ? "canvas" : "syllabus"}
           syllabusText={pending.text}
-          onDone={(parsed, added, fixes) => {
+          onDone={(parsed, added, undated, fixes) => {
             setPending(null);
-            save(parsed, added, fixes);
+            save(parsed, added, undated, fixes);
           }}
           onCancel={() => setPending(null)}
         />
