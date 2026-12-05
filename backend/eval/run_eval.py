@@ -26,6 +26,7 @@ import re
 import sys
 import time
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 from pypdf import PdfReader
@@ -39,6 +40,12 @@ import main as backend  # noqa: E402  (has to come after the path fix above)
 
 # Weights are rounded to two decimals by the parser (models.round_weight), so allow that much slack.
 WEIGHT_TOLERANCE = 0.011
+
+# Every case is parsed as if it were uploaded on this day, not today (#109). The parser uses the day to pick the
+# year for a syllabus that names no term, and stops fixing wrong-year dates once a term is over, so with the real
+# date the same answer would score lower every month after the cases' terms end. It's the first day of Fall 2026,
+# where most cases are from. A case from another term can set its own "today" in its expected.json.
+EVAL_TODAY = "2026-09-01"
 
 
 def norm(title: str) -> str:
@@ -156,7 +163,7 @@ def run_case(folder: Path, name: str, show: bool) -> tuple[Counter, list[str]]:
         exp_un = [{"course": expected["course"], **e} for e in exp_un]
     total = len(exp_dl) + len(exp_un)
 
-    result = backend.extract_deadlines(text)
+    result = backend.extract_deadlines(text, date.fromisoformat(expected.get("today", EVAL_TODAY)))
     got_dl = [d.model_dump() for d in result.deadlines]
     got_un = [u.model_dump() for u in result.undated]
 
