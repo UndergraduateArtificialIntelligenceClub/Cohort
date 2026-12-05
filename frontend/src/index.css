@@ -4425,6 +4425,22 @@ html:root {
   .cal-panel {
     padding: var(--space-2);
   }
+  /* The header's controls (Hide done, Today, the arrows) drop to their own row, which FullCalendar won't
+     shrink. At desktop spacing that row is 305px, wider than the card on a 320px phone, so the page scrolled
+     sideways. Tighter spacing fits it in 260px; Hide done lines up under the month. */
+  .cal-panel > div > div:first-child > div:last-child {
+    gap: var(--space-2);
+  }
+  .cal-panel .cal-switch {
+    margin-right: 0;
+    padding-left: 0;
+  }
+  .cal-panel > div > div:first-child button:not(.cal-switch, :has(svg)) {
+    padding-inline: var(--space-3);
+  }
+  .cal-panel > div > div:first-child button:has(svg) {
+    padding-inline: var(--space-2);
+  }
   .ev-pill {
     height: 6px;
     padding: 0;
