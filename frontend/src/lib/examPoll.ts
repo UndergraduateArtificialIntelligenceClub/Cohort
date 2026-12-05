@@ -1,6 +1,6 @@
 import type { Deadline } from "../types";
 import { normalizeCourse } from "./courses";
-import { daysUntil, isSatExam, toISO } from "./planner";
+import { daysUntil, edmontonMoment, inEdmonton, isSatExam } from "./planner";
 import { supabase } from "./supabase";
 
 // The two one-tap questions around an exam: "How ready are you?" the day before, and "How cooked are you?"
@@ -12,9 +12,19 @@ import { supabase } from "./supabase";
 export type PollKind = "ready" | "cooked";
 
 // Answers 1 to 5, best to worst, for each question. The database only stores the number.
-export const POLLS: Record<PollKind, { question: string; answers: readonly string[] }> = {
-  ready: { question: "How ready are you?", answers: ["Ready", "Mostly ready", "Getting there", "Not really", "Not at all"] },
-  cooked: { question: "How cooked are you?", answers: ["Aced it", "Pretty good", "Medium", "Cooked", "Burnt to a crisp"] },
+// The ends of each scale are in capitals, so the extremes read as extreme
+// Each answer's emoji, in the same order, rides on the slider's thumb (components/ExamPollCard.tsx).
+export const POLLS: Record<PollKind, { question: string; answers: readonly string[]; emoji: readonly string[] }> = {
+  ready: {
+    question: "How ready are you?",
+    answers: ["READY", "Mostly ready", "Getting there", "Not really", "NOT AT ALL"],
+    emoji: ["😎", "🙂", "😅", "😬", "😵"],
+  },
+  cooked: {
+    question: "How cooked are you?",
+    answers: ["LOCKED IN", "Pretty good", "Idk", "Cooked", "IT'S GENUINELY WRAPS"],
+    emoji: ["🔒", "🙂", "🤷", "🍳", "💀"],
+  },
 };
 
 // How long after the exam its "cooked" card stays on the calendar (the database takes answers for a week)
@@ -69,34 +79,29 @@ function pollable(d: Deadline, quizzesIn: Map<string, number>): boolean {
   return isSatQuiz(d) && (quizzesIn.get(normalizeCourse(d.course)) ?? 0) <= QUIZ_POLL_MAX;
 }
 
-function localTime(d: Deadline, hour: number, minute: number): Date {
-  const [y, m, day] = d.date.split("-").map(Number);
-  return new Date(y, m - 1, day, hour, minute);
-}
-
 // When an exam's "cooked" card appears: 5 PM on its day, or 3 hours after it starts if that's later (a 6 PM
-// final is asked about at 9 PM). Nobody wants "how did it go?" before they've written it.
-// Keep in step with pending_cooked_asks in supabase/migrations/20261203160000_ready_poll.sql, which sends the
-// notification at the same moment.
+// final is asked about at 9 PM), on Edmonton's clock wherever the phone is. Nobody wants "how did it go?" before
+// they've written it. Keep in step with pending_cooked_asks (newest copy in
+// supabase/migrations/20261204100000_review_fixes.sql), which sends the notification at the same moment.
 export function cookedOpensAt(d: Deadline): Date {
   const [h, min] = (d.time ?? "14:00").split(":").map(Number);
-  const afterStart = localTime(d, h + 3, min);
-  const evening = localTime(d, 17, 0);
+  const afterStart = edmontonMoment(d.date, h + 3, min);
+  const evening = edmontonMoment(d.date, 17, 0);
   return afterStart > evening ? afterStart : evening;
 }
 
 // "How ready are you?" is asked the whole day before, and on the day itself until the exam starts. With no
 // start time, only the day before: on the day we can't tell whether it has been written yet.
 function readyOpen(d: Deadline, now: Date): boolean {
-  const days = daysUntil(d.date, toISO(now));
+  const days = daysUntil(d.date, inEdmonton(now).date);
   if (days === 1) return true;
   if (days !== 0 || !d.time) return false;
   const [h, min] = d.time.split(":").map(Number);
-  return now < localTime(d, h, min);
+  return now < edmontonMoment(d.date, h, min);
 }
 
 function cookedOpen(d: Deadline, now: Date): boolean {
-  const ago = -daysUntil(d.date, toISO(now));
+  const ago = -daysUntil(d.date, inEdmonton(now).date);
   return ago >= 0 && ago <= COOKED_DAYS && now >= cookedOpensAt(d);
 }
 
