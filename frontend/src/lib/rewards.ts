@@ -21,6 +21,7 @@ export function onTime(d: Deadline): boolean {
 export type Streak = {
   current: number; // deadlines in a row, most recent first, ticked on time
   best: number; // the longest run ever
+  ended: number; // the longest run that has since been broken: what a comeback has to beat
 };
 
 // Deadlines in due order. One that's still to come and not ticked hasn't been decided yet, so it's skipped; one
@@ -28,13 +29,19 @@ export type Streak = {
 export function streakOf(deadlines: Deadline[], today: string): Streak {
   let current = 0;
   let best = 0;
+  let ended = 0;
   for (const d of deadlines.filter((d) => !isPersonal(d)).sort(bySchedule)) {
     const decided = d.done || d.date < today;
     if (!decided) continue;
-    current = onTime(d) ? current + 1 : 0;
+    if (onTime(d)) {
+      current++;
+    } else {
+      ended = Math.max(ended, current);
+      current = 0;
+    }
     best = Math.max(best, current);
   }
-  return { current, best };
+  return { current, best, ended };
 }
 
 // ---------- The term bar ----------
@@ -101,8 +108,12 @@ export function rewardFor(before: Deadline[], ticked: Deadline, today: string): 
   const now = streakOf(after, today);
   if (onTime(ticked) && now.current > was.current) {
     if (MILESTONES.includes(now.current)) return { text: `${now.current} on time in a row!`, big: true };
-    // Only the tick that first beats the old record; after that it's the plain count again
-    if (now.current === was.best + 1 && was.best >= 3) return { text: `New best: ${now.current} on time in a row.`, big: true };
+    // Only a comeback: the record is a streak that has since broken, and this tick is the first to beat it.
+    // Someone who never misses is always at their best, and hearing "New best" on every tick would make it mean
+    // nothing; they get the milestones above and the plain count instead.
+    if (now.ended >= 3 && now.current === now.ended + 1) {
+      return { text: `New best: ${now.current} on time in a row.`, big: true };
+    }
     if (now.current >= 2) return { text: `On time. ${now.current} in a row.`, big: false };
   }
 

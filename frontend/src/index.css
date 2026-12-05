@@ -337,27 +337,29 @@
   }
 }
 
-/* Out of the sidebar: a nudge right and a fade, then the gap closes so the rows below glide up. Its content
-   isn't clipped (the tick's sparks fly outside it), so once faded it stops taking clicks. */
-@keyframes row-leave {
-  0% {
-    max-height: 120px;
-    opacity: 1;
-    transform: none;
-  }
-  45% {
-    max-height: 120px;
+/* Out of the sidebar, in two overlapping steps: a nudge right and a fade, then the space closes so what's below
+   glides up. The space closes from the element's real height (--leave-h, measured by CalendarSidebar.tsx), so
+   it moves from the first frame and lands on 0 with nothing left to jump. Content isn't clipped (the tick's
+   sparks fly outside it); it's invisible by then and stops taking clicks. */
+@keyframes leave-fade {
+  to {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(12px);
     pointer-events: none;
   }
-  100% {
-    max-height: 0;
-    pointer-events: none;
-    margin-block: 0;
-    padding-block: 0;
-    opacity: 0;
-    transform: translateX(16px);
+}
+
+@keyframes leave-close {
+  from {
+    height: var(--leave-h);
+  }
+  to {
+    height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
   }
 }
 
@@ -2766,8 +2768,27 @@
     animation: strike 320ms 140ms var(--ease) forwards;
   }
 
-  .side-row.is-popping {
-    animation: row-leave 460ms 1700ms var(--ease) forwards;
+  /* Leaving starts at 1.7s and is done by 2.1s, before POP_MS (2.2s) in Calendar.tsx takes it out */
+  .side-row.is-popping,
+  .side-day.is-leaving,
+  .side-day .rows.is-leaving {
+    animation:
+      leave-fade 220ms 1700ms var(--ease) forwards,
+      leave-close 300ms 1800ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  /* A day's last item takes its card (today and tomorrow, which stay and say "Clear") or the whole day with it,
+     so a heading or an empty box isn't left behind to vanish in one frame. The row then only fades. */
+  .side-day.is-leaving .side-row.is-popping,
+  .side-day .rows.is-leaving .side-row.is-popping {
+    animation: leave-fade 220ms 1700ms var(--ease) forwards;
+  }
+
+  /* What appears once a row has gone eases in instead of popping in */
+  .side-clear,
+  .side-foot,
+  .side-row {
+    animation: fade-in 240ms var(--ease);
   }
 
   .side-row.is-popping .tick::after,
