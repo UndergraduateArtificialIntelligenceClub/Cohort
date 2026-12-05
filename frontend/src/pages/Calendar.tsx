@@ -46,6 +46,7 @@ import {
   addDays,
   bySchedule,
   courseCount,
+  edmontonNowISO,
   fullDate,
   longDate,
   makeForecast,
@@ -445,15 +446,16 @@ function Calendar() {
   }
 
   // Tick or untick from the list. Shown at once, put back if saving fails.
-  // When Next up is ticked the next one slides up under the pointer, so the second click of a double-click used to
-  // tick that one too, silently ending its reminders. Clicks that close together are one.
   // Clicking a row while it's still popping unticks it: the lists hand it over as not done, so it's told apart by
-  // poppingNow.
+  // poppingNow. So a double-click's second click would untick what the first just ticked; two clicks on the same row
+  // that close together are one. Only the same row: a ticked row (and Next up, whose Done button stays while it
+  // pops) stays put, so a quick click on the next row down is meant for that row and ticks it (#183).
   // 300ms: long enough to swallow a double-click's second click, short enough that a quick undo isn't ignored.
-  const lastToggle = useRef(0);
+  const lastToggle = useRef({ id: "", at: 0 });
   async function toggleDone(deadline: Deadline) {
-    if (Date.now() - lastToggle.current < 300) return;
-    lastToggle.current = Date.now();
+    const id = deadline.id ?? "";
+    if (id === lastToggle.current.id && Date.now() - lastToggle.current.at < 300) return;
+    lastToggle.current = { id, at: Date.now() };
     setError("");
     const undoing = !!deadline.id && poppingNow.current.has(deadline.id);
     if (undoing) stopPop(deadline.id!);
@@ -566,14 +568,13 @@ function Calendar() {
     const deadline = (deadlines ?? []).find((d) => d.id === suggestion.deadline_id);
     return deadline && deadline.date === suggestion.from_date && !deadline.done ? [{ suggestion, deadline }] : [];
   });
-  // Only while I still have nothing called a final on that very day: I may have typed it in since the
-  // questions were loaded. (A final project doesn't hide it; which finals are exams is the database's call.)
-  const finalDates = finalSuggestions.filter(
-    (s) =>
-      !(deadlines ?? []).some(
-        (d) => d.category === "final" && d.date === s.to_date && d.course !== null && normalizeCourse(d.course) === s.course
-      )
-  );
+  // Only while I still take the course and have nothing called a final on that very day: I may have deleted the
+  // course or typed the final in since the questions were loaded. (A final project doesn't hide it; which
+  // finals are exams is the database's call.)
+  const finalDates = finalSuggestions.filter((s) => {
+    const inCourse = (deadlines ?? []).filter((d) => d.course !== null && normalizeCourse(d.course) === s.course);
+    return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
+  });
   // The U of A's own dates, unless their chip is switched off. Grey, and never counted in anything above.
   const campusDates = filters.hidden.includes(CAMPUS_LABEL) ? [] : CAMPUS_DATES;
   const showList = view === "list" && hasDeadlines;
@@ -995,6 +996,9 @@ function Calendar() {
               plugins={[themePlugin, dayGridPlugin, interactionPlugin]}
               firstDay={WEEK_START}
               initialView="dayGridMonth"
+              // Today on the grid (its highlight, the Today button, the month it opens on) is Edmonton's, like
+              // everything else, not the phone's (lib/planner.ts)
+              now={edmontonNowISO}
               initialDate={gridDate}
               // The month is a calm overview: each deadline is a small bar in its course color, and tapping a
               // day lists that day's deadlines under the grid (with "Add a deadline").

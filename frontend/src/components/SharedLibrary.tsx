@@ -17,7 +17,8 @@ import { Button, Field, IconButton, Input, Notice, StateRow, Textarea } from "./
 
 // Course library search on the upload page: issue #66
 // Find a syllabus a classmate already parsed and review its deadlines instead of uploading your own.
-// Courses already on your calendar show "Added" instead of "Use". Delete a course's deadlines and "Use" comes back.
+// Courses already on your calendar from a syllabus, the library or Canvas show "Added" instead of "Use". Dates you
+// typed in yourself don't count. Delete a course's deadlines and "Use" comes back.
 type Props = {
   disabled: boolean;
   onUse: (syllabus: SharedSyllabus) => void;

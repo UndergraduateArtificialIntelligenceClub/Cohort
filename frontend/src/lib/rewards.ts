@@ -1,7 +1,7 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
-import { addDays, bySchedule, isSatExam, toISO, WEEK_START, daysUntil } from "./planner";
-import { termOf, WRAPPED_MIN, type Term } from "./wrapped";
+import { addDays, bySchedule, daysUntil, inEdmonton, isFinalExam, isSatExam, WEEK_START } from "./planner";
+import { examsOverOn, termOf, WRAPPED_MIN, type Term } from "./wrapped";
 
 // What ticking a deadline done gives back: the on-time streak, the term bar and the line that pops up. No UI here;
 // components/TermProgress.tsx, LastWeekCard.tsx and Confetti.tsx draw these (the line itself is a toast), and
@@ -10,13 +10,13 @@ import { termOf, WRAPPED_MIN, type Term } from "./wrapped";
 
 // ---------- On time ----------
 
-// Ticked on or before the day it was due. An exam you sit counts whenever it's ticked: "How cooked are you?"
+// Ticked on or before the day it was due, in Edmonton. An exam you sit counts whenever it's ticked: "How cooked are you?"
 // opens 3 hours after it starts, so it's often ticked the day after. A deadline ticked before done times were
 // recorded (done_at null) gets the benefit of the doubt.
 export function onTime(d: Deadline): boolean {
   if (!d.done) return false;
   if (!d.done_at || isSatExam(d)) return true;
-  return toISO(new Date(d.done_at)) <= d.date;
+  return inEdmonton(d.done_at).date <= d.date;
 }
 
 export type Streak = {
@@ -145,11 +145,18 @@ export function rewardFor(before: Deadline[], ticked: Deadline, today: string): 
   }
 
   if (isSatExam(ticked)) {
-    const termEnd = termOf(today).end;
-    const examsLeft = after.filter((d) => isSatExam(d) && !d.done && daysUntil(d.date, today) >= 0 && d.date <= termEnd).length;
-    return examsLeft === 0
-      ? { text: `${ticked.title} done. That was your last exam.`, big: true }
-      : { text: `${ticked.title} done. ${plural(examsLeft, "exam")} to go.`, big: false };
+    const term = termOf(today);
+    const examsLeft = after.filter((d) => isSatExam(d) && !d.done && daysUntil(d.date, today) >= 0 && d.date <= term.end).length;
+    if (examsLeft > 0) return { text: `${ticked.title} done. ${plural(examsLeft, "exam")} to go.`, big: false };
+    // Most syllabi say the final is "TBA", so a course with no final on the calendar probably still has one to
+    // come, and "your last exam" after the last November midterm is wrong (term wrapped waits for the same
+    // reason). Until exams are over, say it only when every course this term has its final on the calendar;
+    // otherwise it's a plain tick and the lines below take it.
+    const courses = new Set(after.filter((d) => !isPersonal(d) && d.date >= term.start && d.date <= term.end).map((d) => d.course));
+    const withFinal = new Set(after.filter((d) => isFinalExam(d) && d.date >= term.start && d.date <= term.end).map((d) => d.course));
+    if (today >= examsOverOn(term) || [...courses].every((c) => withFinal.has(c))) {
+      return { text: `${ticked.title} done. That was your last exam.`, big: true };
+    }
   }
 
   const was = streakOf(before, today);
