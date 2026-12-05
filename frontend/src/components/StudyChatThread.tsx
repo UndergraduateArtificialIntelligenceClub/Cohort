@@ -1,42 +1,43 @@
-import { Fragment, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { closeNotifications } from "../lib/notifications";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import {
   MAX_LOADED_MESSAGES,
-  MAX_MESSAGE,
+  loadMessages,
+  messageSummary,
+  sendMessage,
+  type ChatMessage as StudyMessage,
+  type Draft,
+} from "../lib/chatMessages";
+import { closeNotifications } from "../lib/notifications";
+import {
   blockGroupMember,
   loadConversations,
   loadGroupDetails,
-  loadMessages,
   markRead,
-  sendMessage,
   subscribeStudyMessages,
   type StudyConversation,
   type StudyGroupDetails as GroupDetails,
   type StudyGroupJoinMarker,
   type StudyGroupMember,
   type StudyMatch,
-  type StudyMessage,
 } from "../lib/studyBuddy";
 import BuddyProfile from "./BuddyProfile";
+import ChatThread from "./ChatThread";
 import ConfirmDialog from "./ConfirmDialog";
-import { IconAlert, IconChevronLeft, IconFlag, IconMore, IconSend, IconUsers } from "./Icons";
+import type { ForwardTarget } from "./ForwardSheet";
+import { IconAlert, IconChevronLeft, IconMore, IconUsers } from "./Icons";
 import PairStudyChatHeader from "./PairStudyChatHeader";
 import { StudyGroupDetails } from "./StudyGroupDetails";
 import { StudyGroupReport } from "./StudyGroupReport";
-import { Avatar, Button, EmptyState, FieldError, IconButton, Input, Notice, Spinner } from "./ui";
+import { Avatar, Button, EmptyState, FieldError, IconButton, Notice } from "./ui";
 
 // One open chat on the Study buddy page: a buddy (pair) or a study group. It keeps the history in step with the
 // database (only what this membership may read), marks it read once the newest message has been seen, and sends.
-// Drawn like the rest of the page: a header, the messages in runs with a line between days, and the composer.
+// It draws the header and moderation; components/ChatThread.tsx draws the messages (replies, reactions, forwarding,
+// GIFs and files) and the composer.
 
-// Messages are grouped by sender: a run of messages from one person, with no pause this long, shares one avatar
-// and one time
-const RUN_GAP_MS = 10 * 60 * 1000;
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 const EMPTY_JOIN_MARKERS: StudyGroupJoinMarker[] = [];
 const EMPTY_HISTORY: { messages: StudyMessage[]; truncated: boolean } = { messages: [], truncated: false };
-
-type TimelineRow = { type: "message"; message: StudyMessage } | { type: "join"; marker: StudyGroupJoinMarker };
 
 type Props = {
   chat: StudyConversation;
@@ -46,71 +47,12 @@ type Props = {
   onChanged: () => Promise<void>;
   onLeave: (notice: string) => void;
   onNotice: (notice: string) => void;
+  // My other chats, for Forward
+  forwardTargets: ForwardTarget[];
   onBack?: () => void;
 };
 
-// "3:05 PM"
-function clockTime(timestamp: string) {
-  return new Date(timestamp).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-
-// The line between days in a chat: "Today", "Yesterday", "Wednesday, Dec 2"
-function dayLabel(timestamp: string) {
-  const date = new Date(timestamp);
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (date.toDateString() === new Date().toDateString()) return "Today";
-  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-}
-
-// What the log shows, in order: runs of messages from one sender (day is set on the first run of each day, for the
-// line above it) and "Priya joined the group"
-type Block =
-  | { type: "run"; sender: string; mine: boolean; day: string | null; messages: StudyMessage[] }
-  | { type: "join"; marker: StudyGroupJoinMarker };
-
-function toBlocks(rows: TimelineRow[], me: string): Block[] {
-  const blocks: Block[] = [];
-  let previous: StudyMessage | undefined;
-  for (const row of rows) {
-    if (row.type === "join") {
-      blocks.push(row);
-      previous = undefined;
-      continue;
-    }
-    const m = row.message;
-    const last = blocks[blocks.length - 1];
-    const newDay = !previous || new Date(previous.created_at).toDateString() !== new Date(m.created_at).toDateString();
-    const sameRun =
-      last?.type === "run" &&
-      previous &&
-      !newDay &&
-      previous.sender === m.sender &&
-      Date.parse(m.created_at) - Date.parse(previous.created_at) <= RUN_GAP_MS;
-    if (sameRun) last.messages.push(m);
-    else blocks.push({ type: "run", sender: m.sender, mine: m.sender === me, day: newDay ? dayLabel(m.created_at) : null, messages: [m] });
-    previous = m;
-  }
-  return blocks;
-}
-
-function timelineRows(messages: StudyMessage[], markers: StudyGroupJoinMarker[], truncated: boolean): TimelineRow[] {
-  const oldest = messages[0];
-  const visibleMarkers = truncated && oldest ? markers.filter((marker) => marker.after_position >= oldest.position - 1) : markers;
-  const rows: TimelineRow[] = [];
-  let nextMarker = 0;
-  for (const message of messages) {
-    while (nextMarker < visibleMarkers.length && visibleMarkers[nextMarker].after_position < message.position) {
-      rows.push({ type: "join", marker: visibleMarkers[nextMarker++] });
-    }
-    rows.push({ type: "message", message });
-  }
-  for (const marker of visibleMarkers.slice(nextMarker)) rows.push({ type: "join", marker });
-  return rows;
-}
-
-function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave, onNotice, onBack }: Props) {
+function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave, onNotice, forwardTargets, onBack }: Props) {
   const { conversation_id: conversationId, kind, match_id: matchId } = chat;
   const [{ messages, truncated }, setHistory] = useState(EMPTY_HISTORY);
   const [details, setDetails] = useState<GroupDetails | null>(null);
@@ -118,16 +60,14 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [status, setStatus] = useState("");
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
+  // Goes up when I rejoin a group, so the composer's text and reply start fresh
+  const [membership, setMembership] = useState(0);
   const [pairProfileOpen, setPairProfileOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [profile, setProfile] = useState<{ userId: string; message?: StudyMessage } | null>(null);
   const [reportMessage, setReportMessage] = useState<StudyMessage | null>(null);
   const [blockTarget, setBlockTarget] = useState<StudyGroupMember | null>(null);
   const [blocking, setBlocking] = useState(false);
-  // The newest message that was there when the history first loaded (see the bubbles' is-new)
-  const [settledId, setSettledId] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const scrollTopBeforeVerification = useRef<number | null>(null);
@@ -197,7 +137,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
                 setHistoryReady(false);
                 setHistory(EMPTY_HISTORY);
                 setDetails(null);
-                setDraft("");
+                setMembership((n) => n + 1);
                 setProfile(null);
                 setReportMessage(null);
                 setBlockTarget(null);
@@ -278,7 +218,6 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   }, [stateRevision]);
 
   const joinMarkers = details?.join_markers ?? EMPTY_JOIN_MARKERS;
-  const rows = timelineRows(messages, joinMarkers, truncated);
   const latestMessageId = messages.at(-1)?.id ?? null;
   const acknowledgeLatest = useCallback(() => {
     const list = listRef.current;
@@ -324,23 +263,17 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   }
 
   const canSend = chat.kind === "pair" ? chat.can_send : Boolean(details?.can_send);
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body || !canSend || !historyReady || sending) return;
-    setSending(true);
-    setDraft("");
+  // The composer keeps the text and shows the error when this throws
+  async function send(draft: Draft) {
+    if (!canSend || !historyReady) throw new Error("This chat can't take messages right now.");
     setActionError("");
     try {
-      await sendMessage(conversationId, body);
+      await sendMessage(conversationId, draft);
       stickToBottom.current = true;
       scheduleHistory.current();
     } catch (e) {
-      setDraft((current) => current || body);
-      setActionError(errorText(e, "Couldn't send."));
       scheduleHistory.current(true);
-    } finally {
-      setSending(false);
+      throw e;
     }
   }
 
@@ -380,9 +313,8 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   // The other person in a buddy chat, for their avatar's color (the same in every course and on every device)
   const pairMatch = chat.kind === "pair" ? matches.find((match) => match.id === chat.match_id) : undefined;
   const partner = pairMatch && (pairMatch.user_a === me ? pairMatch.user_b : pairMatch.user_a);
-  const blocks = toBlocks(rows, me);
-  // Messages that arrive while the chat is open pop in; the ones there when it opened don't replay
-  if (historyReady && settledId === null) setSettledId(latestMessageId ?? 0);
+  // Each sender's avatar color: their user id, the same in every course and on every device
+  const seedOf = (userId: string) => (chat.kind === "pair" ? partner : userId);
 
   return (
     <div className="chat-pane">
@@ -433,29 +365,30 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
         </div>
       )}
 
-      <div ref={listRef} onScroll={scrollMessages} role="log" aria-label="Messages" className="chat-log">
-        <p className="chat-safety">Meet somewhere public on campus, and don't share personal details until you're comfortable.</p>
-
-        {!historyReady && !loadError && (
-          <div className="chat-hello" role="status">
-            <Spinner />
-            <span className="sr-only">Loading messages</span>
-          </div>
-        )}
-        {/* Couldn't load: in the middle of the chat, where the messages would be */}
-        {loadError && !historyReady && (
-          <EmptyState
-            tone="error"
-            role="alert"
-            className="chat-state"
-            icon={<IconAlert size={24} />}
-            title="Couldn't load messages"
-            titleAs="p"
-            text={loadError}
-            actions={<Button onClick={() => scheduleHistory.current(true)}>Try again</Button>}
-          />
-        )}
-        {historyReady && rows.length === 0 && (
+      <ChatThread
+        key={membership}
+        me={me}
+        group={chat.kind === "group"}
+        messages={messages}
+        joinMarkers={joinMarkers}
+        truncated={truncated}
+        ready={historyReady}
+        loading={!historyReady && !loadError}
+        listRef={listRef}
+        onScroll={scrollMessages}
+        nameOf={senderName}
+        seedOf={seedOf}
+        avatarAction={(message) => {
+          if (chat.kind === "pair") return () => setPairProfileOpen(true);
+          if (!details?.members.some((member) => member.user_id === message.sender)) return undefined;
+          return () => setProfile({ userId: message.sender, message });
+        }}
+        onReport={chat.kind === "group" ? setReportMessage : undefined}
+        canSend={canSend}
+        placeholder={chat.kind === "pair" ? `Message ${chat.label}` : "Message the group"}
+        autoFocus={chat.kind === "pair" && !onBack}
+        empty={
+          // Nothing said yet: their avatar (or the group's) and one friendly line
           <div className="chat-hello">
             {chat.kind === "pair" ? (
               <Avatar name={chat.label} seed={partner} size="xl" />
@@ -472,131 +405,56 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
                   : "Say hi and suggest a time and place to study."}
             </p>
           </div>
-        )}
-
-        {historyReady &&
-          blocks.map((block) => {
-            if (block.type === "join") {
-              return (
-                <p key={`join-${block.marker.membership_id}`} className="chat-day">
-                  {block.marker.is_me ? "You" : block.marker.first_name} joined the group
-                </p>
-              );
-            }
-            const first = block.messages[0];
-            const last = block.messages[block.messages.length - 1];
-            const sender = senderName(block.sender);
-            const activePeer = chat.kind === "pair" || details?.members.some((member) => member.user_id === block.sender);
-            const seed = chat.kind === "pair" ? partner : block.sender;
-            return (
-              <Fragment key={first.id}>
-                {block.day && <p className="chat-day">{block.day}</p>}
-                <div className={`msg-run${block.mine ? " mine" : ""}${chat.kind === "group" ? " is-group" : ""}`}>
-                  {/* In a buddy chat it's out of the tab order and hidden from screen readers: the header opens the same
-                      profile. In a group it's how to reach each member's profile. */}
-                  {!block.mine &&
-                    (activePeer ? (
-                      <button
-                        type="button"
-                        className="msg-avatar"
-                        tabIndex={chat.kind === "pair" ? -1 : undefined}
-                        aria-hidden={chat.kind === "pair" || undefined}
-                        aria-label={`View ${sender}'s profile`}
-                        title={`${sender}'s profile`}
-                        onClick={() => {
-                          if (chat.kind === "pair") setPairProfileOpen(true);
-                          else setProfile({ userId: block.sender, message: last });
-                        }}
-                      >
-                        <Avatar name={sender} seed={seed} size="lg" />
-                      </button>
-                    ) : (
-                      <span className="msg-avatar">
-                        <Avatar name={sender} seed={seed} size="lg" />
-                      </span>
-                    ))}
-                  <div className="msg-stack">
-                    {chat.kind === "group" && !block.mine && <span className="msg-sender">{sender}</span>}
-                    {block.messages.map((m) => (
-                      <div key={m.id} className="msg-line">
-                        <div
-                          title={`${dayLabel(m.created_at)}, ${clockTime(m.created_at)}`}
-                          className={`bubble${settledId !== null && m.id > settledId ? " is-new" : ""}`}
-                        >
-                          {m.body}
-                        </div>
-                        {chat.kind === "group" && !block.mine && (
-                          <IconButton
-                            label={`Report message from ${sender}`}
-                            title="Report message"
-                            className="group-message-action"
-                            onClick={() => setReportMessage(m)}
-                          >
-                            <IconFlag size={14} />
-                          </IconButton>
-                        )}
-                      </div>
-                    ))}
-                    <time dateTime={last.created_at} className="msg-time">
-                      <span className="sr-only">{block.mine ? "You" : sender}, </span>
-                      {clockTime(last.created_at)}
-                    </time>
-                  </div>
-                </div>
-              </Fragment>
-            );
-          })}
-      </div>
-
-      {loadError && historyReady && (
-        <Notice
-          tone="error"
-          role="alert"
-          className="chat-error"
-          action={
-            <Button size="sm" onClick={() => scheduleHistory.current(true)}>
-              Retry
-            </Button>
-          }
-        >
-          {loadError}
-        </Notice>
-      )}
-      {actionError && <FieldError className="chat-error">{actionError}</FieldError>}
-      {status && (
-        <Notice tone="info" role="status" className="chat-error" onClose={() => setStatus("")} closeLabel="Close">
-          {status}
-        </Notice>
-      )}
-
-      {canSend ? (
-        <form onSubmit={send} className="composer">
-          <Input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            maxLength={MAX_MESSAGE}
-            placeholder={chat.kind === "pair" ? `Message ${chat.label}` : "Message the group"}
-            aria-label="Message"
-            className="composer-input"
-            disabled={!historyReady}
-            autoFocus={chat.kind === "pair" && !onBack}
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            className="send-btn"
-            aria-label="Send"
-            title="Send"
-            disabled={!historyReady || sending || !draft.trim()}
-          >
-            <IconSend size={18} />
-          </Button>
-        </form>
-      ) : (
-        <p className="composer composer-waiting">
-          {historyReady ? "Waiting for another member to join before you can send messages." : "Loading chat."}
-        </p>
-      )}
+        }
+        // Couldn't load: in the middle of the chat, where the messages would be
+        failed={
+          loadError &&
+          !historyReady && (
+            <EmptyState
+              tone="error"
+              role="alert"
+              className="chat-state"
+              icon={<IconAlert size={24} />}
+              title="Couldn't load messages"
+              titleAs="p"
+              text={loadError}
+              actions={<Button onClick={() => scheduleHistory.current(true)}>Try again</Button>}
+            />
+          )
+        }
+        closedText={historyReady ? "Waiting for another member to join before you can send messages." : "Loading chat."}
+        notices={
+          <>
+            {loadError && historyReady && (
+              <Notice
+                tone="error"
+                role="alert"
+                className="chat-error"
+                action={
+                  <Button size="sm" onClick={() => scheduleHistory.current(true)}>
+                    Retry
+                  </Button>
+                }
+              >
+                {loadError}
+              </Notice>
+            )}
+            {actionError && (
+              <div role="alert">
+                <FieldError className="chat-error">{actionError}</FieldError>
+              </div>
+            )}
+            {status && (
+              <Notice tone="info" role="status" className="chat-error" onClose={() => setStatus("")} closeLabel="Close">
+                {status}
+              </Notice>
+            )}
+          </>
+        }
+        onSend={send}
+        forwardTargets={forwardTargets}
+        onNotice={onNotice}
+      />
 
       {historyReady && detailsOpen && (
         <StudyGroupDetails
@@ -655,7 +513,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
         <StudyGroupReport
           conversationId={conversationId}
           messageId={reportMessage.id}
-          messageBody={reportMessage.body}
+          messageBody={messageSummary(reportMessage)}
           senderName={senderName(reportMessage.sender)}
           senderId={reportMessage.sender}
           onClose={() => setReportMessage(null)}

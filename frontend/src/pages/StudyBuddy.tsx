@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useLocation, useSearchParams } from "react-router";
 import { IconAlert, IconPlus, IconSearch, IconUsers, IconX } from "../components/Icons";
 import NotificationPrompt from "../components/NotificationPrompt";
+import type { ForwardTarget } from "../components/ForwardSheet";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
@@ -29,6 +30,7 @@ import {
   SkeletonRow,
   Spinner,
 } from "../components/ui";
+import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { failure, fixFor } from "../lib/errors";
@@ -91,9 +93,15 @@ function listTime(timestamp: string) {
     : shortDate(timestamp);
 }
 
-// A chat row's second line: the last message, or a nudge if nobody has written yet
+// A chat row's second line: the last message, or a nudge if nobody has written yet.
+// last_body names a GIF or a file ("GIF", "📎 notes.pdf"; study_message_preview in
+// 20261208144500_chat_previews.sql). It's only null for one before that migration has run. Code fences are
+// dropped so the line shows the code.
 function previewText(chat: StudyConversation) {
-  if (chat.last_body !== null) return chat.last_from_me ? `You: ${chat.last_body}` : chat.last_body;
+  if (chat.last_at !== null) {
+    const text = chat.last_body === null ? "Sent a GIF or file" : oneLine(chat.last_body);
+    return chat.last_from_me ? `You: ${text}` : text;
+  }
   if (chat.kind === "pair") return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
   if (!chat.can_send) return "Waiting for a buddy to join";
   return "No messages yet. Say hi!";
@@ -410,6 +418,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
       />
     ) : null;
 
+  // Forward can go to any of my other chats that can take messages, pairs and groups
+  const forwardTargets: ForwardTarget[] = chats
+    .filter((chat) => chat.can_send && chat.conversation_id !== selected?.conversation_id)
+    .map((chat) => ({
+      id: String(chat.conversation_id),
+      key: chat.conversation_id,
+      name: chat.label,
+      course: chat.course,
+      group: chat.kind === "group",
+      seed: partnerOf(chat, matches, userId),
+    }));
+
   const thread = selected && userId && (
     // A fresh thread for each chat, so messages and drafts don't carry over
     <StudyChatThread
@@ -421,6 +441,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       onChanged={refreshState}
       onLeave={closeThread}
       onNotice={setNotice}
+      forwardTargets={forwardTargets}
       onBack={isPhone ? () => updateThreadLink(null) : undefined}
     />
   );
