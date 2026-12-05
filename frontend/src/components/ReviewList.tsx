@@ -231,7 +231,7 @@ function ReviewList({ deadlines, undated, source, syllabusText, share, onShare, 
     const stillUndated = items.flatMap((it) => {
       const course = nameOf(it.courseId);
       const u = it.undated && !it.removed && course ? undated[Number(it.id.slice("review-undated-".length))] : undefined;
-      return u ? [{ ...u, course }] : [];
+      return u && course ? [{ ...u, course }] : [];
     });
     onDone(
       kept.filter((it) => !theirs(it)).map(toDeadline),
