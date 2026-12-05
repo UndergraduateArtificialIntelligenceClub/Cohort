@@ -100,6 +100,18 @@
   /* Overshoots a little and settles: for things that should feel alive, like a tick popping */
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Term wrapped's card (components/WrappedCard.tsx). It's a picture people post, so it looks the same in both
+     themes and isn't redefined for dark mode. Text is --wrap-ink on every light color (7:1 or more) and
+     --wrap-paper on --wrap-ink. */
+  --wrap-ink: #141414;
+  --wrap-paper: #fffaf0;
+  --wrap-lime: #99f45c;
+  --wrap-purple: #b49dff;
+  --wrap-butter: #ffd23f;
+  --wrap-orange: #ff7a45;
+  --wrap-sky: #7fd0ff;
+  --wrap-pink: #ff8fcf;
 }
 
 /* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
@@ -973,11 +985,42 @@
     font-size: var(--text-md);
   }
 
-  /* The top of the profile popup (components/BuddyProfile.tsx) */
+  /* The top of the profile popup (components/BuddyProfile.tsx) and Manage account */
   .avatar-xl {
     width: 64px;
     height: 64px;
     font: 600 var(--text-xl) / 1 var(--font-heading);
+  }
+
+  /* A color the person picked (components/Avatar.tsx sets --c from the course palette): a pale wash, and the letter in a
+     dark shade of it so even Gold and Sky read */
+  .avatar-colored {
+    border-color: color-mix(in srgb, var(--c) 35%, transparent);
+    background: color-mix(in srgb, var(--c) 18%, var(--surface));
+    color: color-mix(in oklab, var(--c) 65%, var(--ink));
+  }
+
+  /* An emoji fills more of the circle than a letter would */
+  .avatar-emoji {
+    font-size: 13px;
+  }
+
+  .avatar-lg.avatar-emoji {
+    font-size: 20px;
+  }
+
+  .avatar-xl.avatar-emoji {
+    font-size: 36px;
+  }
+
+  .avatar-photo {
+    overflow: hidden;
+  }
+
+  .avatar-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   /* A chat's header (avatar, name and course) opens the buddy's profile. Looks like plain text until hovered. */
@@ -1550,56 +1593,138 @@
     font-weight: 600;
   }
 
-  /* ---------- Term wrapped (pages/Wrapped.tsx) ---------- */
-  .wrap {
-    max-width: 880px;
-  }
-
-  .wrap-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  /* ---------- Term wrapped (pages/Wrapped.tsx, components/WrappedScreen.tsx and WrappedCard.tsx) ----------
+     One loud poster over the whole screen, the one place the app isn't a page: it's the picture people share, so
+     it's drawn as an SVG, and its colors are the --wrap ones in the tokens. The buttons float on it in the card's
+     own style: paper pills with a thick black edge and a hard shadow, like the sticker. */
+  .wrap-screen {
+    /* The buttons' height: bigger on a computer, where the poster is bigger */
+    --wrap-btn: 44px;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    overflow: hidden;
+    background: var(--wrap-bg);
+    animation: fade-in 240ms var(--ease);
   }
 
   .wrap-card {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The pattern's hop when the look changes, around its own middle */
+  .wrap-art {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .wrap-buttons {
+    position: absolute;
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-5);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-sm);
+    align-items: center;
+    gap: var(--space-2);
   }
 
-  /* The headline number gets the full width and the accent color */
-  .wrap-hero {
-    grid-column: 1 / -1;
-    border-color: color-mix(in srgb, var(--accent) 25%, transparent);
-    background: var(--accent-subtle);
+  .wrap-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    height: var(--wrap-btn);
+    padding: 0;
+    border: 3px solid var(--wrap-ink);
+    border-radius: 999px;
+    background: var(--wrap-paper);
+    box-shadow: 3px 3px 0 var(--wrap-ink);
+    color: var(--wrap-ink);
+    font: 800 17px / 1 "Baloo 2", system-ui, sans-serif;
+    cursor: pointer;
+    transition-property: translate, box-shadow;
+    transition-duration: var(--duration);
+    transition-timing-function: var(--ease);
   }
 
-  .wrap-num {
-    font: 600 48px / 1.1 var(--font-heading);
-    letter-spacing: -0.02em;
+  .wrap-btn:hover:not(:disabled) {
+    translate: -1px -1px;
+    box-shadow: 4px 4px 0 var(--wrap-ink);
   }
 
-  .wrap-hero .wrap-num {
-    color: var(--accent);
-    font-size: 72px;
+  .wrap-btn:active:not(:disabled) {
+    translate: 2px 2px;
+    box-shadow: 1px 1px 0 var(--wrap-ink);
   }
 
-  /* A date range or a name instead of a number */
-  .wrap-num-text {
-    font-size: var(--text-xl);
-    line-height: 1.2;
+  .wrap-btn:focus-visible {
+    outline: 3px solid var(--wrap-paper);
+    outline-offset: 3px;
   }
 
-  .wrap-what {
-    font-weight: 600;
+  .wrap-btn:disabled {
+    cursor: progress;
+  }
+
+  .wrap-btn-round {
+    width: var(--wrap-btn);
+  }
+
+  /* Share, in the look's bright color */
+  .wrap-btn-main {
+    padding: 0 var(--space-4) 0 14px;
+    background: var(--wrap-pop);
+  }
+
+  @media (min-width: 1024px) and (min-height: 640px) {
+    .wrap-screen {
+      --wrap-btn: 56px;
+    }
+
+    .wrap-btn-main {
+      padding: 0 var(--space-5) 0 var(--space-4);
+      font-size: 20px;
+    }
+
+    .wrap-buttons {
+      right: var(--space-6);
+      bottom: var(--space-6);
+      gap: var(--space-3);
+    }
+
+    .wrap-note {
+      right: var(--space-6);
+      bottom: calc(var(--space-6) + var(--wrap-btn) + var(--space-3));
+    }
+  }
+
+  .wrap-btn .spinner {
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+  }
+
+  /* "Saved to your downloads", or why the picture couldn't be made, just above the buttons */
+  .wrap-note {
+    position: absolute;
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(var(--space-4) + var(--wrap-btn) + var(--space-3) + env(safe-area-inset-bottom));
+    max-width: min(360px, calc(100vw - 2 * var(--space-4)));
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 3px solid var(--wrap-ink);
+    border-radius: 14px;
+    background: var(--wrap-paper);
+    box-shadow: 3px 3px 0 var(--wrap-ink);
+    color: var(--wrap-ink);
+    font-size: var(--text-md);
+    font-weight: 500;
+    animation: fade-in var(--duration) var(--ease);
+  }
+
+  .wrap-note.is-error {
+    background: var(--wrap-butter);
   }
 
   /* ---------- "How ready are you?" and "How cooked are you?" (components/ExamPollCard.tsx) ---------- */
@@ -1632,10 +1757,171 @@
     font-weight: 600;
   }
 
-  .cooked-options {
+  /* The answer under the slider's thumb and, once something is picked, Confirm beside it */
+  .cooked-readout {
+    container-type: inline-size;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--control);
+  }
+
+  /* A one-line window onto a strip of all five answers. Moving the slider slides the strip to the new one. */
+  .cooked-reel {
+    --line: 1.3em;
+    display: block;
+    min-width: 0;
+    height: var(--line);
+    overflow: hidden;
+    color: var(--ink);
+    /* Sized to the card, so the longest answer ("IT'S GENUINELY WRAPS", about 11 times as wide as the font size)
+       still fits beside Confirm on a small phone */
+    font: 600 clamp(14px, calc((100cqi - 104px) / 11.5), 22px) / 1 var(--font-heading);
+    white-space: nowrap;
+    transition: color var(--duration) var(--ease);
+  }
+
+  /* Untouched, the middle answer is only a hint */
+  .cooked-reel[data-picked="false"] {
+    color: var(--ink-3);
+  }
+
+  .cooked-reel-strip {
+    display: flex;
+    flex-direction: column;
+    transform: translateY(calc(var(--i) * -1 * var(--line)));
+    transition: transform 200ms var(--ease);
+  }
+
+  .cooked-reel-strip > span {
+    display: block;
+    height: var(--line);
+    line-height: var(--line);
+  }
+
+  .cooked-confirm {
+    flex: none;
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  /* The slider. A native range input, so keyboard, touch and screen readers just work; what you see is drawn on
+     its track and thumb (--thumb and --p come from .cooked-slider). The track fills with the accent up to the
+     thumb once an answer is picked, and a small dot marks each of the five answers. */
+  /* The slider and the emoji on its thumb. React sets --p here (0 to 1, where the thumb is), so the emoji can sit
+     where the browser draws the thumb: half a thumb in from the left, plus that share of the rest. */
+  .cooked-slider {
+    --thumb: 34px;
+    position: relative;
+    margin: var(--space-1) 0 0;
+  }
+
+  .cooked-thumb-emoji {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--thumb) / 2 + var(--p) * (100% - var(--thumb)));
+    font-size: 18px;
+    line-height: 1;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: opacity var(--duration) var(--ease);
+  }
+
+  /* Untouched, the middle answer is only a hint, like its words */
+  .cooked-slider[data-picked="false"] .cooked-thumb-emoji {
+    opacity: 0.45;
+  }
+
+  .cooked-range {
+    --track: 6px;
+    --step: calc((100% - var(--thumb)) / 4);
+    --fill: calc(var(--thumb) / 2 + var(--p) * (100% - var(--thumb)));
+    /* Each tile is one step wide and draws half a dot at either edge, so neighbouring tiles make whole dots */
+    --tick-dot: var(--border-hover) 1.5px, transparent 2px;
+    --ticks: radial-gradient(circle at 0 50%, var(--tick-dot)) calc(var(--thumb) / 2) 0 / var(--step) 100% repeat-x,
+      radial-gradient(circle at 100% 50%, var(--tick-dot)) calc(var(--thumb) / 2) 0 / var(--step) 100% repeat-x;
+    --track-bg: var(--ticks), var(--subtle);
+    --ring: var(--border-strong);
+
+    display: block;
+    width: 100%;
+    /* Tall enough to grab with a thumb on a phone */
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .cooked-range[data-picked="true"] {
+    --track-bg: var(--ticks), linear-gradient(var(--accent), var(--accent)) 0 0 / var(--fill) 100% no-repeat,
+      var(--subtle);
+    --ring: var(--accent);
+  }
+
+  .cooked-range:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  /* The thumb carries the focus ring instead of the whole input */
+  .cooked-range:focus-visible {
+    outline: none;
+  }
+
+  .cooked-range::-webkit-slider-runnable-track {
+    height: var(--track);
+    border-radius: var(--track);
+    background: var(--track-bg);
+  }
+
+  .cooked-range::-moz-range-track {
+    height: var(--track);
+    border-radius: var(--track);
+    background: var(--track-bg);
+  }
+
+  .cooked-range::-webkit-slider-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((var(--track) - var(--thumb)) / 2);
+    border: 2px solid var(--ring);
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease),
+      transform var(--duration) var(--ease);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .cooked-range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 2px solid var(--ring);
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease),
+      transform var(--duration) var(--ease);
+  }
+
+  .cooked-range:active:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.1);
+  }
+
+  .cooked-range:active:not(:disabled)::-moz-range-thumb {
+    transform: scale(1.1);
+  }
+
+  .cooked-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--accent-subtle), 0 0 0 4px var(--accent);
+  }
+
+  .cooked-range:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px var(--accent-subtle), 0 0 0 4px var(--accent);
   }
 
   /* One row per answer: its words, a bar, the percent. Yours is in the accent color. */
@@ -1651,7 +1937,8 @@
 
   .cooked-bars li {
     display: grid;
-    grid-template-columns: 9.5em 1fr 3em;
+    /* A long answer ("IT'S GENUINELY WRAPS") wraps on a small phone rather than squeezing its bar away */
+    grid-template-columns: minmax(6em, 12em) minmax(64px, 1fr) 3em;
     align-items: center;
     gap: var(--space-2);
     color: var(--ink-2);
@@ -1893,6 +2180,11 @@
     padding-left: var(--space-4);
   }
 
+  /* Just answered "Yes" (AgendaList.tsx): it looks the same but can't be opened until it goes */
+  .ag-ask .ag-main:disabled {
+    cursor: default;
+  }
+
   .ag-hero {
     padding: var(--space-4);
     border: 1px solid var(--border);
@@ -2065,6 +2357,7 @@
     bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     z-index: 5;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     margin: var(--space-4) calc(-1 * var(--space-4)) 0;
@@ -2073,6 +2366,11 @@
     background: color-mix(in srgb, var(--bg) 94%, transparent);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
+  }
+
+  /* An upload error gets its own row above the button, so it's on screen however far down the page is */
+  .phone-bar > .notice {
+    flex-basis: 100%;
   }
 
   .phone-bar .btn-primary {
@@ -2147,6 +2445,11 @@
     background: var(--surface);
     box-shadow: var(--shadow-float);
     animation: rise-in var(--duration) var(--ease);
+  }
+
+  /* A popup takes focus itself when it opens (lib/useDialog.ts), so the ring would go round the whole popup */
+  .modal:focus {
+    outline: none;
   }
 
   .modal-head {
@@ -3690,7 +3993,7 @@
     animation: tick-ring 520ms var(--ease) forwards;
   }
 
-  /* The phone's Next up button says "Done" while it pops: not faded like a real disabled button */
+  /* The phone's Next up and "Did you finish?" buttons say "Done" while they pop: not faded like a real disabled button */
   .btn.is-popping:disabled {
     opacity: 1;
     cursor: default;
@@ -4424,6 +4727,22 @@ html:root {
 @media (max-width: 600px) {
   .cal-panel {
     padding: var(--space-2);
+  }
+  /* The header's controls (Hide done, Today, the arrows) drop to their own row, which FullCalendar won't
+     shrink. At desktop spacing that row is 305px, wider than the card on a 320px phone, so the page scrolled
+     sideways. Tighter spacing fits it in 260px; Hide done lines up under the month. */
+  .cal-panel > div > div:first-child > div:last-child {
+    gap: var(--space-2);
+  }
+  .cal-panel .cal-switch {
+    margin-right: 0;
+    padding-left: 0;
+  }
+  .cal-panel > div > div:first-child button:not(.cal-switch, :has(svg)) {
+    padding-inline: var(--space-3);
+  }
+  .cal-panel > div > div:first-child button:has(svg) {
+    padding-inline: var(--space-2);
   }
   .ev-pill {
     height: 6px;
