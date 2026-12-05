@@ -24,10 +24,12 @@ SET LOCAL ROLE authenticated;
 DO $$
 DECLARE
     a CONSTANT UUID := '00000000-0000-4000-8000-0000000000e0';
-    ab BIGINT := (SELECT id FROM public.study_matches WHERE course = 'TEST 995');
+    ab BIGINT;
     sent_file CONSTANT TEXT := 'e0e0e0e0-0000-4000-8000-000000000000.pdf';
 BEGIN
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    -- After signing in as A: the chat is only visible to the people in it
+    SELECT id INTO ab FROM public.study_matches WHERE course = 'TEST 995';
 
     -- A sent file doesn't count towards the limit
     INSERT INTO storage.objects (bucket_id, name, owner_id, metadata)
