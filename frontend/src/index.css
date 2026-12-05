@@ -25,10 +25,15 @@
   --border: #e7e5e0;
   --border-strong: #d6d3cc;
   --border-hover: #bfbab0;
+  /* A text field's edge is how you see there's a field at all, so it needs 3:1 against the page, a panel and
+     --subtle (WCAG 1.4.11, #73). The other borders stay faint. */
+  --input-border: #8f897e;
+  --input-border-hover: #7d776d;
   --ink: #1c1a17;
   --ink-hover: #3a3732;
   --ink-2: #5c574f;
-  --ink-3: #78736a;
+  /* 4.5:1 on every background grey text sits on, down to --accent-subtle (#73) */
+  --ink-3: #716c64;
 
   /* The one accent, plus danger */
   --accent: #1f7a5a;
@@ -93,7 +98,8 @@
 /* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
    muddy). Depth comes from fill, not lines, the way macOS and Discord do it: the page is darkest, panels a clear
    step lighter, and buttons and chips are filled with a faint top highlight instead of outlined, since an outline
-   around everything looks like a wireframe on black. Borders and the calendar's day lines are kept faint.
+   around everything looks like a wireframe on black. Borders and the calendar's day lines are kept faint, except a
+   text field's edge (--input-border), which is 3:1 so you can see where to type.
    Secondary text is brighter than the bare minimum, since grey reads dimmer on black: --ink-3 is 6.0:1 on
    --surface and 4.7:1 on a hovered button. The main button and your own messages are green instead of a pale
    slab. */
@@ -106,6 +112,8 @@
   --border: #2a2a29;
   --border-strong: #363634;
   --border-hover: #4a4a47;
+  --input-border: #74736f;
+  --input-border-hover: #8a8985;
   --ink: #edece8;
   --ink-hover: #ffffff;
   --ink-2: #b9b8b2;
@@ -118,9 +126,9 @@
   --warn: #e3a15c;
   --warn-subtle: #1f1b16;
 
-  /* White on #2a7f5b is 4.9:1 */
+  /* White on #2a7f5b is 4.9:1, and 4.6:1 on the hover (only a little lighter, or the label drops under 4.5) */
   --primary: #2a7f5b;
-  --primary-hover: #308c65;
+  --primary-hover: #2c8360;
   --on-primary: #ffffff;
   --bubble-mine: #1f3d30;
   --on-bubble-mine: var(--ink);
@@ -623,7 +631,7 @@
     width: 100%;
     height: var(--control);
     padding: 0 10px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--input-border);
     border-radius: var(--radius);
     background: var(--surface);
     box-shadow: var(--shadow-sm);
@@ -633,7 +641,7 @@
   }
 
   .input:hover:not(:focus) {
-    border-color: var(--border-hover);
+    border-color: var(--input-border-hover);
   }
 
   textarea.input {
