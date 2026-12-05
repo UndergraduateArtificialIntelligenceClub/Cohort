@@ -86,7 +86,8 @@ function Privacy() {
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
           you signed up with email), your bio if you've written one, the course you matched in, and the messages you
-          send them. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. They never see your
+          send them. They can forward a message you sent to their other chats; the copy says "Forwarded" and never
+          who wrote it. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. They never see your
           email address, CCID or photo, and they aren't told if you block or report them, only that the chat ended.
         </li>
         <li>

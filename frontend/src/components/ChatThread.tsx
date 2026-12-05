@@ -3,10 +3,11 @@ import { loadMessages, sendMessage, type ChatKey, type ChatMessage as Message } 
 import { supabase } from "../lib/supabase";
 import ChatComposer from "./ChatComposer";
 import ChatMessage from "./ChatMessage";
+import ForwardSheet, { type ForwardTarget } from "./ForwardSheet";
 import Sheet from "./Sheet";
-import { IconCopy, IconReply } from "./Icons";
+import { IconCopy, IconForward, IconReply } from "./Icons";
 
-// The messages and composer of one study buddy chat: loading, live updates and replies.
+// The messages and composer of one study buddy chat: loading, live updates, replies and forwarding.
 // The page around it (pages/StudyBuddy.tsx) owns the header, unmatch/block/report and marking the chat read.
 // It only knows the chat by its ChatKey, so it works the same for any kind of chat.
 
@@ -21,14 +22,18 @@ type Props = {
   nameOf: (userId: string) => string;
   placeholder: string;
   emptyText: string;
+  // My other chats, for Forward
+  forwardTargets: ForwardTarget[];
   // A message from someone else arrived while the chat is open
   onIncoming: (message: Message) => void;
   onAvatar: () => void;
+  onNotice: (text: string) => void;
 };
 
-export default function ChatThread({ chat, me, nameOf, placeholder, emptyText, onIncoming, onAvatar }: Props) {
+export default function ChatThread({ chat, me, nameOf, placeholder, emptyText, forwardTargets, onIncoming, onAvatar, onNotice }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
   // Phones: the message whose press-and-hold menu is open
   const [menuFor, setMenuFor] = useState<Message | null>(null);
   const [error, setError] = useState("");
@@ -108,6 +113,7 @@ export default function ChatThread({ chat, me, nameOf, placeholder, emptyText, o
               original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
               startsRun={startsRun}
               onReply={() => setReplyTo(m)}
+              onForward={() => setForwarding(m)}
               onMenu={() => setMenuFor(m)}
               onJumpTo={jumpTo}
               onAvatar={onAvatar}
@@ -146,6 +152,19 @@ export default function ChatThread({ chat, me, nameOf, placeholder, emptyText, o
                 type="button"
                 className="sheet-item"
                 onClick={() => {
+                  setForwarding(menuFor);
+                  setMenuFor(null);
+                }}
+              >
+                <IconForward size={18} />
+                Forward
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                className="sheet-item"
+                onClick={() => {
                   navigator.clipboard.writeText(menuFor.body).catch(console.error);
                   setMenuFor(null);
                 }}
@@ -156,6 +175,18 @@ export default function ChatThread({ chat, me, nameOf, placeholder, emptyText, o
             </li>
           </ul>
         </Sheet>
+      )}
+
+      {forwarding && (
+        <ForwardSheet
+          message={forwarding}
+          targets={forwardTargets}
+          onClose={() => setForwarding(null)}
+          onSent={(count) => {
+            setForwarding(null);
+            onNotice(count === 1 ? "Forwarded." : `Forwarded to ${count} chats.`);
+          }}
+        />
       )}
     </>
   );

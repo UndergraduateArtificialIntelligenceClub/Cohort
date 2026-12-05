@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 
-// Messages in a study buddy chat: sending and replies. No UI here;
+// Messages in a study buddy chat: sending, replies and forwarding. No UI here;
 // components/ChatThread.tsx calls these. The rules are in the supabase/migrations/*_chat_*.sql files, one per feature.
 //
 // Nothing here knows which kind of chat a message is in. A chat is named by ChatKey, which is the column(s) to
@@ -13,6 +13,7 @@ export type ChatMessage = {
   body: string;
   created_at: string;
   reply_to: number | null;
+  forwarded: boolean;
 };
 
 // The database's limit (study_messages_body_check)
@@ -20,12 +21,13 @@ export const MAX_MESSAGE = 2000;
 // How much of a chat is loaded: the most recent messages
 const MAX_LOADED_MESSAGES = 500;
 
-const MESSAGE_COLUMNS = "id, sender, body, created_at, reply_to";
+const MESSAGE_COLUMNS = "id, sender, body, created_at, reply_to, forwarded";
 
 // What a message would send
 export type Draft = {
   body: string;
   reply_to?: number | null;
+  forwarded?: boolean;
 };
 
 export async function loadMessages(chat: ChatKey): Promise<ChatMessage[]> {
@@ -46,6 +48,7 @@ function draftRow(chat: ChatKey, draft: Draft) {
     ...chat,
     body: draft.body.trim().slice(0, MAX_MESSAGE),
     reply_to: draft.reply_to ?? null,
+    forwarded: draft.forwarded ?? false,
   };
 }
 
@@ -59,6 +62,14 @@ export async function sendMessage(chat: ChatKey, draft: Draft): Promise<ChatMess
     .single();
   if (error) throw new Error(`Couldn't send: ${error.message}`);
   return data as ChatMessage;
+}
+
+// Forward copies the text into each chat, marked as forwarded. Never who wrote it, and never what it was
+// replying to, since the other chat can't see that.
+export async function forwardMessage(message: ChatMessage, chats: ChatKey[]): Promise<void> {
+  const rows = chats.map((chat) => draftRow(chat, { body: message.body, forwarded: true }));
+  const { error } = await supabase.from("study_messages").insert(rows);
+  if (error) throw new Error(`Couldn't forward: ${error.message}`);
 }
 
 // What a message is, in a few words, for a reply's quote

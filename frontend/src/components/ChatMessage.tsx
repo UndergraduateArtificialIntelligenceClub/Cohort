@@ -1,10 +1,10 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { messageSummary, type ChatMessage as Message } from "../lib/chatMessages";
 import Avatar from "./Avatar";
-import { IconReply } from "./Icons";
+import { IconForward, IconReply } from "./Icons";
 
 // One message in a study buddy chat (components/ChatThread.tsx lays them out).
-// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: reply.
+// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: reply, forward.
 // Phones: press and hold opens the same actions in a sheet (onMenu), and swiping a message right replies, like
 // WhatsApp.
 
@@ -33,6 +33,7 @@ type Props = {
   // Their first message after a pause gets their avatar, like Discord
   startsRun: boolean;
   onReply: () => void;
+  onForward: () => void;
   onMenu: () => void;
   onJumpTo: (messageId: number) => void;
   onAvatar: () => void;
@@ -45,6 +46,7 @@ export default function ChatMessage({
   original,
   startsRun,
   onReply,
+  onForward,
   onMenu,
   onJumpTo,
   onAvatar,
@@ -128,6 +130,12 @@ export default function ChatMessage({
         )}
         <div className="msg-line">
           <div className={`bubble${mine ? " mine" : ""}`}>
+            {message.forwarded && (
+              <span className="msg-forwarded">
+                <IconForward size={12} />
+                Forwarded
+              </span>
+            )}
             {message.reply_to !== null && (
               <button
                 type="button"
@@ -152,6 +160,9 @@ export default function ChatMessage({
           <div className="msg-tools" role="toolbar" aria-label="Message actions">
             <button type="button" className="icon-btn" aria-label="Reply" title="Reply" onClick={onReply}>
               <IconReply size={16} />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Forward" title="Forward" onClick={onForward}>
+              <IconForward size={16} />
             </button>
           </div>
         </div>

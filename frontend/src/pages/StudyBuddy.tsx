@@ -10,6 +10,7 @@ import { Link, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import BuddyProfile from "../components/BuddyProfile";
 import ChatThread from "../components/ChatThread";
+import type { ForwardTarget } from "../components/ForwardSheet";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
@@ -180,6 +181,12 @@ function StudyBuddy() {
     ...new Set([...(myCourses ?? []), ...requests.map((r) => r.course), ...chats.map((c) => c.course)]),
   ].sort();
   const openIsActive = openMatch !== null && chats.some((c) => c.id === openMatch.id);
+  // Forward can go to any of my other chats
+  const forwardTargets: ForwardTarget[] = me
+    ? chats
+        .filter((c) => c.id !== openMatch?.id)
+        .map((c) => ({ id: `match-${c.id}`, key: { match_id: c.id }, name: partnerName(c, me), course: c.course }))
+    : [];
 
   async function find(course: string) {
     setBusyCourse(course);
@@ -384,7 +391,7 @@ function StudyBuddy() {
           <section aria-label="Chat" className="panel flex h-[min(640px,75vh)] min-h-[28rem] flex-col">
             {openMatch && me && openIsActive ? (
               // A fresh chat for each match, so messages and drafts don't carry over
-              <Chat key={openMatch.id} match={openMatch} me={me} onLeave={leaveChat} />
+              <Chat key={openMatch.id} match={openMatch} me={me} forwardTargets={forwardTargets} onLeave={leaveChat} onNotice={setNotice} />
             ) : openMatch && me ? (
               <div className="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center">
                 <p className="muted">
@@ -418,7 +425,15 @@ function StudyBuddy() {
       {isPhone && openMatch && me && (
         <section aria-label="Chat" className="chat-screen">
           {openIsActive ? (
-<Chat key={openMatch.id} match={openMatch} me={me} onLeave={leaveChat} onBack={() => setOpenMatch(null)} />
+            <Chat
+              key={openMatch.id}
+              match={openMatch}
+              me={me}
+              forwardTargets={forwardTargets}
+              onLeave={leaveChat}
+              onNotice={setNotice}
+              onBack={() => setOpenMatch(null)}
+            />
           ) : (
             <>
               <div className="chat-top">
@@ -440,12 +455,14 @@ function StudyBuddy() {
 type ChatProps = {
   match: StudyMatch;
   me: string;
+  forwardTargets: ForwardTarget[];
   onLeave: (notice: string) => void;
+  onNotice: (notice: string) => void;
   // Phones only: back to the course list. Also swaps the header buttons for a ⋮ menu.
   onBack?: () => void;
 };
 
-function Chat({ match, me, onLeave, onBack }: ChatProps) {
+function Chat({ match, me, forwardTargets, onLeave, onNotice, onBack }: ChatProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reporting, setReporting] = useState(false);
@@ -702,8 +719,10 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
         nameOf={() => name}
         placeholder={`Message ${name}`}
         emptyText="No messages yet. Say hi and suggest a time and place to study."
+        forwardTargets={forwardTargets}
         onIncoming={onIncoming}
         onAvatar={() => setProfileOpen(true)}
+        onNotice={onNotice}
       />
     </>
   );
