@@ -145,7 +145,7 @@ function Login() {
         <section className="max-lg:contents">
           <div className="inline-flex items-center gap-2 font-semibold max-lg:-mb-3 lg:mb-8">
             <Logo />
-            <span>{APP_NAME}</span>
+            <span className="brand-name">{APP_NAME}</span>
           </div>
           <h1 className="max-w-[18ch] text-balance font-(family-name:--font-heading) text-[28px] leading-[1.2] font-semibold tracking-[-0.01em] max-lg:-mt-3">
             Every deadline from your syllabi, on one calendar.
