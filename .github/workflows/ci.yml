@@ -41,3 +41,5 @@ jobs:
       # The date rules (which term, wrong years, repeating rules, Canvas, Edmonton time) with made-up parser
       # answers: no Gemini key needed
       - run: python eval/check_dates.py
+      # The 20 reads a day: failed reads and a phone's resend don't use one up, the 21st is refused. Gemini is faked
+      - run: python eval/check_parse_limit.py

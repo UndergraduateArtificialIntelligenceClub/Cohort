@@ -1,5 +1,8 @@
 import { supabase } from "./supabase";
+import type { ChatMessage } from "./chatMessages";
 import { normalizeCourse } from "./courses";
+
+// The messages in a chat (loading, sending, replies) are in lib/chatMessages.ts.
 
 export type StudyMatch = {
   id: number;
@@ -44,16 +47,6 @@ export type StudyConversation = ConversationSummary & (
   | { kind: "pair"; match_id: number; owner_id: null }
   | { kind: "group"; match_id: null; owner_id: string }
 );
-
-export type StudyMessage = {
-  id: number;
-  conversation_id: ChatKey;
-  match_id: number | null;
-  position: number;
-  sender: string;
-  body: string;
-  created_at: string;
-};
 
 export type StudyGroupBuddy = {
   user_id: string;
@@ -117,16 +110,12 @@ export const REQUEST_DAYS = 14;
 // page's text.
 export const MAX_BUDDIES_PER_COURSE = 5;
 export const MAX_NEW_PER_DAY = 3;
-export const MAX_MESSAGE = 2000;
 // Owner included. public.study_group_seats() in 20261206110000_study_group_lifecycle.sql must match.
 export const MAX_GROUP_MEMBERS = 6;
 export const MAX_GROUP_TITLE = 80;
-// How much of a chat is loaded: the most recent messages
-export const MAX_LOADED_MESSAGES = 500;
 export const MAX_REPORT = 1000;
 
 const MATCH_COLUMNS = "id, course, user_a, user_b, user_a_name, user_b_name, ended_at, created_at";
-const MESSAGE_COLUMNS = "id, conversation_id, match_id, position, sender, body, created_at";
 
 // A link to the Study buddy page that scrolls to one course and outlines it, so "Find a study buddy in
 // CMPUT 174" lands on CMPUT 174. It doesn't start a search: that stays a button the person presses.
@@ -394,6 +383,14 @@ export async function unblock(userId: string): Promise<void> {
   if (error) throw new Error(`Couldn't unblock: ${error.message}`);
 }
 
+// Classes both of us have deadlines in this term, sorted, for their profile popup
+// (mutual_courses in 20261205130000_mutual_courses.sql). null when the chat has ended.
+export async function loadMutualCourses(matchId: number): Promise<string[] | null> {
+  const { data, error } = await supabase.rpc("mutual_courses", { p_match_id: matchId });
+  if (error) throw new Error(`Couldn't load your shared classes: ${error.message}`);
+  return data as string[] | null;
+}
+
 export async function markRead(conversationId: ChatKey, messageId: number | null): Promise<void> {
   const { error } = await supabase.rpc("mark_study_conversation_read", {
     p_conversation_id: conversationId,
@@ -407,38 +404,6 @@ export async function unreadCount(): Promise<number> {
   const { data, error } = await supabase.rpc("study_buddy_unread_count");
   if (error) throw new Error(error.message);
   return (data as number | null) ?? 0;
-}
-
-export async function loadMessages(
-  conversationId: ChatKey,
-  afterPosition?: number,
-): Promise<{ messages: StudyMessage[]; truncated: boolean }> {
-  const history = supabase
-    .from("study_messages")
-    .select(MESSAGE_COLUMNS)
-    .eq("conversation_id", conversationId);
-  if (afterPosition !== undefined) history.gt("position", afterPosition);
-  const { data, error } = await history
-    .order("position", { ascending: false })
-    .limit(MAX_LOADED_MESSAGES + 1);
-  if (error) throw new Error(`Couldn't load messages: ${error.message}`);
-  return {
-    messages: data.slice(0, MAX_LOADED_MESSAGES).reverse(),
-    truncated: data.length > MAX_LOADED_MESSAGES,
-  };
-}
-
-// The sender is filled in by the database from the login, so it can't be faked
-export async function sendMessage(conversationId: ChatKey, body: string): Promise<StudyMessage> {
-  const text = body.trim();
-  if (!text) throw new Error("Type a message first.");
-  const { data, error } = await supabase
-    .from("study_messages")
-    .insert({ conversation_id: conversationId, body: text.slice(0, MAX_MESSAGE) })
-    .select(MESSAGE_COLUMNS)
-    .single();
-  if (error) throw new Error(`Couldn't send: ${error.message}`);
-  return data;
 }
 
 let subscriptionNumber = 0;
@@ -473,13 +438,13 @@ export function subscribeStudyInbox(
 
 export function subscribeStudyMessages(
   conversationId: ChatKey,
-  onMessage: (message: StudyMessage) => void,
+  onMessage: (message: ChatMessage) => void,
   onSubscribed: () => void,
 ): () => void {
   let active = true;
   const channel = supabase
     .channel(`study-chat-${conversationId}-${++subscriptionNumber}`)
-    .on<StudyMessage>(
+    .on<ChatMessage>(
       "postgres_changes",
       { event: "INSERT", schema: "public", table: "study_messages", filter: `conversation_id=eq.${conversationId}` },
       ({ new: message }) => {
