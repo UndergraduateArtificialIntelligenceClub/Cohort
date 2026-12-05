@@ -2149,6 +2149,11 @@
     padding-left: var(--space-4);
   }
 
+  /* Just answered "Yes" (AgendaList.tsx): it looks the same but can't be opened until it goes */
+  .ag-ask .ag-main:disabled {
+    cursor: default;
+  }
+
   .ag-hero {
     padding: var(--space-4);
     border: 1px solid var(--border);
@@ -3957,7 +3962,7 @@
     animation: tick-ring 520ms var(--ease) forwards;
   }
 
-  /* The phone's Next up button says "Done" while it pops: not faded like a real disabled button */
+  /* The phone's Next up and "Did you finish?" buttons say "Done" while they pop: not faded like a real disabled button */
   .btn.is-popping:disabled {
     opacity: 1;
     cursor: default;
