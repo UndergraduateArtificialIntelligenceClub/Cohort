@@ -1,18 +1,26 @@
 import io
+import json
+import logging
 import os
 import zipfile
 import zoneinfo
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from typing import get_args
 from zoneinfo import ZoneInfo
 from threading import Lock
 from urllib.parse import urlsplit
+from uuid import uuid4
 from icalendar import Calendar
 import re
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from google import genai
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -20,6 +28,7 @@ from pypdf import PageObject, PdfReader
 
 from models import (
     CalendarEvent,
+    Category,
     CalendarImportResponse,
     Deadline,
     GeminiParse,
@@ -37,16 +46,62 @@ MAX_PDF_SIZE = 10_000_000   # 10 MB limit
 MAX_PDF_TEXT_LENGTH = 400_000
 MAX_PDF_PAGES = 150
 MAX_DAILY_PARSES = 20
-daily_parse_counts = dict()
+# Reads that fail don't use up one of the 20, so a bad day of Gemini errors could otherwise be retried
+# without end. Every call that reaches Gemini counts toward this, failed, resent or not. Twice the limit leaves
+# room for all 20 uploads to be resent once by a phone.
+MAX_DAILY_GEMINI_CALLS = 2 * MAX_DAILY_PARSES
+MAX_UPLOAD_ID_LENGTH = 64
 
-parse_counts_lock = Lock()
+
+@dataclass
+class DayOfReads:
+    """One student's syllabus reads on one Edmonton day. Kept in memory only, like the count before it."""
+
+    # Upload id -> its sends that are reading or have read it. An upload uses one of the day's reads while
+    # this is above 0, so a failed read gives it back, and a phone's resend of it doesn't take another.
+    reading: dict[str, int] = field(default_factory=dict)
+    sends: dict[str, int] = field(default_factory=dict)  # upload id -> times it was sent
+    gemini_calls: int = 0
+
+    def used(self) -> int:
+        return sum(1 for n in self.reading.values() if n)
+
+    def free_resend(self, upload_id: str) -> bool:
+        """The phone's automatic resend of an upload already counted (startParse in frontend/src/lib/parseJob.ts).
+
+        Only one per upload, so reusing an id isn't a way around the limit."""
+        return self.reading.get(upload_id, 0) > 0 and self.sends.get(upload_id, 0) < 2
+
+    def refuse_if_over(self, upload_id: str) -> None:
+        if self.gemini_calls >= MAX_DAILY_GEMINI_CALLS or (
+            self.used() >= MAX_DAILY_PARSES and not self.free_resend(upload_id)
+        ):
+            raise HTTPException(status_code=429, detail="You've hit today's upload limit, try again tomorrow")
+
+
+daily_reads: dict[tuple[str, date], DayOfReads] = {}
+daily_reads_lock = Lock()
+
+
+def day_of_reads(user_id: str) -> DayOfReads:
+    """Call with daily_reads_lock held."""
+    return daily_reads.setdefault((user_id, edmonton_today()), DayOfReads())
+
+
+def clean_upload_id(upload_id: str | None) -> str:
+    """The id the frontend gives each upload, the same on its resend. Without one, every send is its own upload."""
+    if not upload_id or len(upload_id) > MAX_UPLOAD_ID_LENGTH:
+        return uuid4().hex
+    return upload_id
 
 
 # Calendar file import (Google Calendar's export, or any .ics). Google exports a .zip with one .ics per calendar.
 MAX_CALENDAR_FILE_SIZE = 5_000_000      # the upload, zipped or not
 MAX_CALENDAR_UNZIPPED = 25_000_000      # every .ics in a zip together, so a small zip can't unpack into gigabytes
 CALENDAR_IMPORT_DAYS = 183              # bring in about the next six months: this term and the next
-MAX_CALENDAR_EVENTS = 300               # the soonest ones; nobody ticks through more in the picker
+# The soonest ones, as a bound on the reply. The page shows 300 at a time after leaving out what's already saved,
+# so importing the file again brings in the next ones; this only stops a huge file. See calendarImport.ts.
+MAX_CALENDAR_EVENTS = 2000
 MAX_CALENDAR_TITLE = 200
 # Calendars Google adds to everyone's export: public holidays and contacts' birthdays. They're not the
 # student's own dates, and a holiday calendar alone would fill the picker.
@@ -59,6 +114,9 @@ CANVAS_HOSTNAME = "canvas.ualberta.ca"
 zoneinfo.reset_tzpath(to=[])
 EDMONTON = ZoneInfo("America/Edmonton")
 CANVAS_TIMEZONE = EDMONTON
+
+
+log = logging.getLogger(__name__)
 
 
 def edmonton_today() -> date:
@@ -74,14 +132,6 @@ origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
 if os.getenv("FRONTEND_URL"):
     origins.append(os.getenv("FRONTEND_URL"))
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
 class ParseRequest(BaseModel):
     text: str
 
@@ -94,22 +144,50 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
 
-def check_parse_allowance(user_id: str) -> None:
-    # Track each user's usage separately for each calendar day in Edmonton.
-    key = (user_id, edmonton_today())
-
-    # Keep checking and incrementing together so concurrent requests cannot claim the same remaining allowance.
-    with parse_counts_lock:
-        count = daily_parse_counts.get(key, 0)
-
-        if count >= MAX_DAILY_PARSES:
-            raise HTTPException(status_code=429, detail="You've hit today's upload limit, try again tomorrow")
-
-        daily_parse_counts[key] = count + 1
+def refuse_if_over_limit(user: dict, upload_id: str) -> None:
+    """Refuse early, before a PDF is read: reading a big one is the slow part. Uses up nothing."""
+    if not user:
+        return
+    with daily_reads_lock:
+        day_of_reads(user["id"]).refuse_if_over(upload_id)
 
 
-def require_user(authorization: str | None = Header(default=None)) -> dict:
+@contextmanager
+def daily_read(user: dict, upload_id: str):
+    """Wrap the Gemini call: it takes one of the day's reads, and gives it back if the read fails.
+
+    Only reads that reach Gemini and come back with deadlines use one up. Whatever is refused before Gemini
+    (not a PDF, a scanned PDF, too long) never gets here, and a Gemini error isn't the student's doing.
+    """
+    if not user:  # running locally without Supabase keys
+        yield
+        return
+    # Check and take together, so concurrent requests can't claim the same remaining read.
+    with daily_reads_lock:
+        day = day_of_reads(user["id"])
+        day.refuse_if_over(upload_id)
+        if day.reading.get(upload_id) and not day.free_resend(upload_id):
+            upload_id = uuid4().hex  # already resent once: count this one as a new upload
+        day.reading[upload_id] = day.reading.get(upload_id, 0) + 1
+        day.sends[upload_id] = day.sends.get(upload_id, 0) + 1
+        day.gemini_calls += 1
+    try:
+        yield
+    except Exception:
+        with daily_reads_lock:
+            day.reading[upload_id] -= 1
+        raise
+
+
+def require_user(request: Request) -> dict:
     """Check the login token with Supabase, so only logged in users can spend our Gemini quota."""
+    # The upload routes were already checked by LoginBeforeBody, before their body was read
+    if hasattr(request.state, "user"):
+        return request.state.user
+    return check_login(request.headers.get("authorization"))
+
+
+def check_login(authorization: str | None) -> dict:
     if not SUPABASE_URL or not SUPABASE_KEY:
         # No Supabase keys in backend/.env: allow it locally so teammates can still work on parsing,
         # like the frontend does. FRONTEND_URL is only set on the deployed backend, so refuse there.
@@ -129,6 +207,68 @@ def require_user(authorization: str | None = Header(default=None)) -> dict:
     if res.status_code != 200:
         raise HTTPException(status_code=401, detail="Your login expired. Please log in again.")
     return res.json()
+
+
+# The upload routes, the most each request may be in bytes, and what to say when it's more. A little over each
+# file limit for the form around the file. Pasted text is sent as JSON, where one character can take up to
+# 12 bytes (an emoji escaped as \ud83d\ude00), so 100,000 characters always fit.
+UPLOAD_LIMITS = {
+    "/parse": (1_300_000, "That text is too long. Please shorten it to 100,000 characters or fewer."),
+    "/parse-pdf": (MAX_PDF_SIZE + 100_000, "That PDF is too big, try pasting the text."),
+    "/import-calendar": (MAX_CALENDAR_FILE_SIZE + 100_000, "That file is over 5 MB. Export just the calendar you need."),
+}
+
+
+class LoginBeforeBody:
+    """Checks an upload's login and size before any of it is read.
+
+    FastAPI reads the whole body before it runs require_user, so anyone could send 60 MB and the server held
+    it all (about 200 MB of memory for /parse) just to answer "Please log in first". A few at once would
+    restart the free Render server, which also wipes the day's upload counts.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        upload = UPLOAD_LIMITS.get(scope["path"]) if scope["type"] == "http" else None
+        if upload is None:
+            return await self.app(scope, receive, send)
+        limit, too_big = upload
+
+        request = Request(scope)
+        length = request.headers.get("content-length")
+        try:
+            if length and int(length) > limit:
+                raise HTTPException(status_code=413, detail=too_big)
+            # Kept on the request so require_user doesn't ask Supabase again
+            request.state.user = await run_in_threadpool(check_login, request.headers.get("authorization"))
+        except HTTPException as e:
+            return await JSONResponse({"detail": e.detail}, status_code=e.status_code)(scope, receive, send)
+
+        # A chunked upload has no Content-Length, so count what arrives as well and stop at the limit
+        received = 0
+
+        async def counted_receive():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(status_code=413, detail=too_big)
+            return message
+
+        await self.app(scope, counted_receive, send)
+
+
+app.add_middleware(LoginBeforeBody)
+# Added last so it's outermost: LoginBeforeBody's refusals need CORS headers too, or the browser shows a
+# network error instead of the message
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 def validate_canvas_url(url: str) -> None:
@@ -287,8 +427,8 @@ def season_of(name: str) -> str:
 
 
 # The last day of classes, for a weekly deadline whose syllabus never says when it stops (#103). From the
-# U of A's academic schedule: add the next year's terms when they're published. Other terms fall back to the
-# syllabus's last dated item.
+# U of A's academic schedule: add each term before it starts, copied from the Calendar and checked by a person.
+# A syllabus for a term that isn't here gets its open-ended weekly items asked about, never cut short.
 LAST_DAY_OF_CLASSES = {
     ("fall", 2026): date(2026, 12, 8),
     ("winter", 2027): date(2027, 4, 9),
@@ -344,10 +484,17 @@ def term_window(term: Term) -> Window:
     return first, date.fromordinal(next_month.toordinal() - 1)
 
 
+# Exactly "YYYY-MM-DD". Since Python 3.11, date.fromisoformat() also reads "20261210" and "2026-W50-4", which
+# the review popup shows as "Invalid Date" and the database may refuse, so the shape is checked first.
+ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
 def as_date(value: str | None) -> date | None:
-    """A real "YYYY-MM-DD" day, or None ("2026-11-31", "TBA", nothing)."""
+    """A real "YYYY-MM-DD" day, or None ("2026-11-31", "20261210", "2026-W50-4", "TBA", nothing)."""
+    if not value or not ISO_DAY.fullmatch(value):
+        return None
     try:
-        return date.fromisoformat(value) if value else None
+        return date.fromisoformat(value)
     except ValueError:
         return None
 
@@ -420,16 +567,60 @@ def add_year(day: date) -> date:
         return day.replace(year=day.year + 1, day=28)
 
 
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+MONTH = rf"({'|'.join(MONTHS)})[a-z]*\.?"
+DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+# A whole date written with its year, and which groups hold its (year, month, day). "11/30/2026" is read both
+# ways round, since day-first and month-first are both used.
+WRITTEN_DATES = [
+    (re.compile(rf"\b{MONTH}\s*{DAY},?\s*(20\d\d)\b", re.IGNORECASE), [(3, 1, 2)]),
+    (re.compile(rf"\b{DAY}\s*{MONTH},?\s*(20\d\d)\b", re.IGNORECASE), [(3, 2, 1)]),
+    (re.compile(r"\b(20\d\d)-(\d\d)-(\d\d)\b"), [(1, 2, 3)]),
+    (re.compile(r"\b(\d{1,2})/(\d{1,2})/(20\d\d)\b"), [(3, 1, 2), (3, 2, 1)]),
+]
+
+
+def readings(match: re.Match, orders: list[tuple[int, int, int]]) -> list[date]:
+    """The real days a written date could mean."""
+    days = []
+    for year, month, day in orders:
+        name = match[month]
+        number = int(name) if name.isdigit() else MONTHS.index(name[:3].lower()) + 1
+        try:
+            days.append(date(int(match[year]), number, int(match[day])))
+        except ValueError:
+            pass
+    return days
+
+
+def without_other_dates(text: str, days: list[date]) -> str:
+    """The text minus the dates it writes that are more than a month away from every one of these days.
+
+    "Last updated Nov 30, 2026" in a footer says when the page was written, not which year the schedule is in.
+    A date within a month of the schedule (a day off, the first day of classes, a final exam Gemini missed)
+    still says the schedule's year, and so does a date that isn't a real day, to be safe.
+    """
+    first, last = min(days) - timedelta(days=31), max(days) + timedelta(days=31)
+    for pattern, orders in WRITTEN_DATES:
+        def keep(match: re.Match) -> str:
+            found = readings(match, orders)
+            return match[0] if not found or any(first <= day <= last for day in found) else ""
+        text = pattern.sub(keep, text)
+    return text
+
+
 def assumed_last_year(text: str, days: list[date], today: date) -> bool:
     """True when a syllabus that names no term and writes no years came back with every date long past.
 
     With no year to go on, Gemini is told to use this year. In December that puts a Winter schedule ("Assignment 1
     due Jan 22") eleven months in the past, when it plainly means next month. Only when every date is more than
-    half a year old, a year later would be within the coming year, and the text never writes that year itself.
+    half a year old, a year later would be within the coming year, and the text never writes that year itself,
+    other than in a date far from the schedule, like "Last updated Nov 30, 2026" in a footer.
     """
     if not days or terms_in(text):
         return False
-    if any(str(day.year) in text for day in days):
+    schedule = without_other_dates(text, days)
+    if any(str(day.year) in schedule for day in days):
         return False
     return all(day < today - timedelta(days=180) and add_year(day) <= today + timedelta(days=366) for day in days)
 
@@ -440,36 +631,30 @@ MAX_RECURRING_DATES = 20
 
 
 def expand_recurring(
-    rules: list[Recurring], window: Window | None, last_class: date | None, others: list[Deadline],
+    rules: list[Recurring], window: Window | None, open_end: date | None,
     keep: list[Window] = [], no_classes: Window | None = None,
 ) -> tuple[list[Deadline], list[UndatedItem]]:
     """Turn each repeating rule into one deadline per date (#103), with the group's weight split evenly over them.
 
-    With no end date, it stops on the term's last day of classes, or if that isn't known, at the last other
-    deadline in the syllabus that isn't the final exam. A rule whose dates can't be worked out becomes one
-    undated item, so the review popup still asks the student for it instead of it disappearing. That includes
-    a rule with nothing to say where it stops: one "Weekly Quiz" carrying all 10% would look complete and isn't.
-    Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself.
+    A rule with no end date stops on open_end (see finish_parse). A rule whose dates can't be worked out becomes
+    one undated item, so the review popup still asks the student for it instead of it disappearing. That
+    includes a rule with nothing to say where it stops: one "Weekly Quiz" carrying all 10% would look complete
+    and isn't. Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself.
     """
     deadlines, undated = [], []
-    other_days = []
-    for other in others:
-        try:
-            if other.category != "final":
-                other_days.append(date.fromisoformat(other.date))
-        except ValueError:
-            pass
-
     for rule in rules:
         def day(value: str) -> date:
-            return date.fromisoformat(fit_to_term(value, window, keep))
+            fitted = as_date(fit_to_term(value, window, keep))
+            if fitted is None:
+                raise ValueError(f"not a YYYY-MM-DD day: {value!r}")
+            return fitted
 
         try:
             start = day(rule.start)
             if rule.end:
                 end = day(rule.end)
             else:
-                end = last_class or max(other_days, default=None)
+                end = open_end
             skip = {day(value) for value in rule.skip}
             also = {day(value) for value in rule.also}
         except ValueError:
@@ -509,9 +694,13 @@ def expand_recurring(
     return deadlines, undated
 
 
-def extract_deadlines(text: str) -> SyllabusParse:
-    """The shared brain: syllabus text in, deadlines out."""
-    today = edmonton_today()
+def extract_deadlines(text: str, today: date | None = None) -> SyllabusParse:
+    """The shared brain: syllabus text in, deadlines out.
+
+    today decides the year used when a syllabus names none, and which wrong-year dates get fixed. The app always
+    uses the real day in Edmonton; the parser eval passes a fixed one, so its score doesn't drift with the date (#109).
+    """
+    today = today or edmonton_today()
     prompt = (
         "Extract every graded deadline from this syllabus text. "
         # Fields, in the same order as the Deadline model
@@ -591,17 +780,7 @@ def extract_deadlines(text: str) -> SyllabusParse:
     except Exception as e:
         raise gemini_error(e)
 
-    # Check Gemini's answer has the right shape.
-    try:
-        result = GeminiParse.model_validate_json(raw)
-    except ValidationError as e:
-        first = e.errors()[0]
-        where = ".".join(str(part) for part in first["loc"])
-        raise HTTPException(
-            status_code=502,
-            detail=f"Gemini returned deadlines in an unexpected format ({where}: {first['msg']}). Try again.",
-        )
-
+    result = read_reply(raw)
     deadlines, undated = finish_parse(result, text, today)
 
     # Only the start is sent back: the course code is near the top, and a huge PDF shouldn't mean a huge reply
@@ -610,6 +789,64 @@ def extract_deadlines(text: str) -> SyllabusParse:
         undated=undated,
         instructor=result.instructor,
         text=text[:MAX_TEXT_LENGTH],
+    )
+
+
+def read_reply(raw: str | None) -> GeminiParse:
+    """Gemini's answer, keeping every item it wrote right.
+
+    One item Gemini wrote wrong (a null date, a category not in the list) used to fail the whole syllabus with
+    pydantic's error text. Now that item is asked about instead (see ask_about), and the rest are kept.
+
+    A reply that isn't readable JSON at all, usually one cut off partway, is refused: the items before the cut
+    would look like the whole syllabus while everything after it was missing.
+    """
+    try:
+        reply = json.loads(raw or "")
+    except ValueError:
+        reply = None
+    lists = ("deadlines", "undated", "recurring")
+    if not isinstance(reply, dict) or not all(isinstance(reply.get(key, []), list) for key in lists):
+        raise HTTPException(
+            status_code=502,
+            detail="Couldn't read the deadlines this time. Try again, or paste just the schedule.",
+        )
+
+    instructor = reply.get("instructor")
+    result = GeminiParse(deadlines=[], instructor=instructor if isinstance(instructor, str) else None)
+    for key, model, kept in (
+        ("deadlines", Deadline, result.deadlines),
+        ("undated", UndatedItem, result.undated),
+        ("recurring", Recurring, result.recurring),
+    ):
+        for item in reply.get(key, []):
+            try:
+                kept.append(model.model_validate(item))
+            except ValidationError:
+                asked = ask_about(item)
+                if asked:
+                    result.undated.append(asked)
+    return result
+
+
+def ask_about(item: object) -> UndatedItem | None:
+    """An item Gemini wrote wrong, as an undated item, so the review popup asks the student for its date.
+
+    Its date isn't kept even when it looks fine: Gemini got something about this item wrong, and a wrong date
+    that a student trusts is worse than asking. Without a course and a title there's nothing to ask about.
+    """
+    if not isinstance(item, dict):
+        return None
+    course, title = item.get("course"), item.get("title")
+    if not isinstance(course, str) or not course.strip() or not isinstance(title, str) or not title.strip():
+        return None
+    category, source_text, weight = item.get("category"), item.get("source_text"), item.get("weight")
+    return UndatedItem(
+        course=course,
+        title=title,
+        category=category if category in get_args(Category) else "other",
+        source_text=source_text if isinstance(source_text, str) else "",
+        weight=weight if isinstance(weight, (int, float)) and not isinstance(weight, bool) else None,
     )
 
 
@@ -648,9 +885,17 @@ def finish_parse(result: GeminiParse, text: str, today: date) -> tuple[list[Dead
     term, window, keep = year_fix(text, days + starts, today)
     for deadline in dated:
         deadline.date = fit_to_term(deadline.date, window, keep)
-    recurring, more_undated = expand_recurring(
-        result.recurring, window, LAST_DAY_OF_CLASSES.get(term), dated, keep, NO_CLASSES.get(term)
-    )
+    # Where a weekly rule with no end date stops: the term's last day of classes. A syllabus that names no term
+    # has none, so it's the last dated item that isn't the final exam. A named term missing from the table has
+    # no good guess: its last dated item can be weeks early (a project due in early November in a term whose
+    # classes run to December) and the weights would still add up to 100%, so those rules are asked about.
+    if term is None:
+        open_end = max((date.fromisoformat(d.date) for d in dated if d.category != "final"), default=None)
+    else:
+        open_end = LAST_DAY_OF_CLASSES.get(term)
+        if open_end is None and window is not None and any(not rule.end for rule in result.recurring):
+            log.warning("%s %d isn't in LAST_DAY_OF_CLASSES, so weekly items were asked about", term[0].title(), term[1])
+    recurring, more_undated = expand_recurring(result.recurring, window, open_end, keep, NO_CLASSES.get(term))
     return dated + recurring, undated + more_undated
 
 
@@ -660,17 +905,15 @@ def home():
 
 
 @app.post("/parse", response_model=SyllabusParse)
-def parse(req: ParseRequest, user: dict = Depends(require_user)):
+def parse(req: ParseRequest, user: dict = Depends(require_user), x_upload_id: str | None = Header(default=None)):
     if req.text.strip() == "":
         raise HTTPException(status_code=400, detail="No syllabus text provided.")
 
     if len(req.text) > MAX_TEXT_LENGTH:
         raise HTTPException(status_code=413, detail="That text is too long. Please shorten it to 100,000 characters or fewer.")
 
-    if user:
-        check_parse_allowance(user["id"])
-
-    return extract_deadlines(req.text)
+    with daily_read(user, clean_upload_id(x_upload_id)):
+        return extract_deadlines(req.text)
 
 
 def read_page(page: PageObject) -> str:
@@ -687,7 +930,7 @@ def read_page(page: PageObject) -> str:
 
 
 @app.post("/parse-pdf", response_model=SyllabusParse)
-def parse_pdf(file: UploadFile, user: dict = Depends(require_user)):
+def parse_pdf(file: UploadFile, user: dict = Depends(require_user), x_upload_id: str | None = Header(default=None)):
     file_size = file.size
 
     # If upload metadata has no size, measure the underlying binary file.
@@ -704,9 +947,8 @@ def parse_pdf(file: UploadFile, user: dict = Depends(require_user)):
     if file_size > MAX_PDF_SIZE:
         raise HTTPException(status_code=413, detail="That PDF is too big, try pasting the text.")
 
-    # Before the PDF is read: reading a big one is the slow part, so it counts toward the day's limit too
-    if user:
-        check_parse_allowance(user["id"])
+    upload_id = clean_upload_id(x_upload_id)
+    refuse_if_over_limit(user, upload_id)
 
     try:
         reader = PdfReader(file.file)
@@ -735,7 +977,8 @@ def parse_pdf(file: UploadFile, user: dict = Depends(require_user)):
     if len(text) > MAX_PDF_TEXT_LENGTH:
         raise HTTPException(status_code=413, detail="That PDF has too much text for a syllabus. Try pasting just the schedule.")
 
-    return extract_deadlines(text)
+    with daily_read(user, upload_id):
+        return extract_deadlines(text)
 
 @app.delete("/account", status_code=204)
 def delete_account(user: dict = Depends(require_user)):
