@@ -79,6 +79,13 @@ check("a Spring/Summer course's May and June dates both move to its year",
       ["2027-05-10", "2027-06-15", "2027-08-12"])
 check("nothing is moved into a term that's over",
       parse("STAT 151 Fall 2025", ["2026-10-01"], "2026-09-05")[0], ["2026-10-01"])
+check("a two-term course whose dates all came back in the Fall's year (#36)",
+      parse("CHEM 101 Fall/Winter 2026-27",
+            ["2026-09-15", "2026-12-10", "2026-01-15", "2026-02-10", "2026-03-20", "2026-04-09"], "2026-09-05")[0],
+      ["2026-09-15", "2026-12-10", "2027-01-15", "2027-02-10", "2027-03-20", "2027-04-09"])
+check("a Winter date isn't moved into an old Winter the syllabus mentions",
+      parse("Adapted from the Winter 2026 outline. STAT 151 Fall 2026", ["2026-10-01", "2025-03-01"], "2026-09-05")[0],
+      ["2026-10-01", "2025-03-01"])
 
 # ---------- No term and no years: this year or next? ----------
 check("a Winter schedule pasted in December", parse("Assignment 1 due Jan 22\nMidterm Feb 25", ["2026-01-22", "2026-02-25"], "2026-12-20")[0], ["2027-01-22", "2027-02-25"])
