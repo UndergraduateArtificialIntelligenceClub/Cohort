@@ -60,8 +60,15 @@ BEGIN
     RAISE NOTICE 'ok: unblocking removes the block';
 
     -- Not paired again yet in the course where the chat just ended (that waits a day, see
-    -- test_rematch_after_unmatch.sql), but can be in another course straight away
-    INSERT INTO public.study_requests (user_id, course) VALUES (b, 'TEST 997'), (b, 'TEST 996');
+    -- test_rematch_after_unmatch.sql), but can be in another course straight away.
+    -- B joins both queues the way the app does, by searching as B: the app can't write to study_requests
+    -- directly, and A isn't waiting yet, so each search just queues B.
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    IF (public.find_study_buddy('TEST 997')).id IS NOT NULL OR (public.find_study_buddy('TEST 996')).id IS NOT NULL THEN
+        RAISE EXCEPTION 'FAIL: B should be waiting in both courses, not paired, since A isn''t searching yet';
+    END IF;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000d0',
+                                                               'role', 'authenticated')::text, true);
     m := public.find_study_buddy('TEST 997');
     IF m.id IS NOT NULL THEN
         RAISE EXCEPTION 'FAIL: A and B were paired again in a course where their chat ended a moment ago';

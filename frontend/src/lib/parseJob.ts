@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { failureMessage, responseError } from "./apiErrors";
 import { API } from "./config";
 import { logEvent } from "./metrics";
 import { authHeaders } from "./supabase";
@@ -64,32 +65,23 @@ export function clearParseJob() {
   set({ status: "idle" });
 }
 
-// Turns a failed backend response into a readable message. FastAPI sends errors as { "detail": "..." }
-async function readError(res: Response) {
-  try {
-    const body = await res.json();
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    // the body wasn't JSON, so fall through to the generic message
-  }
-  return `Server error (${res.status})`;
-}
-
-async function request(file: File | null, text: string): Promise<ParseResponse> {
-  const auth = await authHeaders(); // the backend only parses for logged in users
+async function request(file: File | null, text: string, uploadId: string): Promise<ParseResponse> {
+  // The backend only parses for logged in users. The upload id is the same on the resend below, so the backend
+  // counts the upload once toward the day's limit.
+  const headers = { ...(await authHeaders()), "X-Upload-Id": uploadId };
   let res: Response;
   if (file) {
     const form = new FormData();
     form.append("file", file); // matches the /parse-pdf endpoint (#25)
-    res = await fetch(`${API}/parse-pdf`, { method: "POST", headers: auth, body: form });
+    res = await fetch(`${API}/parse-pdf`, { method: "POST", headers, body: form });
   } else {
     res = await fetch(`${API}/parse`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...auth },
+      headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ text }),
     });
   }
-  if (!res.ok) throw new Error(await readError(res));
+  if (!res.ok) throw new Error(await responseError(res));
   return res.json();
 }
 
@@ -109,6 +101,8 @@ function whenVisible(): Promise<void> {
 export async function startParse(file: File | null, text: string): Promise<void> {
   if (job.status === "reading") return;
   const mine = ++run;
+  // Not crypto.randomUUID(): that's missing on plain http, like a phone testing the dev server over Wi-Fi
+  const uploadId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   set({ status: "reading" });
 
   // Phones can cut the connection when the student switches to another app while it reads, so the request
@@ -122,12 +116,12 @@ export async function startParse(file: File | null, text: string): Promise<void>
   try {
     let data: ParseResponse;
     try {
-      data = await request(file, text);
+      data = await request(file, text, uploadId);
     } catch (e) {
       if (!(e instanceof TypeError) || !leftApp || mine !== run) throw e;
       await whenVisible();
       if (mine !== run) return;
-      data = await request(file, text);
+      data = await request(file, text, uploadId);
     }
     if (mine !== run) return;
     logEvent("parsed", "syllabus", { found: data.deadlines.length, undated: data.undated?.length ?? 0 });
@@ -137,10 +131,7 @@ export async function startParse(file: File | null, text: string): Promise<void>
   } catch (e) {
     if (mine !== run) return;
     logEvent("parse_failed", "syllabus");
-    let error = "Something went wrong.";
-    if (e instanceof TypeError) error = "Couldn't reach the server. Is the backend running?";
-    else if (e instanceof Error) error = e.message;
-    set({ status: "failed", error });
+    set({ status: "failed", error: failureMessage(e) });
     deliver();
   } finally {
     document.removeEventListener("visibilitychange", onHide);
