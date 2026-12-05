@@ -23,6 +23,8 @@ Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.ap
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
 
+Continue with Google, the email confirmation link and the password reset link send people back to the page they were on, not the home page, so a study buddy link opened while logged out still opens after they sign in (#67, `returnUrl()` in [frontend/src/lib/supabase.ts](../frontend/src/lib/supabase.ts)). Supabase accepts any page on the Site URL's own address, so the live site needs no change. Any other address in Redirect URLs must end in `/**` (for example `http://localhost:5173/**`), or Supabase sends people from it to the Site URL's home page instead.
+
 ## Keeping the backend awake
 The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
 
