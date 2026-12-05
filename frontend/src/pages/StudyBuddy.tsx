@@ -18,13 +18,16 @@ import {
   MAX_NEW_PER_DAY,
   REQUEST_DAYS,
   cancelRequest,
+  endedNotice,
   findBuddy,
   loadConversations,
+  loadEndedMatches,
   loadGroupInvites,
   loadPairMatches,
   loadRequests,
   resolveStudyConversation,
   subscribeStudyInbox,
+  takeVanishedPairs,
   type StudyConversation,
   type StudyGroupInvite,
 } from "../lib/studyBuddy";
@@ -87,6 +90,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const refreshVersion = useRef(0);
   const conversationVersion = useRef(0);
   const stateVersion = useRef(0);
+  // Pair chats closed from their own thread (unmatch, block, report, or "has ended" already shown there)
+  const closedPairs = useRef(new Set<number>());
   const isPhone = useIsPhone();
   const locationKey = useLocation().key;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -110,6 +115,20 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return () => { mounted.current = false; };
   }, []);
 
+  // A pair chat that left the inbox without the person closing it ended from the other side.
+  // Added to any notice already showing, which is true too: blocking someone ends every chat with them.
+  const announceEnded = useCallback((me: string, vanished: number[]) => {
+    const ids = vanished.filter((id) => !closedPairs.current.has(id));
+    if (!ids.length) return;
+    loadEndedMatches(ids)
+      .then((ended) => {
+        if (!mounted.current || !ended.length) return;
+        const text = endedNotice(ended, me);
+        setNotice((current) => (current && !current.includes(text) ? `${current} ${text}` : text));
+      })
+      .catch(console.error);
+  }, []);
+
   const refresh = useCallback((stateChanged = false) => {
     if (!mounted.current) return Promise.resolve(null);
     const version = ++refreshVersion.current;
@@ -120,6 +139,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
           setChats(newChats);
           setInboxLoaded(true);
           setLoadError("");
+          if (userId) announceEnded(userId, takeVanishedPairs(userId, newChats));
         }
         return newChats;
       })
@@ -143,7 +163,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return conversations.finally(() => {
       if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
     });
-  }, []);
+  }, [userId, announceEnded]);
 
   const refreshState = useCallback(async () => { await refresh(true); }, [refresh]);
 
@@ -353,7 +373,10 @@ function StudyBuddy({ userId }: { userId?: string }) {
       avatars={avatars}
       stateRevision={stateRevision}
       onChanged={refreshState}
-      onLeave={closeThread}
+      onLeave={(message) => {
+        if (selected.kind === "pair") closedPairs.current.add(selected.match_id);
+        closeThread(message);
+      }}
       onNotice={setNotice}
       forwardTargets={forwardTargets}
       onBack={isPhone ? () => updateThreadLink(null) : undefined}

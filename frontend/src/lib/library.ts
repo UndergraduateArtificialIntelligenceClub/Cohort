@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import { normalizeCourse } from "./courses";
 import { todayISO } from "./planner";
-import { CATEGORIES, type Category, type Deadline } from "../types";
+import { CATEGORIES, type Category, type Deadline, type UndatedItem } from "../types";
 
 // Shared course library (issue #66). No UI here; SharedLibrary.tsx and the Upload page call these.
 // Tables and row-level security come from supabase/migrations/20261118120000_shared_syllabi.sql.
@@ -11,6 +11,9 @@ export type SharedSyllabus = {
   course: string; // normalized, e.g. "CMPUT 174"
   instructor: string | null;
   deadlines: Deadline[];
+  // Graded items the syllabus gave no date for, like a final exam scheduled later (bug 44). "Use" asks about them
+  // the same way an upload does.
+  undated: UndatedItem[];
   // Did I share this one? The library never says who shared an entry, not even as an id
   // (supabase/migrations/20261204110000_library_privacy.sql), so this is all the app knows.
   mine: boolean;
@@ -73,6 +76,26 @@ function cleanDeadlines(raw: unknown, course: string): Deadline[] {
   });
 }
 
+// The same check for the items with no date. Entries shared before the library kept them have none.
+function cleanUndated(raw: unknown, course: string): UndatedItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((u) => {
+    if (typeof u !== "object" || u === null) return [];
+    const { title, category, source_text, weight } = u as Record<string, unknown>;
+    if (typeof title !== "string" || !title.trim()) return [];
+    if (!CATEGORIES.includes(category as Category)) return [];
+    return [
+      {
+        course,
+        title,
+        category: category as Category,
+        source_text: typeof source_text === "string" ? source_text : "",
+        weight: typeof weight === "number" && Number.isFinite(weight) ? weight : null,
+      },
+    ];
+  });
+}
+
 // Search by course code ("cmput174" finds "CMPUT 174") or instructor name, most used first.
 // An empty search lists the most used courses.
 // Only syllabi with a deadline today or later, so last term's courses drop out once their final deadline passes.
@@ -80,7 +103,7 @@ export async function searchLibrary(query: string): Promise<SharedSyllabus[]> {
   const today = todayISO();
   let request = supabase
     .from("shared_syllabi")
-    .select("id, course, instructor, deadlines, use_count, updated_at")
+    .select("id, course, instructor, deadlines, undated, use_count, updated_at")
     // last_deadline is kept up to date by a trigger (supabase/migrations/20261118130000_shared_syllabi_last_deadline.sql)
     .gte("last_deadline", today)
     .order("use_count", { ascending: false })
@@ -103,6 +126,7 @@ export async function searchLibrary(query: string): Promise<SharedSyllabus[]> {
       ...row,
       mine: mine.has(row.id),
       deadlines: cleanDeadlines(row.deadlines, row.course),
+      undated: cleanUndated(row.undated, row.course),
     }))
     .filter((s) => s.deadlines.length > 0);
 }
@@ -128,7 +152,13 @@ export async function libraryCourses(): Promise<string[]> {
 // Share deadlines the user just confirmed. The library keeps one entry per course and prof: if a classmate
 // already shared this course with the same prof, the user counts as using theirs instead of adding a copy.
 // Otherwise sharing the same course again replaces the user's earlier copy.
-export async function shareDeadlines(deadlines: Deadline[], instructor: string | null): Promise<void> {
+// undated is the items the syllabus gave no date for, shared without any date the student typed in for them:
+// that date is their guess, not the syllabus's, so classmates are asked for it too.
+export async function shareDeadlines(
+  deadlines: Deadline[],
+  undated: UndatedItem[],
+  instructor: string | null,
+): Promise<void> {
   const byCourse = new Map<string, Deadline[]>();
   for (const d of deadlines) {
     // Personal items have no course and never leave the user's own calendar
@@ -149,6 +179,15 @@ export async function shareDeadlines(deadlines: Deadline[], instructor: string |
   }
   if (byCourse.size === 0) return;
 
+  const undatedByCourse = new Map<string, UndatedItem[]>();
+  for (const u of undated) {
+    const course = normalizeCourse(u.course);
+    // Only courses being shared: an entry needs at least one dated deadline
+    if (!byCourse.has(course)) continue;
+    const item = { course, title: u.title, category: u.category, source_text: u.source_text, weight: u.weight ?? null };
+    undatedByCourse.set(course, [...(undatedByCourse.get(course) ?? []), item]);
+  }
+
   // share_syllabus does the matching on prof name and fills in uploaded_by from the login, so it can't be faked
   // (supabase/migrations/20261130120000_library_one_per_prof.sql)
   for (const [course, list] of byCourse) {
@@ -156,6 +195,7 @@ export async function shareDeadlines(deadlines: Deadline[], instructor: string |
       p_course: course,
       p_instructor: instructor?.trim().slice(0, 100) || null,
       p_deadlines: list,
+      p_undated: undatedByCourse.get(course) ?? [],
     });
     if (error) throw new Error(`Couldn't share ${course}: ${error.message}`);
   }
@@ -163,8 +203,7 @@ export async function shareDeadlines(deadlines: Deadline[], instructor: string |
 
 // Why something the student just saved won't show up in the course library, or null if it will. They're told on
 // the calendar, because sharing that quietly does nothing looks like a bug. parsed is the dates from the syllabus.
-export function whyNotInLibrary(parsed: Deadline[], fromCanvas: boolean): string | null {
-  if (fromCanvas) return "Canvas imports aren't added to the course library.";
+export function whyNotInLibrary(parsed: Deadline[]): string | null {
   if (parsed.length === 0) return "Not in the course library because the syllabus didn't give any dates.";
   // Same rule as searchLibrary: only syllabi with a deadline today or later are listed
   const today = todayISO();
