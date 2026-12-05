@@ -10,7 +10,7 @@ const DUPLICATE = "23505";
 // The deadlines table and its row-level security come from supabase/migrations (#30).
 
 // Only the columns that make up a Deadline, so loaded rows match the type
-const COLUMNS = "id, done, course, title, date, time, category, source_text, weight";
+const COLUMNS = "id, done, course, title, date, time, category, source_text, weight, done_at";
 
 // Postgres sends a TIME back as "23:59:00"; the app uses "23:59" everywhere (types.ts)
 function fromRow(row: Deadline): Deadline {
@@ -175,6 +175,13 @@ export async function deleteCourse(course: string): Promise<void> {
   if (error) {
     throw new Error(`Couldn't delete ${course}: ${error.message}`);
   }
+}
+
+// How many classmates have ticked the same deadline done (classmates_done in 20261207100000_rewards.sql), for the
+// line after ticking it. 0 under 5, and 0 if anything goes wrong: it's a nice extra, never worth an error.
+export async function classmatesDone(id: string): Promise<number> {
+  const { data, error } = await supabase.rpc("classmates_done", { p_deadline: id });
+  return error || typeof data !== "number" ? 0 : data;
 }
 
 // Mark a deadline as done or not done

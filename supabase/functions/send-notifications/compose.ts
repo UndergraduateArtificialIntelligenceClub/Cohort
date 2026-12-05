@@ -21,6 +21,9 @@ export type WeekData = {
   next: DueDeadline | null; // the first thing due after today
   // The heaviest week ahead, when it's this week or next week
   hell: { when: "this" | "next"; due: number; courses: number; start_course: string | null; start_title: string | null } | null;
+  // School deadlines due last Sunday to Saturday and how many were ticked on time (20261207100000_rewards.sql).
+  // Missing when this function is deployed before that migration has run.
+  last_week?: { due: number; on_time: number } | null;
 };
 
 type Row<Kind extends string, Data> = { user_id: string; kind: Kind; data: Data; badge: number; subscriptions: PushTarget[] };
@@ -182,15 +185,25 @@ function hellLine(hell: NonNullable<WeekData["hell"]>): string {
   return `${hell.due} due across ${plural(hell.courses, "course")}.${biggest} Start early.`;
 }
 
-// Sunday morning: what's left this week, and a warning when the heaviest week of the term is this one or the next
+// "Last week: all 6 on time." A pat on the back only: said when at least half were on time, never as a telling-off
+export function lastWeekLine(last: WeekData["last_week"]): string | null {
+  if (!last || last.due === 0 || last.on_time * 2 < last.due) return null;
+  if (last.on_time === last.due) return last.due === 1 ? "Last week: done on time." : `Last week: all ${last.due} on time.`;
+  return `Last week: ${last.on_time} of ${last.due} on time.`;
+}
+
+// Sunday morning: how last week went, what's left this week, and a warning when the heaviest week of the term is
+// this one or the next
 function weekMessage(week: WeekData): { title: string; body: string } {
   const nextIsHell = week.hell?.when === "next";
   // Nothing due this week: the summary is only going out for the warning
+  const last = lastWeekLine(week.last_week);
   if (week.due === 0 && week.hell) {
-    return { title: "Next week is your heaviest", body: hellLine(week.hell) };
+    return { title: "Next week is your heaviest", body: [last, hellLine(week.hell)].filter(Boolean).join(" ") };
   }
   const title = week.hell?.when === "this" ? `Hell week: ${week.due} due` : `Your week: ${week.due} due`;
   const parts: string[] = [];
+  if (last) parts.push(last);
   if (week.today.length > 0) parts.push(`Today: ${list(week.today)}.`);
   if (week.biggest) parts.push(`Biggest: ${onDay(week.biggest)}.`);
   // With only one thing all week, "First:" would be odd, so it's just named

@@ -9,6 +9,7 @@ import {
   makeWrapped,
   termOf,
   wrappedTerm,
+  STREAK_MIN,
   WRAPPED_MIN,
   type Wrapped as WrappedStats,
 } from "../lib/wrapped";
@@ -157,6 +158,14 @@ function Wrapped() {
             <span className="muted">
               {w.ticked} of {w.survived} checked off in Cohort.
             </span>
+          </li>
+        )}
+
+        {w.bestStreak >= STREAK_MIN && (
+          <li className="wrap-card">
+            <span className="wrap-num">{w.bestStreak}</span>
+            <span className="wrap-what">in a row, on time</span>
+            <span className="muted">Your longest streak of deadlines ticked on or before the day they were due.</span>
           </li>
         )}
 

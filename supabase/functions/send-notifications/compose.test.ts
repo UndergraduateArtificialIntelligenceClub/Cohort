@@ -109,3 +109,26 @@ test("a deadline push retains its link and shares the unified badge", () => {
   const { url, tag, badge } = composeNotification(row);
   assert.deepEqual({ url, tag, badge }, { url: "/", tag: "deadlines-2030-03-11-evening", badge: 2 });
 });
+
+test("the Sunday summary says how last week went, only when it went well", () => {
+  const week = (last_week: { due: number; on_time: number } | null | undefined) =>
+    composeNotification({
+      ...delivery,
+      kind: "week",
+      data: {
+        due: 2,
+        today: [],
+        biggest: null,
+        next: { course: "CMPUT 174", title: "Lab 3", date: "2026-12-08", time: null, category: "lab", weight: null },
+        hell: null,
+        last_week,
+      },
+    } as DueRow);
+  assert.match(week({ due: 6, on_time: 6 }).body, /^Last week: all 6 on time\. First: CMPUT 174 Lab 3/);
+  assert.match(week({ due: 6, on_time: 4 }).body, /^Last week: 4 of 6 on time\./);
+  assert.match(week({ due: 1, on_time: 1 }).body, /^Last week: done on time\./);
+  // Under half on time, nothing, and before the migration has run, nothing
+  assert.doesNotMatch(week({ due: 6, on_time: 2 }).body, /Last week/);
+  assert.doesNotMatch(week(null).body, /Last week/);
+  assert.doesNotMatch(week(undefined).body, /Last week/);
+});

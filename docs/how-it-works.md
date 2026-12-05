@@ -289,10 +289,24 @@ Near the end of term, the day after the last deadline on your calendar, `/wrappe
 
 - It needs 5 school deadlines in the term, and stays open through the first week of the next term.
 - Terms are Winter (January to April), Spring/Summer (May to August) and Fall (September to December).
+- "In a row, on time" is your longest on-time streak this term (see [Ticking things done](#ticking-things-done)), shown from 3.
 - "How you get things done" needs the time each deadline was ticked, which is only recorded from when [20261203130000_done_at.sql](../supabase/migrations/20261203130000_done_at.sql) was run. Earlier ticks are left out.
 - To see it before a term ends, open `/wrapped?preview`: it sums up the current term so far.
 
 The numbers are worked out in the browser by [frontend/src/lib/wrapped.ts](../frontend/src/lib/wrapped.ts), and the picture by [frontend/src/lib/wrappedImage.ts](../frontend/src/lib/wrappedImage.ts). The term rule is also in the database (`term_of()` and `pending_wrapped()`), for the notification. Keep them the same.
+
+## Ticking things done
+Ticking a deadline done is meant to feel like a small win, so people come back to tick the next one. The rules are in [frontend/src/lib/rewards.ts](../frontend/src/lib/rewards.ts); [Calendar.tsx](../frontend/src/pages/Calendar.tsx) decides when, and [index.css](../frontend/src/index.css) (`.is-popping`) draws it.
+
+- **The tick:** the box fills with a bounce, the check draws itself, a few sparks fly and a line sweeps through the title. In the sidebar the row stays crossed out for about a second, then slides away; clicking it before then unticks it. On phones done rows stay in the list, crossed out.
+- **The term bar:** one bar per school deadline this term, filled in its course color once ticked. Hidden under 5 school deadlines this term.
+- **The on-time streak:** school deadlines in a row, in due order, ticked on or before their due day. Shown from 2. The same "on time" rule is in the database (`on_time()`), for the Sunday summary.
+- **The line that pops up:** the whole term done, week cleared, an exam done, a streak milestone or new best, or a plain count. Big ones get confetti.
+- **Classmates who finished it too:** "14 classmates in CMPUT 274 finished it too" joins the line when 5 or more people have ticked the same deadline (same course, day and title). `classmates_done()` decides and returns 0 under 5, so the app never sees a small number or anyone's name.
+- **The Sunday summary** starts with "Last week: all 6 on time." (or "4 of 6") when at least half of last week's school deadlines were on time, and says nothing otherwise.
+- **Term wrapped** shows your longest on-time streak (from 3).
+
+**Setup:** run [20261207100000_rewards.sql](../supabase/migrations/20261207100000_rewards.sql) in the SQL Editor, then redeploy the `send-notifications` function (`supabase functions deploy send-notifications`) so the Sunday summary uses the new line. Until the migration runs, the classmates line just doesn't appear and the summary goes out as before.
 
 ## U of A dates, and moving a deadline
 **U of A dates.** The university's own dates (classes start, add/drop, fees, the refund and withdrawal deadlines, reading week, the last day of classes, finals) show on everyone's calendar in grey with a dashed outline. Clicking one says what it means. The "U of A dates" chip next to the course chips hides them. On phones they're listed under the month grid for the tapped day, and the list view names the ones in the next two weeks.

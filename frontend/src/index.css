@@ -84,6 +84,8 @@
   --glass-blur: blur(18px) saturate(180%);
 
   --duration: 120ms;
+  /* Overshoots a little and settles: for things that should feel alive, like a tick popping */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -283,6 +285,115 @@
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
+  }
+}
+
+/* Ticking something done (lib/rewards.ts): the tick squashes and springs back with a ring, the term bar's new bar
+   grows in, numbers bump, and big moments throw confetti */
+@keyframes tick-pop {
+  35% {
+    transform: scale(0.8);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes tick-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sparkle {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+@keyframes strike {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes dim {
+  from {
+    color: var(--ink);
+  }
+}
+
+/* Out of the sidebar: a nudge right and a fade, then the gap closes so the rows below glide up. Its content
+   isn't clipped (the tick's sparks fly outside it), so once faded it stops taking clicks. */
+@keyframes row-leave {
+  0% {
+    max-height: 120px;
+    opacity: 1;
+    transform: none;
+  }
+  45% {
+    max-height: 120px;
+    opacity: 0;
+    transform: translateX(16px);
+    pointer-events: none;
+  }
+  100% {
+    max-height: 0;
+    pointer-events: none;
+    margin-block: 0;
+    padding-block: 0;
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes tick-grow {
+  from {
+    transform: scaleY(0.2);
+  }
+}
+
+@keyframes bump {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 60px)) rotate(calc(var(--r) * 2));
   }
 }
 
@@ -2521,6 +2632,233 @@
   .side-row.is-done .tick {
     border-color: var(--accent);
     background: var(--accent);
+  }
+
+  /* ---------- Ticking something done (lib/rewards.ts, Calendar.tsx) ---------- */
+  /* In order: the box fills with a bounce, the check draws itself, a few sparks fly, a line sweeps through the
+     title, and it stays crossed out. In the sidebar it then slides away at 1.7s, gone by POP_MS (2.2s) in
+     Calendar.tsx. On phones the row stays, crossed out, like every done row there. */
+  .side-row.is-popping .tick,
+  .ag-row.is-popping .ag-tick > span {
+    position: relative;
+    animation: tick-pop 420ms var(--spring);
+  }
+
+  .side-row.is-popping .tick path,
+  .ag-row.is-popping .ag-tick path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: check-draw 260ms 90ms var(--ease) forwards;
+  }
+
+  /* Six sparks: one dot and its five copies (box-shadow), flung out as it grows */
+  .side-row.is-popping .tick::before,
+  .ag-row.is-popping .ag-tick > span::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    box-shadow:
+      0 -16px 0 0 var(--accent),
+      14px -8px 0 0 var(--accent),
+      14px 8px 0 0 var(--accent),
+      0 16px 0 0 var(--accent),
+      -14px 8px 0 0 var(--accent),
+      -14px -8px 0 0 var(--accent);
+    background: transparent;
+    pointer-events: none;
+    animation: sparkle 520ms 60ms var(--ease) both;
+  }
+
+  .side-row.is-popping .side-row-title,
+  .ag-row.is-popping .ag-title {
+    position: relative;
+    align-self: flex-start;
+    max-width: 100%;
+    text-decoration: none;
+    animation: dim 320ms 140ms var(--ease) both;
+  }
+
+  .side-row.is-popping .side-row-title::after,
+  .ag-row.is-popping .ag-title::after {
+    content: "";
+    position: absolute;
+    top: 55%;
+    right: 0;
+    left: 0;
+    height: 1.5px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: strike 320ms 140ms var(--ease) forwards;
+  }
+
+  .side-row.is-popping {
+    animation: row-leave 460ms 1700ms var(--ease) forwards;
+  }
+
+  .side-row.is-popping .tick::after,
+  .ag-row.is-popping .ag-tick > span::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid var(--accent);
+    border-radius: inherit;
+    pointer-events: none;
+    animation: tick-ring 520ms var(--ease) forwards;
+  }
+
+  /* The phone's Next up button says "Done" while it pops: not faded like a real disabled button */
+  .btn.is-popping:disabled {
+    opacity: 1;
+    cursor: default;
+    animation: tick-pop 420ms var(--ease);
+  }
+
+  /* The term bar (components/TermProgress.tsx): one bar per school deadline this term */
+  .term {
+    margin-top: var(--space-4);
+  }
+
+  .agenda > .term {
+    margin: 0 0 var(--space-5);
+  }
+
+  .term-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .term-count {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+
+  .term-num {
+    display: inline-block;
+    color: var(--ink);
+    font: 600 var(--text-lg) / 1 var(--font-heading);
+    font-variant-numeric: tabular-nums;
+    animation: bump 360ms var(--ease);
+  }
+
+  .term-streak {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    background: var(--warn-subtle);
+    color: var(--warn);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    animation: bump 360ms var(--ease);
+  }
+
+  .term-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 20px;
+    margin-top: var(--space-2);
+  }
+
+  .term-bar.is-dense {
+    gap: 1px;
+  }
+
+  .term-tick {
+    flex: 1;
+    min-width: 1px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+
+  .term-tick.is-done {
+    height: 100%;
+    background: color-mix(in srgb, var(--c, var(--ink-3)), white var(--course-lift));
+  }
+
+  .term-tick.is-new {
+    transform-origin: bottom;
+    animation: tick-grow 520ms var(--ease);
+  }
+
+  /* The line after a tick (components/DoneToast.tsx), above the bottom tabs on phones. Over popups too, since
+     "Mark done" in the deadline popup shows it. Black in light mode, green in dark, like the main button. */
+  .done-toast {
+    position: fixed;
+    bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + var(--space-5));
+    left: 50%;
+    z-index: 60;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    padding: 10px var(--space-4);
+    border-radius: 999px;
+    background: var(--primary);
+    box-shadow: var(--shadow-float);
+    color: var(--on-primary);
+    font-weight: 600;
+    animation: toast-in 380ms var(--spring);
+  }
+
+  .done-toast-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  /* "14 classmates in CMPUT 274 finished it too": arrives a moment after the line */
+  .done-toast-detail {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    opacity: 0.8;
+    animation: rise-in 260ms var(--ease);
+  }
+
+  .done-toast.has-detail {
+    border-radius: 18px;
+  }
+
+  .done-toast.is-big {
+    animation: toast-in 260ms var(--ease), bump 420ms 220ms var(--ease);
+  }
+
+  .confetti {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    pointer-events: none;
+  }
+
+  .confetti i {
+    position: absolute;
+    width: 7px;
+    height: 10px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c), white var(--course-lift));
+    opacity: 0;
+    animation: confetti 1000ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .confetti {
+      display: none;
+    }
   }
 
   .side-row-text {
