@@ -4,7 +4,7 @@ import { GoogleIcon, IconAlert, IconCheck, IconExternal, IconEye, IconEyeOff, Ic
 import InstallCard from "../components/InstallCard";
 import LoginDemo from "../components/LoginDemo";
 import { APP_NAME } from "../lib/config";
-import { authErrorText, supabase } from "../lib/supabase";
+import { authErrorText, returnUrl, supabase } from "../lib/supabase";
 import ForgotPassword from "./ForgotPassword";
 
 // Login and signup with @ualberta.ca emails: issue #31. Continue with Google: issue #65.
@@ -60,9 +60,14 @@ function Login() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Clear a Google error out of the address bar so a refresh doesn't show it again
+  // Clear a Google error out of the address bar so a refresh doesn't show it again. Only the error goes:
+  // the rest of the address is the page they were going to, which opens once they sign in (#67).
   useEffect(() => {
-    if (oauthError()) window.history.replaceState(null, "", window.location.pathname);
+    if (!oauthError()) return;
+    const url = new URL(window.location.href);
+    for (const key of ["error", "error_code", "error_description"]) url.searchParams.delete(key);
+    url.hash = "";
+    window.history.replaceState(null, "", url);
   }, []);
 
   async function signInWithGoogle() {
@@ -72,8 +77,8 @@ function Login() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         // hd tells Google to only offer UAlberta accounts in its account picker. It's only a hint, the signup hook enforces it.
-        // Google sends the user back to this site afterwards (must be in Supabase's Redirect URLs)
-        options: { redirectTo: window.location.origin, queryParams: { hd: SCHOOL_DOMAIN } },
+        // Google sends the user back to the page they were on (see returnUrl for Supabase's Redirect URLs)
+        options: { redirectTo: returnUrl(), queryParams: { hd: SCHOOL_DOMAIN } },
       });
       if (error) {
         setMessage({ text: authErrorText(error), kind: "error" });
@@ -113,11 +118,11 @@ function Login() {
           setMessage({ text, kind: "error" });
         }
       } else {
-        // The confirmation link brings the user back to this site (must be in Supabase's Redirect URLs)
+        // The confirmation link brings the user back to the page they were on (see returnUrl)
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: returnUrl() },
         });
         if (error) {
           setMessage({ text: authErrorText(error), kind: "error" });
@@ -144,7 +149,9 @@ function Login() {
     // Came from this page: step back, so Back afterwards doesn't return to the reset form.
     // Opened straight from a link ("default" is the first page this tab loaded): go to sign in instead of leaving.
     const back = () => (location.key === "default" ? navigate("/", { replace: true }) : navigate(-1));
-    return <ForgotPassword email={email} onBack={back} />;
+    // The reset link should open the page they were on before Forgot password (#67), not this form's address
+    const from = (location.state as { from?: string } | null)?.from ?? "/";
+    return <ForgotPassword email={email} returnTo={window.location.origin + from} onBack={back} />;
   }
 
   return (
@@ -224,7 +231,7 @@ function Login() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => navigate(FORGOT_PATH)}
+                  onClick={() => navigate(FORGOT_PATH, { state: { from: location.pathname + location.search } })}
                   disabled={busy !== null}
                   className={`text-xs font-medium text-(--accent) underline-offset-[3px] hover:underline ${focusRing}`}
                 >

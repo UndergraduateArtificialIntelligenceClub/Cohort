@@ -24,6 +24,8 @@ Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.ap
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
 
+Continue with Google, the email confirmation link and the password reset link send people back to the page they were on, not the home page, so a study buddy link opened while logged out still opens after they sign in (#67, `returnUrl()` in [frontend/src/lib/supabase.ts](../frontend/src/lib/supabase.ts)). Supabase accepts any page on the Site URL's own address, so the live site needs no change. Any other address in Redirect URLs must end in `/**` (for example `http://localhost:5173/**`), or Supabase sends people from it to the Site URL's home page instead.
+
 ### Security headers
 [frontend/vercel.json](../frontend/vercel.json) sends security headers with every page. Nothing to set up: they ship with the deploy. The main one is the Content-Security-Policy, which lists the only places the app may load code from or send data to: our own site, Google Fonts, Supabase (`*.supabase.co`, including Realtime) and the backend on Render (`*.onrender.com`). The others stop other sites from showing Cohort inside a frame (so nobody can trick a click on a hidden "Delete account"), stop browsers guessing file types, and keep full page addresses out of the `Referer` sent to other sites.
 
