@@ -18,9 +18,11 @@ type Props = {
   syllabusText: string | null;
   // parsed: the deadlines kept, renamed to the course name in the header. added: undated items the student gave a
   // date, kept apart because the date is theirs, not the syllabus's, so it isn't shared to the course library.
+  // undated: every undated item of the courses being saved, dated or not, renamed the same way, so the course
+  // library can ask classmates about them too (bug 44).
   // fixes: how much the student changed before saving, for the parse quality numbers on /admin (lib/metrics.ts)
   // share: add the parsed deadlines to the course library (#66). Always false for Canvas and the library.
-  onDone: (parsed: Deadline[], added: Deadline[], fixes: EventCounts, share: boolean) => void;
+  onDone: (parsed: Deadline[], added: Deadline[], undated: UndatedItem[], fixes: EventCounts, share: boolean) => void;
   onCancel: () => void;
 };
 
@@ -146,6 +148,7 @@ function ReviewPopup({ deadlines, undated, source, syllabusText, onDone, onCance
   function confirm() {
     const parsed: Deadline[] = [];
     const added: Deadline[] = [];
+    const stillUndated: UndatedItem[] = [];
     let renamed = 0;
     for (const [n, g] of groups.entries()) {
       const course = normalizeCourse(names[g.course] ?? "");
@@ -161,6 +164,7 @@ function ReviewPopup({ deadlines, undated, source, syllabusText, onDone, onCance
       }
       if (course !== g.course) renamed++;
       parsed.push(...s.kept.map((d) => ({ ...d, course })));
+      stillUndated.push(...g.undated.map(({ u }) => ({ ...u, course })));
       added.push(
         ...g.undated
           .filter(({ i }) => dates[i])
@@ -178,6 +182,7 @@ function ReviewPopup({ deadlines, undated, source, syllabusText, onDone, onCance
     onDone(
       parsed,
       added,
+      stillUndated,
       {
         found: deadlines.length,
         undated: undated.length,
