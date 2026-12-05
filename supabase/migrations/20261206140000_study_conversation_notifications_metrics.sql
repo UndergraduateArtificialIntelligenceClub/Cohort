@@ -1,4 +1,5 @@
 -- Notify active recipients once per unread period, with badges matching the Study Buddy inbox.
+-- Also push each group invitation once, saying who invited you and to which course's group.
 -- Deploy the send-notifications composer with support for both payload versions before running this migration.
 
 BEGIN;
@@ -16,6 +17,17 @@ CREATE TABLE IF NOT EXISTS public.study_conversation_alerts (
 
 ALTER TABLE public.study_conversation_alerts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.study_conversation_alerts FROM PUBLIC, anon, authenticated;
+
+-- Invitations already pushed. One push per invitation, ever: a reminder before it expires would be a second ask.
+CREATE TABLE IF NOT EXISTS public.study_group_invite_alerts (
+    invite_id BIGINT PRIMARY KEY REFERENCES public.study_group_invites (id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
+    alerted_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS study_group_invite_alerts_user_idx ON public.study_group_invite_alerts (user_id);
+
+ALTER TABLE public.study_group_invite_alerts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.study_group_invite_alerts FROM PUBLIC, anon, authenticated;
 
 DO $$
 BEGIN
@@ -76,6 +88,27 @@ AS $$
     );
 $$;
 
+-- Invitations someone can still accept and hasn't been pushed about. Same switch and quiet hours as chats.
+CREATE OR REPLACE FUNCTION public.pending_study_group_invite_alerts(p_now TIMESTAMPTZ DEFAULT now())
+RETURNS TABLE (user_id UUID, invite_id BIGINT, conversation_id BIGINT, course TEXT, inviter_name TEXT)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    WITH recipients AS (
+        SELECT DISTINCT p.user_id
+        FROM public.push_subscriptions p
+        LEFT JOIN public.notification_settings s ON s.user_id = p.user_id
+        WHERE NOT public.in_quiet_hours(p_now) AND coalesce(s.study_buddy, TRUE)
+    )
+    SELECT r.user_id, i.invite_id, i.conversation_id, i.course, i.inviter_name
+    FROM recipients r
+    CROSS JOIN LATERAL public.open_study_group_invites_for(r.user_id) i
+    WHERE i.expires_at > p_now
+      AND NOT EXISTS (SELECT 1 FROM public.study_group_invite_alerts a WHERE a.invite_id = i.invite_id);
+$$;
+
 CREATE FUNCTION public.notifications_waiting(p_now TIMESTAMPTZ DEFAULT now())
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -84,6 +117,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
     SELECT EXISTS (SELECT 1 FROM public.pending_study_buddy_alerts(p_now))
+        OR EXISTS (SELECT 1 FROM public.pending_study_group_invite_alerts(p_now))
         OR EXISTS (SELECT 1 FROM public.pending_deadline_reminders(p_now))
         OR EXISTS (SELECT 1 FROM public.pending_week_summaries(p_now))
         OR EXISTS (SELECT 1 FROM public.pending_cooked_asks(p_now))
@@ -94,6 +128,7 @@ AS $$
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.pending_study_buddy_alerts(TIMESTAMPTZ) FROM public, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.pending_study_group_invite_alerts(TIMESTAMPTZ) FROM public, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.notifications_waiting(TIMESTAMPTZ) FROM public, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.claim_due_notifications(p_now TIMESTAMPTZ DEFAULT now())
@@ -110,6 +145,8 @@ BEGIN
     RETURN QUERY
     WITH due_chats AS (
         SELECT * FROM public.pending_study_buddy_alerts(p_now)
+    ), due_invites AS (
+        SELECT * FROM public.pending_study_group_invite_alerts(p_now)
     ), due_reminders AS (
         SELECT * FROM public.pending_deadline_reminders(p_now)
     ), due_weeks AS (
@@ -135,6 +172,11 @@ BEGIN
             unread_generation = EXCLUDED.unread_generation,
             alerted_at = EXCLUDED.alerted_at
         RETURNING study_conversation_alerts.conversation_id, study_conversation_alerts.user_id
+    ), mark_invites AS (
+        INSERT INTO public.study_group_invite_alerts (invite_id, user_id, alerted_at)
+        SELECT i.invite_id, i.user_id, p_now FROM due_invites i
+        ON CONFLICT DO NOTHING
+        RETURNING study_group_invite_alerts.invite_id
     ), mark_reminders AS (
         INSERT INTO public.deadline_reminders_sent (deadline_id, kind, due_date, sent_at)
         SELECT r.deadline_id, r.kind, r.due, p_now FROM due_reminders r
@@ -174,9 +216,18 @@ BEGIN
                ) || CASE WHEN c.conversation_kind = 'pair' THEN jsonb_build_object(
                    'match_id', c.match_id, 'course', c.course,
                    'partner_name', c.partner_name, 'new_match', c.new_match
-               ) ELSE '{}'::jsonb END AS data
+               ) ELSE jsonb_build_object('course', c.course) END AS data
         FROM due_chats c
         JOIN mark_chats marked ON marked.conversation_id = c.conversation_id AND marked.user_id = c.user_id
+        UNION ALL
+        -- Who invited you and the course, never the group's name: owners type that, and it shows on a lock screen
+        SELECT i.user_id, 'study_buddy'::text,
+               jsonb_build_object(
+                   'conversation_kind', 'invite', 'conversation_id', i.conversation_id::text,
+                   'invite_id', i.invite_id::text, 'course', i.course, 'inviter_name', i.inviter_name
+               )
+        FROM due_invites i
+        JOIN mark_invites marked ON marked.invite_id = i.invite_id
         UNION ALL
         SELECT r.user_id, 'deadlines'::text,
                jsonb_build_object(

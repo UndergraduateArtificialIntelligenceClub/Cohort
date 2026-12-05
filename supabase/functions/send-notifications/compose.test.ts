@@ -32,6 +32,41 @@ test("a group push exposes only fixed copy and its conversation link", () => {
   assert.notEqual(other.tag, payload.tag);
 });
 
+test("a group push names the course but not the group or the message", () => {
+  const data = {
+    conversation_kind: "group" as const,
+    conversation_id: "41",
+    course: "CMPUT 174",
+    title: "private title",
+    body: "private body",
+  };
+  assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
+    title: "Study Buddy",
+    body: "New message in your CMPUT 174 study group.",
+    url: "/study-buddy?conversation=41",
+    tag: "conv-41",
+    badge: 2,
+  });
+});
+
+test("an invitation push says who and which course, and opens the inbox", () => {
+  const data = {
+    conversation_kind: "invite" as const,
+    conversation_id: "41",
+    invite_id: "7",
+    course: "CMPUT 174",
+    inviter_name: "Ada",
+    title: "private title",
+  };
+  assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
+    title: "Study group invitation",
+    body: "Ada invited you to a CMPUT 174 study group.",
+    url: "/study-buddy",
+    tag: "invite-7",
+    badge: 2,
+  });
+});
+
 test("a legacy pair push keeps its original link and new-match copy", () => {
   const data = { match_id: 13, course: "CMPUT 174", partner_name: "Priya", new_match: true };
   assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {

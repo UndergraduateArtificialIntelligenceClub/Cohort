@@ -46,9 +46,8 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Delete your account?" onClose={deleting ? () => {} : onClose}>
       <p className="mb-3">
-        This permanently deletes your account, deadlines, shared syllabi and pair chats. It also removes you and
-        the messages you sent from study groups. If other members remain in a group you own, the earliest to join
-        takes over. The Cohort team keeps submitted reports.
+        This deletes your account, your deadlines, the syllabi you've shared, your study-buddy chats and the
+        messages you sent in study groups. This can't be undone.
       </p>
       <form onSubmit={handleDelete}>
         <label className="field mb-3">

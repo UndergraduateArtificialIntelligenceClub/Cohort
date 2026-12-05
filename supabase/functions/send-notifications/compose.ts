@@ -26,7 +26,9 @@ export type WeekData = {
 type Row<Kind extends string, Data> = { user_id: string; kind: Kind; data: Data; badge: number; subscriptions: PushTarget[] };
 
 type StudyBuddyAlert =
-  | { conversation_kind: "group"; conversation_id: string }
+  // course is missing from pushes claimed before 20261206140000 was updated to send it
+  | { conversation_kind: "group"; conversation_id: string; course?: string }
+  | { conversation_kind: "invite"; conversation_id: string; invite_id: string; course: string; inviter_name: string }
   | { conversation_kind?: "pair"; conversation_id?: string; match_id: number; course: string; partner_name: string; new_match: boolean };
 
 export type DueRow =
@@ -221,12 +223,23 @@ export function composeNotification(row: DueRow): PushPayload {
   switch (row.kind) {
     case "study_buddy": {
       const data = row.data;
+      // Group pushes name the course, never the group's name or the message: both show on a lock screen
       if (data.conversation_kind === "group") {
         return {
           title: "Study Buddy",
-          body: "New message in your study group.",
+          body: data.course ? `New message in your ${data.course} study group.` : "New message in your study group.",
           url: `/study-buddy?conversation=${data.conversation_id}`,
           tag: `conv-${data.conversation_id}`,
+          badge: row.badge,
+        };
+      }
+      // Invitations are answered from the inbox, so the push opens Study Buddy, not the group
+      if (data.conversation_kind === "invite") {
+        return {
+          title: "Study group invitation",
+          body: `${data.inviter_name} invited you to a ${data.course} study group.`,
+          url: "/study-buddy",
+          tag: `invite-${data.invite_id}`,
           badge: row.badge,
         };
       }

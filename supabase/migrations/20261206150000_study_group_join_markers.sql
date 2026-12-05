@@ -22,7 +22,7 @@ AS $$
         'members', members.details,
         'join_markers', joins.details,
         'invites', CASE WHEN chat.owner_id = auth.uid() THEN invites.details ELSE '[]'::jsonb END,
-        'available_seats', 5 - members.total - invites.reserved
+        'available_seats', public.study_group_seats() - members.total - invites.reserved
     )
     FROM public.conversations chat
     JOIN public.conversation_members viewer

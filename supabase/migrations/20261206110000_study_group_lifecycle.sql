@@ -46,6 +46,17 @@ AS $$
     SELECT pg_advisory_xact_lock(137, 1);
 $$;
 
+-- Seats in a group, owner included. Everyone can have 5 buddies in a course, so 6 lets the owner invite all of
+-- them. MAX_GROUP_MEMBERS in frontend/src/lib/studyBuddy.ts must match.
+CREATE OR REPLACE FUNCTION public.study_group_seats()
+RETURNS INT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$
+    SELECT 6;
+$$;
+
 CREATE OR REPLACE FUNCTION public.study_group_label(p_course TEXT, p_title TEXT)
 RETURNS TEXT
 LANGUAGE sql
@@ -162,6 +173,28 @@ AS $$
     ORDER BY 2, buddy.id;
 $$;
 
+-- Someone's invitations they can still accept. The invite list, the Study Buddy badge and the invite push all
+-- use this, so an invitation that expired or can no longer be accepted disappears from all three at once.
+CREATE OR REPLACE FUNCTION public.open_study_group_invites_for(p_user UUID)
+RETURNS TABLE (
+    invite_id BIGINT, conversation_id BIGINT, course TEXT, label TEXT, inviter_name TEXT,
+    expires_at TIMESTAMPTZ, created_at TIMESTAMPTZ
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT invite.id, chat.id, chat.course, public.study_group_label(chat.course, chat.title),
+           public.study_buddy_first_name(inviter.raw_user_meta_data), invite.expires_at, invite.created_at
+    FROM public.study_group_invites invite
+    JOIN public.conversations chat ON chat.id = invite.conversation_id AND chat.owner_id = invite.inviter_id
+    JOIN auth.users inviter ON inviter.id = invite.inviter_id
+    WHERE invite.invitee_id = p_user AND invite.status = 'pending'
+      AND invite.expires_at > statement_timestamp()
+      AND public.study_group_invitee_eligible(chat.owner_id, chat.course, chat.id, invite.invitee_id);
+$$;
+
 CREATE OR REPLACE FUNCTION public.my_study_group_invites()
 RETURNS TABLE (
     invite_id BIGINT, conversation_id BIGINT, course TEXT, label TEXT, inviter_name TEXT, expires_at TIMESTAMPTZ
@@ -171,15 +204,9 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-    SELECT invite.id, chat.id, chat.course, public.study_group_label(chat.course, chat.title),
-           public.study_buddy_first_name(inviter.raw_user_meta_data), invite.expires_at
-    FROM public.study_group_invites invite
-    JOIN public.conversations chat ON chat.id = invite.conversation_id AND chat.owner_id = invite.inviter_id
-    JOIN auth.users inviter ON inviter.id = invite.inviter_id
-    WHERE invite.invitee_id = auth.uid() AND invite.status = 'pending'
-      AND invite.expires_at > statement_timestamp()
-      AND public.study_group_invitee_eligible(chat.owner_id, chat.course, chat.id, invite.invitee_id)
-    ORDER BY invite.created_at DESC, invite.id DESC;
+    SELECT invite.invite_id, invite.conversation_id, invite.course, invite.label, invite.inviter_name, invite.expires_at
+    FROM public.open_study_group_invites_for(auth.uid()) invite
+    ORDER BY invite.created_at DESC, invite.invite_id DESC;
 $$;
 
 CREATE OR REPLACE FUNCTION public.create_study_group(
@@ -218,10 +245,10 @@ BEGIN
     IF coalesce(char_length(course_code), 0) NOT BETWEEN 1 AND 50 THEN
         RAISE EXCEPTION 'Pick a course first.';
     END IF;
-    IF coalesce(cardinality(p_invitee_ids), 0) NOT BETWEEN 2 AND 4 OR (
+    IF coalesce(cardinality(p_invitee_ids), 0) NOT BETWEEN 2 AND public.study_group_seats() - 1 OR (
         SELECT count(DISTINCT invitee) FROM unnest(p_invitee_ids) AS invitees(invitee)
     ) <> cardinality(p_invitee_ids) THEN
-        RAISE EXCEPTION 'Choose two to four distinct study buddies.';
+        RAISE EXCEPTION 'Choose two to five distinct study buddies.';
     END IF;
     IF EXISTS (
         SELECT 1 FROM unnest(p_invitee_ids) AS invitees(invitee)
@@ -287,7 +314,7 @@ BEGIN
     IF (
         (SELECT count(*) FROM public.conversation_members WHERE conversation_id = chat.id AND left_at IS NULL)
         + (SELECT count(*) FROM public.study_group_invites WHERE conversation_id = chat.id AND status = 'pending')
-    ) >= 5 THEN
+    ) >= public.study_group_seats() THEN
         RAISE EXCEPTION 'This study group is full.';
     END IF;
 
@@ -464,7 +491,7 @@ AS $$
         'can_send', chat.opened_at IS NOT NULL AND members.total >= 2,
         'members', members.details,
         'invites', CASE WHEN chat.owner_id = auth.uid() THEN invites.details ELSE '[]'::jsonb END,
-        'available_seats', 5 - members.total - invites.reserved
+        'available_seats', public.study_group_seats() - members.total - invites.reserved
     )
     FROM public.conversations chat
     CROSS JOIN LATERAL (
@@ -553,7 +580,8 @@ CREATE TRIGGER study_group_leave_on_account_delete
 BEFORE DELETE ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.leave_study_groups_on_account_delete();
 
-REVOKE EXECUTE ON FUNCTION public.lock_study_relationships(), public.study_group_label(TEXT, TEXT),
+REVOKE EXECUTE ON FUNCTION public.lock_study_relationships(), public.study_group_seats(),
+    public.open_study_group_invites_for(UUID), public.study_group_label(TEXT, TEXT),
     public.study_group_title(TEXT), public.study_group_invitee_eligible(UUID, TEXT, BIGINT, UUID),
     public.release_study_group_invites(BIGINT, UUID, TEXT, TIMESTAMPTZ),
     public.leave_study_group_member(BIGINT, UUID), public.lock_study_relationships_on_account_delete(),

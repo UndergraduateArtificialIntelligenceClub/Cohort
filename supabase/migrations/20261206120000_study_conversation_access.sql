@@ -128,6 +128,7 @@ AS $$
       AND activity.unread_since IS NOT NULL;
 $$;
 
+-- The Study Buddy badge: chats with something unread, plus group invitations waiting for an answer.
 CREATE OR REPLACE FUNCTION public.study_buddy_unread_for(p_user UUID)
 RETURNS INT
 LANGUAGE sql
@@ -135,7 +136,8 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-    SELECT count(*)::int FROM public.study_conversation_unread_activity(p_user);
+    SELECT (SELECT count(*)::int FROM public.study_conversation_unread_activity(p_user))
+         + (SELECT count(*)::int FROM public.open_study_group_invites_for(p_user));
 $$;
 
 CREATE OR REPLACE FUNCTION public.study_buddy_unread_count()

@@ -31,8 +31,8 @@ function Privacy() {
           you've marked done and when, and your settings.
         </li>
         <li>
-          <strong>Study buddy:</strong> your courses, bio, matches, group memberships and invitations, messages,
-          and anyone you block or report.
+          <strong>Study buddy:</strong> your courses, bio, matches, study groups and chats, and anyone you block or
+          report.
         </li>
         <li>
           <strong>Course library:</strong> syllabi you share and mistakes you report.
@@ -86,16 +86,15 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), the course you matched in and the messages you send them. Only active matches
-          can see your bio if you've written one. Study buddy keeps your email address, CCID and photo private
-          from other students. We don't notify them if you block or report them.
+          you signed up with email), your bio if you've written one, the course you matched in, and the messages you
+          send them. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
+          study buddy ever sees your email address, CCID or photo, and nobody is told if you block or report them.
         </li>
         <li>
-          <strong>Study groups:</strong> invitees can see the inviter's first name, the course, the group name and
-          when the invitation expires. Owners can see the first names of students they invited and the status and
-          expiry of each invitation. Current members can see the group name, course, members' first names and
-          when each member joined. They can read messages sent after their own most recent join. When you leave a
-          group, you lose access to its messages.
+          <strong>Study groups:</strong> if you're invited to one, you see who invited you, the course and the
+          group's name. Members see the group's name, the course, each other's first names and when each person
+          joined, and the person who started it sees who they invited and whether they've answered. You only see
+          messages sent after you joined, and once you leave, you can't open the group anymore.
         </li>
         <li>
           <strong>Exam poll:</strong> other students only ever see totals, like "62% said cooked", and only once
@@ -111,14 +110,12 @@ function Privacy() {
       <h2>Who on our team can see your data</h2>
       <p>
         A few members of the Cohort team can reach the database to run and fix the app. They only look at someone's
-        data when they need to, for example to answer your request or to deal with a report. The team looks at
-        usage totals across accounts to see how Cohort is working.
-      </p>
-      <p>
-        When you make a study buddy report, we save your reason, the course, both accounts' email addresses,
-        and the reported student's first name and bio. A pair report saves up to the last 100 messages. A group
-        report saves the selected message and up to two messages on either side that you could see. We save the
-        text and send time of each included message so the team can review the report.
+        data when they need to, for example to answer your request or to deal with a report. When you report a
+        study buddy, we save your note, the course, both of your email addresses, the reported person's first name
+        and bio, and part of the chat: the last 100 messages of a one-on-one chat, or in a group, the message you
+        reported and up to two messages either side of it that you could see. That's so the team can decide whether
+        to suspend that account. To see what's working, the team looks at the usage counts added up across
+        everyone, not person by person.
       </p>
 
       <h2>Services we use</h2>
@@ -157,9 +154,9 @@ function Privacy() {
         heads-up 3 days before exams and anything worth 15% or more), a list of what's due today at 9 AM, a
         summary of your week on Sunday morning, a
         nudge to answer the exam poll after a midterm or final, a note when your term wrapped is ready, one reminder to add your courses when a new term starts, a note when classmates changed a date you share, and study
-        buddy alerts (a new match or new messages). Pair chat alerts can show your buddy's first name and course.
-        Group alerts just say that you have a new group message. Study buddy alerts never include message text.
-        Nothing is sent between 11 PM and 8 AM Edmonton time. You can turn each kind off under Notifications on the
+        buddy alerts (a new match, new messages, or an invitation to a study group). A study buddy alert says which
+        course, and for a match or an invitation who, never what anyone wrote or a group's name. Nothing is sent
+        between 11 PM and 8 AM Edmonton time. You can turn each kind off under Notifications on the
         Manage account page, or block notifications in your browser.
       </p>
 
@@ -180,16 +177,12 @@ function Privacy() {
 
       <h2>How to delete your account</h2>
       <p>
-        Open the account menu, choose Manage account, then Delete account. This permanently deletes your account,
-        deadlines, settings, bio, notification sign-ups, study buddy requests and matches, both sides of each pair
-        chat, the syllabi you shared to the course library, your exam poll answers, your usage counts and your
-        agreement record. It can't be undone.
-      </p>
-      <p>
-        Deleting your account also removes you and the messages you sent from study groups. If you owned a group,
-        your pending invitations are cancelled and the earliest-joined remaining member takes over. Groups with
-        members left can continue. We delete the group and its history when the last member leaves. The team keeps
-        any reports made by you or about you, including the saved message context described above.
+        Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
+        and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests,
+        matches and chats (for both of you), the messages you sent in study groups, the syllabi you shared to the
+        course library, your exam poll answers, your usage counts and your agreement record. It can't be undone.
+        You leave any study groups you're in, and if you started one, whoever joined it first takes it over. The
+        only thing kept is any study buddy report made by you or about you, as explained above.
       </p>
 
       <h2>Your rights</h2>

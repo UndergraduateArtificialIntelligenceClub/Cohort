@@ -7,7 +7,8 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
     ('00000000-0000-4000-8000-00000000b203', 'test-invites-c@ualberta.ca', '{"full_name":"Cy Member"}'),
     ('00000000-0000-4000-8000-00000000b204', 'test-invites-d@ualberta.ca', '{"full_name":"Dee Member"}'),
     ('00000000-0000-4000-8000-00000000b205', 'test-invites-e@ualberta.ca', '{"full_name":"Eli Member"}'),
-    ('00000000-0000-4000-8000-00000000b206', 'test-invites-f@ualberta.ca', '{"full_name":"Fran Member"}');
+    ('00000000-0000-4000-8000-00000000b206', 'test-invites-f@ualberta.ca', '{"full_name":"Fran Member"}'),
+    ('00000000-0000-4000-8000-00000000b207', 'test-invites-g@ualberta.ca', '{"full_name":"Gus Member"}');
 
 INSERT INTO public.study_matches (course, user_a, user_b, user_a_name, user_b_name)
 SELECT 'TEST 911', '00000000-0000-4000-8000-00000000b201', id, 'Ada',
@@ -24,9 +25,10 @@ DO $$
 DECLARE
     invited UUID[] := ARRAY[
         '00000000-0000-4000-8000-00000000b202', '00000000-0000-4000-8000-00000000b203',
-        '00000000-0000-4000-8000-00000000b204', '00000000-0000-4000-8000-00000000b205'
+        '00000000-0000-4000-8000-00000000b204', '00000000-0000-4000-8000-00000000b205',
+        '00000000-0000-4000-8000-00000000b206'
     ]::UUID[];
-    extra UUID := '00000000-0000-4000-8000-00000000b206';
+    extra UUID := '00000000-0000-4000-8000-00000000b207';
     request_id UUID := '00000000-0000-4000-8000-00000000b211';
     invalid_invites UUID[];
     chat_id BIGINT;
@@ -41,7 +43,7 @@ BEGIN
             PERFORM public.create_study_group('TEST 911', NULL, invalid_invites, request_id);
             RAISE EXCEPTION 'Invalid group invitation list was accepted.';
         EXCEPTION WHEN raise_exception THEN
-            IF SQLERRM <> 'Choose two to four distinct study buddies.' THEN
+            IF SQLERRM <> 'Choose two to five distinct study buddies.' THEN
                 RAISE;
             END IF;
         END;
@@ -70,7 +72,7 @@ BEGIN
     END IF;
     BEGIN
         PERFORM public.invite_study_group_member(chat_id, extra);
-        RAISE EXCEPTION 'An invitation exceeded the five reserved seats.';
+        RAISE EXCEPTION 'An invitation exceeded the six reserved seats.';
     EXCEPTION WHEN raise_exception THEN
         IF SQLERRM <> 'This study group is full.' THEN
             RAISE;
@@ -99,7 +101,7 @@ UPDATE public.study_group_invites SET expires_at = statement_timestamp()
 WHERE id = current_setting('test.study_invite_expiry_id')::BIGINT;
 
 SET LOCAL ROLE authenticated;
-SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000b206","role":"authenticated"}';
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-4000-8000-00000000b207","role":"authenticated"}';
 
 DO $$
 BEGIN

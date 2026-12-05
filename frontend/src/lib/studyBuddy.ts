@@ -118,7 +118,8 @@ export const REQUEST_DAYS = 14;
 export const MAX_BUDDIES_PER_COURSE = 5;
 export const MAX_NEW_PER_DAY = 3;
 export const MAX_MESSAGE = 2000;
-export const MAX_GROUP_MEMBERS = 5;
+// Owner included. public.study_group_seats() in 20261206110000_study_group_lifecycle.sql must match.
+export const MAX_GROUP_MEMBERS = 6;
 export const MAX_GROUP_TITLE = 80;
 // How much of a chat is loaded: the most recent messages
 export const MAX_LOADED_MESSAGES = 500;

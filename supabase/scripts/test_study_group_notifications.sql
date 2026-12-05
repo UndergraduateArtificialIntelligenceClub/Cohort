@@ -20,6 +20,14 @@ DECLARE
     group_a BIGINT;
     group_b BIGINT;
     group_c BIGINT;
+    group_d BIGINT;
+    invite_id BIGINT;
+    badge_before INT;
+    -- Invitations expire 7 days from the real clock, so these are today, Edmonton time
+    today_night TIMESTAMPTZ := (date_trunc('day', now() AT TIME ZONE 'America/Edmonton') + INTERVAL '1 hour')
+        AT TIME ZONE 'America/Edmonton';
+    today_evening TIMESTAMPTZ := (date_trunc('day', now() AT TIME ZONE 'America/Edmonton') + INTERVAL '20 hours')
+        AT TIME ZONE 'America/Edmonton';
     claims JSONB;
     payload JSONB;
     chat_badge INT;
@@ -111,8 +119,8 @@ BEGIN
         WHERE c->>'user_id' = recipient::text AND c->>'kind' = 'study_buddy'
           AND c->'data'->>'conversation_kind' = 'group'
           AND c->'data' NOT IN (
-              jsonb_build_object('conversation_kind', 'group', 'conversation_id', group_a::text),
-              jsonb_build_object('conversation_kind', 'group', 'conversation_id', group_b::text)
+              jsonb_build_object('conversation_kind', 'group', 'conversation_id', group_a::text, 'course', 'TEST 137'),
+              jsonb_build_object('conversation_kind', 'group', 'conversation_id', group_b::text, 'course', 'TEST 137')
           )
     ) THEN
         RAISE EXCEPTION 'FAIL: group payload had unexpected fields or included hidden activity';
@@ -240,7 +248,44 @@ BEGIN
         RAISE EXCEPTION 'FAIL: unexpected metrics with the team: % -> %', team_counts_before, counts_after;
     END IF;
 
+    -- A group invitation: one push saying who and which course, and it counts on the badge until answered
+    badge_before := public.study_buddy_unread_for(recipient);
+    INSERT INTO public.conversations (kind, course, owner_id, title)
+    VALUES ('group', 'TEST 137', peer, 'Private title D') RETURNING id INTO group_d;
+    INSERT INTO public.conversation_members (
+        conversation_id, user_id, joined_at, joined_after_position, read_at, read_message_position
+    )
+    VALUES (group_d, peer, now(), 0, now(), 0);
+    INSERT INTO public.study_group_invites (conversation_id, inviter_id, invitee_id)
+    VALUES (group_d, peer, recipient) RETURNING id INTO invite_id;
+    IF public.study_buddy_unread_for(recipient) IS DISTINCT FROM badge_before + 1 THEN
+        RAISE EXCEPTION 'FAIL: an open invitation did not add one to the badge';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.claim_due_notifications(today_night)
+               WHERE user_id = recipient AND data->>'conversation_kind' = 'invite') THEN
+        RAISE EXCEPTION 'FAIL: quiet hours must suppress invitation pushes';
+    END IF;
+    SELECT data INTO payload FROM public.claim_due_notifications(today_evening)
+    WHERE user_id = recipient AND kind = 'study_buddy' AND data->>'conversation_kind' = 'invite';
+    IF payload IS DISTINCT FROM jsonb_build_object(
+        'conversation_kind', 'invite', 'conversation_id', group_d::text, 'invite_id', invite_id::text,
+        'course', 'TEST 137', 'inviter_name', 'Classmate'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: invitation push payload %', payload;
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.claim_due_notifications(today_evening)
+               WHERE user_id = recipient AND data->>'conversation_kind' = 'invite') THEN
+        RAISE EXCEPTION 'FAIL: an invitation was pushed twice';
+    END IF;
+    UPDATE public.study_group_invites SET status = 'declined', decided_at = now() WHERE id = invite_id;
+    IF public.study_buddy_unread_for(recipient) IS DISTINCT FROM badge_before THEN
+        RAISE EXCEPTION 'FAIL: an answered invitation stayed on the badge';
+    END IF;
+
     IF has_function_privilege('authenticated', 'public.pending_study_buddy_alerts(timestamptz)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.pending_study_group_invite_alerts(timestamptz)', 'EXECUTE')
+       OR has_function_privilege('authenticated', 'public.open_study_group_invites_for(uuid)', 'EXECUTE')
+       OR has_table_privilege('authenticated', 'public.study_group_invite_alerts', 'SELECT')
        OR has_function_privilege('authenticated', 'public.claim_due_notifications(timestamptz)', 'EXECUTE')
        OR has_table_privilege('authenticated', 'public.study_conversation_alerts', 'SELECT')
        OR NOT has_function_privilege('service_role', 'public.claim_due_notifications_json(timestamptz)', 'EXECUTE') THEN
