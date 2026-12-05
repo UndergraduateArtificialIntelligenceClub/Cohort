@@ -1,11 +1,12 @@
 import { supabase } from "./supabase";
+import type { ChatKey } from "./studyBuddy";
 
-// Messages in a study buddy chat: sending, replies, reactions, forwarding and GIFs. No UI here;
-// components/ChatThread.tsx calls these. The rules are in the supabase/migrations/*_chat_*.sql files, one per feature.
+// Messages in a study buddy chat, pair or group: loading, sending, replies, reactions, forwarding and GIFs. No UI
+// here; components/StudyChatThread.tsx and ChatThread.tsx call these. The rules are in the
+// supabase/migrations/*_chat_*.sql files, one per feature.
 //
-// Nothing here knows which kind of chat a message is in. A chat is named by ChatKey, which is the column(s) to
-// match and to insert, so group chats (#137) only have to change that one type.
-export type ChatKey = { match_id: number };
+// A chat is named by its conversation id (ChatKey, #137), and the database's read policy on study_messages decides
+// which messages someone can see, so nothing here depends on whether it's a pair chat or a group.
 
 // Reactions can be any emoji; the database refuses text (is_emoji in the migration). Six are one tap away, like
 // Instagram's, and anyone can change theirs under Customize (quick_reactions). These are the six until they do.
@@ -26,6 +27,9 @@ export async function saveQuickReactions(emojis: string[]): Promise<void> {
 
 export type ChatMessage = {
   id: number;
+  conversation_id: ChatKey;
+  match_id: number | null;
+  position: number;
   sender: string;
   body: string | null; // null for a GIF
   created_at: string;
@@ -40,9 +44,9 @@ export type MessageReaction = { message_id: number; user_id: string; emoji: Reac
 // The database's limit (study_messages_body_check)
 export const MAX_MESSAGE = 2000;
 // How much of a chat is loaded: the most recent messages
-const MAX_LOADED_MESSAGES = 500;
+export const MAX_LOADED_MESSAGES = 500;
 
-const MESSAGE_COLUMNS = "id, sender, body, created_at, reply_to, forwarded, gif_id";
+const MESSAGE_COLUMNS = "id, conversation_id, match_id, position, sender, body, created_at, reply_to, forwarded, gif_id";
 
 // What a message would send: text or a GIF
 export type Draft = {
@@ -52,23 +56,30 @@ export type Draft = {
   forwarded?: boolean;
 };
 
-export async function loadMessages(chat: ChatKey): Promise<ChatMessage[]> {
-  const { data, error } = await supabase
+export async function loadMessages(
+  chat: ChatKey,
+  afterPosition?: number,
+): Promise<{ messages: ChatMessage[]; truncated: boolean }> {
+  const history = supabase
     .from("study_messages")
     .select(MESSAGE_COLUMNS)
-    .match(chat)
-    // Newest first with a limit, then turned around: Supabase returns at most 1,000 rows, and oldest-first
-    // would cut off the messages just sent in a very long chat
-    .order("created_at", { ascending: false })
-    .limit(MAX_LOADED_MESSAGES);
+    .eq("conversation_id", chat);
+  if (afterPosition !== undefined) history.gt("position", afterPosition);
+  const { data, error } = await history
+    .order("position", { ascending: false })
+    .limit(MAX_LOADED_MESSAGES + 1);
   if (error) throw new Error(`Couldn't load messages: ${error.message}`);
-  return (data as ChatMessage[]).reverse();
+  const rows = data as ChatMessage[];
+  return {
+    messages: rows.slice(0, MAX_LOADED_MESSAGES).reverse(),
+    truncated: rows.length > MAX_LOADED_MESSAGES,
+  };
 }
 
 function draftRow(chat: ChatKey, draft: Draft) {
   const text = draft.body?.trim();
   return {
-    ...chat,
+    conversation_id: chat,
     body: text ? text.slice(0, MAX_MESSAGE) : null,
     gif_id: draft.gif_id ?? null,
     reply_to: draft.reply_to ?? null,

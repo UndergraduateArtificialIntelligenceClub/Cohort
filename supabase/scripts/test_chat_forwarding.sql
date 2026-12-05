@@ -1,9 +1,10 @@
--- Tests for forwarding: supabase/migrations/20261205141000_chat_forwarding.sql.
+-- Tests for forwarding: supabase/migrations/20261208141000_chat_forwarding.sql.
 --
 -- How to run: after running that migration and the chat migrations before it, paste the whole file into
 -- Supabase → SQL Editor and run it, or `psql "$DATABASE_URL" -f supabase/scripts/test_chat_forwarding.sql`.
 --
--- Ada (A) has a chat with Bea (B) and one with Cy (C) in TEST 994. Eve (E) is in none of them. Everything is in
+-- Ada (A) has a chat with Bea (B) and one with Cy (C) in TEST 994, and a study group with Bea. Eve (E) is in none
+-- of them. Everything is in
 -- one transaction that is rolled back at the end, so nothing is kept. Run the whole file at once; running only
 -- part of it may skip the ROLLBACK.
 --
@@ -36,6 +37,7 @@ DECLARE
     msg BIGINT;
     other_msg BIGINT;
     row_ RECORD;
+    grp BIGINT;
 BEGIN
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
     SELECT id INTO ab FROM public.study_matches WHERE user_a = a AND user_b = b;
@@ -65,6 +67,27 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
     RAISE NOTICE 'ok: a forwarded copy is marked, is sent by whoever forwarded it, and only into their own chats';
+
+    -- ---------- Into a group (#137) ----------
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    grp := public.create_study_group('TEST 994', NULL, ARRAY[b, c]::UUID[], gen_random_uuid());
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    PERFORM public.respond_to_study_group_invite(
+        (SELECT invite_id FROM public.my_study_group_invites() WHERE conversation_id = grp), true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    INSERT INTO public.study_messages (conversation_id, body, forwarded) VALUES (grp, 'hey Cy', true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    IF NOT EXISTS (SELECT 1 FROM public.study_messages WHERE conversation_id = grp AND forwarded AND sender = a) THEN
+        RAISE EXCEPTION 'FAIL: B should see what A forwarded into the group';
+    END IF;
+    -- Cy is only invited, not a member yet
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
+    BEGIN
+        INSERT INTO public.study_messages (conversation_id, body, forwarded) VALUES (grp, 'let me in', true);
+        RAISE EXCEPTION 'FAIL: C forwarded into a group C hasn''t joined';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    RAISE NOTICE 'ok: forwarding into a group needs an active membership';
 END;
 $$;
 

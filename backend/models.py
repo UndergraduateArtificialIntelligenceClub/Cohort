@@ -122,3 +122,16 @@ class GeminiParse(ParseResponse):
 # or Gemini would be asked to copy the whole syllabus back.
 class SyllabusParse(ParseResponse):
     text: str
+
+
+# One event from a calendar file the student uploaded (POST /import-calendar). Not a Deadline: these become the
+# student's own personal items, with no course, which the parser never returns (see frontend/src/types.ts).
+class CalendarEvent(BaseModel):
+    title: str
+    date: str                    # "YYYY-MM-DD", Edmonton
+    time: str | None = None      # "HH:MM" start time, Edmonton. None for an all-day event
+
+
+class CalendarImportResponse(BaseModel):
+    events: list[CalendarEvent]
+    left_out: int = 0            # events past MAX_CALENDAR_EVENTS, so the page can say some weren't brought in

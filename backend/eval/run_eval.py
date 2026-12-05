@@ -54,12 +54,25 @@ def same_weight(a: float | None, b: float | None) -> bool:
     return abs(a - b) <= WEIGHT_TOLERANCE
 
 
+def normalize_course(course: str) -> str:
+    """The rule the app saves courses with ("Stat 151" and "stat151" -> "STAT 151"): normalizeCourse() in
+    frontend/src/lib/courses.ts and public.normalize_course() in SQL. Keep the three the same."""
+    course = re.sub(r"\s+", " ", course.strip()).upper()
+    return re.sub(r"^([^0-9]*[A-Z])([0-9])", r"\1 \2", course)
+
+
 def fits(field: str, want, have) -> bool:
     """An expected value can be a list when more than one answer is fair (e.g. "category": ["lab", "other"]
     for research participation), so the eval doesn't fail the parser over a judgment call."""
     if isinstance(want, list):
         return any(fits(field, w, have) for w in want)
-    return same_weight(want, have) if field == "weight" else want == have
+    if field == "weight":
+        return same_weight(want, have)
+    # The app normalizes the course before saving, so a student never sees "Stat 151", only "STAT 151".
+    # A section in the name ("ENGL 103 A23") still counts as wrong: it would split one course into several.
+    if field == "course" and isinstance(want, str) and isinstance(have, str):
+        return normalize_course(want) == normalize_course(have)
+    return want == have
 
 
 def contains(a: str, b: str) -> bool:

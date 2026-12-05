@@ -1,13 +1,21 @@
 @import "tailwindcss";
 
+/* Tailwind's dark: follows the same switch as everything else (lib/theme.ts) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* The look is ported from CalendarAI Mini: warm neutrals, one green accent, serif headings.
    Colors live here once as CSS variables. Use them in Tailwind as text-ink-2, bg-subtle, border-border,
-   text-accent, font-heading and so on, or through the shared classes below (.btn, .input, .panel, ...). */
+   text-accent, font-heading and so on, or through the shared classes below (.btn, .input, .panel, ...).
+   Dark mode: the same names, redefined after this block for <html data-theme="dark">. lib/theme.ts sets that from
+   the choice in the account menu (System, Light or Dark; System follows the phone or computer). */
 
 /* =========================================================
    Tokens
    ========================================================= */
-:root {
+/* [data-theme="light"] also gives one element the light colors inside a dark page: the shared term wrapped
+   picture (lib/wrappedImage.ts) is always light. */
+:root,
+[data-theme="light"] {
   color-scheme: light;
 
   /* Neutrals */
@@ -31,6 +39,23 @@
   --warn: #b54708;
   --warn-subtle: #fdf3e7;
 
+  /* The main button and your own chat messages. Black here; green in dark mode, where a big pale slab glares */
+  --primary: var(--ink);
+  --primary-hover: var(--ink-hover);
+  --on-primary: var(--surface);
+  --bubble-mine: var(--ink);
+  --on-bubble-mine: var(--surface);
+
+  /* Buttons and chips: outlined on white here. Dark mode fills them instead, since outlines everywhere read as a
+     wireframe on black. --grid-line is the calendar's day lines. */
+  --btn-bg: var(--surface);
+  --btn-bg-hover: var(--subtle);
+  --btn-border: var(--border-strong);
+  --btn-border-hover: var(--border-hover);
+  --chip-border: var(--border);
+  --chip-bg-hover: var(--surface);
+  --grid-line: var(--border);
+
   --text-sm: 12px;
   --text-md: 14px;
   --text-lg: 18px;
@@ -49,10 +74,118 @@
   --control-sm: 28px;
   --shadow-sm: 0 1px 2px rgba(28, 26, 23, 0.05);
   --shadow-float: 0 1px 2px rgba(28, 26, 23, 0.06), 0 8px 24px rgba(28, 26, 23, 0.1);
+  /* Behind popups */
+  --scrim: rgba(28, 26, 23, 0.28);
+  /* How strongly a calendar event is tinted with its course color (hovered: --tint-hover) */
+  --tint: 12%;
+  --tint-hover: 20%;
+  /* How much of --course-mix goes into a course color wherever it's drawn: none here, more in dark mode */
+  --course-lift: 0%;
+  --course-mix: white;
   --glass-blur: blur(18px) saturate(180%);
 
   --duration: 120ms;
+  /* Overshoots a little and settles: for things that should feel alive, like a tick popping */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
+   muddy). Depth comes from fill, not lines, the way macOS and Discord do it: the page is darkest, panels a clear
+   step lighter, and buttons and chips are filled with a faint top highlight instead of outlined, since an outline
+   around everything looks like a wireframe on black. Borders and the calendar's day lines are kept faint.
+   Secondary text is brighter than the bare minimum, since grey reads dimmer on black: --ink-3 is 6.0:1 on
+   --surface and 4.7:1 on a hovered button. The main button and your own messages are green instead of a pale
+   slab. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #131313;
+  --surface: #1e1e1d;
+  --subtle: #282827;
+  --border: #2a2a29;
+  --border-strong: #363634;
+  --border-hover: #4a4a47;
+  --ink: #edece8;
+  --ink-hover: #ffffff;
+  --ink-2: #b9b8b2;
+  --ink-3: #9c9b96;
+
+  --accent: #63b892;
+  --accent-subtle: #1c2a23;
+  --danger: #ef7a70;
+  --danger-subtle: #2c1c1a;
+  --warn: #e3a15c;
+  --warn-subtle: #1f1b16;
+
+  /* White on #2a7f5b is 4.9:1 */
+  --primary: #2a7f5b;
+  --primary-hover: #308c65;
+  --on-primary: #ffffff;
+  --bubble-mine: #1f3d30;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #31312f;
+  --btn-border: rgba(255, 255, 255, 0.03);
+  --btn-border-hover: rgba(255, 255, 255, 0.06);
+  --chip-border: transparent;
+  --chip-bg-hover: #31312f;
+  --grid-line: #232322;
+
+  /* The faint top highlight is what makes a filled control look raised instead of flat */
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 12px 32px rgba(0, 0, 0, 0.55);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --tint: 14%;
+  --tint-hover: 22%;
+  /* The course colors are bright and differ a lot in lightness, which glows on black and makes a calendar of
+     them look like a box of highlighters. In dark mode each is mixed 45% toward a soft grey, in oklch so it keeps
+     its hue: they come out calmer and close in lightness, and still tell apart. The darkest (Indigo) is 3.2:1
+     against --surface, so dots and bars stay visible. The saved color (a position in PALETTE) doesn't change. */
+  --course-lift: 45%;
+  --course-mix: #b4b4b4;
+}
+
+/* Course names are how you find things, and grey reads dimmer on black than on white: full text color here,
+   with the course's dot next to them still saying which one */
+:root[data-theme="dark"] .side-course,
+:root[data-theme="dark"] .buddy-course-name {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .chat-profile .row-meta {
+  color: var(--ink-2);
+}
+
+/* Panels: the step from page to panel already shows the edge, so the outline is only a hairline, like macOS.
+   A grey line drawn around every panel is what makes a dark page look like a wireframe. */
+:root[data-theme="dark"] .panel {
+  border-color: rgba(255, 255, 255, 0.045);
+}
+
+/* A solid orange tag shouts on a dark page: tinted instead, like the other tags */
+:root[data-theme="dark"] .ag-hell .hell-tag {
+  background: color-mix(in srgb, var(--warn) 18%, var(--surface));
+  color: var(--warn);
+}
+
+
+/* Today: the green date is enough. A green-tinted cell turns murky on black. */
+:root[data-theme="dark"] .cal-today {
+  background: none;
+}
+
+/* Hovering an empty day: a faint lift instead of an outline. An overlay, so hell week's tint still shows. */
+:root[data-theme="dark"] .cal-addable:hover {
+  box-shadow: inset 0 0 0 100vmax rgba(255, 255, 255, 0.025);
+}
+
+/* While light and dark swap (lib/theme.ts), nothing fades, so every color changes in the same frame */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
 }
 
 /* Fonts are loaded in index.html. Defined here so Tailwind also makes font-heading, font-body and font-mono. */
@@ -150,6 +283,117 @@
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
+  }
+}
+
+/* Ticking something done (lib/rewards.ts): the tick squashes and springs back with a ring, the term bar's new bar
+   grows in, numbers bump, and big moments throw confetti */
+@keyframes tick-pop {
+  35% {
+    transform: scale(0.8);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes tick-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sparkle {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+@keyframes strike {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes dim {
+  from {
+    color: var(--ink);
+  }
+}
+
+/* Out of the sidebar, in two overlapping steps: a nudge right and a fade, then the space closes so what's below
+   glides up. The space closes from the element's real height (--leave-h, measured by CalendarSidebar.tsx), so
+   it moves from the first frame and lands on 0 with nothing left to jump. Content isn't clipped (the tick's
+   sparks fly outside it); it's invisible by then and stops taking clicks. */
+@keyframes leave-fade {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+    pointer-events: none;
+  }
+}
+
+@keyframes leave-close {
+  from {
+    height: var(--leave-h);
+  }
+  to {
+    height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+  }
+}
+
+@keyframes tick-grow {
+  from {
+    transform: scaleY(0.2);
+  }
+}
+
+@keyframes bump {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 60px)) rotate(calc(var(--r) * 2));
   }
 }
 
@@ -253,9 +497,9 @@
     gap: 6px;
     height: var(--control);
     padding: 0 var(--space-3);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--btn-border);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--btn-bg);
     color: var(--ink);
     font-size: var(--text-md);
     font-weight: 500;
@@ -267,8 +511,8 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--border-hover);
-    background: var(--subtle);
+    border-color: var(--btn-border-hover);
+    background: var(--btn-bg-hover);
   }
 
   .btn:active:not(:disabled) {
@@ -281,15 +525,15 @@
   }
 
   .btn-primary {
-    background: var(--ink);
-    border-color: var(--ink);
+    background: var(--primary);
+    border-color: var(--primary);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(28, 26, 23, 0.2);
-    color: var(--surface);
+    color: var(--on-primary);
   }
 
   .btn-primary:hover:not(:disabled) {
-    border-color: var(--ink-hover);
-    background: var(--ink-hover);
+    border-color: var(--primary-hover);
+    background: var(--primary-hover);
   }
 
   .btn-danger {
@@ -467,9 +711,9 @@
     gap: 6px;
     height: var(--control-sm);
     padding: 0 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--chip-border);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--btn-bg);
     color: var(--ink-2);
     font-size: var(--text-sm);
     font-weight: 500;
@@ -481,13 +725,14 @@
   }
 
   button.chip:hover {
-    border-color: var(--border-hover);
+    border-color: var(--btn-border-hover);
+    background: var(--chip-bg-hover);
   }
 
   .chip[aria-pressed="true"] {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--surface);
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
   }
 
   /* Course chips under the Calendar title (components/CalendarFilters.tsx). Each chip is two buttons:
@@ -532,7 +777,7 @@
   button.cal-course-dot:hover .dot,
   button.cal-course-dot[aria-expanded="true"] .dot {
     transform: scale(1.25);
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--c);
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
   }
 
   .cal-course-name {
@@ -541,11 +786,13 @@
   }
 
   .chip.cal-course:has(.cal-course-name:hover) {
-    border-color: var(--border-hover);
+    border-color: var(--btn-border-hover);
+    background: var(--chip-bg-hover);
   }
 
-  /* Hidden course: grey dot, faded name */
+  /* Hidden course: grey dot, faded name, an outline instead of a fill (dark mode's shown chips have no border) */
   .chip.cal-course.is-hidden {
+    border-color: var(--border);
     background: transparent;
     color: var(--ink-3);
   }
@@ -609,7 +856,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: var(--c);
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
     color: var(--surface);
     cursor: pointer;
     transition: box-shadow var(--duration) var(--ease);
@@ -620,7 +867,7 @@
   }
 
   .swatch[aria-pressed="true"] {
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c);
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
   }
 
   /* Hide done: a small switch in the calendar's header, next to Today */
@@ -859,6 +1106,38 @@
     color: var(--accent);
   }
 
+  /* A study group or a group invitation: a solid circle, so it doesn't read as a Find row */
+  .chat-row-icon.is-group {
+    border-style: solid;
+    background: var(--subtle);
+  }
+
+  /* Course name, with "Start a study group" on the right. Wraps under the name when the column is narrow. */
+  .buddy-course-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  /* "Show 4 more" under a course's newest chats, lined up with the names */
+  .chat-row-more {
+    padding-left: calc(var(--space-2) + 32px + var(--space-3));
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+
+  /* "Start a study group" next to the course name */
+  .btn-start-group {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-start-group[aria-current="true"] {
+    background: var(--accent-subtle);
+  }
+
   /* Course color dot. Set --c on it or a parent. */
   .dot {
     display: inline-block;
@@ -866,7 +1145,7 @@
     height: 8px;
     flex: none;
     border-radius: 50%;
-    background: var(--c, var(--ink-3));
+    background: color-mix(in oklch, var(--c, var(--ink-3)), var(--course-mix) var(--course-lift));
   }
 
   .notice {
@@ -984,6 +1263,12 @@
     white-space: nowrap;
   }
 
+  /* The logo's name: the serif, a little bigger than the text around it */
+  .brand-name {
+    font: 600 20px / 1 var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+
   .tabs {
     display: flex;
     align-self: stretch;
@@ -1077,6 +1362,20 @@
     height: 16px;
   }
 
+  /* Light / dark / system, at the bottom of the account menu: the full width, three icons */
+  .seg.account-theme {
+    display: flex;
+    margin: var(--space-2) 0;
+  }
+
+  .seg.account-theme button {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    height: 32px;
+    padding: 0;
+  }
+
   /* Red unread count on a nav tab */
   .count-badge {
     min-width: 18px;
@@ -1088,6 +1387,20 @@
     font-weight: 600;
     line-height: 18px;
     text-align: center;
+  }
+
+  /* Upload tab: a spinner while a syllabus is read, then a dot until it's reviewed (UploadBadge.tsx) */
+  .tab-status {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent);
+  }
+
+  .tab-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
   }
 
   /* Phone-only parts of the shell; the "Phones" rules at the end of this file turn them on */
@@ -1260,7 +1573,7 @@
   .cooked {
     margin-bottom: var(--space-4);
     padding: var(--space-4);
-    border-left: 3px solid var(--c, var(--border-strong));
+    border-left: 3px solid color-mix(in oklch, var(--c, var(--border-strong)), var(--course-mix) var(--course-lift));
   }
 
   .cooked-head {
@@ -1545,8 +1858,8 @@
     padding: var(--space-4);
     border: 1px solid var(--border);
     border-radius: 14px;
-    background: color-mix(in srgb, var(--c) 6%, var(--surface));
-    box-shadow: inset 4px 0 0 var(--c), var(--shadow-sm);
+    background: color-mix(in srgb, color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift)) 6%, var(--surface));
+    box-shadow: inset 4px 0 0 color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift)), var(--shadow-sm);
   }
 
   .ag-hero-title {
@@ -1740,7 +2053,7 @@
     animation: fade-in var(--duration) var(--ease);
   }
 
-  .chat-screen .composer {
+  .chat-screen > .chat-bottom {
     padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   }
 
@@ -1777,7 +2090,7 @@
     justify-content: center;
     overflow-y: auto;
     padding: 10vh var(--space-4) var(--space-4);
-    background: rgba(28, 26, 23, 0.28);
+    background: var(--scrim);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
     animation: fade-in var(--duration) var(--ease);
@@ -1990,6 +2303,32 @@
   .canvas-sub {
     margin-top: var(--space-1);
     font-size: var(--text-sm);
+  }
+
+  /* Import from Google Calendar: the same panel as Canvas, with the button beside the words (CalendarFileImport.tsx) */
+  .calendar-import {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .calendar-import-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .calendar-import-row {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+    cursor: pointer;
+  }
+
+  .calendar-import-row input {
+    margin-top: 3px;
+    accent-color: var(--accent);
   }
 
   .canvas-form {
@@ -2206,8 +2545,8 @@
 
   .bubble.mine {
     align-self: flex-end;
-    background: var(--ink);
-    color: var(--surface);
+    background: var(--bubble-mine);
+    color: var(--on-bubble-mine);
   }
 
   .bubble time {
@@ -2259,6 +2598,11 @@
 
   .msg.is-mine {
     align-self: flex-end;
+  }
+
+  /* Group chats name the sender, so their messages get a little more room */
+  .msg.group-msg-row {
+    max-width: 92%;
   }
 
   .msg-main {
@@ -2923,6 +3267,252 @@
     background: var(--accent);
   }
 
+  /* ---------- Ticking something done (lib/rewards.ts, Calendar.tsx) ---------- */
+  /* In order: the box fills with a bounce, the check draws itself, a few sparks fly, a line sweeps through the
+     title, and it stays crossed out. In the sidebar it then slides away at 1.7s, gone by POP_MS (2.2s) in
+     Calendar.tsx. On phones the row stays, crossed out, like every done row there. */
+  .side-row.is-popping .tick,
+  .ag-row.is-popping .ag-tick > span {
+    position: relative;
+    animation: tick-pop 420ms var(--spring);
+  }
+
+  .side-row.is-popping .tick path,
+  .ag-row.is-popping .ag-tick path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: check-draw 260ms 90ms var(--ease) forwards;
+  }
+
+  /* Six sparks: one dot and its five copies (box-shadow), flung out as it grows */
+  .side-row.is-popping .tick::before,
+  .ag-row.is-popping .ag-tick > span::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    box-shadow:
+      0 -16px 0 0 var(--accent),
+      14px -8px 0 0 var(--accent),
+      14px 8px 0 0 var(--accent),
+      0 16px 0 0 var(--accent),
+      -14px 8px 0 0 var(--accent),
+      -14px -8px 0 0 var(--accent);
+    background: transparent;
+    pointer-events: none;
+    animation: sparkle 520ms 60ms var(--ease) both;
+  }
+
+  .side-row.is-popping .side-row-title,
+  .ag-row.is-popping .ag-title {
+    position: relative;
+    align-self: flex-start;
+    max-width: 100%;
+    text-decoration: none;
+    animation: dim 320ms 140ms var(--ease) both;
+  }
+
+  .side-row.is-popping .side-row-title::after,
+  .ag-row.is-popping .ag-title::after {
+    content: "";
+    position: absolute;
+    top: 55%;
+    right: 0;
+    left: 0;
+    height: 1.5px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: strike 320ms 140ms var(--ease) forwards;
+  }
+
+  /* Leaving starts at 1.7s and is done by 2.1s, before POP_MS (2.2s) in Calendar.tsx takes it out */
+  .side-row.is-popping,
+  .side-day.is-leaving,
+  .side-day .rows.is-leaving {
+    animation:
+      leave-fade 220ms 1700ms var(--ease) forwards,
+      leave-close 300ms 1800ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  /* A day's last item takes its card (today and tomorrow, which stay and say "Clear") or the whole day with it,
+     so a heading or an empty box isn't left behind to vanish in one frame. The row then only fades. */
+  .side-day.is-leaving .side-row.is-popping,
+  .side-day .rows.is-leaving .side-row.is-popping {
+    animation: leave-fade 220ms 1700ms var(--ease) forwards;
+  }
+
+  /* What appears once a row has gone eases in instead of popping in */
+  .side-clear,
+  .side-foot,
+  .side-row {
+    animation: fade-in 240ms var(--ease);
+  }
+
+  .side-row.is-popping .tick::after,
+  .ag-row.is-popping .ag-tick > span::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid var(--accent);
+    border-radius: inherit;
+    pointer-events: none;
+    animation: tick-ring 520ms var(--ease) forwards;
+  }
+
+  /* The phone's Next up button says "Done" while it pops: not faded like a real disabled button */
+  .btn.is-popping:disabled {
+    opacity: 1;
+    cursor: default;
+    animation: tick-pop 420ms var(--ease);
+  }
+
+  /* The term bar (components/TermProgress.tsx): one bar per school deadline this term */
+  .term {
+    margin-top: var(--space-4);
+  }
+
+  .agenda > .term {
+    margin: 0 0 var(--space-5);
+  }
+
+  .term-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .term-count {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+
+  .term-num {
+    display: inline-block;
+    color: var(--ink);
+    font: 600 var(--text-lg) / 1 var(--font-heading);
+    font-variant-numeric: tabular-nums;
+    animation: bump 360ms var(--ease);
+  }
+
+  .term-streak {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    background: var(--warn-subtle);
+    color: var(--warn);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    animation: bump 360ms var(--ease);
+  }
+
+  .term-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 20px;
+    margin-top: var(--space-2);
+  }
+
+  .term-bar.is-dense {
+    gap: 1px;
+  }
+
+  .term-tick {
+    flex: 1;
+    min-width: 1px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+
+  .term-tick.is-done {
+    height: 100%;
+    background: color-mix(in oklch, var(--c, var(--ink-3)), var(--course-mix) var(--course-lift));
+  }
+
+  .term-tick.is-new {
+    transform-origin: bottom;
+    animation: tick-grow 520ms var(--ease);
+  }
+
+  /* The line after a tick (components/DoneToast.tsx), above the bottom tabs on phones. Over popups too, since
+     "Mark done" in the deadline popup shows it. Black in light mode, green in dark, like the main button. */
+  .done-toast {
+    position: fixed;
+    bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + var(--space-5));
+    left: 50%;
+    z-index: 60;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    padding: 10px var(--space-4);
+    border-radius: 999px;
+    background: var(--primary);
+    box-shadow: var(--shadow-float);
+    color: var(--on-primary);
+    font-weight: 600;
+    animation: toast-in 380ms var(--spring);
+  }
+
+  .done-toast-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  /* "14 classmates in CMPUT 274 finished it too": arrives a moment after the line */
+  .done-toast-detail {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    opacity: 0.8;
+    animation: rise-in 260ms var(--ease);
+  }
+
+  .done-toast.has-detail {
+    border-radius: 18px;
+  }
+
+  .done-toast.is-big {
+    animation: toast-in 260ms var(--ease), bump 420ms 220ms var(--ease);
+  }
+
+  .confetti {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    pointer-events: none;
+  }
+
+  .confetti i {
+    position: absolute;
+    width: 7px;
+    height: 10px;
+    border-radius: 2px;
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
+    opacity: 0;
+    animation: confetti 1000ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .confetti {
+      display: none;
+    }
+  }
+
   .side-row-text {
     flex: 1;
     min-width: 0;
@@ -3154,6 +3744,12 @@
     font-weight: 600;
   }
 
+  .btab .tab-status {
+    position: absolute;
+    top: 8px;
+    left: calc(50% + 8px);
+  }
+
   .btab .count-badge {
     position: absolute;
     top: 4px;
@@ -3203,8 +3799,10 @@
     padding: var(--space-3);
   }
 
-  .canvas-form {
+  .canvas-form,
+  .calendar-import {
     flex-direction: column;
+    align-items: stretch;
   }
 
   /* flex: 1 would squash the field's height once the form is a column */
@@ -3304,7 +3902,7 @@ html:root {
   --fc-monarch-faint-foreground: var(--ink-3);
   --fc-monarch-muted-foreground: var(--ink-2);
 
-  --fc-monarch-border: var(--border);
+  --fc-monarch-border: var(--grid-line);
   --fc-monarch-strong-border: var(--border-strong);
 }
 
@@ -3336,7 +3934,13 @@ html:root {
   padding: 0 0 var(--space-3);
 }
 .cal-panel button:not(:disabled):hover {
-  background: var(--subtle);
+  background: var(--btn-bg-hover);
+}
+/* Today (the toolbar's one button with text, not an icon) matches the app's own buttons: filled in dark mode */
+.cal-panel button:not(.cal-switch, :has(svg)) {
+  border-color: var(--btn-border);
+  background: var(--btn-bg);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Weekday headers and day numbers sit top-left, like a paper planner.
@@ -3380,15 +3984,15 @@ html:root {
   min-width: 0;
   padding: 1px 6px;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--c) 12%, var(--surface));
-  box-shadow: inset 2px 0 0 var(--c);
+  background: color-mix(in srgb, color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift)) var(--tint), var(--surface));
+  box-shadow: inset 2px 0 0 color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
   color: var(--ink);
   font-weight: 500;
   line-height: 1.5;
   cursor: pointer;
 }
 .ev-pill:hover {
-  background: color-mix(in srgb, var(--c) 20%, var(--surface));
+  background: color-mix(in srgb, color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift)) var(--tint-hover), var(--surface));
 }
 .ev-pill.is-done {
   color: var(--ink-3);
@@ -3497,7 +4101,7 @@ html:root {
   .ev-pill {
     height: 6px;
     padding: 0;
-    background: var(--c);
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
     box-shadow: none;
   }
   .ev-text {

@@ -10,6 +10,10 @@ import { IconSend, IconX } from "./Icons";
 
 type Props = {
   placeholder: string;
+  // While the chat is still checking access and loading
+  disabled: boolean;
+  // Pair chats on a computer start in the box; on phones and in groups the keyboard stays down until tapped
+  autoFocus: boolean;
   replyTo: { message: ChatMessage; name: string } | null;
   onCancelReply: () => void;
   onSend: (draft: Draft) => Promise<void>;
@@ -18,7 +22,7 @@ type Props = {
 // Touch keyboards have no Shift+Enter, so Enter is a new line there and the Send button sends
 const coarsePointer = () => window.matchMedia("(pointer: coarse)").matches;
 
-export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSend }: Props) {
+export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo, onCancelReply, onSend }: Props) {
   const [text, setText] = useState("");
   const [gifOpen, setGifOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -49,7 +53,7 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
-    if (sending || !text.trim()) return;
+    if (sending || disabled || !text.trim()) return;
     send({ body: text }, () => {
       setText("");
       requestAnimationFrame(resize);
@@ -66,10 +70,10 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
     submit();
   }
 
-  const canSend = !sending && text.trim() !== "";
+  const canSend = !sending && !disabled && text.trim() !== "";
 
   return (
-    <div className="composer">
+    <div className="composer chat-bottom">
       {gifOpen && (
         <GifPicker
           onClose={() => setGifOpen(false)}
@@ -108,7 +112,8 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
           placeholder={placeholder}
           aria-label="Message"
           className="input composer-input"
-          autoFocus
+          disabled={disabled}
+          autoFocus={autoFocus}
         />
         {gifsEnabled && (
           <button
@@ -116,6 +121,7 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
             className={`composer-gif${gifOpen ? " is-open" : ""}`}
             aria-label="Send a GIF"
             aria-expanded={gifOpen}
+            disabled={disabled}
             data-gif-toggle
             onClick={() => setGifOpen(!gifOpen)}
           >

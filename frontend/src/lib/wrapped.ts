@@ -1,6 +1,7 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
 import { addDays, courseCount, daysUntil, isFinalExam, toISO, weekStart, weightOf } from "./planner";
+import { streakOf } from "./rewards";
 import { loadChats } from "./studyBuddy";
 import { supabase } from "./supabase";
 
@@ -91,11 +92,15 @@ export type Wrapped = {
   early: number; // ticked 2 or more days before
   nightOwl: number; // ticked between midnight and 5 AM
   style: string | null; // a name for how you work, once there's enough to go on
+  bestStreak: number; // the most deadlines in a row ticked on time this term (lib/rewards.ts)
   cookedAnswers: number;
   cookedTimes: number; // answered "Cooked" or "Burnt to a crisp"
   buddies: number;
   helped: number;
 };
+
+// A longest streak under this isn't worth a card or a line on the picture
+export const STREAK_MIN = 3;
 
 // Fewer timed deadlines than this and "your style" would be a guess
 const STYLE_MIN = 5;
@@ -153,6 +158,7 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
     early,
     nightOwl,
     style,
+    bestStreak: streakOf(mine, today).best,
     cookedAnswers: extras.cooked.length,
     cookedTimes: extras.cooked.filter((answer) => answer >= 4).length,
     buddies: extras.buddies,

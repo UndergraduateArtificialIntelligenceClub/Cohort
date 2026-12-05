@@ -1,17 +1,18 @@
 -- Study buddy chat: react to a message with any emoji, like Instagram.
--- Run after 20261205141000_chat_forwarding.sql. Safe to run twice.
+-- Run after 20261208141000_chat_forwarding.sql. Safe to run twice.
 --
 -- Reactions are their own table (study_message_reactions): one per person per message, any emoji (never text),
--- only while the chat is open (not after an unmatch, block or report). Taking one back sets it to null instead of
+-- only while the person can still post in the chat (not after an unmatch, block or report, not in a group they've
+-- left or that's waiting for a second member). Taking one back sets it to null instead of
 -- deleting the row. Supabase can't check who may see a deleted row and sends the delete to anyone listening, with
 -- only its primary key, so the key is a plain number that says nothing about who reacted to what.
 --
 -- Your quick reactions (quick_reactions): the six one tap away. Anyone can change theirs under "Customize"; no
 -- row means the defaults (DEFAULT_REACTIONS in frontend/src/lib/chatMessages.ts).
 --
--- Who can see a reaction is whoever can read its message, which study_messages' own read policy decides.
--- study_message_chat_open() is the one function here that knows what an open chat is; group chats (#137)
--- replace it.
+-- Who can see a reaction is whoever can read its message, which study_messages' own read policy decides (#137: an
+-- active member, and only messages sent after their latest join). study_message_chat_open() is the one function
+-- here that knows what an open chat is, and it asks the same question as sending a message.
 
 -- Is this only emoji: the code point ranges emoji live in, plus the joiners, skin tones, flags and keycaps that
 -- build the bigger ones (👍🏽, 🏳️‍🌈, 🇨🇦, 1️⃣), so a reaction can't be a word. 32 code points fits the longest.
@@ -35,21 +36,23 @@ CREATE TABLE IF NOT EXISTS public.study_message_reactions (
     UNIQUE (message_id, user_id)
 );
 
--- Can the signed-in person still post in this message's chat: a 1:1 chat that hasn't ended (unmatch, block
--- and report end it). The one place here that knows what a chat is; group chats (#137) replace it.
--- SECURITY DEFINER and plain SQL text, so dropping match_id later doesn't block on it.
+-- Can the signed-in person react to this message: they can read it, and they could send a message in its chat
+-- right now. Both come from 20261206120000_study_conversation_access.sql, so pair chats (open until an unmatch,
+-- block or report) and groups (active members, once a second one has joined, and only on messages from after
+-- they joined) follow the same rules as messages. Volatile like can_send_study_message(), which it calls.
 CREATE OR REPLACE FUNCTION public.study_message_chat_open(p_message BIGINT)
 RETURNS BOOLEAN
 LANGUAGE sql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
     SELECT EXISTS (
         SELECT 1
         FROM public.study_messages m
-        JOIN public.study_matches sm ON sm.id = m.match_id
-        WHERE m.id = p_message AND sm.ended_at IS NULL AND auth.uid() IN (sm.user_a, sm.user_b)
+        WHERE m.id = p_message
+          AND public.can_read_study_message(m.conversation_id, m.position)
+          AND public.can_send_study_message(m.conversation_id)
     );
 $$;
 
