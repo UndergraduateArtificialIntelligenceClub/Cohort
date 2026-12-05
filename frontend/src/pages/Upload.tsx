@@ -1,7 +1,7 @@
 // Upload page UI: issue #28
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import CalendarFileImport from "../components/CalendarFileImport";
+import CalendarFileImport, { type CalendarFileImportHandle } from "../components/CalendarFileImport";
 import CanvasImport from "../components/CanvasImport";
 import ReviewPopup from "../components/ReviewPopup";
 import type { SavedSummary } from "../components/SavedPopup";
@@ -13,12 +13,17 @@ import { linkLibraryDeadlines } from "../lib/dateChanges";
 import { markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
 import { logEvent, type EventCounts } from "../lib/metrics";
 import { startParse, takeParseResult, useParseJob } from "../lib/parseJob";
+import { readSyllabusFile, type SyllabusFile } from "../lib/syllabusFile";
 import type { Deadline, UndatedItem } from "../types";
 import { useIsPhone } from "../lib/useIsPhone";
 
 function Upload() {
   const [text, setText] = useState("");
-  const [file, setFile] = useState<File|null>(null);
+  // The chosen file: a PDF the backend reads, or another kind already turned into text (lib/syllabusFile.ts)
+  const [file, setFile] = useState<Exclude<SyllabusFile, { kind: "calendar" }> | null>(null);
+  // Counts files picked, so a slow Word document picked first can't replace one picked after it
+  const picks = useRef(0);
+  const calendar = useRef<CalendarFileImportHandle>(null);
   // A file is being dragged over the drop area (only changes how it looks)
   const [dragging, setDragging] = useState(false);
   // The syllabus being read lives in lib/parseJob.ts, not here, so it carries on if the student switches tabs
@@ -84,22 +89,32 @@ function Upload() {
     }
   }
 
-  function pickFile(f: File | undefined){
+  // Any file is taken: a calendar export goes to the calendar import below, the rest is read as a syllabus
+  async function pickFile(f: File | undefined) {
     if (!f) return;
-    if (f.type !== "application/pdf"){
-      setError("That file isn't a PDF.");
-      return;
-    }
+    const mine = ++picks.current;
     setError("");
-    setFile(f);
-    // One or the other is sent, never a mix: the PDF wins while it's chosen, so the pasted text goes
-    setText("");
+    try {
+      const picked = await readSyllabusFile(f);
+      if (mine !== picks.current) return;
+      if (picked.kind === "calendar") {
+        calendar.current?.pick(picked.file);
+        return;
+      }
+      setFile(picked);
+      // One or the other is sent, never a mix: the file wins while it's chosen, so the pasted text goes
+      setText("");
+    } catch (e) {
+      if (mine === picks.current) setError(e instanceof Error ? e.message : "Couldn't read that file.");
+    }
   }
 
-  // Text in the box means the student has moved on from the PDF (see the textarea's onChange)
+  // Text in the box means the student has moved on from the file (see the textarea's onChange)
   function handleSubmit() {
     setError("");
-    startParse(file && !text.trim() ? file : null, text);
+    if (!file || text.trim()) startParse(null, text);
+    else if (file.kind === "pdf") startParse(file.file, "");
+    else startParse(null, file.text);
   }
 
   // When the syllabus has been read, here or while the student was on another tab, open the review popup
@@ -156,7 +171,7 @@ function Upload() {
         <div>
           <h1 className="page-title">Upload</h1>
           <p className="page-sub">
-            Upload a PDF or paste the text. Assignments, labs, quizzes and exams are pulled out, and you check them
+            Upload your syllabus or paste the text. Assignments, labs, quizzes and exams are pulled out, and you check them
             before they're saved to your calendar.
           </p>
         </div>
@@ -192,23 +207,28 @@ function Upload() {
         >
           <input
             type="file"
-            accept="application/pdf"
             className="sr-only"
-            onChange={(e) => pickFile(e.target.files?.[0])}
+            onChange={(e) => {
+              pickFile(e.target.files?.[0]);
+              // So choosing the same file again, after fixing it, still counts as a change
+              e.target.value = "";
+            }}
           />
           <span className="icon-tile">
             <IconUpload />
           </span>
-          <span className="dz-title">{dragging ? "Drop to upload" : file ? file.name : "Upload a PDF"}</span>
+          <span className="dz-title">{dragging ? "Drop to upload" : file ? file.file.name : "Upload your syllabus"}</span>
           {/* Phones and tablets can't drag files in, so they get "Tap to..." instead (see .dz-touch in index.css) */}
           <span className="muted dz-pointer">
             {file ? "Drag another here or " : "Drag it here or "}
             <span className="dz-link">{file ? "choose a different file" : "choose a file"}</span>
           </span>
           <span className="muted dz-touch">
-            Tap to <span className="dz-link">{file ? "choose a different PDF" : "choose a PDF"}</span>
+            Tap to <span className="dz-link">{file ? "choose a different file" : "choose a file"}</span>
           </span>
-          <span className="dz-hint muted">The PDF needs selectable text. Scanned pages won't work.</span>
+          <span className="dz-hint muted">
+            PDF, Word, slides or text. A calendar file (.ics) goes to your calendar. Scanned pages won't work.
+          </span>
         </label>
 
         {!isPhone || pasteOpen || text ? (
@@ -225,7 +245,7 @@ function Upload() {
               onChange={(e) => {
                 setText(e.target.value);
                 // "Couldn't read this PDF, try pasting the text": pasting has to actually switch to the text.
-                // Before, the PDF stayed chosen and was sent again, with the same error, until a reload.
+                // Before, the file stayed chosen and was sent again, with the same error, until a reload.
                 if (e.target.value.trim()) setFile(null);
               }}
               placeholder="Paste the schedule or assignment list from your syllabus"
@@ -264,7 +284,7 @@ function Upload() {
         }}
       />
 
-      <CalendarFileImport disabled={loading || saving} />
+      <CalendarFileImport ref={calendar} disabled={loading || saving} />
 
       {error && (
         <div className="notice notice-error" role="alert">
