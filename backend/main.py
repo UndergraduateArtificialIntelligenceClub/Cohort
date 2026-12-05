@@ -128,6 +128,20 @@ MODEL = "gemini-3.5-flash-lite"
 
 app = FastAPI()
 
+
+# An unexpected bug used to come back as a bare 500 from outside the CORS middleware, so it had no CORS headers.
+# The browser then hides it and reports a network failure, and students were told to check whether the backend
+# was running (#40). Catching it here, inside CORS (this is added first, so CORS wraps it), sends a 500 the app
+# can read. The traceback still goes to the server log.
+@app.middleware("http")
+async def unexpected_errors(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:
+        logging.getLogger("uvicorn.error").exception("Unexpected error on %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=500, content={"detail": "Something went wrong on our end. Try again in a minute."})
+
+
 origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
 if os.getenv("FRONTEND_URL"):
     origins.append(os.getenv("FRONTEND_URL"))
