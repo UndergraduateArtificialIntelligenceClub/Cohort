@@ -1,9 +1,6 @@
 import { supabase } from "./supabase";
 import { normalizeCourse } from "./courses";
 
-// Study buddy (issue #67). No UI here; pages/StudyBuddy.tsx and components/StudyBuddyBadge.tsx call these.
-// Tables, row-level security and functions come from supabase/migrations/20261119120000_study_buddy.sql.
-
 export type StudyMatch = {
   id: number;
   course: string; // normalized, e.g. "CMPUT 174"
@@ -24,12 +21,88 @@ export type StudyChat = StudyMatch & {
   unread: boolean;
 };
 
+export type ChatKey = number;
+
+type ConversationSummary = {
+  conversation_id: ChatKey;
+  course: string;
+  label: string;
+  created_at: string;
+  opened_at: string | null;
+  can_manage: boolean;
+  can_send: boolean;
+  member_count: number;
+  last_body: string | null;
+  last_from_me: boolean | null;
+  last_at: string | null;
+  last_message_id: number | null;
+  last_position: number | null;
+  unread: boolean;
+};
+
+export type StudyConversation = ConversationSummary & (
+  | { kind: "pair"; match_id: number; owner_id: null }
+  | { kind: "group"; match_id: null; owner_id: string }
+);
+
 export type StudyMessage = {
   id: number;
-  match_id: number;
+  conversation_id: ChatKey;
+  match_id: number | null;
+  position: number;
   sender: string;
   body: string;
   created_at: string;
+};
+
+export type StudyGroupBuddy = {
+  user_id: string;
+  first_name: string;
+};
+
+export type StudyGroupMember = StudyGroupBuddy & {
+  joined_at: string;
+};
+
+export type StudyGroupJoinMarker = {
+  membership_id: number;
+  first_name: string;
+  is_me: boolean;
+  after_position: number;
+};
+
+export type StudyGroupInvite = {
+  invite_id: number;
+  conversation_id: ChatKey;
+  course: string;
+  label: string;
+  inviter_name: string;
+  expires_at: string;
+};
+
+export type StudyGroupInviteStatus = "pending" | "accepted" | "declined" | "revoked" | "expired" | "ineligible";
+
+export type StudyGroupReservation = {
+  invite_id: number;
+  invitee_id: string;
+  first_name: string;
+  status: StudyGroupInviteStatus;
+  expires_at: string;
+};
+
+export type StudyGroupDetails = {
+  conversation_id: ChatKey;
+  course: string;
+  label: string;
+  title: string | null;
+  owner_id: string;
+  opened_at: string | null;
+  can_manage: boolean;
+  can_send: boolean;
+  members: StudyGroupMember[];
+  join_markers?: StudyGroupJoinMarker[];
+  invites: StudyGroupReservation[];
+  available_seats: number;
 };
 
 export type StudyRequest = {
@@ -45,13 +118,16 @@ export const REQUEST_DAYS = 14;
 export const MAX_BUDDIES_PER_COURSE = 5;
 export const MAX_NEW_PER_DAY = 3;
 export const MAX_MESSAGE = 2000;
+// Owner included. public.study_group_seats() in 20261206110000_study_group_lifecycle.sql must match.
+export const MAX_GROUP_MEMBERS = 6;
+export const MAX_GROUP_TITLE = 80;
 // How much of a chat is loaded: the most recent messages
-const MAX_LOADED_MESSAGES = 500;
+export const MAX_LOADED_MESSAGES = 500;
 export const MAX_REPORT = 1000;
 
-const MESSAGE_COLUMNS = "id, match_id, sender, body, created_at";
+const MATCH_COLUMNS = "id, course, user_a, user_b, user_a_name, user_b_name, ended_at, created_at";
+const MESSAGE_COLUMNS = "id, conversation_id, match_id, position, sender, body, created_at";
 
-// The other person's first name, from my side of the match
 // A link to the Study buddy page that scrolls to one course and outlines it, so "Find a study buddy in
 // CMPUT 174" lands on CMPUT 174. It doesn't start a search: that stays a button the person presses.
 export function buddyLink(course: string): string {
@@ -74,11 +150,141 @@ export async function loadRequests(): Promise<StudyRequest[]> {
   return data;
 }
 
-// My active chats, most recent activity first, each with its last message and unread flag
+// Wrapped counts pair matches in a term.
 export async function loadChats(): Promise<StudyChat[]> {
   const { data, error } = await supabase.rpc("my_study_chats");
   if (error) throw new Error(`Couldn't load your study buddies: ${error.message}`);
   return (data as StudyChat[] | null) ?? [];
+}
+
+export async function loadConversations(): Promise<StudyConversation[]> {
+  const { data, error } = await supabase.rpc("my_study_conversations");
+  if (error) throw new Error(`Couldn't load your chats: ${error.message}`);
+  return (data as StudyConversation[] | null) ?? [];
+}
+
+export function resolveStudyConversation(
+  chats: StudyConversation[],
+  conversationParam: string | null,
+  legacyMatchParam: string | null,
+): StudyConversation | undefined {
+  if (conversationParam !== null) {
+    return chats.find((chat) => String(chat.conversation_id) === conversationParam);
+  }
+  return chats.find((chat) => chat.kind === "pair" && String(chat.match_id) === legacyMatchParam);
+}
+
+export async function loadPairMatches(): Promise<StudyMatch[]> {
+  const { data, error } = await supabase
+    .from("study_matches")
+    .select(MATCH_COLUMNS)
+    .is("ended_at", null);
+  if (error) throw new Error(`Couldn't load your study buddies: ${error.message}`);
+  return data;
+}
+
+export async function loadEligibleGroupBuddies(course: string, conversationId?: ChatKey): Promise<StudyGroupBuddy[]> {
+  const { data, error } = await supabase.rpc("eligible_study_group_buddies", {
+    p_course: course,
+    p_conversation_id: conversationId ?? null,
+  });
+  if (error) throw new Error(`Couldn't load eligible study buddies: ${error.message}`);
+  return (data as StudyGroupBuddy[] | null) ?? [];
+}
+
+export async function loadGroupInvites(): Promise<StudyGroupInvite[]> {
+  const { data, error } = await supabase.rpc("my_study_group_invites");
+  if (error) throw new Error(`Couldn't load your group invitations: ${error.message}`);
+  return (data as StudyGroupInvite[] | null) ?? [];
+}
+
+export async function createStudyGroup(
+  course: string,
+  title: string | null,
+  inviteeIds: string[],
+  requestId: string,
+): Promise<ChatKey> {
+  const { data, error } = await supabase.rpc("create_study_group", {
+    p_course: course,
+    p_title: title,
+    p_invitee_ids: inviteeIds,
+    p_request_id: requestId,
+  });
+  if (error) throw new Error(`Couldn't create the study group: ${error.message}`);
+  return data as ChatKey;
+}
+
+export async function respondToGroupInvite(
+  inviteId: number,
+  accept: boolean,
+): Promise<Exclude<StudyGroupInviteStatus, "pending">> {
+  const { data, error } = await supabase.rpc("respond_to_study_group_invite", {
+    p_invite_id: inviteId,
+    p_accept: accept,
+  });
+  if (error) throw new Error(`Couldn't respond to the invitation: ${error.message}`);
+  return data as Exclude<StudyGroupInviteStatus, "pending">;
+}
+
+export async function loadGroupDetails(conversationId: ChatKey): Promise<StudyGroupDetails | null> {
+  const { data, error } = await supabase.rpc("study_group_details", { p_conversation_id: conversationId });
+  if (error) throw new Error(`Couldn't load group details: ${error.message}`);
+  return data as StudyGroupDetails | null;
+}
+
+export async function inviteGroupMember(conversationId: ChatKey, inviteeId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("invite_study_group_member", {
+    p_conversation_id: conversationId,
+    p_invitee_id: inviteeId,
+  });
+  if (error) throw new Error(`Couldn't send the invitation: ${error.message}`);
+  return data as number;
+}
+
+export async function renameStudyGroup(conversationId: ChatKey, title: string | null): Promise<string> {
+  const { data, error } = await supabase.rpc("rename_study_group", {
+    p_conversation_id: conversationId,
+    p_title: title,
+  });
+  if (error) throw new Error(`Couldn't rename the study group: ${error.message}`);
+  return data as string;
+}
+
+export async function revokeGroupInvite(inviteId: number): Promise<Exclude<StudyGroupInviteStatus, "pending">> {
+  const { data, error } = await supabase.rpc("revoke_study_group_invite", { p_invite_id: inviteId });
+  if (error) throw new Error(`Couldn't revoke the invitation: ${error.message}`);
+  return data as Exclude<StudyGroupInviteStatus, "pending">;
+}
+
+export async function leaveStudyGroup(conversationId: ChatKey): Promise<boolean> {
+  const { data, error } = await supabase.rpc("leave_study_group", { p_conversation_id: conversationId });
+  if (error) throw new Error(`Couldn't leave the study group: ${error.message}`);
+  return data as boolean;
+}
+
+export async function reportGroupMessage(
+  conversationId: ChatKey,
+  messageId: number,
+  reason: string,
+  blockSender: boolean,
+): Promise<void> {
+  const text = reason.trim();
+  if (!text) throw new Error("Say what happened first.");
+  const { error } = await supabase.rpc("report_study_group_message", {
+    p_conversation_id: conversationId,
+    p_message_id: messageId,
+    p_reason: text.slice(0, MAX_REPORT),
+    p_block: blockSender,
+  });
+  if (error) throw new Error(`Couldn't send the report: ${error.message}`);
+}
+
+export async function blockGroupMember(conversationId: ChatKey, userId: string): Promise<void> {
+  const { error } = await supabase.rpc("block_study_group_member", {
+    p_conversation_id: conversationId,
+    p_user_id: userId,
+  });
+  if (error) throw new Error(`Couldn't block: ${error.message}`);
 }
 
 // Match with whoever has waited longest in this course, or join the queue.
@@ -152,9 +358,11 @@ export async function loadMutualCourses(matchId: number): Promise<string[] | nul
   return data as string[] | null;
 }
 
-// I've seen this chat, so it stops counting toward the nav badge
-export async function markRead(matchId: number): Promise<void> {
-  const { error } = await supabase.rpc("mark_study_match_read", { p_match_id: matchId });
+export async function markRead(conversationId: ChatKey, messageId: number | null): Promise<void> {
+  const { error } = await supabase.rpc("mark_study_conversation_read", {
+    p_conversation_id: conversationId,
+    p_message_id: messageId,
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -165,28 +373,88 @@ export async function unreadCount(): Promise<number> {
   return (data as number | null) ?? 0;
 }
 
-export async function loadMessages(matchId: number): Promise<StudyMessage[]> {
-  const { data, error } = await supabase
+export async function loadMessages(
+  conversationId: ChatKey,
+  afterPosition?: number,
+): Promise<{ messages: StudyMessage[]; truncated: boolean }> {
+  const history = supabase
     .from("study_messages")
     .select(MESSAGE_COLUMNS)
-    .eq("match_id", matchId)
-    // Newest first with a limit, then turned around: Supabase returns at most 1,000 rows, and oldest-first
-    // would cut off the messages just sent in a very long chat
-    .order("created_at", { ascending: false })
-    .limit(MAX_LOADED_MESSAGES);
+    .eq("conversation_id", conversationId);
+  if (afterPosition !== undefined) history.gt("position", afterPosition);
+  const { data, error } = await history
+    .order("position", { ascending: false })
+    .limit(MAX_LOADED_MESSAGES + 1);
   if (error) throw new Error(`Couldn't load messages: ${error.message}`);
-  return data.reverse();
+  return {
+    messages: data.slice(0, MAX_LOADED_MESSAGES).reverse(),
+    truncated: data.length > MAX_LOADED_MESSAGES,
+  };
 }
 
 // The sender is filled in by the database from the login, so it can't be faked
-export async function sendMessage(matchId: number, body: string): Promise<StudyMessage> {
+export async function sendMessage(conversationId: ChatKey, body: string): Promise<StudyMessage> {
   const text = body.trim();
   if (!text) throw new Error("Type a message first.");
   const { data, error } = await supabase
     .from("study_messages")
-    .insert({ match_id: matchId, body: text.slice(0, MAX_MESSAGE) })
+    .insert({ conversation_id: conversationId, body: text.slice(0, MAX_MESSAGE) })
     .select(MESSAGE_COLUMNS)
     .single();
   if (error) throw new Error(`Couldn't send: ${error.message}`);
   return data;
+}
+
+let subscriptionNumber = 0;
+
+type InboxRefreshReason = "message" | "state" | "subscribed";
+
+// Every subscription gets its own topic because the preceding channel may still be unsubscribing.
+export function subscribeStudyInbox(
+  topic: string,
+  userId: string,
+  onRefresh: (reason: InboxRefreshReason) => void,
+): () => void {
+  let active = true;
+  const refresh = (reason: InboxRefreshReason) => {
+    if (active) onRefresh(reason);
+  };
+  const stateFilter = { schema: "public", table: "study_conversation_refresh", filter: `user_id=eq.${userId}` };
+  const channel = supabase
+    .channel(`${topic}-${++subscriptionNumber}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "study_matches" }, () => refresh("state"))
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_messages" }, () => refresh("message"))
+    .on("postgres_changes", { ...stateFilter, event: "INSERT" }, () => refresh("state"))
+    .on("postgres_changes", { ...stateFilter, event: "UPDATE" }, () => refresh("state"))
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") refresh("subscribed");
+    });
+  return () => {
+    active = false;
+    void supabase.removeChannel(channel);
+  };
+}
+
+export function subscribeStudyMessages(
+  conversationId: ChatKey,
+  onMessage: (message: StudyMessage) => void,
+  onSubscribed: () => void,
+): () => void {
+  let active = true;
+  const channel = supabase
+    .channel(`study-chat-${conversationId}-${++subscriptionNumber}`)
+    .on<StudyMessage>(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "study_messages", filter: `conversation_id=eq.${conversationId}` },
+      ({ new: message }) => {
+        if (active) onMessage(message);
+      },
+    )
+    .subscribe((status) => {
+      if (active && status === "SUBSCRIBED") onSubscribed();
+    });
+  return () => {
+    active = false;
+    void supabase.removeChannel(channel);
+  };
 }

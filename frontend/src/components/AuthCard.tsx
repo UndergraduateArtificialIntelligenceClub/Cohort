@@ -15,7 +15,7 @@ function AuthCard({ title, description, children }: Props) {
       <main className="mx-auto flex min-h-svh max-w-[380px] flex-col justify-center gap-6 px-4 py-8">
         <div className="inline-flex items-center gap-2 font-semibold">
           <Logo />
-          <span>{APP_NAME}</span>
+          <span className="brand-name">{APP_NAME}</span>
         </div>
         <section aria-labelledby={`${id}-heading`} className="panel flex flex-col gap-4 p-6">
           <div>

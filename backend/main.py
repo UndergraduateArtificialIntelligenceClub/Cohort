@@ -1,4 +1,6 @@
+import io
 import os
+import zipfile
 import zoneinfo
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -16,7 +18,16 @@ import httpx
 from pydantic import BaseModel, ValidationError
 from pypdf import PageObject, PdfReader
 
-from models import Deadline, GeminiParse, ParseResponse, Recurring, SyllabusParse, UndatedItem
+from models import (
+    CalendarEvent,
+    CalendarImportResponse,
+    Deadline,
+    GeminiParse,
+    ParseResponse,
+    Recurring,
+    SyllabusParse,
+    UndatedItem,
+)
 
 
 MAX_TEXT_LENGTH = 100_000
@@ -30,6 +41,16 @@ daily_parse_counts = dict()
 
 parse_counts_lock = Lock()
 
+
+# Calendar file import (Google Calendar's export, or any .ics). Google exports a .zip with one .ics per calendar.
+MAX_CALENDAR_FILE_SIZE = 5_000_000      # the upload, zipped or not
+MAX_CALENDAR_UNZIPPED = 25_000_000      # every .ics in a zip together, so a small zip can't unpack into gigabytes
+CALENDAR_IMPORT_DAYS = 183              # bring in about the next six months: this term and the next
+MAX_CALENDAR_EVENTS = 300               # the soonest ones; nobody ticks through more in the picker
+MAX_CALENDAR_TITLE = 200
+# Calendars Google adds to everyone's export: public holidays and contacts' birthdays. They're not the
+# student's own dates, and a holiday calendar alone would fill the picker.
+SKIPPED_CALENDAR = re.compile(r"#(?:holiday|contacts)@group\.v\.calendar\.google\.com", re.IGNORECASE)
 
 CANVAS_HOSTNAME = "canvas.ualberta.ca"
 # Alberta stopped changing its clocks in 2026. A server whose own time zone files are older than that still
@@ -796,4 +817,85 @@ def import_canvas(req: CanvasImportRequest, user: dict = Depends(require_user)):
         deadlines=deadlines,
         instructor=None,
     )
-    
+
+
+def calendar_files(content: bytes) -> list[tuple[str, bytes]]:
+    """The .ics files in an upload: the file itself, or each .ics inside a .zip (Google's export)."""
+    if not content.startswith(b"PK\x03\x04"):
+        return [("", content)]
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(content))
+    except zipfile.BadZipFile:
+        raise HTTPException(status_code=400, detail="Couldn't open that .zip file.") from None
+
+    files = []
+    total = 0
+    for info in archive.infolist():
+        if info.is_dir() or not info.filename.lower().endswith(".ics"):
+            continue
+        # zipfile stops reading a file at its listed size, so adding up the listed sizes caps what's unpacked
+        total += info.file_size
+        if total > MAX_CALENDAR_UNZIPPED:
+            raise HTTPException(status_code=413, detail="That calendar is too big to import.")
+        files.append((info.filename, archive.read(info)))
+    if not files:
+        raise HTTPException(status_code=400, detail="There's no calendar (.ics file) in that .zip.")
+    return files
+
+
+def calendar_events(calendar: Calendar, today: date) -> list[CalendarEvent]:
+    """One-time events from today on, for about six months. Repeating events are left out: in a student's
+    calendar they're classes, work shifts and the gym, not dates to keep track of."""
+    last_day = today + timedelta(days=CALENDAR_IMPORT_DAYS)
+    events = []
+    for event in calendar.walk("VEVENT"):
+        # A series (RRULE, RDATE) or one changed day of a series (RECURRENCE-ID)
+        if any(key in event for key in ("RRULE", "RDATE", "RECURRENCE-ID")):
+            continue
+        if str(event.get("STATUS", "")).upper() == "CANCELLED":
+            continue
+        title = " ".join(str(event.get("SUMMARY", "")).split())[:MAX_CALENDAR_TITLE].strip()
+        if not title:
+            continue
+        try:
+            start = event.decoded("DTSTART")
+        except (KeyError, ValueError):
+            continue
+        if not isinstance(start, date):
+            continue
+        # Same conversion as Canvas: a timed event becomes its Edmonton day and start time, an all-day one keeps
+        # its day and has no time
+        day = format_canvas_date(start)
+        if not today.isoformat() <= day <= last_day.isoformat():
+            continue
+        events.append(CalendarEvent(title=title, date=day, time=format_canvas_time(start)))
+    return events
+
+
+@app.post("/import-calendar", response_model=CalendarImportResponse)
+def import_calendar(file: UploadFile, user: dict = Depends(require_user)):
+    # The file is read here and never kept: nothing in it is saved until the student picks events on the page
+    content = file.file.read(MAX_CALENDAR_FILE_SIZE + 1)
+    if len(content) > MAX_CALENDAR_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="That file is over 5 MB. Export just the calendar you need.")
+
+    today = edmonton_today()
+    events: list[CalendarEvent] = []
+    for name, data in calendar_files(content):
+        try:
+            calendar = Calendar.from_ical(data)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Couldn't read that file. Is it a calendar (.ics) file?") from None
+        if calendar.name != "VCALENDAR":
+            raise HTTPException(status_code=400, detail="Couldn't read that file. Is it a calendar (.ics) file?")
+        if SKIPPED_CALENDAR.search(name) or SKIPPED_CALENDAR.search(str(calendar.get("X-WR-CALID", ""))):
+            continue
+        events.extend(calendar_events(calendar, today))
+
+    # The same event in two calendars (an invitation, say) comes in once
+    unique = {(e.date, e.time or "", e.title): e for e in events}
+    ordered = [unique[key] for key in sorted(unique)]
+    return CalendarImportResponse(
+        events=ordered[:MAX_CALENDAR_EVENTS],
+        left_out=max(0, len(ordered) - MAX_CALENDAR_EVENTS),
+    )

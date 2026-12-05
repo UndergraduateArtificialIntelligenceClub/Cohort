@@ -6,13 +6,12 @@ import Avatar from "./Avatar";
 import Sheet from "./Sheet";
 
 type Props = {
-  matchId: number;
+  matchId?: number;
   name: string;
   course: string;
   onClose: () => void;
-  // The chat's own Block and Report (pages/StudyBuddy.tsx), so they work the same from here
-  onBlock: () => void;
-  onReport: () => void;
+  onBlock?: () => void;
+  onReport?: () => void;
 };
 
 // A study buddy's profile, opened by clicking their avatar or the chat's header: their initial, first name,
@@ -29,14 +28,21 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
   const [colors, setColors] = useState<ColorChoices>({});
 
   useEffect(() => {
+    if (matchId === undefined) return;
+    let active = true;
     loadBuddyBio(matchId)
-      .then(setBio)
-      .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load their profile."));
+      .then((value) => { if (active) setBio(value); })
+      .catch((e) => { if (active) setError(e instanceof Error ? e.message : "Couldn't load their profile."); });
     loadMutualCourses(matchId)
       // The course you matched in first, since that's how you know them, then the rest in order
-      .then((courses) => setShared((courses ?? []).sort((a, b) => Number(b === course) - Number(a === course))))
+      .then((courses) => {
+        if (active) setShared((courses ?? []).sort((a, b) => Number(b === course) - Number(a === course)));
+      })
       .catch(console.error);
-    loadCourseColors().then(setColors).catch(console.error);
+    loadCourseColors()
+      .then((value) => { if (active) setColors(value); })
+      .catch(console.error);
+    return () => { active = false; };
   }, [matchId, course]);
 
   return (
@@ -45,11 +51,11 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
         <Avatar name={name} size="xl" />
         <div>
           <p className="modal-title">{name}</p>
-          <p className="muted text-sm">Your study buddy in {course}</p>
+          <p className="muted text-sm">{matchId === undefined ? `In your study group for ${course}` : `Your study buddy in ${course}`}</p>
         </div>
       </div>
 
-      <div className="mt-4 border-t border-border pt-4">
+      {matchId !== undefined && <div className="mt-4 border-t border-border pt-4">
         <h3 className="field-label mb-1">About</h3>
         {error ? (
           <p className="error-text">{error}</p>
@@ -62,7 +68,7 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
         ) : (
           <p className="muted">{name} hasn't written anything about themselves yet.</p>
         )}
-      </div>
+      </div>}
 
       {shared.length > 0 && (
         <div className="mt-4 border-t border-border pt-4">
@@ -85,12 +91,12 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
       )}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onBlock}>
+        {onBlock && <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onBlock}>
           Block
-        </button>
-        <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onReport}>
+        </button>}
+        {onReport && <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onReport}>
           Report
-        </button>
+        </button>}
         <button type="button" className="btn btn-sm" onClick={onClose}>
           Close
         </button>

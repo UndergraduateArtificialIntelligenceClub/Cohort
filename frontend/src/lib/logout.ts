@@ -1,3 +1,4 @@
+import { clearParseJob } from "./parseJob";
 import { rememberNotificationsFor, turnOffNotifications } from "./notifications";
 import { supabase } from "./supabase";
 
@@ -11,4 +12,6 @@ export async function logOut(): Promise<void> {
   await Promise.race([turnOffNotifications().catch(console.error), giveUp]);
   // "local" logs out this browser even if the network request fails
   await supabase.auth.signOut({ scope: "local" });
+  // A syllabus read for this account shouldn't pop up for whoever logs in next
+  clearParseJob();
 }

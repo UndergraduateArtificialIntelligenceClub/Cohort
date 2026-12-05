@@ -103,15 +103,21 @@ export async function searchLibrary(query: string): Promise<SharedSyllabus[]> {
 
   const [{ data, error }, mine] = await Promise.all([request, myEntries()]);
   if (error) throw new Error(`Couldn't search the course library: ${error.message}`);
-  // Only upcoming deadlines, so "Use" doesn't bring in ones that already passed.
-  // YYYY-MM-DD strings compare correctly as text.
+  // Every deadline, past ones too, the same as uploading the syllabus yourself: someone who joins mid-term
+  // still gets the whole course on their calendar, and the review popup shows them all before saving.
   return data
     .map((row) => ({
       ...row,
       mine: mine.has(row.id),
-      deadlines: cleanDeadlines(row.deadlines, row.course).filter((d) => d.date >= today),
+      deadlines: cleanDeadlines(row.deadlines, row.course),
     }))
     .filter((s) => s.deadlines.length > 0);
+}
+
+// How many of a shared syllabus's deadlines are today or later, for "12 deadlines · 8 left".
+// YYYY-MM-DD strings compare correctly as text.
+export function upcomingCount(deadlines: Deadline[], today = todayISO()): number {
+  return deadlines.filter((d) => d.date >= today).length;
 }
 
 // Every course in the library this term, e.g. ["CMPUT 174", "STAT 151"], for the review popup's course name
