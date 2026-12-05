@@ -3,6 +3,7 @@
 // so the one you can't undo is last and set apart.
 import { useEffect, useState, type FormEvent } from "react";
 import Avatar from "../components/Avatar";
+import AvatarPicker from "../components/AvatarPicker";
 import ConfirmDialog from "../components/ConfirmDialog";
 import DeleteAccount from "../components/DeleteAccount";
 import { IconChevronRight } from "../components/Icons";
@@ -16,8 +17,10 @@ function Account({ email }: { email: string | undefined }) {
 
   return (
     <main className="page flex max-w-2xl flex-col gap-4">
-      <div className="page-head mb-0">
-        <div>
+      <div className="page-head mb-0 justify-start">
+        {/* Your picture, as your study buddies see it. Pressing it opens the picker. */}
+        <AvatarPicker email={email} />
+        <div className="min-w-0 flex-1">
           <h1 className="page-title">Manage account</h1>
           {email && <p className="page-sub">Signed in as {email}</p>}
         </div>

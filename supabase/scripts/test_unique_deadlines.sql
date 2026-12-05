@@ -21,8 +21,17 @@ CREATE SCHEMA test_64;
 
 -- Same columns, defaults, checks and primary key as the real table
 CREATE TABLE test_64.deadlines (LIKE public.deadlines INCLUDING ALL);
--- In case the migration was already applied to the real table
-ALTER TABLE test_64.deadlines DROP CONSTRAINT IF EXISTS deadlines_user_course_title_date_key;
+-- LIKE also copies the real table's unique key from the migration, under a name it makes up
+-- (deadlines_user_id_course_title_date_key), so dropping it by the migration's name misses it.
+-- Drop every unique key on the copy by looking them up, so the duplicates below can be inserted.
+DO $$
+DECLARE
+    k name;
+BEGIN
+    FOR k IN SELECT conname FROM pg_constraint WHERE conrelid = 'test_64.deadlines'::regclass AND contype = 'u' LOOP
+        EXECUTE format('ALTER TABLE test_64.deadlines DROP CONSTRAINT %I', k);
+    END LOOP;
+END $$;
 -- LIKE doesn't copy foreign keys or row-level security, so add them as in 20261026065713_create_deadlines.sql
 ALTER TABLE test_64.deadlines
     ADD CONSTRAINT fk_deadlines_user FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
@@ -74,11 +83,15 @@ INSERT INTO test_64.deadlines (id, user_id, course, title, date, category, sourc
 
 -- The real deadlines, then a second copy of each as if every user had uploaded their syllabus twice.
 -- The copies are newer and not done, so the migration should keep the originals.
+-- Columns are named rather than SELECT *, because personal is worked out by the database and can't be
+-- inserted.
 CREATE TEMP TABLE real_before ON COMMIT DROP AS
     SELECT id, user_id, course, title, date FROM public.deadlines;
-INSERT INTO test_64.deadlines SELECT * FROM public.deadlines;
-INSERT INTO test_64.deadlines (id, course, title, date, category, source_text, weight, done, user_id, created_at)
-    SELECT gen_random_uuid(), course, title, date, category, source_text, weight, false, user_id, created_at + interval '1 day'
+INSERT INTO test_64.deadlines (id, course, title, date, time, category, source_text, weight, done, done_at, user_id, created_at)
+    SELECT id, course, title, date, time, category, source_text, weight, done, done_at, user_id, created_at
+    FROM public.deadlines;
+INSERT INTO test_64.deadlines (id, course, title, date, time, category, source_text, weight, done, user_id, created_at)
+    SELECT gen_random_uuid(), course, title, date, time, category, source_text, weight, false, user_id, created_at + interval '1 day'
     FROM public.deadlines;
 
 
@@ -233,6 +246,18 @@ BEGIN
         RAISE EXCEPTION 'FAIL: identical upload inserted % rows', inserted;
     END IF;
     RAISE NOTICE 'PASS: uploading the same syllabus again inserts nothing';
+
+    -- Personal items have no course, and the key treats NULL courses as all different
+    -- (20261122000000_own_dates.sql), so adding the same one twice keeps both
+    INSERT INTO test_64.deadlines (course, title, date, category, source_text, user_id) VALUES
+        (NULL, 'Dentist', '2026-09-22', 'personal', NULL, a),
+        (NULL, 'Dentist', '2026-09-22', 'personal', NULL, a)
+    ON CONFLICT (user_id, course, title, date) DO NOTHING;
+    GET DIAGNOSTICS inserted = ROW_COUNT;
+    IF inserted <> 2 THEN
+        RAISE EXCEPTION 'FAIL: expected the same personal item added twice to be saved twice, got %', inserted;
+    END IF;
+    RAISE NOTICE 'PASS: personal items are never treated as duplicates';
 
     -- A plain insert (what saveDeadlines did before) is now rejected instead of duplicating
     failed := false;

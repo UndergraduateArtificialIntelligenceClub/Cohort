@@ -22,7 +22,7 @@ Every term starts with a stack of syllabi. The dates are buried in PDFs, every c
 Cohort reads the syllabus for you, warns you about the rough weeks, and connects you with people taking the same course. It's live for University of Alberta students.
 
 ## What it does
-- **Reads your syllabus.** Drop in a PDF or paste the text. Cohort finds assignments, labs, quizzes and exams, with their weights and times. You can also import due dates from Canvas.
+- **Reads your syllabus.** Drop in a PDF, a Word document or any text file, or paste the text. Cohort finds assignments, labs, quizzes and exams, with their weights and times. You can also import due dates from Canvas.
 - **You have the last word.** Nothing is saved until you've reviewed it. Graded items with no date are flagged so you can add one, and each saved deadline shows the syllabus sentence it came from.
 - **Spots hell week early.** Cohort looks at what's due and how much it's worth, and points out your heaviest week ahead.
 - **Shares the work.** Someone in your class already uploaded the syllabus? Use theirs from the course library. Nobody sees who shared it.

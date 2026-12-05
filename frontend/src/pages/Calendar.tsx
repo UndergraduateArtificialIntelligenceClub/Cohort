@@ -40,7 +40,7 @@ import LastWeekCard from "../components/LastWeekCard";
 import DoneToast from "../components/DoneToast";
 import { rewardFor, type Reward } from "../lib/rewards";
 import { IconPlus, IconX } from "../components/Icons";
-import { addDays, bySchedule, courseCount, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
+import { addDays, bySchedule, courseCount, edmontonNowISO, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
 import { useIsPhone } from "../lib/useIsPhone";
 import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped";
 
@@ -304,15 +304,16 @@ function Calendar() {
   }
 
   // Tick or untick from the sidebar. Shown at once, put back if saving fails.
-  // A ticked row leaves the list and the next one slides up under the pointer, so the second click of
-  // a double-click used to tick that one too, silently ending its reminders. Clicks that close together are one.
   // Clicking a row while it's still showing crossed out unticks it: the lists hand it over as not done, so it's
-  // told apart by poppingNow.
+  // told apart by poppingNow. So a double-click's second click would untick what the first just ticked; two clicks
+  // on the same row that close together are one. Only the same row: a ticked row stays put while it pops, so a
+  // quick click on the next row down is meant for that row and ticks it.
   // 300ms: long enough to swallow a double-click's second click, short enough that a quick undo isn't ignored.
-  const lastToggle = useRef(0);
+  const lastToggle = useRef({ id: "", at: 0 });
   async function toggleDone(deadline: Deadline) {
-    if (Date.now() - lastToggle.current < 300) return;
-    lastToggle.current = Date.now();
+    const id = deadline.id ?? "";
+    if (id === lastToggle.current.id && Date.now() - lastToggle.current.at < 300) return;
+    lastToggle.current = { id, at: Date.now() };
     setError("");
     const undoing = !!deadline.id && poppingNow.current.has(deadline.id);
     if (undoing) {
@@ -332,6 +333,9 @@ function Calendar() {
     try {
       await setDone(deadline.id!, done);
     } catch (e) {
+      // Not done after all: stop the cross-off now, or the row stays crossed out (and Next up's button stays
+      // on "Done") for the rest of the pop, under the error saying it didn't save
+      if (done && deadline.id) stopPop(deadline.id);
       apply(!done, deadline.done_at ?? null);
       setReward(null);
       setError((e as Error).message);
@@ -420,15 +424,18 @@ function Calendar() {
     const deadline = (deadlines ?? []).find((d) => d.id === suggestion.deadline_id);
     return deadline && deadline.date === suggestion.from_date && !deadline.done ? [{ suggestion, deadline }] : [];
   });
-  // Only while I still have nothing called a final on that very day: I may have typed it in since the
-  // questions were loaded. (A final project doesn't hide it; which finals are exams is the database's call.)
-  const finalDates = finalSuggestions.filter(
-    (s) =>
-      !(deadlines ?? []).some(
-        (d) => d.category === "final" && d.date === s.to_date && d.course !== null && normalizeCourse(d.course) === s.course
-      )
-  );
+  // Only while I still take the course and have nothing called a final on that very day: I may have deleted the
+  // course or typed the final in since the questions were loaded. (A final project doesn't hide it; which
+  // finals are exams is the database's call.)
+  const finalDates = finalSuggestions.filter((s) => {
+    const inCourse = (deadlines ?? []).filter((d) => d.course !== null && normalizeCourse(d.course) === s.course);
+    return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
+  });
   const showList = isPhone && view === "list" && hasDeadlines;
+  // Phones show the grid in Month view, and also while there's nothing to list yet. Either way the tapped day's
+  // section sits under it and "+" adds on that day, or an empty calendar's tapped day would do nothing.
+  // Not while loading: the section would say nothing is due.
+  const phoneGrid = isPhone && !showList && !!deadlines;
   // Something was due today and it's all ticked (and done popping): the sidebar's Today says so
   const dueToday = (deadlines ?? []).filter((d) => d.date === today);
   const clearedToday = dueToday.length > 0 && dueToday.every((d) => d.done && !(d.id && popping.has(d.id)));
@@ -506,7 +513,7 @@ function Calendar() {
             type="button"
             className={`btn${hasDeadlines ? " btn-primary" : ""}${isPhone ? " btn-icon" : ""}`}
             aria-label={isPhone ? "Add an event" : undefined}
-            onClick={() => setSelectedDeadline(draft(isPhone && view === "month" ? pickedDay : today))}
+            onClick={() => setSelectedDeadline(draft(phoneGrid ? pickedDay : today))}
           >
             <IconPlus />
             {!isPhone && "Add event"}
@@ -677,6 +684,9 @@ function Calendar() {
               plugins={[themePlugin, dayGridPlugin, interactionPlugin]}
               firstDay={WEEK_START}
               initialView="dayGridMonth"
+              // Today on the grid (its highlight, the Today button, the month it opens on) is Edmonton's, like
+              // everything else, not the phone's (lib/planner.ts)
+              now={edmontonNowISO}
               initialDate={isPhone ? gridDate : undefined}
               // Phones: tapping a day lists its deadlines under the grid (the bars are too small to aim at).
               // Desktop: clicking a day (not one of its deadlines) adds something on that day.
@@ -782,7 +792,7 @@ function Calendar() {
           )}
         </div>
       )}
-      {isPhone && view === "month" && hasDeadlines && (
+      {phoneGrid && (
         <section className="ag-sec mt-4" aria-labelledby="picked-day">
           <h2 id="picked-day" className="ag-h">
             {pickedDay === today ? `Today · ${longDate(pickedDay)}` : longDate(pickedDay)}
@@ -837,7 +847,7 @@ function Calendar() {
             showCourseOf(created);
             setSelectedDeadline(null);
             // Phones: show the day it went on
-            if (isPhone && view === "month") setPickedDay(created.date);
+            if (phoneGrid) setPickedDay(created.date);
           }}
         />
       )}
@@ -867,6 +877,8 @@ function Calendar() {
             try {
               await setDone(updated.id!, done);
             } catch (e) {
+              // Same as the sidebar's tick: a failed tick stops its cross-off at once
+              if (done) stopPop(updated.id!);
               replaceDeadline(current);
               setReward(null);
               throw e;
