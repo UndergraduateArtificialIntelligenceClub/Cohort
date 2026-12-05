@@ -303,6 +303,13 @@ function Calendar() {
     syncPopping();
   }
 
+  // Open a deadline's popup with its real copy. The lists hand over a popping row as not done (see settle), so
+  // opening one just after ticking it offered "Mark done", which unticked it, and saving an edit showed it not
+  // done again though the database still said done.
+  function openDeadline(deadline: Deadline) {
+    setSelectedDeadline(deadlines?.find((d) => d.id !== undefined && d.id === deadline.id) ?? deadline);
+  }
+
   // Tick or untick from the sidebar. Shown at once, put back if saving fails.
   // Clicking a row while it's still showing crossed out unticks it: the lists hand it over as not done, so it's
   // told apart by poppingNow. So a double-click's second click would untick what the first just ticked; two clicks
@@ -384,7 +391,8 @@ function Calendar() {
   // What the grid, the sidebar and the phone's day list show. The phone's List view has no filter chips,
   // so it always shows everything. Course colors always come from every course.
   // What the lists show: a row that's popping still looks undone to them, so it stays put (see startPop). That
-  // happens before the filters, so with Hide done on, a ticked row still gets its moment before it goes.
+  // happens before the filters, so with Hide done on, a ticked row still gets its moment before it goes. Only for
+  // showing: a clicked row opens its real copy (openDeadline).
   const settle = (list: Deadline[]) =>
     popping.size === 0 ? list : list.map((d) => (d.id && popping.has(d.id) ? { ...d, done: false } : d));
   const listed = applyFilters(settle(deadlines ?? []), filters);
@@ -670,7 +678,7 @@ function Calendar() {
           popping={popping}
           progress={progress}
           dropStyle={dropStyle}
-          onOpen={setSelectedDeadline}
+          onOpen={openDeadline}
           onToggleDone={toggleDone}
           onShowWeek={showWeek}
           polled={pollsOpen}
@@ -785,7 +793,7 @@ function Calendar() {
               popping={popping}
               progress={progress}
               clearedToday={clearedToday}
-              onOpen={setSelectedDeadline}
+              onOpen={openDeadline}
               onToggleDone={toggleDone}
               onHoverDate={setHoveredDate}
             />
@@ -815,7 +823,7 @@ function Calendar() {
                   deadline={d}
                   color={courseColors[courseLabel(d)]}
                   popping={!!d.id && popping.has(d.id)}
-                  onOpen={setSelectedDeadline}
+                  onOpen={openDeadline}
                   onToggleDone={toggleDone}
                 />
               ))}
