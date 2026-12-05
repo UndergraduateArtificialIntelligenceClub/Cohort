@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import { IconPlus, IconSearch, IconUsers, IconX } from "../components/Icons";
 import NotificationPrompt from "../components/NotificationPrompt";
+import type { ForwardTarget } from "../components/ForwardSheet";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
@@ -299,6 +300,17 @@ function StudyBuddy({ userId }: { userId?: string }) {
     />
   ) : null;
 
+  // Forward can go to any of my other chats that can take messages, pairs and groups
+  const forwardTargets: ForwardTarget[] = chats
+    .filter((chat) => chat.can_send && chat.conversation_id !== selected?.conversation_id)
+    .map((chat) => ({
+      id: String(chat.conversation_id),
+      key: chat.conversation_id,
+      name: chat.label,
+      course: chat.course,
+      group: chat.kind === "group",
+    }));
+
   const thread = selected && userId && (
     <StudyChatThread
       key={selected.conversation_id}
@@ -309,6 +321,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       onChanged={refreshState}
       onLeave={closeThread}
       onNotice={setNotice}
+      forwardTargets={forwardTargets}
       onBack={isPhone ? () => updateThreadLink(null) : undefined}
     />
   );

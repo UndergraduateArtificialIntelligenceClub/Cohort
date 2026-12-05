@@ -87,14 +87,16 @@ function Privacy() {
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
           you signed up with email), your bio if you've written one, the course you matched in, and the messages you
-          send them. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
+          send them. They can forward a message you sent to their other chats; the copy says "Forwarded" and never
+          who wrote it. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
           study buddy ever sees your email address, CCID or photo, and nobody is told if you block or report them.
         </li>
         <li>
           <strong>Study groups:</strong> if you're invited to one, you see who invited you, the course and the
           group's name. Members see the group's name, the course, each other's first names and when each person
           joined, and the person who started it sees who they invited and whether they've answered. You only see
-          messages sent after you joined, and once you leave, you can't open the group anymore.
+          messages sent after you joined, and once you leave, you can't open the group anymore. Members can forward
+          a message you sent in the group to their other chats, the same way.
         </li>
         <li>
           <strong>Exam poll:</strong> other students only ever see totals, like "62% said cooked", and only once

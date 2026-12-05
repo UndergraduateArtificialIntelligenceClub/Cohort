@@ -3,11 +3,12 @@ import type { ChatMessage as Message, Draft } from "../lib/chatMessages";
 import type { StudyGroupJoinMarker } from "../lib/studyBuddy";
 import ChatComposer from "./ChatComposer";
 import ChatMessage from "./ChatMessage";
+import ForwardSheet, { type ForwardTarget } from "./ForwardSheet";
 import Sheet from "./Sheet";
-import { IconAlert, IconCopy, IconReply } from "./Icons";
+import { IconAlert, IconCopy, IconForward, IconReply } from "./Icons";
 
 // The messages and composer of one study buddy chat, pair or group: laying out the messages and join notices,
-// replies, and the phone menu. StudyChatThread around it owns loading, live updates, access checks, scrolling,
+// replies, forwarding, and the phone menu. StudyChatThread around it owns loading, live updates, access checks, scrolling,
 // marking the chat read, the header and moderation, and hands the messages in.
 
 // Their messages are grouped like Discord: the avatar shows on the first of a run, and a pause this long starts
@@ -61,6 +62,9 @@ type Props = {
   // Errors and notices, between the messages and the composer
   notices: ReactNode;
   onSend: (draft: Draft) => Promise<void>;
+  // My other chats, for Forward
+  forwardTargets: ForwardTarget[];
+  onNotice: (text: string) => void;
 };
 
 export default function ChatThread({
@@ -83,8 +87,11 @@ export default function ChatThread({
   closedText,
   notices,
   onSend,
+  forwardTargets,
+  onNotice,
 }: Props) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
   // Phones: the message whose press-and-hold menu is open
   const [menuFor, setMenuFor] = useState<Message | null>(null);
 
@@ -129,6 +136,7 @@ export default function ChatThread({
                 startsRun={startsRun}
                 group={group}
                 onReply={canSend ? () => setReplyTo(m) : undefined}
+                onForward={() => setForwarding(m)}
                 onMenu={() => setMenuFor(m)}
                 onJumpTo={jumpTo}
                 onAvatar={avatarAction(m)}
@@ -176,6 +184,19 @@ export default function ChatThread({
                 type="button"
                 className="sheet-item"
                 onClick={() => {
+                  setForwarding(menuFor);
+                  setMenuFor(null);
+                }}
+              >
+                <IconForward size={18} />
+                Forward
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                className="sheet-item"
+                onClick={() => {
                   navigator.clipboard.writeText(menuFor.body).catch(console.error);
                   setMenuFor(null);
                 }}
@@ -201,6 +222,18 @@ export default function ChatThread({
             )}
           </ul>
         </Sheet>
+      )}
+
+      {forwarding && (
+        <ForwardSheet
+          message={forwarding}
+          targets={forwardTargets}
+          onClose={() => setForwarding(null)}
+          onSent={(count) => {
+            setForwarding(null);
+            onNotice(count === 1 ? "Forwarded." : `Forwarded to ${count} chats.`);
+          }}
+        />
       )}
     </>
   );

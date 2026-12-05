@@ -21,6 +21,7 @@ import {
 } from "../lib/studyBuddy";
 import BuddyProfile from "./BuddyProfile";
 import ChatThread from "./ChatThread";
+import type { ForwardTarget } from "./ForwardSheet";
 import ConfirmDialog from "./ConfirmDialog";
 import { IconChevronLeft, IconUsers } from "./Icons";
 import PairStudyChatHeader from "./PairStudyChatHeader";
@@ -39,10 +40,12 @@ type Props = {
   onChanged: () => Promise<void>;
   onLeave: (notice: string) => void;
   onNotice: (notice: string) => void;
+  // My other chats, for Forward
+  forwardTargets: ForwardTarget[];
   onBack?: () => void;
 };
 
-function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave, onNotice, onBack }: Props) {
+function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave, onNotice, forwardTargets, onBack }: Props) {
   const { conversation_id: conversationId, kind, match_id: matchId } = chat;
   const [{ messages, truncated }, setHistory] = useState(EMPTY_HISTORY);
   const [details, setDetails] = useState<GroupDetails | null>(null);
@@ -378,6 +381,8 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
           </>
         }
         onSend={send}
+        forwardTargets={forwardTargets}
+        onNotice={onNotice}
       />
 
       {historyReady && detailsOpen && (

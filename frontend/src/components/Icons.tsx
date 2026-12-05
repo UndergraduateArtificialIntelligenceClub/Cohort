@@ -219,6 +219,13 @@ export const IconReply = (p: IconProps) => (
   </Icon>
 );
 
+export const IconForward = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m15 17 5-5-5-5" />
+    <path d="M4 18v-2a4 4 0 0 1 4-4h12" />
+  </Icon>
+);
+
 export const IconCopy = (p: IconProps) => (
   <Icon {...p}>
     <rect width="14" height="14" x="8" y="8" rx="2" />
