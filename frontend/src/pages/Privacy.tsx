@@ -85,7 +85,7 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), your bio if you've written one, the course you matched in, and the messages, reactions and GIFs you
+          you signed up with email), your bio if you've written one, the course you matched in, and the messages, reactions, GIFs and files you
           send them. They can forward a message you sent to their other chats; the copy says "Forwarded" and never
           who wrote it. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. They never see your
           email address, CCID or photo, and they aren't told if you block or report them, only that the chat ended.
@@ -174,7 +174,7 @@ function Privacy() {
       <p>
         Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
         and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests, matches and chats (for both of
-        you), the syllabi you shared to the course library, your exam poll answers, your usage counts and your agreement record. It can't be undone. The only
+        you), the syllabi you shared to the course library, the files you sent in chats, your exam poll answers, your usage counts and your agreement record. It can't be undone. The only
         thing kept is any study buddy report made by you or about you, as explained above.
       </p>
 

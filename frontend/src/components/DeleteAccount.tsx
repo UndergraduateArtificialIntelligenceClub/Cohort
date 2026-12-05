@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { deleteMyChatFiles } from "../lib/chatMessages";
 import { API } from "../lib/config";
 import { logOut } from "../lib/logout";
 import { authHeaders } from "../lib/supabase";
@@ -7,8 +8,9 @@ import Sheet from "./Sheet";
 // The word you type to unlock the delete button.
 const CONFIRM_WORD = "delete";
 
-// Confirm popup for deleting your account. The backend deletes the login (DELETE /account),
-// and the database cascades away everything tied to it. Then we log this browser out.
+// Confirm popup for deleting your account. Files sent in chats are deleted first, since storage keeps them
+// after the account is gone. Then the backend deletes the login (DELETE /account), the database cascades away
+// everything tied to it, and we log this browser out.
 // You have to type "delete" first, so someone who opens this out of curiosity can't delete
 // their account by clicking the red button without reading. Any capitals count, because
 // phones often capitalize the first letter.
@@ -24,6 +26,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
     setDeleting(true);
     setError("");
     try {
+      await deleteMyChatFiles();
       const res = await fetch(`${API}/account`, { method: "DELETE", headers: await authHeaders() });
       if (!res.ok) {
         let message = `Server error (${res.status})`;

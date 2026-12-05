@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 // Privacy pages, which anyone can read. This is only a record of which text someone agreed to, so change it
 // (with LEGAL_UPDATED below) whenever either page's wording changes.
 // While it starts with "draft", the Terms and Privacy pages show a "Draft, not final" banner.
-export const TERMS_VERSION = "2026-12-05c";
+export const TERMS_VERSION = "2026-12-05d";
 export const LEGAL_IS_DRAFT = TERMS_VERSION.startsWith("draft");
 
 // Shown as "Last updated" on both pages. Change it together with TERMS_VERSION.

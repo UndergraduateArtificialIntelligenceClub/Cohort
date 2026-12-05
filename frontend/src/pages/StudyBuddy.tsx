@@ -59,10 +59,11 @@ function listTime(timestamp: string) {
 }
 
 // A chat row's second line: the last message, or a nudge if nobody has written yet.
-// A GIF has no text, so its last_body is null too.
+// A GIF or a file has no text, so its last_body is null too (study_message_preview names it, once
+// my_study_chats uses that).
 function previewText(chat: StudyChat) {
   if (chat.last_at === null) return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
-  const text = chat.last_body ?? "Sent a GIF";
+  const text = chat.last_body ?? "Sent a GIF or file";
   return chat.last_from_me ? `You: ${text}` : text;
 }
 

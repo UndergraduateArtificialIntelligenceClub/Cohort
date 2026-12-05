@@ -161,6 +161,13 @@ To set it up:
 
 A GIF has no text, so it shows as "Sent a GIF" in the chat list.
 
+### Chat: files
+The paperclip in the composer attaches any file up to 25 MB, and pasting a screenshot attaches it too. Pictures show in the chat and open full size; anything else is a row with its name, size and a download button. Files are in the private `chat-files` storage bucket. Anyone who can read a message can download its file, and only that exact upload: the message keeps the stored file's id, so uploading something else under the same name later doesn't change what people were sent. Stored names are random and don't name the uploader, since a forwarded file keeps its name. Deleting an account deletes that person's files first ([frontend/src/components/DeleteAccount.tsx](../frontend/src/components/DeleteAccount.tsx)), because storage keeps files after the account is gone.
+
+To set it up, run [supabase/migrations/20261205144000_chat_files.sql](../supabase/migrations/20261205144000_chat_files.sql) **before** deploying the frontend. It also creates the `chat-files` bucket. [supabase/scripts/test_chat_files.sql](../supabase/scripts/test_chat_files.sql) checks it.
+
+`my_study_chats` was left alone, so a GIF or a file shows as "Sent a GIF or file" in the chat list. Its next rewrite (#137) should use `study_message_preview(body, gif_id, file_name)` for `last_body`. Reports still copy only message text, so a GIF or a file shows up empty in a report's copy of the chat; the team can still find it in `study_messages` by the report's `match_id`.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

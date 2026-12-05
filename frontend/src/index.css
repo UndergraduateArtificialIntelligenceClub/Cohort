@@ -2217,7 +2217,7 @@
     opacity: 0.6;
   }
 
-  /* A GIF on its own: a thin frame instead of the bubble's padding */
+  /* A GIF or a picture on its own: a thin frame instead of the bubble's padding */
   .bubble.is-media {
     padding: 3px;
   }
@@ -2609,7 +2609,7 @@
     -webkit-line-clamp: 2;
   }
 
-  /* A fixed height, so a GIF loading doesn't push the chat around */
+  /* Fixed heights, so a GIF or picture loading doesn't push the chat around */
   .msg-gif {
     display: block;
     width: auto;
@@ -2618,7 +2618,70 @@
     border-radius: 4px;
   }
 
-  /* The composer: message, GIF and Send in one row, with the reply above it */
+  .msg-image {
+    display: grid;
+    place-items: center;
+    width: 240px;
+    max-width: 100%;
+    height: 180px;
+    border-radius: 4px;
+    background: var(--subtle);
+    color: var(--ink-3);
+    overflow: hidden;
+  }
+
+  .msg-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Any other file: its type icon, name, size and a download button */
+  .msg-file {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: min(220px, 100%);
+    max-width: 320px;
+    white-space: normal;
+  }
+
+  .msg-file + span,
+  .msg-image + span {
+    display: block;
+    margin-top: var(--space-1);
+  }
+
+  .msg-file-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  .msg-file-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .msg-file-name {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .msg-file-meta {
+    font-size: var(--text-sm);
+    opacity: 0.7;
+  }
+
+  /* The composer: attach, message, GIF and Send in one row, with the reply or file being sent above it */
   .composer {
     position: relative;
     flex: none;
@@ -2667,7 +2730,8 @@
     color: var(--ink);
   }
 
-  .composer-reply {
+  .composer-reply,
+  .composer-file {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -2678,6 +2742,12 @@
     flex: 1;
     margin: 0;
     cursor: default;
+  }
+
+  .composer-file {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius);
+    background: var(--subtle);
   }
 
   .composer .error-text {
