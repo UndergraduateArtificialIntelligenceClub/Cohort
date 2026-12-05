@@ -6,10 +6,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Installable as a home screen app. The service worker (public/sw.js) only handles notifications, no offline caching -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#faf9f7" />
+    <!-- The phone's status bar color. One per mode, so an installed app opened in dark mode gets a dark bar straight
+         away instead of a light one until the app code loads. The script below fixes both when a choice is saved
+         in the account menu. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313" />
     <!-- Light or dark before anything paints, so a reload in dark mode doesn't flash light first: the choice saved
          in the account menu, else the system's (src/lib/theme.ts keeps it up to date after this). The two colors are
-         --bg in src/index.css, and the key is KEY in lib/theme.ts; keep them the same. -->
+         --bg in src/index.css, and the key is KEY in lib/theme.ts; keep them the same. The security policy in
+         vercel.json only runs this script by its exact text's hash, so after editing it, run npm run build: it
+         fails and prints the new hash to put there. -->
     <meta name="color-scheme" content="light dark" />
     <script>
       (function () {
@@ -19,6 +25,11 @@
         } catch (e) {}
         var dark = saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
+        // A saved choice can differ from the phone's mode, so both status bar colors follow it
+        if (saved === "dark" || saved === "light") {
+          var metas = document.querySelectorAll('meta[name="theme-color"]');
+          for (var i = 0; i < metas.length; i++) metas[i].content = dark ? "#131313" : "#faf9f7";
+        }
       })();
     </script>
     <style>

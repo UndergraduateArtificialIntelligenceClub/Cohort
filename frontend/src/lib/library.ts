@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { normalizeCourse } from "./courses";
+import { todayISO } from "./planner";
 import { CATEGORIES, type Category, type Deadline } from "../types";
 
 // Shared course library (issue #66). No UI here; SharedLibrary.tsx and the Upload page call these.
@@ -46,14 +47,6 @@ async function myEntries(): Promise<Set<string>> {
   if (!me) return new Set();
   const old = await supabase.from("shared_syllabi").select("id").eq("uploaded_by", me);
   return new Set((old.data ?? []).map((row) => row.id as string));
-}
-
-// Today as YYYY-MM-DD in the user's own timezone (toISOString would use UTC and flip a day early in the evening)
-export function todayISO(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
 }
 
 // Anyone can write any JSON into a shared row, so only keep entries that look like real deadlines
@@ -170,8 +163,7 @@ export async function shareDeadlines(deadlines: Deadline[], instructor: string |
 
 // Why something the student just saved won't show up in the course library, or null if it will. They're told on
 // the calendar, because sharing that quietly does nothing looks like a bug. parsed is the dates from the syllabus.
-export function whyNotInLibrary(parsed: Deadline[], fromCanvas: boolean): string | null {
-  if (fromCanvas) return "Canvas imports aren't added to the course library.";
+export function whyNotInLibrary(parsed: Deadline[]): string | null {
   if (parsed.length === 0) return "Not in the course library because the syllabus didn't give any dates.";
   // Same rule as searchLibrary: only syllabi with a deadline today or later are listed
   const today = todayISO();
