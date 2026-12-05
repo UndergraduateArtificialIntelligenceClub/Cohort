@@ -315,6 +315,7 @@ How it fits together:
 - [frontend/public/sw.js](../frontend/public/sw.js) shows the notifications. [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts) turns them on and off.
 - [supabase/migrations/20261121120000_notifications.sql](../supabase/migrations/20261121120000_notifications.sql) set it up, and [20261203150000_more_notifications.sql](../supabase/migrations/20261203150000_more_notifications.sql) has the newest rules for what's due. A `pg_cron` job checks every minute.
 - [supabase/functions/send-notifications](../supabase/functions/send-notifications) sends the pushes.
+- Browsers sometimes replace a device's push subscription on their own. `sw.js` then moves it to the new address itself, so reminders keep coming without opening the app (#51). It has no login, so `renew_push_subscription` in [20261209100000_renew_push_subscription.sql](../supabase/migrations/20261209100000_renew_push_subscription.sql) takes the old subscription's secret as proof. Run that migration **before** deploying the frontend that goes with it; until then the worker's request fails and the app catches up on its next visit, as before. [supabase/scripts/test_renew_push_subscription.sql](../supabase/scripts/test_renew_push_subscription.sql) checks it.
 
 Working on something else? You can skip all of this. Without `VITE_VAPID_PUBLIC_KEY`, the Notifications panel just says it isn't set up.
 
