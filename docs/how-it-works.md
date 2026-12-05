@@ -6,6 +6,7 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 - [Data shape](#data-shape)
 - [Parser eval](#parser-eval)
 - [Course library](#course-library)
+- [Import from Google Calendar](#import-from-google-calendar)
 - [Study buddy](#study-buddy)
 - [Terms and Privacy](#terms-and-privacy)
 - [Launch metrics](#launch-metrics)
@@ -107,6 +108,13 @@ The library has one entry per course and prof, because everyone in the same prof
 The library only lists syllabi with a deadline today or later. "Use" brings in every deadline of the entry, past ones too, the same as uploading the syllabus yourself, and each entry says how many are left ("12 deadlines · 8 left"). Syllabi with no dates and Canvas imports aren't shared at all. When someone saves one of these with "Share with classmates" on, a note on the calendar says why it isn't in the library (`whyNotInLibrary()` in [frontend/src/lib/library.ts](../frontend/src/lib/library.ts)).
 
 To set it up, run that migration **before** deploying the frontend. It also merges entries already in the library that have the same course and prof. Until it runs, the new frontend can't share uploads to the library (the user's own deadlines still save). [supabase/scripts/test_library_one_per_prof.sql](../supabase/scripts/test_library_one_per_prof.sql) checks it.
+
+## Import from Google Calendar
+A small box on the Upload page, for students who already keep their dates in another calendar. They upload Google Calendar's export (Settings → Import & export → Export gives a .zip with one .ics per calendar), or an .ics from Apple Calendar or Outlook. `POST /import-calendar` in [backend/main.py](../backend/main.py) reads it and sends back one-time events from today through about six months, at most 300, soonest first. Repeating events (classes, shifts), cancelled ones, and Google's holiday and birthday calendars are left out. The file is never stored, and nothing goes to Gemini.
+
+The student ticks which to keep, and they're saved as personal items ([frontend/src/lib/calendarImport.ts](../frontend/src/lib/calendarImport.ts)): an event has no course we could trust, and personal items stay out of everything keyed on course. The database's duplicate check can't catch personal items (their course is null), so events already on the calendar with the same title and day are skipped before the picker opens.
+
+Setup: none beyond redeploying the backend on Render.
 
 ## Study buddy
 You can have up to 5 buddies per course at once, and find up to 3 new ones per course per day (Edmonton time). Unmatching frees a place but doesn't give back one of the day's 3, so nobody can work through a whole class in one evening. Being paired with someone while you wait in the queue doesn't count toward your 3. Both limits are in `find_study_buddy_in_course` (called `find_study_buddy` until study groups, when `find_study_buddy` became a wrapper that takes the study group lock first). They were added in [supabase/migrations/20261129120000_multiple_study_buddies.sql](../supabase/migrations/20261129120000_multiple_study_buddies.sql), and the newest copy of the function is in [supabase/migrations/20261203120000_rematch_after_unmatch.sql](../supabase/migrations/20261203120000_rematch_after_unmatch.sql), renamed in [20261206130000_study_conversation_moderation.sql](../supabase/migrations/20261206130000_study_conversation_moderation.sql). Change them in a new migration that replaces the function, and in `MAX_BUDDIES_PER_COURSE` and `MAX_NEW_PER_DAY` in [frontend/src/lib/studyBuddy.ts](../frontend/src/lib/studyBuddy.ts) together.
