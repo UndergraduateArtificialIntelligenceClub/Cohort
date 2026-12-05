@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { CATEGORIES, type Category, type Deadline } from "../types";
 import { isPersonal, itemName, normalizeCourse } from "../lib/courses";
+import { useDialog } from "../lib/useDialog";
 import { IconCheck, IconX } from "./Icons";
 
 // Popup for one date on the calendar: issue #59, plus adding your own dates.
@@ -69,23 +70,23 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
   const [error, setError] = useState("");
   // Delete was pressed: the footer asks to confirm. On a course with other dates it asks "just this one, or the
   // whole course?" instead. In the popup, not the browser's own confirm box, so it looks like the rest of Cohort.
-  const pressedOutside = useRef(false);
   const [askDelete, setAskDelete] = useState(false);
   // "Delete all" was pressed: it sits right next to "Just this one", and a slip there would take the whole
   // course off the calendar, so it asks once more before deleting anything.
   const [askCourse, setAskCourse] = useState(false);
 
   // Escape closes the popup, like clicking outside it. While asking about delete, it only backs out of that.
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== "Escape" || busy) return;
+  const { ref, backdrop } = useDialog({
+    onEscape: () => {
+      if (busy) return;
       if (askCourse) setAskCourse(false);
       else if (askDelete) setAskDelete(false);
       else onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [busy, askDelete, askCourse, onClose]);
+    },
+    onBackdrop: () => {
+      if (!busy) onClose();
+    },
+  });
 
   function update<K extends keyof SchoolFields>(field: K, value: SchoolFields[K]) {
     setEdited({ ...edited, [field]: value });
@@ -135,18 +136,10 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
   const timeFieldLabel = personal ? "Time" : edited.category === "midterm" || edited.category === "final" ? "Start time" : "Due time";
 
   return (
-    <div
-      className="overlay"
-      // Close only when the press both started and ended on the dimmed background. Selecting text in a box and
-      // letting go outside the popup also counts as a "click" on the background, and used to throw the edits away.
-      onMouseDown={(e) => {
-        pressedOutside.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        if (!busy && pressedOutside.current && e.target === e.currentTarget) onClose();
-      }}
-    >
+    <div className="overlay" {...backdrop}>
       <div
+        ref={ref}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-heading`}
