@@ -21,20 +21,30 @@ export function onTime(d: Deadline): boolean {
 export type Streak = {
   current: number; // deadlines in a row, most recent first, ticked on time
   best: number; // the longest run ever
+  ended: number; // the longest run that has since been broken: what a comeback has to beat
 };
 
 // Deadlines in due order. One that's still to come and not ticked hasn't been decided yet, so it's skipped; one
-// that's past and not ticked, or ticked late, starts the count again.
+// that's past and not ticked, or ticked late, starts the count again. Two due at the same moment: the missed one
+// counts as first, so the student gets the benefit of the doubt, and the order never depends on load order.
+// streaks_for() in 20261208100000_streak_reminders.sql counts the same way for the reminder pushes.
 export function streakOf(deadlines: Deadline[], today: string): Streak {
   let current = 0;
   let best = 0;
-  for (const d of deadlines.filter((d) => !isPersonal(d)).sort(bySchedule)) {
+  let ended = 0;
+  const order = (a: Deadline, b: Deadline) => bySchedule(a, b) || Number(onTime(a)) - Number(onTime(b));
+  for (const d of deadlines.filter((d) => !isPersonal(d)).sort(order)) {
     const decided = d.done || d.date < today;
     if (!decided) continue;
-    current = onTime(d) ? current + 1 : 0;
+    if (onTime(d)) {
+      current++;
+    } else {
+      ended = Math.max(ended, current);
+      current = 0;
+    }
     best = Math.max(best, current);
   }
-  return { current, best };
+  return { current, best, ended };
 }
 
 // ---------- The term bar ----------
@@ -55,6 +65,47 @@ export function termProgress(deadlines: Deadline[], today: string): TermProgress
   return { term, items, done: items.filter((d) => d.done).length };
 }
 
+// ---------- Last week ----------
+
+export type LastWeek = {
+  start: string; // the Sunday it started
+  items: Deadline[]; // its school deadlines, in due order
+  onTime: number;
+};
+
+// Last Sunday to Saturday, for the card the first time someone opens Cohort in a week. Only when at least half
+// were on time: it's a pat on the back, never a telling-off. The Sunday push says the same thing with the same
+// rule (lastWeekLine() in the Edge Function's compose.ts).
+export function lastWeekOf(deadlines: Deadline[], today: string): LastWeek | null {
+  const thisSunday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() - WEEK_START + 7) % 7));
+  const start = addDays(thisSunday, -7);
+  const items = deadlines
+    .filter((d) => !isPersonal(d) && d.date >= start && d.date < thisSunday)
+    .sort(bySchedule);
+  const onTimeCount = items.filter(onTime).length;
+  if (items.length === 0 || onTimeCount * 2 < items.length) return null;
+  return { start, items, onTime: onTimeCount };
+}
+
+// The card shows once a week: the Sunday of the week it was about, kept on this device
+const LAST_WEEK_KEY = "cohort:last-week-seen";
+
+export function lastWeekSeen(start: string): boolean {
+  try {
+    return localStorage.getItem(LAST_WEEK_KEY) === start;
+  } catch {
+    return false; // Storage blocked: it shows each visit, which is better than never
+  }
+}
+
+export function markLastWeekSeen(start: string): void {
+  try {
+    localStorage.setItem(LAST_WEEK_KEY, start);
+  } catch {
+    // Storage blocked: see lastWeekSeen
+  }
+}
+
 // ---------- The line after a tick ----------
 
 // Streaks worth a bigger moment
@@ -71,7 +122,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // that just happened wins: the whole term, the week, an exam, a streak milestone or record, then the plain line.
 export function rewardFor(before: Deadline[], ticked: Deadline, today: string): Reward {
   const after = before.map((d) => (d.id === ticked.id ? ticked : d));
-  if (isPersonal(ticked)) return { text: "Done.", big: false };
+  // The last thing due today, personal ones included: what the sidebar's Today shows
+  const dueToday = after.filter((d) => d.date === today);
+  const clearedToday = ticked.date === today && dueToday.every((d) => d.done);
+  if (isPersonal(ticked)) return { text: clearedToday ? "You're clear today." : "Done.", big: false };
 
   const progress = termProgress(after, today);
   const inTerm = progress?.items.some((d) => d.id === ticked.id);
@@ -101,10 +155,16 @@ export function rewardFor(before: Deadline[], ticked: Deadline, today: string): 
   const now = streakOf(after, today);
   if (onTime(ticked) && now.current > was.current) {
     if (MILESTONES.includes(now.current)) return { text: `${now.current} on time in a row!`, big: true };
-    // Only the tick that first beats the old record; after that it's the plain count again
-    if (now.current === was.best + 1 && was.best >= 3) return { text: `New best: ${now.current} on time in a row.`, big: true };
+    // Only a comeback: the record is a streak that has since broken, and this tick is the first to beat it.
+    // Someone who never misses is always at their best, and hearing "New best" on every tick would make it mean
+    // nothing; they get the milestones above and the plain count instead.
+    if (now.ended >= 3 && now.current === now.ended + 1) {
+      return { text: `New best: ${now.current} on time in a row.`, big: true };
+    }
+    if (clearedToday && now.current >= 2) return { text: `You're clear today. ${now.current} in a row.`, big: false };
     if (now.current >= 2) return { text: `On time. ${now.current} in a row.`, big: false };
   }
+  if (clearedToday) return { text: "You're clear today.", big: false };
 
   if (progress && inTerm) {
     const left = progress.items.length - progress.done;

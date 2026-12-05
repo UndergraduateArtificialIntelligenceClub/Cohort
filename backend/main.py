@@ -1,4 +1,6 @@
+import io
 import os
+import zipfile
 import zoneinfo
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -16,7 +18,16 @@ import httpx
 from pydantic import BaseModel, ValidationError
 from pypdf import PageObject, PdfReader
 
-from models import Deadline, GeminiParse, ParseResponse, Recurring, SyllabusParse, UndatedItem
+from models import (
+    CalendarEvent,
+    CalendarImportResponse,
+    Deadline,
+    GeminiParse,
+    ParseResponse,
+    Recurring,
+    SyllabusParse,
+    UndatedItem,
+)
 
 
 MAX_TEXT_LENGTH = 100_000
@@ -30,6 +41,16 @@ daily_parse_counts = dict()
 
 parse_counts_lock = Lock()
 
+
+# Calendar file import (Google Calendar's export, or any .ics). Google exports a .zip with one .ics per calendar.
+MAX_CALENDAR_FILE_SIZE = 5_000_000      # the upload, zipped or not
+MAX_CALENDAR_UNZIPPED = 25_000_000      # every .ics in a zip together, so a small zip can't unpack into gigabytes
+CALENDAR_IMPORT_DAYS = 183              # bring in about the next six months: this term and the next
+MAX_CALENDAR_EVENTS = 300               # the soonest ones; nobody ticks through more in the picker
+MAX_CALENDAR_TITLE = 200
+# Calendars Google adds to everyone's export: public holidays and contacts' birthdays. They're not the
+# student's own dates, and a holiday calendar alone would fill the picker.
+SKIPPED_CALENDAR = re.compile(r"#(?:holiday|contacts)@group\.v\.calendar\.google\.com", re.IGNORECASE)
 
 CANVAS_HOSTNAME = "canvas.ualberta.ca"
 # Alberta stopped changing its clocks in 2026. A server whose own time zone files are older than that still
@@ -387,16 +408,60 @@ def add_year(day: date) -> date:
         return day.replace(year=day.year + 1, day=28)
 
 
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+MONTH = rf"({'|'.join(MONTHS)})[a-z]*\.?"
+DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+# A whole date written with its year, and which groups hold its (year, month, day). "11/30/2026" is read both
+# ways round, since day-first and month-first are both used.
+WRITTEN_DATES = [
+    (re.compile(rf"\b{MONTH}\s*{DAY},?\s*(20\d\d)\b", re.IGNORECASE), [(3, 1, 2)]),
+    (re.compile(rf"\b{DAY}\s*{MONTH},?\s*(20\d\d)\b", re.IGNORECASE), [(3, 2, 1)]),
+    (re.compile(r"\b(20\d\d)-(\d\d)-(\d\d)\b"), [(1, 2, 3)]),
+    (re.compile(r"\b(\d{1,2})/(\d{1,2})/(20\d\d)\b"), [(3, 1, 2), (3, 2, 1)]),
+]
+
+
+def readings(match: re.Match, orders: list[tuple[int, int, int]]) -> list[date]:
+    """The real days a written date could mean."""
+    days = []
+    for year, month, day in orders:
+        name = match[month]
+        number = int(name) if name.isdigit() else MONTHS.index(name[:3].lower()) + 1
+        try:
+            days.append(date(int(match[year]), number, int(match[day])))
+        except ValueError:
+            pass
+    return days
+
+
+def without_other_dates(text: str, days: list[date]) -> str:
+    """The text minus the dates it writes that are more than a month away from every one of these days.
+
+    "Last updated Nov 30, 2026" in a footer says when the page was written, not which year the schedule is in.
+    A date within a month of the schedule (a day off, the first day of classes, a final exam Gemini missed)
+    still says the schedule's year, and so does a date that isn't a real day, to be safe.
+    """
+    first, last = min(days) - timedelta(days=31), max(days) + timedelta(days=31)
+    for pattern, orders in WRITTEN_DATES:
+        def keep(match: re.Match) -> str:
+            found = readings(match, orders)
+            return match[0] if not found or any(first <= day <= last for day in found) else ""
+        text = pattern.sub(keep, text)
+    return text
+
+
 def assumed_last_year(text: str, days: list[date], today: date) -> bool:
     """True when a syllabus that names no term and writes no years came back with every date long past.
 
     With no year to go on, Gemini is told to use this year. In December that puts a Winter schedule ("Assignment 1
     due Jan 22") eleven months in the past, when it plainly means next month. Only when every date is more than
-    half a year old, a year later would be within the coming year, and the text never writes that year itself.
+    half a year old, a year later would be within the coming year, and the text never writes that year itself,
+    other than in a date far from the schedule, like "Last updated Nov 30, 2026" in a footer.
     """
     if not days or terms_in(text):
         return False
-    if any(str(day.year) in text for day in days):
+    schedule = without_other_dates(text, days)
+    if any(str(day.year) in schedule for day in days):
         return False
     return all(day < today - timedelta(days=180) and add_year(day) <= today + timedelta(days=366) for day in days)
 
@@ -796,4 +861,85 @@ def import_canvas(req: CanvasImportRequest, user: dict = Depends(require_user)):
         deadlines=deadlines,
         instructor=None,
     )
-    
+
+
+def calendar_files(content: bytes) -> list[tuple[str, bytes]]:
+    """The .ics files in an upload: the file itself, or each .ics inside a .zip (Google's export)."""
+    if not content.startswith(b"PK\x03\x04"):
+        return [("", content)]
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(content))
+    except zipfile.BadZipFile:
+        raise HTTPException(status_code=400, detail="Couldn't open that .zip file.") from None
+
+    files = []
+    total = 0
+    for info in archive.infolist():
+        if info.is_dir() or not info.filename.lower().endswith(".ics"):
+            continue
+        # zipfile stops reading a file at its listed size, so adding up the listed sizes caps what's unpacked
+        total += info.file_size
+        if total > MAX_CALENDAR_UNZIPPED:
+            raise HTTPException(status_code=413, detail="That calendar is too big to import.")
+        files.append((info.filename, archive.read(info)))
+    if not files:
+        raise HTTPException(status_code=400, detail="There's no calendar (.ics file) in that .zip.")
+    return files
+
+
+def calendar_events(calendar: Calendar, today: date) -> list[CalendarEvent]:
+    """One-time events from today on, for about six months. Repeating events are left out: in a student's
+    calendar they're classes, work shifts and the gym, not dates to keep track of."""
+    last_day = today + timedelta(days=CALENDAR_IMPORT_DAYS)
+    events = []
+    for event in calendar.walk("VEVENT"):
+        # A series (RRULE, RDATE) or one changed day of a series (RECURRENCE-ID)
+        if any(key in event for key in ("RRULE", "RDATE", "RECURRENCE-ID")):
+            continue
+        if str(event.get("STATUS", "")).upper() == "CANCELLED":
+            continue
+        title = " ".join(str(event.get("SUMMARY", "")).split())[:MAX_CALENDAR_TITLE].strip()
+        if not title:
+            continue
+        try:
+            start = event.decoded("DTSTART")
+        except (KeyError, ValueError):
+            continue
+        if not isinstance(start, date):
+            continue
+        # Same conversion as Canvas: a timed event becomes its Edmonton day and start time, an all-day one keeps
+        # its day and has no time
+        day = format_canvas_date(start)
+        if not today.isoformat() <= day <= last_day.isoformat():
+            continue
+        events.append(CalendarEvent(title=title, date=day, time=format_canvas_time(start)))
+    return events
+
+
+@app.post("/import-calendar", response_model=CalendarImportResponse)
+def import_calendar(file: UploadFile, user: dict = Depends(require_user)):
+    # The file is read here and never kept: nothing in it is saved until the student picks events on the page
+    content = file.file.read(MAX_CALENDAR_FILE_SIZE + 1)
+    if len(content) > MAX_CALENDAR_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="That file is over 5 MB. Export just the calendar you need.")
+
+    today = edmonton_today()
+    events: list[CalendarEvent] = []
+    for name, data in calendar_files(content):
+        try:
+            calendar = Calendar.from_ical(data)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Couldn't read that file. Is it a calendar (.ics) file?") from None
+        if calendar.name != "VCALENDAR":
+            raise HTTPException(status_code=400, detail="Couldn't read that file. Is it a calendar (.ics) file?")
+        if SKIPPED_CALENDAR.search(name) or SKIPPED_CALENDAR.search(str(calendar.get("X-WR-CALID", ""))):
+            continue
+        events.extend(calendar_events(calendar, today))
+
+    # The same event in two calendars (an invitation, say) comes in once
+    unique = {(e.date, e.time or "", e.title): e for e in events}
+    ordered = [unique[key] for key in sorted(unique)]
+    return CalendarImportResponse(
+        events=ordered[:MAX_CALENDAR_EVENTS],
+        left_out=max(0, len(ordered) - MAX_CALENDAR_EVENTS),
+    )

@@ -19,6 +19,7 @@ type Props = {
   onHoverDate: (date: string | null) => void; // outline that day on the grid
   popping?: ReadonlySet<string>; // just ticked: shown ticked, with the pop, before leaving (Calendar.tsx)
   progress?: ReactNode; // the term bar (components/TermProgress.tsx), under the date
+  clearedToday?: boolean; // everything due today was ticked: Today says "You're clear today"
 };
 
 // How many rows show before "N more by ...". One extra row is shown instead of a "1 more" link.
@@ -29,6 +30,12 @@ const HEAVY_WEIGHT = 20;
 const courseVar = (color: string | undefined) => ({ "--c": color }) as CSSProperties;
 
 const isHeavy = (d: Deadline) => d.weight != null && d.weight >= HEAVY_WEIGHT;
+
+// Something about to leave the list gets its own height to close from (index.css: leave-close), so it shrinks
+// smoothly from the first frame instead of from a guess
+const measure = (el: HTMLElement | null) => {
+  el?.style.setProperty("--leave-h", `${el.offsetHeight}px`);
+};
 const rowKey = (d: Deadline) => d.id ?? `${courseLabel(d)}-${d.title}-${d.date}`;
 
 function summary(leftToday: number, later: number): string {
@@ -36,7 +43,7 @@ function summary(leftToday: number, later: number): string {
   return `${leftToday} left today · ${later === 0 ? "nothing else" : `${later} more`} in the next 7 days`;
 }
 
-function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone, onHoverDate, popping, progress }: Props) {
+function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone, onHoverDate, popping, progress, clearedToday }: Props) {
   // "No" answers to "Did you finish?" on the phone list also hide those from Overdue here
   const [dismissed] = useState(loadDismissed);
   const [showAll, setShowAll] = useState(false);
@@ -59,6 +66,7 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
     return (
     <li
       key={rowKey(d)}
+      ref={pop ? measure : undefined}
       className={`side-row${ticked ? " is-done" : ""}${pop ? " is-popping" : ""}`}
       onMouseEnter={() => onHoverDate(d.date)}
       onMouseLeave={() => onHoverDate(null)}
@@ -115,14 +123,36 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
         // Today and tomorrow always show; a day whose rows are all past the cap is left for "N more"
         if (!empty && overdue.length + items.length === 0) return null;
         const label = i === 0 ? "Today" : longDate(day.date);
+        // Every row this day was just ticked: the card (today and tomorrow stay, saying "Clear") or the whole
+        // day (later days only show while they have something) leaves with them
+        const all = [...day.overdue, ...day.items];
+        const lastOnes = all.length > 0 && all.every((d) => !!d.id && !!popping?.has(d.id));
+        const dayLeaves = lastOnes && i >= 2;
+        const cardLeaves = lastOnes && i < 2;
         return (
-          <section key={day.date} className="side-day" aria-label={i === 0 ? `Today, ${longDate(day.date)}` : label}>
+          <section
+            key={day.date}
+            ref={dayLeaves ? measure : undefined}
+            className={`side-day${dayLeaves ? " is-leaving" : ""}`}
+            aria-label={i === 0 ? `Today, ${longDate(day.date)}` : label}
+          >
             <div className="side-day-head">
-              <h3 className={`side-day-label${i === 0 ? " is-today" : ""}`}>{label}</h3>
-              {empty && <span className="side-clear">Clear</span>}
+              {i === 0 && empty && clearedToday ? (
+                // Everything that was due today is ticked: a small win worth saying, not just "Clear"
+                <h3 className="side-day-label is-today is-cleared">
+                  <IconCheck size={14} />
+                  You're clear today
+                </h3>
+              ) : (
+                <h3 className={`side-day-label${i === 0 ? " is-today" : ""}`}>{label}</h3>
+              )}
+              {empty && !(i === 0 && clearedToday) && <span className="side-clear">Clear</span>}
             </div>
             {!empty && (
-              <ul className={`rows${i === 0 ? " side-card" : ""}`}>
+              <ul
+                ref={cardLeaves ? measure : undefined}
+                className={`rows${i === 0 ? " side-card" : ""}${cardLeaves ? " is-leaving" : ""}`}
+              >
                 {overdue.map((d) => row(d, { overdue: true }))}
                 {items.map((d) => row(d))}
               </ul>

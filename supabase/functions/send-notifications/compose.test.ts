@@ -132,3 +132,16 @@ test("the Sunday summary says how last week went, only when it went well", () =>
   assert.doesNotMatch(week(null).body, /Last week/);
   assert.doesNotMatch(week(undefined).body, /Last week/);
 });
+
+test("reminders say how long the on-time streak is, from 3 and only for schoolwork", () => {
+  const lab = { course: "CMPUT 174", title: "Lab 3", date: "2026-12-08", time: null, category: "lab", weight: null };
+  const dentist = { course: null, title: "Dentist", date: "2026-12-08", time: "09:00:00", category: "personal", weight: null };
+  const reminder = (tomorrow: (typeof lab | typeof dentist)[], streak?: number) =>
+    composeNotification({ ...delivery, kind: "deadlines", data: { tomorrow, heads_up: [], streak } } as DueRow);
+  assert.match(reminder([lab], 9).body, /Keep your 9 in a row going\.$/);
+  assert.doesNotMatch(reminder([lab], 2).body, /in a row/);
+  assert.doesNotMatch(reminder([lab]).body, /in a row/);
+  assert.doesNotMatch(reminder([dentist], 9).body, /in a row/);
+  const today = composeNotification({ ...delivery, kind: "today", data: { today: [lab, dentist], streak: 4 } } as DueRow);
+  assert.match(today.body, /Keep your 4 in a row going\.$/);
+});
