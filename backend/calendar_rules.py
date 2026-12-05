@@ -19,7 +19,9 @@ zoneinfo.reset_tzpath(to=[])
 EDMONTON = ZoneInfo("America/Edmonton")
 
 CALENDAR_IMPORT_DAYS = 183              # bring in about the next six months: this term and the next
-MAX_CALENDAR_EVENTS = 300               # the soonest ones; nobody ticks through more in the picker
+# Google Calendar sync keeps the soonest this many. The file import's picker shows this many at a time too
+# (PICKER_LIMIT in calendarImport.ts); its reply has its own, larger bound (MAX_CALENDAR_FILE_EVENTS in main.py).
+MAX_CALENDAR_EVENTS = 300
 MAX_CALENDAR_TITLE = 200
 # Calendars Google adds to everyone's export: public holidays and contacts' birthdays. They're not the
 # student's own dates, and a holiday calendar alone would fill the picker.

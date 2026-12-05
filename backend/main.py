@@ -20,7 +20,6 @@ from pydantic import BaseModel, ValidationError
 from pypdf import PageObject, PdfReader
 
 from calendar_rules import (
-    MAX_CALENDAR_EVENTS,
     SKIPPED_CALENDAR,
     edmonton_today,
     event_title,
@@ -101,6 +100,9 @@ def clean_upload_id(upload_id: str | None) -> str:
 MAX_CALENDAR_FILE_SIZE = 5_000_000      # the upload, zipped or not
 MAX_CALENDAR_UNZIPPED = 25_000_000      # every .ics in a zip together, so a small zip can't unpack into gigabytes
 # Which events come in, and for how long ahead, are in calendar_rules.py, shared with Google Calendar sync.
+# The soonest ones, as a bound on the reply. The page shows 300 at a time after leaving out what's already saved,
+# so importing the file again brings in the next ones; this only stops a huge file. See calendarImport.ts.
+MAX_CALENDAR_FILE_EVENTS = 2000
 
 CANVAS_HOSTNAME = "canvas.ualberta.ca"
 # Edmonton time (always from the pinned tzdata, never the server's own files) is in calendar_rules.py.
@@ -990,8 +992,8 @@ def import_calendar(file: UploadFile, user: dict = Depends(require_user)):
     unique = {(e.date, e.time or "", e.title): e for e in events}
     ordered = [unique[key] for key in sorted(unique)]
     return CalendarImportResponse(
-        events=ordered[:MAX_CALENDAR_EVENTS],
-        left_out=max(0, len(ordered) - MAX_CALENDAR_EVENTS),
+        events=ordered[:MAX_CALENDAR_FILE_EVENTS],
+        left_out=max(0, len(ordered) - MAX_CALENDAR_FILE_EVENTS),
     )
 
 
