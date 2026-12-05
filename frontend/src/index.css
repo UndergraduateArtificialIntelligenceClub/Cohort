@@ -100,6 +100,18 @@
   /* Overshoots a little and settles: for things that should feel alive, like a tick popping */
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Term wrapped's card (components/WrappedCard.tsx). It's a picture people post, so it looks the same in both
+     themes and isn't redefined for dark mode. Text is --wrap-ink on every light color (7:1 or more) and
+     --wrap-paper on --wrap-ink. */
+  --wrap-ink: #141414;
+  --wrap-paper: #fffaf0;
+  --wrap-lime: #99f45c;
+  --wrap-purple: #b49dff;
+  --wrap-butter: #ffd23f;
+  --wrap-orange: #ff7a45;
+  --wrap-sky: #7fd0ff;
+  --wrap-pink: #ff8fcf;
 }
 
 /* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
@@ -1550,56 +1562,138 @@
     font-weight: 600;
   }
 
-  /* ---------- Term wrapped (pages/Wrapped.tsx) ---------- */
-  .wrap {
-    max-width: 880px;
-  }
-
-  .wrap-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  /* ---------- Term wrapped (pages/Wrapped.tsx, components/WrappedScreen.tsx and WrappedCard.tsx) ----------
+     One loud poster over the whole screen, the one place the app isn't a page: it's the picture people share, so
+     it's drawn as an SVG, and its colors are the --wrap ones in the tokens. The buttons float on it in the card's
+     own style: paper pills with a thick black edge and a hard shadow, like the sticker. */
+  .wrap-screen {
+    /* The buttons' height: bigger on a computer, where the poster is bigger */
+    --wrap-btn: 44px;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    overflow: hidden;
+    background: var(--wrap-bg);
+    animation: fade-in 240ms var(--ease);
   }
 
   .wrap-card {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The pattern's hop when the look changes, around its own middle */
+  .wrap-art {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .wrap-buttons {
+    position: absolute;
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-5);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow-sm);
+    align-items: center;
+    gap: var(--space-2);
   }
 
-  /* The headline number gets the full width and the accent color */
-  .wrap-hero {
-    grid-column: 1 / -1;
-    border-color: color-mix(in srgb, var(--accent) 25%, transparent);
-    background: var(--accent-subtle);
+  .wrap-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    height: var(--wrap-btn);
+    padding: 0;
+    border: 3px solid var(--wrap-ink);
+    border-radius: 999px;
+    background: var(--wrap-paper);
+    box-shadow: 3px 3px 0 var(--wrap-ink);
+    color: var(--wrap-ink);
+    font: 800 17px / 1 "Baloo 2", system-ui, sans-serif;
+    cursor: pointer;
+    transition-property: translate, box-shadow;
+    transition-duration: var(--duration);
+    transition-timing-function: var(--ease);
   }
 
-  .wrap-num {
-    font: 600 48px / 1.1 var(--font-heading);
-    letter-spacing: -0.02em;
+  .wrap-btn:hover:not(:disabled) {
+    translate: -1px -1px;
+    box-shadow: 4px 4px 0 var(--wrap-ink);
   }
 
-  .wrap-hero .wrap-num {
-    color: var(--accent);
-    font-size: 72px;
+  .wrap-btn:active:not(:disabled) {
+    translate: 2px 2px;
+    box-shadow: 1px 1px 0 var(--wrap-ink);
   }
 
-  /* A date range or a name instead of a number */
-  .wrap-num-text {
-    font-size: var(--text-xl);
-    line-height: 1.2;
+  .wrap-btn:focus-visible {
+    outline: 3px solid var(--wrap-paper);
+    outline-offset: 3px;
   }
 
-  .wrap-what {
-    font-weight: 600;
+  .wrap-btn:disabled {
+    cursor: progress;
+  }
+
+  .wrap-btn-round {
+    width: var(--wrap-btn);
+  }
+
+  /* Share, in the look's bright color */
+  .wrap-btn-main {
+    padding: 0 var(--space-4) 0 14px;
+    background: var(--wrap-pop);
+  }
+
+  @media (min-width: 1024px) and (min-height: 640px) {
+    .wrap-screen {
+      --wrap-btn: 56px;
+    }
+
+    .wrap-btn-main {
+      padding: 0 var(--space-5) 0 var(--space-4);
+      font-size: 20px;
+    }
+
+    .wrap-buttons {
+      right: var(--space-6);
+      bottom: var(--space-6);
+      gap: var(--space-3);
+    }
+
+    .wrap-note {
+      right: var(--space-6);
+      bottom: calc(var(--space-6) + var(--wrap-btn) + var(--space-3));
+    }
+  }
+
+  .wrap-btn .spinner {
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+  }
+
+  /* "Saved to your downloads", or why the picture couldn't be made, just above the buttons */
+  .wrap-note {
+    position: absolute;
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(var(--space-4) + var(--wrap-btn) + var(--space-3) + env(safe-area-inset-bottom));
+    max-width: min(360px, calc(100vw - 2 * var(--space-4)));
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 3px solid var(--wrap-ink);
+    border-radius: 14px;
+    background: var(--wrap-paper);
+    box-shadow: 3px 3px 0 var(--wrap-ink);
+    color: var(--wrap-ink);
+    font-size: var(--text-md);
+    font-weight: 500;
+    animation: fade-in var(--duration) var(--ease);
+  }
+
+  .wrap-note.is-error {
+    background: var(--wrap-butter);
   }
 
   /* ---------- "How ready are you?" and "How cooked are you?" (components/ExamPollCard.tsx) ---------- */
@@ -2055,6 +2149,11 @@
     padding-left: var(--space-4);
   }
 
+  /* Just answered "Yes" (AgendaList.tsx): it looks the same but can't be opened until it goes */
+  .ag-ask .ag-main:disabled {
+    cursor: default;
+  }
+
   .ag-hero {
     padding: var(--space-4);
     border: 1px solid var(--border);
@@ -2227,6 +2326,7 @@
     bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     z-index: 5;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     margin: var(--space-4) calc(-1 * var(--space-4)) 0;
@@ -2235,6 +2335,11 @@
     background: color-mix(in srgb, var(--bg) 94%, transparent);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
+  }
+
+  /* An upload error gets its own row above the button, so it's on screen however far down the page is */
+  .phone-bar > .notice {
+    flex-basis: 100%;
   }
 
   .phone-bar .btn-primary {
@@ -3857,7 +3962,7 @@
     animation: tick-ring 520ms var(--ease) forwards;
   }
 
-  /* The phone's Next up button says "Done" while it pops: not faded like a real disabled button */
+  /* The phone's Next up and "Did you finish?" buttons say "Done" while they pop: not faded like a real disabled button */
   .btn.is-popping:disabled {
     opacity: 1;
     cursor: default;
