@@ -19,6 +19,7 @@ const FENCE = "```";
 const LANG_NAME = /^[A-Za-z0-9_+#.-]+$/;
 
 export function parseMessageText(body: string): TextPart[] {
+  pairSteps = PAIR_STEPS;
   const parts: TextPart[] = [];
   let pos = 0;
 
@@ -99,6 +100,13 @@ function parseLine(line: string, from: number, to: number): InlinePart[] {
 
 type Found = { part: InlinePart; end: number };
 
+// Finding a marker's partner can mean reading the rest of the line, once for every marker, so a message of nothing
+// but markers ("*a *a *a ..." to 4000 characters) took about 85 ms to draw on a laptop, longer on a phone. A
+// classmate could send one to freeze the chat. Past this many steps, the rest of the message shows as typed. A long
+// message with ordinary formatting uses a few thousand.
+const PAIR_STEPS = 50_000;
+let pairSteps = PAIR_STEPS;
+
 // `code` on one line. Checked before formatting, so markers inside code stay as typed.
 function codeAt(line: string, i: number, to: number): Found | null {
   if (line[i] !== "`" || i + 1 >= to || line[i + 1] === "`") return null;
@@ -123,6 +131,7 @@ function pairAt(line: string, i: number, to: number, mark: string): Found | null
   const star = mark[0] === "*";
   let j = inner;
   while (j < to) {
+    if (--pairSteps < 0) return null;
     const code = codeAt(line, j, to);
     if (code) {
       j = code.end;
@@ -187,7 +196,8 @@ export function oneLine(body: string): string {
     for (const part of parts) {
       if (cut) return;
       if (part.kind === "text") {
-        const open = part.text.search(/\|\|\S/);
+        // The same test as opening a spoiler, so "a||b" (code typed without backticks) isn't taken for one
+        const open = part.text.search(/(?<![\p{L}\p{N}])\|\|\S/u);
         text += open === -1 ? part.text : part.text.slice(0, open) + SPOILER_PREVIEW;
         cut = open !== -1;
       } else if (part.kind === "inline") text += `\`${part.code}\``;
@@ -250,10 +260,14 @@ function toggleInline(text: string, start: number, end: number, format: Format):
   const selected = text.slice(start, end);
   const after = text.slice(end);
   const mark = MARKS[format];
-  // Already formatted, with the markers just outside the selection (where the toolbar leaves it)
-  if (marked(before, after, format)) {
+  // Already formatted, with the markers just outside the selection (where the toolbar leaves it), maybe outside
+  // another format's: in "**||quiz||**" the word is bold, so pressing Bold takes the outer ** off
+  const peeled = format === "code" ? (marked(before, after, format) ? 0 : null) : peel(before, after, format);
+  if (peeled !== null) {
     const n = mark.length;
-    return { text: before.slice(0, -n) + selected + after.slice(n), start: start - n, end: end - n };
+    const left = before.length - peeled;
+    const right = after.slice(0, peeled) + after.slice(peeled + n);
+    return { text: before.slice(0, left - n) + before.slice(left) + selected + right, start: start - n, end: end - n };
   }
   // ...or with the markers selected too
   if (wrapsItself(selected, format)) {
@@ -289,6 +303,22 @@ function marked(before: string, after: string, format: Format): boolean {
     return format === "bold" ? left >= 2 && right >= 2 : left % 2 === 1 && right % 2 === 1;
   }
   return before.endsWith(MARKS[format]) && after.startsWith(MARKS[format]);
+}
+
+// How many characters of other formats' markers sit between the selection and this format's markers, stepping out
+// through pairs of them ("||" both sides, or the same run of stars both sides), or null when it isn't this format
+function peel(before: string, after: string, format: Format): number | null {
+  let peeled = 0;
+  for (let depth = 0; depth < 4; depth += 1) {
+    const b = before.slice(0, before.length - peeled);
+    const a = after.slice(peeled);
+    if (marked(b, a, format)) return peeled;
+    const stars = /\**$/.exec(b)![0].length;
+    if (stars && stars === /^\**/.exec(a)![0].length) peeled += stars;
+    else if (b.endsWith("||") && a.startsWith("||")) peeled += 2;
+    else return null;
+  }
+  return null;
 }
 
 function wrapsItself(words: string, format: Format): boolean {

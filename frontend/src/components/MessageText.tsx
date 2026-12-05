@@ -139,5 +139,7 @@ function draw(parts: TextPart[]): ReactNode[] {
 }
 
 export default function MessageText({ body }: { body: string }) {
-  return <>{draw(parseMessageText(body))}</>;
+  // Parsed once per message, not on every redraw (a swipe or the reactions opening redraws it many times)
+  const parts = useMemo(() => parseMessageText(body), [body]);
+  return <>{draw(parts)}</>;
 }
