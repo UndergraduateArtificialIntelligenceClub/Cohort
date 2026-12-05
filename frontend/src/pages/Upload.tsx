@@ -1,6 +1,7 @@
 // Upload page UI: issue #28
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import CalendarFileImport from "../components/CalendarFileImport";
 import CanvasImport from "../components/CanvasImport";
 import ReviewPopup from "../components/ReviewPopup";
 import type { SavedSummary } from "../components/SavedPopup";
@@ -295,6 +296,8 @@ function Upload() {
           setPending({ deadlines, undated: [], text: null });
         }}
       />
+
+      <CalendarFileImport disabled={loading || saving} />
 
       {error && (
         <div className="notice notice-error" role="alert">
