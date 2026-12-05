@@ -176,6 +176,15 @@ export const IconDownload = (p: IconProps) => (
   </Icon>
 );
 
+// Term wrapped's "change the look" button
+export const IconShuffle = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m18 14 4 4-4 4M18 2l4 4-4 4" />
+    <path d="M2 18h1.97a4 4 0 0 0 3.3-1.7l5.45-8.6a4 4 0 0 1 3.3-1.7H22" />
+    <path d="M2 6h1.97a4 4 0 0 1 3.3 1.7l.71 1.12M22 18h-6.04a4 4 0 0 1-3.3-1.7l-.71-1.12" />
+  </Icon>
+);
+
 // iOS Safari's Share button (square with an arrow out the top)
 export const IconShare = (p: IconProps) => (
   <Icon {...p}>
@@ -209,6 +218,40 @@ export const IconSend = (p: IconProps) => (
   <Icon {...p}>
     <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
     <path d="m21.854 2.147-10.94 10.939" />
+  </Icon>
+);
+
+export const IconReply = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m9 17-5-5 5-5" />
+    <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+  </Icon>
+);
+
+export const IconForward = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m15 17 5-5-5-5" />
+    <path d="M4 18v-2a4 4 0 0 1 4-4h12" />
+  </Icon>
+);
+
+export const IconSmile = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" />
+  </Icon>
+);
+
+export const IconPaperclip = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+  </Icon>
+);
+
+export const IconCopy = (p: IconProps) => (
+  <Icon {...p}>
+    <rect width="14" height="14" x="8" y="8" rx="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
   </Icon>
 );
 
