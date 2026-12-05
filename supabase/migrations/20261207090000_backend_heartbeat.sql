@@ -13,6 +13,10 @@
 --   cohort_backend_url   https://<service>.onrender.com
 -- Without it the job quietly does nothing, so this is safe to run on staging or before setup is finished.
 -- Safe to run twice: the function is replaced and cron.schedule replaces a job with the same name.
+--
+-- This file was 20261207100000_backend_heartbeat.sql, the same timestamp as 20261207100000_rewards.sql. The
+-- Supabase CLI keys migrations by timestamp and stops at the second one, so it got its own. It still runs just
+-- before rewards, as it did. If you already ran it under the old name, there's nothing to do.
 
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;

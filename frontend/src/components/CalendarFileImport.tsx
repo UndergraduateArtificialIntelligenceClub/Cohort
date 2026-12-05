@@ -1,9 +1,11 @@
 // Import from Google Calendar on the Upload page: a small box for students who already keep their dates in
 // another calendar. They upload its export, tick the events they want, and those are saved as personal items.
 // The rules (which events, no duplicates) are in lib/calendarImport.ts and POST /import-calendar.
-import { useId, useRef, useState } from "react";
+// A calendar file dropped on the main upload area is handed here too, through ref (see Upload.tsx).
+import { useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
+import { failureMessage } from "../lib/apiErrors";
 import { PICKER_LIMIT, readCalendarFile, isCalendarFile, toPersonal, type CalendarImport } from "../lib/calendarImport";
 import { PERSONAL_LABEL } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
@@ -12,8 +14,13 @@ import { longDate, timeLabel } from "../lib/planner";
 import type { SavedSummary } from "./SavedPopup";
 import { IconAlert, IconCalendar, IconCheck, IconInfo, IconUpload } from "./Icons";
 
+export type CalendarFileImportHandle = {
+  pick: (file: File) => void;
+};
+
 type Props = {
   disabled: boolean;
+  ref?: Ref<CalendarFileImportHandle>;
 };
 
 // Only for a file with more than the backend's 2,000 upcoming events, which nothing can bring in
@@ -23,9 +30,10 @@ function tooManyNote(tooMany: number): string {
     : "";
 }
 
-function CalendarFileImport({ disabled }: Props) {
+function CalendarFileImport({ disabled, ref }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const section = useRef<HTMLElement>(null);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{
@@ -67,13 +75,7 @@ function CalendarFileImport({ disabled }: Props) {
       setFound(result);
     } catch (e) {
       logEvent("parse_failed", "calendar");
-      const text =
-        e instanceof TypeError
-          ? "Couldn't reach the server. Is the backend running?"
-          : e instanceof Error
-            ? e.message
-            : "Something went wrong.";
-      setMessage({ text, kind: "error" });
+      setMessage({ text: failureMessage(e), kind: "error" });
     } finally {
       setLoading(false);
     }
@@ -105,10 +107,18 @@ function CalendarFileImport({ disabled }: Props) {
     }
   }
 
+  // Dropped on the upload area above: bring this box into view so its spinner and any message can be seen
+  useImperativeHandle(ref, () => ({
+    pick(file: File) {
+      section.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      pick(file);
+    },
+  }));
+
   const count = found ? found.events.length - skipped.size : 0;
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="panel canvas">
+    <section ref={section} aria-labelledby={`${id}-heading`} className="panel canvas">
       <div className="calendar-import">
         <div className="calendar-import-text">
           <h2 id={`${id}-heading`} className="section-title canvas-title">
