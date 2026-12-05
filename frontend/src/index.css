@@ -5092,7 +5092,9 @@ body > [role="dialog"] {
   }
 }
 
-/* emoji-mart's picker (components/EmojiPicker.tsx) in the app's colours and type. It reads these as "r, g, b". */
+/* emoji-mart's picker (components/EmojiPicker.tsx) in the app's colours and type. It reads these as "r, g, b"
+   (--accent, --surface and --ink), so they can't point at the variables. The picker is always made with its light
+   theme, which only supplies fallbacks for these, so dark mode has to set every one or it stays white. */
 em-emoji-picker {
   --rgb-accent: 31, 122, 90;
   --rgb-background: 255, 255, 255;
@@ -5101,4 +5103,13 @@ em-emoji-picker {
   --font-family: var(--font-body);
   --border-radius: var(--radius);
   --shadow: none;
+}
+
+:root[data-theme="dark"] em-emoji-picker {
+  --rgb-accent: 99, 184, 146;
+  --rgb-background: 30, 30, 29;
+  --rgb-input: 30, 30, 29;
+  --rgb-color: 237, 236, 232;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-over: rgba(255, 255, 255, 0.16);
 }
