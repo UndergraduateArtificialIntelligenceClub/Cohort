@@ -4,7 +4,8 @@ import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "./courses";
 
 // Calendar filters (#79): hide some courses, and hide done items, to focus on what's left. No UI here:
 // components/CalendarFilters.tsx draws the course chips, and Hide done is a switch on the calendar's header.
-// Kept in this browser, so they survive a refresh. Course colors always come from every course.
+// Kept in this browser, so they survive a refresh, and cleared on logout because they name the
+// person's courses. Course colors always come from every course.
 
 export type Filters = {
   // courseLabels that are switched off, so "Personal" can be hidden too. New courses start shown.
@@ -39,6 +40,15 @@ export function saveFilters(filters: Filters) {
     localStorage.setItem(KEY, JSON.stringify(filters));
   } catch {
     // Storage blocked: the filters just reset next visit
+  }
+}
+
+// On logout, so the next person to log in on this browser doesn't see the last one's course names
+export function clearFilters() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage blocked: nothing was kept either
   }
 }
 
