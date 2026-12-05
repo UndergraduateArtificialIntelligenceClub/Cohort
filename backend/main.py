@@ -539,7 +539,7 @@ def pick_term(terms: list[Term], days: list[date]) -> Term | None:
     return max(terms, key=inside)  # max keeps the first of equals
 
 
-def fit_to_term(value: str, window: Window | None, keep: list[Window] = []) -> str:
+def fit_to_term(value: str, window: Window | None, keep: list[Window] = [], spill: list[Window] = []) -> str:
     """Move a "YYYY-MM-DD" date that's outside the syllabus's term into it, if only one year fits. Else unchanged.
 
     On long PDFs Gemini sometimes reads the month and day right but writes the wrong year: STAT 151's Fall 2026
@@ -547,28 +547,39 @@ def fit_to_term(value: str, window: Window | None, keep: list[Window] = []) -> s
     would never see those deadlines. Picking a year is arithmetic, so it's done here instead of with another
     prompt rule. Dates that fit no year of the term are left alone, and so is a date inside any other term the
     syllabus names (keep): in a two-term course the Winter dates are right where they are.
+
+    A date whose month isn't in the term at all can still go to one of the other named terms that's still going
+    on or coming up (spill), again only if one day fits: a Fall/Winter 2026-27 course's February midterm that
+    came back in 2026 is in Winter 2027, not left a year early (#36).
     """
     if window is None:
         return value
-    first, last = window
     day = as_date(value)
     if day is None:
         return value
     if any(start <= day <= stop for start, stop in [window, *keep]):
         return value
-    fits = []
-    for year in range(first.year, last.year + 1):
-        try:
-            candidate = day.replace(year=year)
-        except ValueError:  # Feb 29 in a year that doesn't have one
-            continue
-        if first <= candidate <= last:
-            fits.append(candidate)
-    return fits[0].isoformat() if len(fits) == 1 else value
+    for windows in ([window], spill):
+        fits = set()
+        for first, last in windows:
+            for year in range(first.year, last.year + 1):
+                try:
+                    candidate = day.replace(year=year)
+                except ValueError:  # Feb 29 in a year that doesn't have one
+                    continue
+                if first <= candidate <= last:
+                    fits.add(candidate)
+        if fits:
+            return fits.pop().isoformat() if len(fits) == 1 else value
+    return value
 
 
-def year_fix(text: str, days: list[date], today: date) -> tuple[Term | None, Window | None, list[Window]]:
-    """Which term the syllabus is for, and the window wrong-year dates may be moved into (None: move nothing).
+def year_fix(
+    text: str, days: list[date], today: date
+) -> tuple[Term | None, Window | None, list[Window], list[Window]]:
+    """Which term the syllabus is for, the window wrong-year dates may be moved into (None: move nothing), the
+    other named terms' windows (whose dates are left alone), and those of them still going on or coming up (which
+    a date that fits no year of the main term may be moved into).
 
     Moving a date is only safe toward a term that's still going on or coming up. A syllabus that only mentions
     an old term ("last offered Winter 2026") must never have its correct dates dragged back into it, so a term
@@ -577,12 +588,12 @@ def year_fix(text: str, days: list[date], today: date) -> tuple[Term | None, Win
     terms = terms_in(text)
     term = pick_term(terms, days)
     if term is None:
-        return None, None, []
+        return None, None, [], []
     window = term_window(term)
     keep = [term_window(other) for other in terms if other != term]
     if window[1] < today - timedelta(days=30):
-        return term, None, keep
-    return term, window, keep
+        return term, None, keep, []
+    return term, window, keep, [other for other in keep if other[1] >= today - timedelta(days=30)]
 
 
 def add_year(day: date) -> date:
@@ -907,9 +918,9 @@ def finish_parse(result: GeminiParse, text: str, today: date) -> tuple[list[Dead
             rule.skip = [later(value) for value in rule.skip]
             rule.also = [later(value) for value in rule.also]
 
-    term, window, keep = year_fix(text, days + starts, today)
+    term, window, keep, spill = year_fix(text, days + starts, today)
     for deadline in dated:
-        deadline.date = fit_to_term(deadline.date, window, keep)
+        deadline.date = fit_to_term(deadline.date, window, keep, spill)
     # Where a weekly rule with no end date stops: the term's last day of classes. A syllabus that names no term
     # has none, so it's the last dated item that isn't the final exam. A named term missing from the table has
     # no good guess: its last dated item can be weeks early (a project due in early November in a term whose

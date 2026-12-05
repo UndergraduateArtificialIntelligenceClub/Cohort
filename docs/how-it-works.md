@@ -32,7 +32,7 @@ The address is also set by hand in three places: Supabase (Authentication → UR
 - **Vercel's preview toolbar** (comments on preview deployments) is blocked by the policy. The app itself works on previews.
 
 ## Keeping the backend awake
-The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
+The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207090000_backend_heartbeat.sql](../supabase/migrations/20261207090000_backend_heartbeat.sql)). That request never calls Gemini.
 
 Setup (project lead, once): run the migration, then give the database the backend's address in the Supabase SQL editor:
 ```sql
@@ -243,6 +243,13 @@ In pair chats and study groups, text between ``` fences becomes a code block wit
 
 To set it up, run [supabase/migrations/20261208145000_chat_code_blocks.sql](../supabase/migrations/20261208145000_chat_code_blocks.sql) **before** deploying the frontend. Until it runs, messages over 2000 characters are refused. [supabase/scripts/test_chat_code_blocks.sql](../supabase/scripts/test_chat_code_blocks.sql) checks it.
 
+### Profile pictures
+Pressing your picture at the top of Manage account opens a picker: your first letter on grey or one of the 12 course colors, an emoji on a color, or a photo. Your study buddies see it in the inbox, the chat and the profile popup, and you see it on your account button. Only people you have an active pair match with see your picture, through `study_buddy_avatars`, and it's saved only through `save_avatar`. In a study group, members see your picture only if they also have an active match with you; everyone else sees your grey letter. Reporting a pair chat saves a copy of the reported person's photo; reporting a group message doesn't. A photo is cut to a 192px square in the browser (`photoFromFile` in [frontend/src/lib/avatar.ts](../frontend/src/lib/avatar.ts)), about 15 KB, and stored in the `profiles` row rather than Supabase Storage, so it's deleted with the account and there's no bucket to set up. All of this is in [supabase/migrations/20261208146000_profile_avatars.sql](../supabase/migrations/20261208146000_profile_avatars.sql). The color CHECK (0 to 11) must match `PALETTE`'s length, like `course_colors`. The database only takes the 40 emoji the picker offers (`is_avatar_emoji`), so a new one goes in both `AVATAR_EMOJIS` and that function.
+
+To set it up, run that migration after the chat migrations above, since it replaces `report_study_buddy` from `20261208144500_chat_previews.sql` (keeping its GIFs and files) and adds the photo. It can run before or after the frontend deploys: until it runs, everyone shows as their grey letter and Save on the picker shows an error. [supabase/scripts/test_profile_avatars.sql](../supabase/scripts/test_profile_avatars.sql) checks it.
+
+The Privacy Policy and Terms now mention pictures.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 
@@ -354,9 +361,9 @@ Saving an upload goes to the calendar and opens a popup ([frontend/src/component
 On phones the login page shows "Get Cohort as an app first" above the sign-in card ([frontend/src/components/InstallCard.tsx](../frontend/src/components/InstallCard.tsx)). It's asked before signing in on purpose: an iPhone's Home Screen app has its own login, so installing first means signing in once. On iPhone, notifications only work from the Home Screen app, so this matters. Android gets the browser's own install dialog. iPhone gets steps written for the browser in use (Safari before and after version 26, Chrome, or an app's built-in browser like Instagram's, which can't install at all), from `installGuide()` in [frontend/src/lib/install.ts](../frontend/src/lib/install.ts). **Check the steps on a real iPhone when Apple moves the Share button again.**
 
 ## How cooked are you?
-Two one-tap questions around an exam, each a card at the top of the calendar:
-- **How ready are you?** The day before, and on the day until the exam starts: "Ready" to "Not at all". Someone who answers "Not really" or worse gets a link to study buddy.
-- **How cooked are you?** Once it's over: "Aced it" to "Burnt to a crisp". Answering ticks the exam done.
+Two questions around an exam, each a card at the top of the calendar. You drag a slider through the five answers and press Confirm:
+- **How ready are you?** The day before, and on the day until the exam starts: "NOT AT ALL" to "READY" (dragging right means more ready). Someone who answers "Not really" or worse gets a link to study buddy.
+- **How cooked are you?** Once it's over: "LOCKED IN" to "IT'S GENUINELY WRAPS". Answering ticks the exam done.
 
 After answering you see how everyone else feels. It gives people a reason to open Cohort around an exam, not only when a reminder arrives.
 
@@ -369,7 +376,7 @@ After answering you see how everyone else feels. It gives people a reason to ope
 The rules are in [20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql), [20261203160000_ready_poll.sql](../supabase/migrations/20261203160000_ready_poll.sql) and [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts).
 
 ## Term wrapped
-Near the end of term, the day after the last deadline on your calendar, `/wrapped` opens: deadlines survived, exams written, your hell week, your busiest day, how many times you said you were cooked, and how you get things done (last minute or early). A card on the calendar and a notification say it's ready. "Share a picture" makes a story-sized image with a few numbers and mycohort.ca on it, on the person's device. It has no course names, and nothing is posted for them.
+Near the end of term, the day after the last deadline on your calendar, `/wrapped` opens: deadlines survived, exams written, your hell week, your busiest day, how many times you said you were cooked, and how you get things done (last minute or early). A card on the calendar and a notification say it's ready. It's one loud poster covering the whole screen ([frontend/src/components/WrappedCard.tsx](../frontend/src/components/WrappedCard.tsx)): the story layout on phones, the pattern on the left and the numbers on the right on computers. The shuffle button changes its colors and pattern. "Share" makes the same card at Instagram story size into a picture, on the person's device. It lists the person's own course codes (up to 5, then "+2"), nothing about anyone else, and nothing is posted for them. The card's font (Baloo 2) is loaded only when wrapped opens.
 
 - It needs 5 school deadlines in the term, and stays open through the first week of the next term.
 - Terms are Winter (January to April), Spring/Summer (May to August) and Fall (September to December).
