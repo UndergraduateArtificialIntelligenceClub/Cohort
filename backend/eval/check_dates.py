@@ -80,6 +80,9 @@ check("a named old term stays", parse("Winter 2026\nAssignment 1 due Jan 22", ["
 
 # ---------- Dates that aren't days ----------
 check("an impossible date is asked about, not saved", parse("Fall 2026", ["2026-11-31", "2026-10-01", "TBA"], "2026-09-05"), (["2026-10-01"], ["Item 1", "Item 3"]))
+# Python reads these as December 10, but the review popup showed "Invalid Date" for them
+check("a date without dashes is asked about", parse("Fall 2026", ["20261210", "2026-10-01"], "2026-09-05"), (["2026-10-01"], ["Item 1"]))
+check("a week date is asked about", parse("Fall 2026", ["2026-W50-4", "2026-10-01"], "2026-09-05"), (["2026-10-01"], ["Item 1"]))
 
 # ---------- Repeating rules ----------
 weekly = {"course": "TEST 101", "title": "Weekly Quiz", "category": "quiz", "weekday": "friday", "start": "2027-01-15", "weight": 10, "source_text": "s"}
@@ -88,6 +91,10 @@ check("every Friday to the last day of classes", (dates[0], dates[-1], len(dates
 check("not the Friday of Reading Week", "2027-02-19" in dates, False)
 dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "also": ["2027-02-19"]}])
 check("unless the syllabus lists that Friday itself", "2027-02-19" in dates, True)
+check("a rule that starts on a date without dashes is asked about",
+      parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "start": "20270115"}]), ([], ["Weekly Quiz"]))
+check("a rule that ends on a week date is asked about",
+      parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "end": "2027-W14-5"}]), ([], ["Weekly Quiz"]))
 check("a rule with nothing to say where it stops is asked about",
       parse("Quizzes every Friday starting Jan 15 (10%)", [], "2027-01-05", [weekly]), ([], ["Weekly Quiz"]))
 
