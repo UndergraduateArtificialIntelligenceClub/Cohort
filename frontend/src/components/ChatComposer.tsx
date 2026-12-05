@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type FormEvent, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import {
   MAX_MESSAGE,
   fileSize,
@@ -9,13 +10,16 @@ import {
   type Draft,
 } from "../lib/chatMessages";
 import { gifsEnabled } from "../lib/giphy";
+import { toggleFormat, type Format } from "../lib/messageText";
 import GifPicker from "./GifPicker";
-import { IconFile, IconPaperclip, IconSend, IconX } from "./Icons";
+import { IconBold, IconCode, IconEyeOff, IconFile, IconItalic, IconPaperclip, IconSend, IconX } from "./Icons";
 
 // The box at the bottom of a study buddy chat. One row: attach, the message, GIF, Send. Above it, only while
 // they apply: the message being replied to, and the file being attached.
 // Enter sends and Shift+Enter starts a new line. On phones, and inside an unfinished ``` code block, Enter
 // starts a new line, since code is written over several lines.
+// Selecting text shows a small toolbar for bold, italic, code and spoiler, so nobody has to know the ** and || marks
+// (the rules are in lib/messageText.ts). Cmd/Ctrl+B and +I work too.
 
 type Attachment =
   | { state: "uploading"; name: string; size: number }
@@ -35,13 +39,24 @@ type Props = {
 // Touch keyboards have no Shift+Enter, so Enter is a new line there and the Send button sends
 const coarsePointer = () => window.matchMedia("(pointer: coarse)").matches;
 
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+const FORMATS = [
+  { format: "bold", label: "Bold", key: "B", Icon: IconBold },
+  { format: "italic", label: "Italic", key: "I", Icon: IconItalic },
+  { format: "code", label: "Code", key: null, Icon: IconCode },
+  { format: "spoiler", label: "Spoiler", key: null, Icon: IconEyeOff },
+] as const;
+
 export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo, onCancelReply, onSend }: Props) {
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // The text selected in the box, while there is some and the toolbar is showing for it
+  const [selection, setSelection] = useState<{ start: number; end: number } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Grows with what's typed, up to about eight lines, then scrolls. Sized after React has put the new text in the
@@ -92,7 +107,63 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
     });
   }
 
+  function format(kind: Format) {
+    const box = textRef.current;
+    if (!box) return;
+    const old = box.value;
+    const edit = toggleFormat(old, box.selectionStart, box.selectionEnd, kind);
+    if (edit.text.length > MAX_MESSAGE) return;
+    box.focus();
+    // Type only the part that changed, through the browser, so Cmd+Z undoes it like anything typed
+    let from = 0;
+    while (from < old.length && old[from] === edit.text[from]) from += 1;
+    let same = 0;
+    while (same < old.length - from && same < edit.text.length - from && old.at(-1 - same) === edit.text.at(-1 - same)) {
+      same += 1;
+    }
+    box.setSelectionRange(from, old.length - same);
+    const typed = edit.text.slice(from, edit.text.length - same);
+    if (!document.execCommand(typed ? "insertText" : "delete", false, typed)) {
+      flushSync(() => setText(edit.text)); // a browser that can't type for us: still formatted, just not undoable
+    }
+    box.setSelectionRange(edit.start, edit.end);
+    setSelection(edit.start === edit.end ? null : { start: edit.start, end: edit.end });
+  }
+
+  // Lit up when the selection already has that format, since pressing it again takes it off
+  function hasFormat(kind: Format): boolean {
+    return selection !== null && toggleFormat(text, selection.start, selection.end, kind).text.length < text.length;
+  }
+
+  // The browser's own event rather than React's onSelect, which misses selections made by touch handles and by code
+  useEffect(() => {
+    function onSelectionChange() {
+      const box = textRef.current;
+      if (!box || document.activeElement !== box) return;
+      const { selectionStart: start, selectionEnd: end } = box;
+      setSelection((now) => (start === end ? null : now?.start === start && now.end === end ? now : { start, end }));
+    }
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => document.removeEventListener("selectionchange", onSelectionChange);
+  }, []);
+
+  // The toolbar stays while focus is in the box or on the toolbar itself
+  function onBlur(e: FocusEvent) {
+    const to = e.relatedTarget as Node | null;
+    if (to !== textRef.current && !toolbarRef.current?.contains(to)) setSelection(null);
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    const key = e.key.toLowerCase();
+    if ((isMac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey && (key === "b" || key === "i")) {
+      e.preventDefault();
+      format(key === "b" ? "bold" : "italic");
+      return;
+    }
+    if (e.key === "Escape" && selection) {
+      setSelection(null);
+      return;
+    }
     if (e.key === "Escape" && replyTo) {
       onCancelReply();
       return;
@@ -196,6 +267,7 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
           rows={1}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
+          onBlur={onBlur}
           onPaste={onPaste}
           maxLength={MAX_MESSAGE}
           placeholder={placeholder}
@@ -204,6 +276,37 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
           disabled={disabled}
           autoFocus={autoFocus}
         />
+        {selection && text && !disabled && (
+          <div
+            ref={toolbarRef}
+            className="composer-format"
+            role="toolbar"
+            aria-label="Formatting"
+            // Pressing a button leaves the cursor in the box, so the selection stays (and on phones, the keyboard)
+            onMouseDown={(e) => e.preventDefault()}
+            onBlur={onBlur}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              setSelection(null);
+              textRef.current?.focus();
+            }}
+          >
+            {FORMATS.map(({ format: kind, label, key, Icon }) => (
+              <button
+                key={kind}
+                type="button"
+                className="icon-btn"
+                aria-label={label}
+                aria-pressed={hasFormat(kind)}
+                aria-keyshortcuts={key ? `${isMac ? "Meta" : "Control"}+${key}` : undefined}
+                title={key ? `${label} (${isMac ? "⌘" : "Ctrl+"}${key})` : label}
+                onClick={() => format(kind)}
+              >
+                <Icon size={16} />
+              </button>
+            ))}
+          </div>
+        )}
         {gifsEnabled && (
           <button
             type="button"
@@ -217,7 +320,16 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
             GIF
           </button>
         )}
-        <button type="submit" disabled={!canSend} className="btn btn-primary">
+        {/* Pressing Send leaves focus in the box. Otherwise, on a phone, the box losing focus hides the formatting
+            row under it mid-tap, Send moves up out from under the finger and the first tap does nothing. */}
+        <button
+          type="submit"
+          disabled={!canSend}
+          className="btn btn-primary"
+          onMouseDown={(e) => {
+            if (document.activeElement === textRef.current) e.preventDefault();
+          }}
+        >
           <IconSend />
           Send
         </button>

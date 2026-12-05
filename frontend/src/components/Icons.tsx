@@ -254,6 +254,25 @@ export const IconPaperclip = (p: IconProps) => (
   </Icon>
 );
 
+// The message box's formatting toolbar (components/ChatComposer.tsx). Spoiler uses IconEyeOff.
+export const IconBold = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8" />
+  </Icon>
+);
+
+export const IconItalic = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M19 4h-9M14 20H5M15 4 9 20" />
+  </Icon>
+);
+
+export const IconCode = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m16 18 6-6-6-6M8 6l-6 6 6 6" />
+  </Icon>
+);
+
 export const IconCopy = (p: IconProps) => (
   <Icon {...p}>
     <rect width="14" height="14" x="8" y="8" rx="2" />

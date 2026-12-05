@@ -8,7 +8,7 @@ import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
 import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
-import { oneLine } from "../lib/chatMessages";
+import { oneLine } from "../lib/messageText";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/planner";
