@@ -12,6 +12,7 @@ import {
   upcomingCount,
 } from "../lib/library";
 import { useIsPhone } from "../lib/useIsPhone";
+import ConfirmDialog from "./ConfirmDialog";
 import { IconCheck, IconChevronRight, IconPlus, IconSearch, IconTrash, IconUsers } from "./Icons";
 
 // Course library search on the upload page: issue #66
@@ -43,6 +44,8 @@ function SharedLibrary({ disabled, onUse }: Props) {
   const [reporting, setReporting] = useState<string | null>(null);
   const [reportText, setReportText] = useState("");
   const [busy, setBusy] = useState(false);
+  // The entry being asked about before it's removed (#42): classmates use it, and it can't be undone
+  const [stopping, setStopping] = useState<SharedSyllabus | null>(null);
   // Phones: folded into one row until tapped, so the upload button is the first thing you see
   const isPhone = useIsPhone();
   const [open, setOpen] = useState(false);
@@ -190,7 +193,7 @@ function SharedLibrary({ disabled, onUse }: Props) {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => act(() => stopSharing(s.id))}
+                      onClick={() => setStopping(s)}
                       className="icon-btn"
                       aria-label={`Stop sharing ${s.course}`}
                       title="Stop sharing"
@@ -306,6 +309,26 @@ function SharedLibrary({ disabled, onUse }: Props) {
           })}
         </ul>
         </>
+      )}
+
+      {stopping && (
+        <ConfirmDialog
+          title={`Stop sharing ${stopping.course}?`}
+          confirmLabel="Stop sharing"
+          danger
+          busy={busy}
+          onCancel={() => setStopping(null)}
+          onConfirm={async () => {
+            await act(() => stopSharing(stopping.id));
+            setStopping(null);
+          }}
+        >
+          {/* Removing the entry also removes the links behind "classmates moved this" (deadline_links cascades) */}
+          {stopping.use_count > 0
+            ? `${stopping.use_count} ${stopping.use_count === 1 ? "classmate uses" : "classmates use"} it. They keep its deadlines, but won't hear when classmates move a date, and no one else can find it here.`
+            : "Classmates won't be able to find it here anymore."}{" "}
+          Your calendar doesn't change. This can't be undone.
+        </ConfirmDialog>
       )}
     </section>
   );
