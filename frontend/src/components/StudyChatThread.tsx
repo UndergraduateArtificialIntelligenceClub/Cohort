@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { closeNotifications } from "../lib/notifications";
 import {
-  MAX_LOADED_MESSAGES,
   MAX_MESSAGE,
   blockGroupMember,
   loadConversations,
@@ -82,9 +81,14 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   const [reportMessage, setReportMessage] = useState<StudyMessage | null>(null);
   const [blockTarget, setBlockTarget] = useState<StudyGroupMember | null>(null);
   const [blocking, setBlocking] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const scrollTopBeforeVerification = useRef<number | null>(null);
+  // Distance from the list's bottom to keep when older messages are added above, so the view doesn't jump
+  const scrollFromBottomBeforeOlder = useRef<number | null>(null);
+  // Changes whenever the loaded history is replaced, so an older page fetched for the previous history is dropped
+  const historyVersion = useRef(0);
   const acknowledged = useRef<number | null | undefined>(undefined);
   const scheduleHistory = useRef<(checkAccess?: boolean, hideHistory?: boolean) => void>(() => {});
   const checkedRevision = useRef(stateRevision);
@@ -117,6 +121,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
 
     function endAccess() {
       active = false;
+      historyVersion.current++;
       setHistoryReady(false);
       setHistory(EMPTY_HISTORY);
       setDetails(null);
@@ -145,6 +150,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
               if (joinTime !== undefined && joinTime !== membership.joined_at) {
                 lastPosition = undefined;
                 authorized = false;
+                historyVersion.current++;
                 acknowledged.current = undefined;
                 stickToBottom.current = true;
                 scrollTopBeforeVerification.current = null;
@@ -170,17 +176,18 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
             }
           }
 
-          const page = await loadMessages(conversationId, lastPosition);
+          const page = await loadMessages(conversationId, { after: lastPosition });
           if (!active) return;
           if (verify) continue; // Membership may have changed while the history query was running.
-          if (!authorized) setHistory(page);
-          else if (page.messages.length) setHistory((current) => {
-            const combined = [...current.messages, ...page.messages];
-            return {
-              messages: combined.slice(-MAX_LOADED_MESSAGES),
-              truncated: current.truncated || page.truncated || combined.length > MAX_LOADED_MESSAGES,
-            };
-          });
+          // A full page of new messages may have left a gap after what was loaded (say, after a long time
+          // offline), so start again from the newest ones; "Show older messages" fills in the rest.
+          if (!authorized || page.truncated) {
+            historyVersion.current++;
+            setHistory(page);
+          } else if (page.messages.length) setHistory((current) => ({
+            messages: [...current.messages, ...page.messages],
+            truncated: current.truncated,
+          }));
           if (nextDetails) setDetails(nextDetails);
           lastPosition = page.messages.at(-1)?.position ?? lastPosition;
           authorized = true;
@@ -255,7 +262,10 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!historyReady || !list) return;
-    if (scrollTopBeforeVerification.current !== null) {
+    if (scrollFromBottomBeforeOlder.current !== null) {
+      list.scrollTop = list.scrollHeight - scrollFromBottomBeforeOlder.current;
+      scrollFromBottomBeforeOlder.current = null;
+    } else if (scrollTopBeforeVerification.current !== null) {
       list.scrollTop = scrollTopBeforeVerification.current;
       scrollTopBeforeVerification.current = null;
     } else if (stickToBottom.current) list.scrollTop = list.scrollHeight;
@@ -275,6 +285,26 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
     const list = listRef.current;
     if (list) stickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 24;
     acknowledgeLatest();
+  }
+
+  // Only the newest messages load when a chat opens; this adds the page before the oldest one shown
+  async function showOlder() {
+    const oldest = messages[0];
+    if (!oldest || loadingOlder) return;
+    const version = historyVersion.current;
+    setLoadingOlder(true);
+    setActionError("");
+    try {
+      const page = await loadMessages(conversationId, { before: oldest.position });
+      if (!mounted.current || version !== historyVersion.current) return;
+      const list = listRef.current;
+      if (list) scrollFromBottomBeforeOlder.current = list.scrollHeight - list.scrollTop;
+      setHistory((current) => ({ messages: [...page.messages, ...current.messages], truncated: page.truncated }));
+    } catch (e) {
+      if (mounted.current) setActionError(errorText(e, "Couldn't load older messages."));
+    } finally {
+      if (mounted.current) setLoadingOlder(false);
+    }
   }
 
   const canSend = chat.kind === "pair" ? chat.can_send : Boolean(details?.can_send);
@@ -375,6 +405,11 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
 
       <div ref={listRef} onScroll={scrollMessages} role="log" aria-label="Messages" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
         {!historyReady && !loadError && <p className="muted m-auto text-xs">Loading messages.</p>}
+        {historyReady && truncated && (
+          <button type="button" className="btn btn-quiet btn-sm shrink-0 self-center" disabled={loadingOlder} onClick={() => void showOlder()}>
+            {loadingOlder ? "Loading older messages." : "Show older messages"}
+          </button>
+        )}
         {historyReady && rows.length === 0 && (
           <p className="muted m-auto text-center text-xs">
             {canSend ? "No messages yet. Say hi and suggest a time and place to study." : "No messages yet."}

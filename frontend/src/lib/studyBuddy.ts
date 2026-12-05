@@ -121,7 +121,8 @@ export const MAX_MESSAGE = 2000;
 // Owner included. public.study_group_seats() in 20261206110000_study_group_lifecycle.sql must match.
 export const MAX_GROUP_MEMBERS = 6;
 export const MAX_GROUP_TITLE = 80;
-// How much of a chat is loaded: the most recent messages
+// How many messages one load fetches: the most recent ones when a chat opens, then this many more each time
+// "Show older messages" is pressed
 export const MAX_LOADED_MESSAGES = 500;
 export const MAX_REPORT = 1000;
 
@@ -365,15 +366,18 @@ export async function unreadCount(): Promise<number> {
   return (data as number | null) ?? 0;
 }
 
+// The newest messages after `after` (or in the whole chat), or with `before`, the ones just older than it.
+// truncated: there are older messages than the ones returned.
 export async function loadMessages(
   conversationId: ChatKey,
-  afterPosition?: number,
+  { after, before }: { after?: number; before?: number } = {},
 ): Promise<{ messages: StudyMessage[]; truncated: boolean }> {
   const history = supabase
     .from("study_messages")
     .select(MESSAGE_COLUMNS)
     .eq("conversation_id", conversationId);
-  if (afterPosition !== undefined) history.gt("position", afterPosition);
+  if (after !== undefined) history.gt("position", after);
+  if (before !== undefined) history.lt("position", before);
   const { data, error } = await history
     .order("position", { ascending: false })
     .limit(MAX_LOADED_MESSAGES + 1);
