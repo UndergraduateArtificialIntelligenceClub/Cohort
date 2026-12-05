@@ -6136,7 +6136,16 @@ html:root {
   }
   .cal-panel > div > div:first-child {
     flex-wrap: nowrap;
+    gap: var(--space-2);
     padding: 0 var(--space-4) var(--space-2);
+  }
+  /* On a 320px phone "September 2027", Today and the arrows were 343px wide, so the page scrolled sideways
+     (#197). The empty middle of the toolbar gives up its gap and the controls sit closer: 291px. */
+  .cal-panel > div > div:first-child > div:empty {
+    display: none;
+  }
+  .cal-panel > div > div:first-child > div:last-child {
+    gap: var(--space-2);
   }
   .cal-panel [role="heading"] {
     font-size: 20px;

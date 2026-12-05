@@ -19,7 +19,7 @@ pip install -r requirements.txt
 uvicorn main:app --reload        # http://127.0.0.1:8000
 ```
 
-CI (`.github/workflows/ci.yml`) runs `npm run lint`, `npm run build`, `python -c "import main, models"` and `python eval/check_dates.py` (the parser's date rules, checked offline with made-up answers; add a case there when changing them). There is no other unit test runner. Database checks are plain SQL scripts in `supabase/scripts/` (for example `test_unique_deadlines.sql`) that run inside a transaction and roll back.
+CI (`.github/workflows/ci.yml`) runs `npm run lint`, `npm run build`, `python -c "import main, models"` and `python eval/check_dates.py` (the parser's date rules, checked offline with made-up answers; add a case there when changing them), and checks that no two migrations share a timestamp. There is no other unit test runner. Database checks are plain SQL scripts in `supabase/scripts/` (for example `test_unique_deadlines.sql`) that run inside a transaction and roll back.
 
 The app runs without any keys: with no Supabase keys, the frontend skips login in dev, and the backend skips the auth check locally (but refuses when `FRONTEND_URL` is set, which means deployed).
 
