@@ -54,6 +54,8 @@ BEGIN
     -- ---------- "How cooked are you?" only for exams you sit ----------
     INSERT INTO public.push_subscriptions (endpoint, user_id, p256dh, auth)
     VALUES ('https://push.example.com/test-review', pg_temp.uid(1), 'k', 'a');
+    -- Only courses in cooked_poll_courses are asked about (20261210100000_cooked_poll_courses.sql)
+    INSERT INTO public.cooked_poll_courses (course) VALUES ('ZZTEST 301') ON CONFLICT DO NOTHING;
     INSERT INTO public.deadlines (user_id, course, title, date, time, category, source_text) VALUES
         (pg_temp.uid(1), 'ZZTEST 301', 'Final Exam', '2030-04-18', NULL, 'final', 's'),
         (pg_temp.uid(1), 'ZZTEST 301', 'Final Project', '2030-04-18', NULL, 'final', 's'),
