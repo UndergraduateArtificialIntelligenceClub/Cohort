@@ -1143,6 +1143,12 @@
     white-space: nowrap;
   }
 
+  /* The logo's name: the serif, a little bigger than the text around it */
+  .brand-name {
+    font: 600 20px / 1 var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+
   .tabs {
     display: flex;
     align-self: stretch;

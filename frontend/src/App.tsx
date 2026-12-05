@@ -147,7 +147,7 @@ function App() {
         <nav className="nav">
           <NavLink to="/" className="brand">
             <Logo />
-            {APP_NAME}
+            <span className="brand-name">{APP_NAME}</span>
           </NavLink>
           <div className="tabs">
             {links.map((link) => (
@@ -232,7 +232,7 @@ function LegalShell({ homeLabel, children }: { homeLabel: string; children: Reac
         <nav className="nav">
           <Link to="/" className="brand">
             <Logo />
-            {APP_NAME}
+            <span className="brand-name">{APP_NAME}</span>
           </Link>
           <div className="nav-right">
             <Link to="/" className="btn btn-sm">
