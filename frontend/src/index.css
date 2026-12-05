@@ -1074,6 +1074,38 @@
     color: var(--accent);
   }
 
+  /* A study group or a group invitation: a solid circle, so it doesn't read as a Find row */
+  .chat-row-icon.is-group {
+    border-style: solid;
+    background: var(--subtle);
+  }
+
+  /* Course name, with "Start a study group" on the right. Wraps under the name when the column is narrow. */
+  .buddy-course-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  /* "Show 4 more" under a course's newest chats, lined up with the names */
+  .chat-row-more {
+    padding-left: calc(var(--space-2) + 32px + var(--space-3));
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+
+  /* "Start a study group" next to the course name */
+  .btn-start-group {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-start-group[aria-current="true"] {
+    background: var(--accent-subtle);
+  }
+
   /* Course color dot. Set --c on it or a parent. */
   .dot {
     display: inline-block;
@@ -1197,6 +1229,12 @@
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
+  }
+
+  /* The logo's name: the serif, a little bigger than the text around it */
+  .brand-name {
+    font: 600 20px / 1 var(--font-heading);
+    letter-spacing: -0.01em;
   }
 
   .tabs {
