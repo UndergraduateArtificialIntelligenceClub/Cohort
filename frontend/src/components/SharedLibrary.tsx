@@ -9,6 +9,7 @@ import {
   stopSharing,
   type MistakeReport,
   type SharedSyllabus,
+  upcomingCount,
 } from "../lib/library";
 import { useIsPhone } from "../lib/useIsPhone";
 import { IconCheck, IconChevronRight, IconPlus, IconSearch, IconTrash, IconUsers } from "./Icons";
@@ -167,6 +168,8 @@ function SharedLibrary({ disabled, onUse }: Props) {
             const myReport = reports.find((r) => r.syllabus_id === s.id && r.mine);
             // Reports from classmates on your own entry
             const onMine = mine ? reports.filter((r) => r.syllabus_id === s.id) : [];
+            // Only said when some have passed; "12 deadlines · 12 left" would just repeat the number
+            const left = upcomingCount(s.deadlines);
             return (
               <li key={s.id} className="row shared-row flex-col items-stretch">
                 <div className="flex flex-wrap items-center gap-2">
@@ -176,7 +179,8 @@ function SharedLibrary({ disabled, onUse }: Props) {
                       {s.instructor && <span className="font-normal text-ink-2"> · {s.instructor}</span>}
                     </p>
                     <p className="row-meta">
-                      {s.deadlines.length} upcoming {s.deadlines.length === 1 ? "deadline" : "deadlines"} · used by{" "}
+                      {s.deadlines.length} {s.deadlines.length === 1 ? "deadline" : "deadlines"}
+                      {left < s.deadlines.length && ` · ${left} left`} · used by{" "}
                       {s.use_count}{" "}
                       {s.use_count === 1 ? "classmate" : "classmates"} · updated {ago(s.updated_at)}
                       {mine && " · shared by you"}
