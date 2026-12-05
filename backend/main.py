@@ -1,9 +1,11 @@
 import io
+import json
 import os
 import zipfile
 import zoneinfo
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from typing import get_args
 from zoneinfo import ZoneInfo
 from threading import Lock
 from urllib.parse import urlsplit
@@ -20,6 +22,7 @@ from pypdf import PageObject, PdfReader
 
 from models import (
     CalendarEvent,
+    Category,
     CalendarImportResponse,
     Deadline,
     GeminiParse,
@@ -579,17 +582,7 @@ def extract_deadlines(text: str) -> SyllabusParse:
     except Exception as e:
         raise gemini_error(e)
 
-    # Check Gemini's answer has the right shape.
-    try:
-        result = GeminiParse.model_validate_json(raw)
-    except ValidationError as e:
-        first = e.errors()[0]
-        where = ".".join(str(part) for part in first["loc"])
-        raise HTTPException(
-            status_code=502,
-            detail=f"Gemini returned deadlines in an unexpected format ({where}: {first['msg']}). Try again.",
-        )
-
+    result = read_reply(raw)
     deadlines, undated = finish_parse(result, text, today)
 
     # Only the start is sent back: the course code is near the top, and a huge PDF shouldn't mean a huge reply
@@ -598,6 +591,64 @@ def extract_deadlines(text: str) -> SyllabusParse:
         undated=undated,
         instructor=result.instructor,
         text=text[:MAX_TEXT_LENGTH],
+    )
+
+
+def read_reply(raw: str | None) -> GeminiParse:
+    """Gemini's answer, keeping every item it wrote right.
+
+    One item Gemini wrote wrong (a null date, a category not in the list) used to fail the whole syllabus with
+    pydantic's error text. Now that item is asked about instead (see ask_about), and the rest are kept.
+
+    A reply that isn't readable JSON at all, usually one cut off partway, is refused: the items before the cut
+    would look like the whole syllabus while everything after it was missing.
+    """
+    try:
+        reply = json.loads(raw or "")
+    except ValueError:
+        reply = None
+    lists = ("deadlines", "undated", "recurring")
+    if not isinstance(reply, dict) or not all(isinstance(reply.get(key, []), list) for key in lists):
+        raise HTTPException(
+            status_code=502,
+            detail="Couldn't read the deadlines this time. Try again, or paste just the schedule.",
+        )
+
+    instructor = reply.get("instructor")
+    result = GeminiParse(deadlines=[], instructor=instructor if isinstance(instructor, str) else None)
+    for key, model, kept in (
+        ("deadlines", Deadline, result.deadlines),
+        ("undated", UndatedItem, result.undated),
+        ("recurring", Recurring, result.recurring),
+    ):
+        for item in reply.get(key, []):
+            try:
+                kept.append(model.model_validate(item))
+            except ValidationError:
+                asked = ask_about(item)
+                if asked:
+                    result.undated.append(asked)
+    return result
+
+
+def ask_about(item: object) -> UndatedItem | None:
+    """An item Gemini wrote wrong, as an undated item, so the review popup asks the student for its date.
+
+    Its date isn't kept even when it looks fine: Gemini got something about this item wrong, and a wrong date
+    that a student trusts is worse than asking. Without a course and a title there's nothing to ask about.
+    """
+    if not isinstance(item, dict):
+        return None
+    course, title = item.get("course"), item.get("title")
+    if not isinstance(course, str) or not course.strip() or not isinstance(title, str) or not title.strip():
+        return None
+    category, source_text, weight = item.get("category"), item.get("source_text"), item.get("weight")
+    return UndatedItem(
+        course=course,
+        title=title,
+        category=category if category in get_args(Category) else "other",
+        source_text=source_text if isinstance(source_text, str) else "",
+        weight=weight if isinstance(weight, (int, float)) and not isinstance(weight, bool) else None,
     )
 
 
