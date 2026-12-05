@@ -56,18 +56,21 @@ function Terms() {
 
       <h2>Study buddy and messages</h2>
       <p>
-        Study buddy pairs you with another student in one of your courses so you can chat. Be respectful. Don't
-        harass, threaten or pressure anyone, don't send sexual or hateful content, and don't ask for or share
-        anything that would break the University's rules on academic integrity, such as answers to graded work.
+        Study buddy pairs you with another student in one of your courses so you can chat, and you can start a
+        study group of up to 6 with your buddies from one course. Be respectful. Don't harass, threaten or pressure anyone,
+        don't send sexual or hateful content, and don't ask for or share anything that would break the
+        University's rules on academic integrity, such as answers to graded work.
         The same goes for your bio and picture, which your study buddies see. Only use a photo you have the right
         to use, and not one of someone else.
       </p>
       <p>
         You can unmatch or block someone at any time. Unmatching ends the chat, and you won't be paired with
-        that person again in that course for at least a day. Blocking ends it for good, in every course, unless
-        you unblock them from the Manage account page. If you report someone, they're blocked and our team reads
-        your note, a copy of the chat and their bio and photo to decide what to do. We may warn, suspend or remove an
-        account that breaks these terms.
+        that person again in that course for at least a day. Any study group you're both in carries on. Blocking
+        ends your chat and takes you out of every study group you share, and you won't be paired again in any
+        course unless you unblock them from the Manage account page. If you report someone in a chat, they're
+        blocked. In a group, you report a message and choose whether to block whoever sent it. Either way, our team
+        reads your note, part of the chat and their bio (and, for a one-on-one chat, their photo) to decide what to
+        do. We may warn, suspend or remove an account that breaks these terms.
       </p>
 
       <h2>Acceptable use</h2>

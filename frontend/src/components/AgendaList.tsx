@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Deadline } from "../types";
 import { courseLabel } from "../lib/courses";
 import { loadDismissed, saveDismissed } from "../lib/finishAsk";
@@ -19,6 +19,8 @@ type Props = {
   // Exams with a "How cooked are you?" card waiting above the list (lib/examPoll.ts). Answering that ticks them
   // done, so they aren't also asked about under "Did you finish?".
   polled?: Set<string>;
+  popping?: ReadonlySet<string>; // just ticked: shown ticked, with the pop (Calendar.tsx)
+  progress?: ReactNode; // the term bar (components/TermProgress.tsx), first thing in the list
 };
 
 // Deadlines further out than this wait behind "Show later deadlines", so the list stays short
@@ -48,20 +50,22 @@ type RowProps = {
   color: string | undefined;
   onOpen: (d: Deadline) => void;
   onToggleDone: (d: Deadline) => void;
+  popping?: boolean; // just ticked: shown ticked, with the pop
 };
 
 // One deadline: a big tick circle on the left, the rest opens it. Also used under the month grid.
-export function AgendaRow({ deadline: d, color, onOpen, onToggleDone }: RowProps) {
+export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = false }: RowProps) {
+  const ticked = d.done || popping;
   return (
-    <li className={`ag-row${d.done ? " is-done" : ""}`} style={courseVar(color)}>
+    <li className={`ag-row${ticked ? " is-done" : ""}${popping ? " is-popping" : ""}`} style={courseVar(color)}>
       <button
         type="button"
         className="ag-tick"
         onClick={() => onToggleDone(d)}
-        aria-pressed={!!d.done}
-        aria-label={`${d.done ? "Mark not done" : "Mark done"}: ${courseLabel(d)} ${d.title}`}
+        aria-pressed={!!ticked}
+        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${courseLabel(d)} ${d.title}`}
       >
-        <span>{d.done && <IconCheck size={14} />}</span>
+        <span>{ticked && <IconCheck size={14} />}</span>
       </button>
       <button type="button" className="ag-main" onClick={() => onOpen(d)}>
         <span className="ag-title">{d.title}</span>
@@ -76,7 +80,7 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone }: RowProps
   );
 }
 
-function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek, polled }: Props) {
+function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek, polled, popping, progress }: Props) {
   const [dismissed, setDismissed] = useState(loadDismissed);
   const [showLater, setShowLater] = useState(false);
 
@@ -111,11 +115,13 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
       color={courseColors[courseLabel(d)]}
       onOpen={onOpen}
       onToggleDone={onToggleDone}
+      popping={!!d.id && !!popping?.has(d.id)}
     />
   );
 
   return (
     <div className="agenda">
+      {progress}
       {/* ---------- Hell week coming up ---------- */}
       {hell && (
         <button type="button" className="ag-hell" onClick={() => onShowWeek(hell.start)}>
@@ -153,10 +159,18 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
               {hero.weight != null && ` · ${hero.weight}% of grade`}
             </p>
             <div className="ag-hero-actions">
-              <button type="button" className="btn btn-primary btn-lg flex-1" onClick={() => onToggleDone(hero)}>
-                <IconCheck />
-                Mark done
-              </button>
+              {/* Just tapped: says so with a pop for a moment, then the next one takes its place */}
+              {hero.id && popping?.has(hero.id) ? (
+                <button type="button" className="btn btn-primary btn-lg flex-1 is-popping" disabled>
+                  <IconCheck />
+                  Done
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary btn-lg flex-1" onClick={() => onToggleDone(hero)}>
+                  <IconCheck />
+                  Mark done
+                </button>
+              )}
               <button type="button" className="btn btn-lg" onClick={() => onOpen(hero)}>
                 Details
               </button>

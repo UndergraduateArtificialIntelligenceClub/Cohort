@@ -1,6 +1,7 @@
 -- Profile pictures: your study buddies see a photo, an emoji or your first letter on a color you pick, in place
 -- of the plain grey letter. Chosen on the Manage account page (frontend/src/components/AvatarPicker.tsx).
--- Run after 20261204120000_weight_range.sql. Safe to run twice.
+-- Run after the study group migrations (20261206130000_study_conversation_moderation.sql and the rest of
+-- that day), since it replaces their report_study_buddy(). Safe to run twice.
 --
 -- Who sees it: the same people who see your bio, only those you have an active study buddy match with, through
 -- study_buddy_avatars() below. Users can read their own row directly and change it only through save_avatar().
@@ -14,7 +15,8 @@
 -- default grey. A photo and an emoji can't both be set.
 --
 -- Reports: report_study_buddy() now also keeps the reported person's photo, as it keeps their bio, so the team
--- sees what was shown even if it's changed afterwards.
+-- sees what was shown even if it's changed afterwards. Reports of a group message don't: group members only see
+-- the photo of someone they also have an active match with.
 
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_emoji TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_color SMALLINT;
@@ -115,7 +117,7 @@ $$;
 -- Reports keep a copy of the reported person's photo, like the copy of their bio
 ALTER TABLE public.study_buddy_reports ADD COLUMN IF NOT EXISTS reported_photo TEXT;
 
--- Same as in 20261201120000_profiles_bio.sql, plus reported_photo
+-- Same as the newest copy in 20261206130000_study_conversation_moderation.sql, plus reported_photo
 CREATE OR REPLACE FUNCTION public.report_study_buddy(p_match_id BIGINT, p_reason TEXT)
 RETURNS void
 LANGUAGE plpgsql
@@ -125,7 +127,8 @@ AS $$
 DECLARE
     me UUID := auth.uid();
     reason TEXT := btrim(coalesce(p_reason, ''));
-    m public.study_matches;
+    pair public.study_matches;
+    conversation BIGINT;
     other UUID;
     other_name TEXT;
     chat JSONB;
@@ -140,48 +143,51 @@ BEGIN
         RAISE EXCEPTION 'Keep it under 1000 characters.';
     END IF;
 
-    SELECT * INTO m FROM public.study_matches
+    PERFORM public.lock_study_relationships();
+    SELECT * INTO pair FROM public.study_matches
     WHERE id = p_match_id AND me IN (user_a, user_b);
     IF NOT FOUND THEN
         RAISE EXCEPTION 'That chat was not found.';
     END IF;
-    IF m.user_a = me THEN
-        other := m.user_b;
-        other_name := m.user_b_name;
+
+    SELECT id INTO conversation FROM public.conversations WHERE match_id = p_match_id FOR NO KEY UPDATE;
+    IF pair.user_a = me THEN
+        other := pair.user_b;
+        other_name := pair.user_b_name;
     ELSE
-        other := m.user_a;
-        other_name := m.user_a_name;
+        other := pair.user_a;
+        other_name := pair.user_a_name;
     END IF;
 
-    -- Oldest first, so it reads like the chat did
     SELECT coalesce(jsonb_agg(jsonb_build_object(
                'from', CASE WHEN recent.sender = me THEN 'reporter' ELSE 'reported' END,
                'body', recent.body,
                'at', recent.created_at
-           ) ORDER BY recent.created_at), '[]'::jsonb)
+           ) ORDER BY recent.position), '[]'::jsonb)
     INTO chat
     FROM (
-        SELECT sender, body, created_at FROM public.study_messages
-        WHERE match_id = m.id
-        ORDER BY created_at DESC
+        SELECT sender, body, created_at, position FROM public.study_messages
+        WHERE conversation_id = conversation
+        ORDER BY position DESC
         LIMIT 100
     ) recent;
 
     INSERT INTO public.study_buddy_reports
-        (match_id, course, reported_by, reporter_email, reported_user, reported_email, reported_name, reported_bio,
-         reported_photo, reason, messages)
+        (match_id, conversation_id, course, reported_by, reporter_email, reported_user, reported_email,
+         reported_name, reported_bio, reported_photo, reason, messages)
     VALUES (
-        m.id, m.course, me, (SELECT email FROM auth.users WHERE id = me),
+        pair.id, conversation, pair.course, me, (SELECT email FROM auth.users WHERE id = me),
         other, (SELECT email FROM auth.users WHERE id = other), other_name,
         nullif((SELECT bio FROM public.profiles WHERE user_id = other), ''),
         (SELECT avatar_photo FROM public.profiles WHERE user_id = other),
         reason, chat
     )
     ON CONFLICT (match_id, reported_by) DO UPDATE
-    SET reason = EXCLUDED.reason, messages = EXCLUDED.messages, reported_bio = EXCLUDED.reported_bio,
-        reported_photo = EXCLUDED.reported_photo, created_at = now(), reviewed_at = NULL, review_note = NULL;
+    SET conversation_id = EXCLUDED.conversation_id, reason = EXCLUDED.reason, messages = EXCLUDED.messages,
+        reported_bio = EXCLUDED.reported_bio, reported_photo = EXCLUDED.reported_photo, created_at = now(),
+        reviewed_at = NULL, review_note = NULL;
 
-    PERFORM public.block_study_buddy(m.id);
+    PERFORM public.block_study_account(me, other);
 END;
 $$;
 
