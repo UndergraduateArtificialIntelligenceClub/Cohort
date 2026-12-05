@@ -2465,6 +2465,32 @@
     font-size: var(--text-sm);
   }
 
+  /* Import from Google Calendar: the same panel as Canvas, with the button beside the words (CalendarFileImport.tsx) */
+  .calendar-import {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .calendar-import-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .calendar-import-row {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+    cursor: pointer;
+  }
+
+  .calendar-import-row input {
+    margin-top: 3px;
+    accent-color: var(--accent);
+  }
+
   .canvas-form {
     display: flex;
     gap: var(--space-2);
@@ -3298,8 +3324,10 @@
     padding: var(--space-3);
   }
 
-  .canvas-form {
+  .canvas-form,
+  .calendar-import {
     flex-direction: column;
+    align-items: stretch;
   }
 
   /* flex: 1 would squash the field's height once the form is a column */

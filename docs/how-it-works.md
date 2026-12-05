@@ -3,9 +3,11 @@
 How each feature works, and what has to be set up by hand on Supabase, Vercel or Render for it. To run the app on your computer, see [setup.md](setup.md).
 
 - [The live site](#the-live-site)
+- [Keeping the backend awake](#keeping-the-backend-awake)
 - [Data shape](#data-shape)
 - [Parser eval](#parser-eval)
 - [Course library](#course-library)
+- [Import from Google Calendar](#import-from-google-calendar)
 - [Study buddy](#study-buddy)
 - [Terms and Privacy](#terms-and-privacy)
 - [Launch metrics](#launch-metrics)
@@ -20,6 +22,17 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.app, redirects there and keeps the path and `?utm_source=`, so old links and QR codes still work ([frontend/vercel.json](../frontend/vercel.json)). Don't remove the old address in Vercel, or they stop. The redirect is temporary (307) for now so it's easy to undo. Once the new address has run fine for a while, set `permanent` to `true`.
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
+
+## Keeping the backend awake
+The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
+
+Setup (project lead, once): run the migration, then give the database the backend's address in the Supabase SQL editor:
+```sql
+select vault.create_secret('https://<service>.onrender.com', 'cohort_backend_url');
+```
+Until that secret exists the job does nothing. To check it's working, `select * from net._http_response order by created desc limit 5;` should show status 200 replies, and Render's logs show a `GET /` every 10 minutes.
+
+Render gives 750 free instance hours a month per workspace, and one service awake all month uses at most 744. If the workspace gets a second free service, turn the heartbeat off with `select cron.unschedule('cohort-backend-heartbeat');`.
 
 ## Data shape
 Every deadline looks like this, in both the frontend ([frontend/src/types.ts](../frontend/src/types.ts)) and the backend ([backend/models.py](../backend/models.py)). If you change it, change both files in the same pull request.
@@ -107,6 +120,13 @@ The library has one entry per course and prof, because everyone in the same prof
 The library only lists syllabi with a deadline today or later. "Use" brings in every deadline of the entry, past ones too, the same as uploading the syllabus yourself, and each entry says how many are left ("12 deadlines · 8 left"). Syllabi with no dates and Canvas imports aren't shared at all. When someone saves one of these with "Share with classmates" on, a note on the calendar says why it isn't in the library (`whyNotInLibrary()` in [frontend/src/lib/library.ts](../frontend/src/lib/library.ts)).
 
 To set it up, run that migration **before** deploying the frontend. It also merges entries already in the library that have the same course and prof. Until it runs, the new frontend can't share uploads to the library (the user's own deadlines still save). [supabase/scripts/test_library_one_per_prof.sql](../supabase/scripts/test_library_one_per_prof.sql) checks it.
+
+## Import from Google Calendar
+A small box on the Upload page, for students who already keep their dates in another calendar. They upload Google Calendar's export (Settings → Import & export → Export gives a .zip with one .ics per calendar), or an .ics from Apple Calendar or Outlook. `POST /import-calendar` in [backend/main.py](../backend/main.py) reads it and sends back one-time events from today through about six months, at most 300, soonest first. Repeating events (classes, shifts), cancelled ones, and Google's holiday and birthday calendars are left out. The file is never stored, and nothing goes to Gemini.
+
+The student ticks which to keep, and they're saved as personal items ([frontend/src/lib/calendarImport.ts](../frontend/src/lib/calendarImport.ts)): an event has no course we could trust, and personal items stay out of everything keyed on course. The database's duplicate check can't catch personal items (their course is null), so events already on the calendar with the same title and day are skipped before the picker opens.
+
+Setup: none beyond redeploying the backend on Render.
 
 ## Study buddy
 You can have up to 5 buddies per course at once, and find up to 3 new ones per course per day (Edmonton time). Unmatching frees a place but doesn't give back one of the day's 3, so nobody can work through a whole class in one evening. Being paired with someone while you wait in the queue doesn't count toward your 3. Both limits are in `find_study_buddy_in_course` (called `find_study_buddy` until study groups, when `find_study_buddy` became a wrapper that takes the study group lock first). They were added in [supabase/migrations/20261129120000_multiple_study_buddies.sql](../supabase/migrations/20261129120000_multiple_study_buddies.sql), and the newest copy of the function is in [supabase/migrations/20261203120000_rematch_after_unmatch.sql](../supabase/migrations/20261203120000_rematch_after_unmatch.sql), renamed in [20261206130000_study_conversation_moderation.sql](../supabase/migrations/20261206130000_study_conversation_moderation.sql). Change them in a new migration that replaces the function, and in `MAX_BUDDIES_PER_COURSE` and `MAX_NEW_PER_DAY` in [frontend/src/lib/studyBuddy.ts](../frontend/src/lib/studyBuddy.ts) together.
