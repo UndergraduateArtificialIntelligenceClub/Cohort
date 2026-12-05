@@ -306,7 +306,7 @@ Ticking a deadline done is meant to feel like a small win, so people come back t
 - **The Sunday summary** starts with "Last week: all 6 on time." (or "4 of 6") when at least half of last week's school deadlines were on time, and says nothing otherwise.
 - **Term wrapped** shows your longest on-time streak (from 3).
 
-**Setup:** run [20261207100000_rewards.sql](../supabase/migrations/20261207100000_rewards.sql) in the SQL Editor, then redeploy the `send-notifications` function (`supabase functions deploy send-notifications`) so the Sunday summary uses the new line. Until the migration runs, the classmates line just doesn't appear and the summary goes out as before.
+**Setup:** run [20261207100000_rewards.sql](../supabase/migrations/20261207100000_rewards.sql) in the SQL Editor, then redeploy the `send-notifications` function (`supabase functions deploy send-notifications --no-verify-jwt`) so the Sunday summary uses the new line. Until the migration runs, the classmates line just doesn't appear and the summary goes out as before.
 
 ## U of A dates, and moving a deadline
 **U of A dates.** The university's own dates (classes start, add/drop, fees, the refund and withdrawal deadlines, reading week, the last day of classes, finals) show on everyone's calendar in grey with a dashed outline. Clicking one says what it means. The "U of A dates" chip next to the course chips hides them. On phones they're listed under the month grid for the tapped day, and the list view names the ones in the next two weeks.
