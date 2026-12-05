@@ -283,9 +283,10 @@ function Calendar() {
   // a double-click used to tick that one too, silently ending its reminders. Clicks that close together are one.
   // Clicking a row while it's still showing crossed out unticks it: the lists hand it over as not done, so it's
   // told apart by poppingNow.
+  // 300ms: long enough to swallow a double-click's second click, short enough that a quick undo isn't ignored.
   const lastToggle = useRef(0);
   async function toggleDone(deadline: Deadline) {
-    if (Date.now() - lastToggle.current < 500) return;
+    if (Date.now() - lastToggle.current < 300) return;
     lastToggle.current = Date.now();
     setError("");
     const undoing = !!deadline.id && poppingNow.current.has(deadline.id);
@@ -326,7 +327,11 @@ function Calendar() {
     };
     setExamVotes((current) => [...(current ?? []).filter((v) => voteFor(exam, kind, [v]) === undefined), mine]);
     if (kind === "cooked") {
-      setDeadlines((current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true } : d)) ?? null);
+      // With the time it was ticked, like the database stamps it, so the term bar puts it last among the done ones
+      const at = new Date().toISOString();
+      setDeadlines(
+        (current) => current?.map((d) => (d.id === exam.id ? { ...d, done: true, done_at: d.done ? d.done_at : at } : d)) ?? null
+      );
     }
   }
 
@@ -349,10 +354,14 @@ function Calendar() {
   const today = todayISO();
   // What the grid, the sidebar and the phone's day list show. The phone's List view has no filter chips,
   // so it always shows everything. Course colors always come from every course.
-  const shown = applyFilters(deadlines ?? [], filters);
-  // What the lists show: a row that's popping still looks undone to them, so it stays put (see startPop)
+  // What the lists show: a row that's popping still looks undone to them, so it stays put (see startPop). That
+  // happens before the filters, so with Hide done on, a ticked row still gets its moment before it goes.
   const settle = (list: Deadline[]) =>
     popping.size === 0 ? list : list.map((d) => (d.id && popping.has(d.id) ? { ...d, done: false } : d));
+  const listed = applyFilters(settle(deadlines ?? []), filters);
+  // The grid shows a popping one as it really is, done (crossed out), until it goes
+  const byId = new Map((deadlines ?? []).map((d) => [d.id, d]));
+  const shown = popping.size === 0 ? listed : listed.map((d) => (d.id && popping.has(d.id) ? (byId.get(d.id) ?? d) : d));
   const progress = <TermProgress deadlines={deadlines ?? []} courseColors={courseColors} today={today} justDone={justDone} />;
   // The heaviest week coming up (hell week, lib/planner.ts), if there is one: its row on the grid is tinted
   // and labeled. Counted like the sidebar: only what's still to do (not done, today or later) in the courses
@@ -721,7 +730,7 @@ function Calendar() {
           </section>
           {hasDeadlines && !isPhone && (
             <CalendarSidebar
-              deadlines={settle(shown)}
+              deadlines={listed}
               courseColors={courseColors}
               today={today}
               popping={popping}
@@ -801,14 +810,27 @@ function Calendar() {
           extra={selectedVotes.length > 0 && selectedVotes.map((vote) => <PollSummary key={vote.kind} vote={vote} />)}
           onClose={() => setSelectedDeadline(null)}
           // Stays open after marking done, so unsaved edits in the popup aren't lost
+          // Shown at once like the sidebar's tick, and put back if saving fails (the popup then says why).
+          // Waiting for the database first made the button feel stuck.
           onDone={async () => {
-            const done = !selectedDeadline.done;
-            await setDone(selectedDeadline.id!, done);
             // From the list's own copy: the popup's can be older (opened just before a drag was undone)
             const current = deadlines?.find((d) => d.id === selectedDeadline.id) ?? selectedDeadline;
+            const done = !current.done;
             const updated = { ...current, done, done_at: done ? new Date().toISOString() : null };
             replaceDeadline(updated);
-            if (done) celebrate(updated);
+            if (done) {
+              startPop(updated.id!);
+              celebrate(updated);
+            } else if (poppingNow.current.has(updated.id!)) {
+              stopPop(updated.id!);
+            }
+            try {
+              await setDone(updated.id!, done);
+            } catch (e) {
+              replaceDeadline(current);
+              setReward(null);
+              throw e;
+            }
           }}
           onDelete={async () => {
             await deleteDeadline(selectedDeadline.id!);
