@@ -14,7 +14,8 @@ import { IconFile, IconPaperclip, IconSend, IconX } from "./Icons";
 
 // The box at the bottom of a study buddy chat. One row: attach, the message, GIF, Send. Above it, only while
 // they apply: the message being replied to, and the file being attached.
-// Enter sends and Shift+Enter starts a new line.
+// Enter sends and Shift+Enter starts a new line. On phones, and inside an unfinished ``` code block, Enter
+// starts a new line, since code is written over several lines.
 
 type Attachment =
   | { state: "uploading"; name: string; size: number }
@@ -92,6 +93,9 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
       return;
     }
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || coarsePointer()) return;
+    // An odd number of ``` before the cursor means it's inside a code block
+    const before = text.slice(0, e.currentTarget.selectionStart);
+    if ((before.match(/```/g)?.length ?? 0) % 2 === 1) return;
     e.preventDefault();
     submit();
   }

@@ -10,6 +10,7 @@ import { Link, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import BuddyProfile from "../components/BuddyProfile";
 import ChatThread from "../components/ChatThread";
+import { oneLine } from "../lib/chatMessages";
 import type { ForwardTarget } from "../components/ForwardSheet";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { normalizeCourse } from "../lib/courses";
@@ -63,7 +64,7 @@ function listTime(timestamp: string) {
 // my_study_chats uses that).
 function previewText(chat: StudyChat) {
   if (chat.last_at === null) return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
-  const text = chat.last_body ?? "Sent a GIF or file";
+  const text = chat.last_body === null ? "Sent a GIF or file" : oneLine(chat.last_body);
   return chat.last_from_me ? `You: ${text}` : text;
 }
 

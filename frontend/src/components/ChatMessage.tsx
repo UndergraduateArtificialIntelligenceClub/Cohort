@@ -10,6 +10,7 @@ import {
 } from "../lib/chatMessages";
 import { gifUrl } from "../lib/giphy";
 import Avatar from "./Avatar";
+import MessageText from "./MessageText";
 import { IconDownload, IconFile, IconForward, IconPlus, IconReply, IconSmile } from "./Icons";
 
 // One message in a study buddy chat (components/ChatThread.tsx lays them out).
@@ -209,7 +210,7 @@ export default function ChatMessage({
               <img className="msg-gif" src={gifUrl(message.gif_id)} alt="GIF" loading="lazy" draggable={false} />
             )}
             {message.file_path && message.file_name && <FileContent message={message} />}
-            {message.body && <span>{message.body}</span>}
+            {message.body && <MessageText body={message.body} />}
             <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
           </div>
 

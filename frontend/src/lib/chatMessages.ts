@@ -41,8 +41,8 @@ export type ChatMessage = {
 // One person's reaction. emoji is null once they've taken it back (the row stays, see the migration).
 export type MessageReaction = { message_id: number; user_id: string; emoji: Reaction | null };
 
-// The database's limit (study_messages_body_check)
-export const MAX_MESSAGE = 2000;
+// The database's limit (study_messages_body_check). Higher than before so pasted code fits.
+export const MAX_MESSAGE = 4000;
 // The chat-files bucket's limit
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 // How much of a chat is loaded: the most recent messages
@@ -212,9 +212,15 @@ export async function deleteMyChatFiles(): Promise<void> {
   }
 }
 
+// A message's text on one line, for a reply's quote and the chat list. Code fences are dropped, since those only
+// show a line or two and the ``` marks would take up most of them.
+export function oneLine(body: string): string {
+  return body.replace(/```[^\n`]*\n?/g, " ").replace(/\s+/g, " ").trim();
+}
+
 // What a message is, in a few words, for a reply's quote
 export function messageSummary(message: Pick<ChatMessage, "body" | "gif_id" | "file_name">): string {
-  if (message.body) return message.body;
+  if (message.body) return oneLine(message.body);
   return message.gif_id ? "GIF" : `📎 ${message.file_name ?? "File"}`;
 }
 
