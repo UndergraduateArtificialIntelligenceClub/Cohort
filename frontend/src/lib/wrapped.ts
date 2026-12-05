@@ -1,6 +1,6 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
-import { addDays, courseCount, daysUntil, isFinalExam, toISO, weekStart, weightOf } from "./planner";
+import { addDays, courseCount, daysUntil, isFinalExam, isSatExam, toISO, weekStart, weightOf } from "./planner";
 import { streakOf } from "./rewards";
 import { loadChats } from "./studyBuddy";
 import { supabase } from "./supabase";
@@ -55,14 +55,21 @@ const schoolIn = <T extends Deadline>(deadlines: T[], term: Term) =>
 //   - you have 5 or more school deadlines in it, and the last one has passed
 //   - one of them is a final exam, or it's the 25th of the term's last month or later
 export function wrappedTerm(deadlines: Deadline[], today: string): Term | null {
-  const term = termOf(addDays(today, -7));
-  if (today < `${term.end.slice(0, 8)}08`) return null;
+  const { term, earliest, withoutFinal } = wrappedOpening(today);
+  if (today < earliest) return null;
   const mine = schoolIn(deadlines, term);
   if (mine.length < WRAPPED_MIN || mine.some((d) => d.date >= today)) return null;
   // No final exam on the calendar usually means it just wasn't added (most syllabi say "TBA"), and "you
   // survived!" two weeks before finals is wrong. So without one, wait until exams are over: the 25th.
-  if (!mine.some(isFinalExam) && today < `${term.end.slice(0, 8)}25`) return null;
+  if (!mine.some(isFinalExam) && today < withoutFinal) return null;
   return term;
+}
+
+// The term wrappedTerm looks at today and its two dates, so the "isn't ready yet" page can say them (#55b)
+export function wrappedOpening(today: string) {
+  const term = termOf(addDays(today, -7));
+  const lastMonth = term.end.slice(0, 8);
+  return { term, earliest: `${lastMonth}08`, withoutFinal: `${lastMonth}25` };
 }
 
 // ---------- The numbers ----------
@@ -83,7 +90,7 @@ export type Wrapped = {
   survived: number; // school deadlines that have passed
   courses: number;
   courseNames: string[]; // the school courses with deadlines this term, sorted (never personal items)
-  exams: number; // midterms and finals
+  exams: number; // midterms and finals you sat, not a "Final project" or a take-home (isSatExam in lib/planner.ts)
   heaviest: { start: string; due: number; courses: number } | null; // the week with the most weight due
   busiestDay: { date: string; due: number } | null; // only when 3 or more landed on one day
   ticked: number;
@@ -148,7 +155,7 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
     survived: mine.length,
     courses: courseCount(mine),
     courseNames: [...new Set(mine.flatMap((d) => (d.course === null ? [] : [d.course])))].sort(),
-    exams: mine.filter((d) => d.category === "midterm" || d.category === "final").length,
+    exams: mine.filter(isSatExam).length,
     heaviest:
       heavyStart && heavy && heavy.items.length >= 3
         ? { start: heavyStart, due: heavy.items.length, courses: courseCount(heavy.items) }
