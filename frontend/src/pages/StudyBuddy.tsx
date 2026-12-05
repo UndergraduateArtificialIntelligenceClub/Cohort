@@ -30,6 +30,7 @@ import {
   SkeletonRow,
   Spinner,
 } from "../components/ui";
+import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
@@ -121,6 +122,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [requests, setRequests] = useState<Awaited<ReturnType<typeof loadRequests>>>([]);
   const [invites, setInvites] = useState<StudyGroupInvite[]>([]);
   const [matches, setMatches] = useState<StudyMatch[]>([]);
+  // Each pair chat's buddy picture (lib/avatar.ts), by match id. Missing means their letter.
+  const [avatars, setAvatars] = useState<Record<number, AvatarLook>>({});
   const [inboxLoaded, setInboxLoaded] = useState(false);
   // Goes up when who I'm matched or grouped with may have changed, so an open chat checks it can still be read
   const [stateRevision, setStateRevision] = useState(0);
@@ -334,6 +337,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return () => window.clearTimeout(timer);
   }, [invites, refreshState]);
 
+  // Buddies' pictures, loaded again only when the set of pair chats changes, not on every new message (a photo
+  // is about 15 KB)
+  const pairIds = chats.flatMap((chat) => (chat.kind === "pair" ? [chat.match_id] : [])).join(",");
+  useEffect(() => {
+    if (!supabaseConfigured || !pairIds) return;
+    let active = true;
+    loadBuddyAvatars().then((newAvatars) => active && setAvatars(newAvatars));
+    return () => {
+      active = false;
+    };
+  }, [pairIds]);
+
   // Bring the linked course into view once the list is drawn. It stays outlined until the page is left.
   const coursesLoaded = myCourses !== null;
   useEffect(() => {
@@ -447,6 +462,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       chat={selected}
       me={userId}
       matches={matches}
+      avatars={avatars}
       stateRevision={stateRevision}
       onChanged={refreshState}
       onLeave={closeThread}
@@ -632,7 +648,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                                 <IconUsers size={16} />
                               </span>
                             ) : (
-                              <Avatar name={chat.label} seed={partnerOf(chat, matches, userId)} size="lg" />
+                              <Avatar name={chat.label} seed={partnerOf(chat, matches, userId)} look={avatars[chat.match_id]} size="lg" />
                             )}
                             <span className="row-text">
                               <span className="chat-row-top">
@@ -733,6 +749,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                             key={chat.conversation_id}
                             name={chat.label}
                             seed={partnerOf(chat, matches, userId)}
+                            look={chat.kind === "pair" ? avatars[chat.match_id] : undefined}
                             size="xl"
                           />
                         ))}

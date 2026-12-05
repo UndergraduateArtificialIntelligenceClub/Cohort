@@ -3,7 +3,8 @@ import { useSyncExternalStore } from "react";
 // Light or dark mode. "system" (the default) follows the phone or computer and switches when it does; "light" and
 // "dark" stick on this device. The choice is in the account menu. index.css keys dark mode on <html data-theme="dark">,
 // and the little script in index.html sets it before the first paint, so a dark reload never flashes white. That
-// script repeats KEY and the two page colors below; keep them the same.
+// script repeats KEY and the two page colors below, as do its theme-color tags and public/manifest.webmanifest;
+// keep them the same.
 
 export type Theme = "system" | "light" | "dark";
 

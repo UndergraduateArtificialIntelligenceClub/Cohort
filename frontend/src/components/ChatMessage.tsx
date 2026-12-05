@@ -9,6 +9,7 @@ import {
   type Reaction,
 } from "../lib/chatMessages";
 import { gifUrl } from "../lib/giphy";
+import type { AvatarLook } from "../lib/avatar";
 import MessageText from "./MessageText";
 import { IconDownload, IconFile, IconFlag, IconForward, IconPlus, IconReply, IconSmile } from "./Icons";
 import { Avatar, IconButton, Spinner } from "./ui";
@@ -48,6 +49,8 @@ type Props = {
   nameOf: (userId: string) => string;
   // The sender's avatar color seed (their user id)
   seed: string | undefined;
+  // The sender's picture, or undefined for their letter
+  look?: AvatarLook;
   // The message this one replies to, if it's loaded. Undefined when it isn't (older than the loaded ones).
   original: Message | undefined;
   reactions: MessageReaction[];
@@ -81,6 +84,7 @@ export default function ChatMessage({
   me,
   nameOf,
   seed,
+  look,
   original,
   reactions,
   quick,
@@ -197,11 +201,11 @@ export default function ChatMessage({
             title={`${name}'s profile`}
             onClick={onAvatar}
           >
-            <Avatar name={name} seed={seed} size="lg" />
+            <Avatar name={name} seed={seed} look={look} size="lg" />
           </button>
         ) : startsRun ? (
           <span className="msg-avatar">
-            <Avatar name={name} seed={seed} size="lg" />
+            <Avatar name={name} seed={seed} look={look} size="lg" />
           </span>
         ) : (
           <span className="msg-avatar-space" />

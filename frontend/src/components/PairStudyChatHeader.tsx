@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import { MAX_REPORT, block, report, unmatch } from "../lib/studyBuddy";
 import BuddyProfile from "./BuddyProfile";
 import ConfirmDialog from "./ConfirmDialog";
@@ -13,6 +14,8 @@ type Props = {
   name: string;
   // Their user id, so their avatar is the same color as in the list (components/ui/Avatar.tsx)
   seed?: string;
+  // Their picture, if they've picked one (lib/avatar.ts)
+  look: AvatarLook | undefined;
   course: string;
   onLeave: (notice: string) => void;
   // Phones only: back to the course list. Also opens the ··· menu as a bottom sheet instead of a dropdown.
@@ -21,7 +24,7 @@ type Props = {
   setProfileOpen: (open: boolean) => void;
 };
 
-function PairStudyChatHeader({ matchId, name, seed, course, onLeave, onBack, profileOpen, setProfileOpen }: Props) {
+function PairStudyChatHeader({ matchId, name, seed, look, course, onLeave, onBack, profileOpen, setProfileOpen }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reporting, setReporting] = useState(false);
@@ -101,7 +104,7 @@ function PairStudyChatHeader({ matchId, name, seed, course, onLeave, onBack, pro
           </IconButton>
         )}
         <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
-          <Avatar name={name} seed={seed} size="lg" />
+          <Avatar name={name} seed={seed} look={look} size="lg" />
           <span className="row-text">
             <span className="row-title">{name}</span>
             <span className="row-meta">{course}</span>
@@ -169,6 +172,7 @@ function PairStudyChatHeader({ matchId, name, seed, course, onLeave, onBack, pro
           matchId={matchId}
           name={name}
           seed={seed}
+          look={look}
           course={course}
           onClose={() => setProfileOpen(false)}
           onBlock={() => {

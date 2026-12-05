@@ -60,7 +60,8 @@ function Terms() {
         study group of up to 6 with your buddies from one course. Be respectful. Don't harass, threaten or pressure anyone,
         don't send sexual or hateful content, and don't ask for or share anything that would break the
         University's rules on academic integrity, such as answers to graded work.
-        The same goes for your bio, which your study buddies see.
+        The same goes for your bio and picture, which your study buddies see. Only use a photo you have the right
+        to use, and not one of someone else.
       </p>
       <p>
         You can unmatch or block someone at any time. Unmatching ends the chat, and you won't be paired with
@@ -68,8 +69,8 @@ function Terms() {
         ends your chat and takes you out of every study group you share, and you won't be paired again in any
         course unless you unblock them from the Manage account page. If you report someone in a chat, they're
         blocked. In a group, you report a message and choose whether to block whoever sent it. Either way, our team
-        reads your note, part of the chat and their bio to decide what to do. We may warn, suspend or remove an
-        account that breaks these terms.
+        reads your note, part of the chat and their bio (and, for a one-on-one chat, their photo) to decide what to
+        do. We may warn, suspend or remove an account that breaks these terms.
       </p>
 
       <h2>Acceptable use</h2>

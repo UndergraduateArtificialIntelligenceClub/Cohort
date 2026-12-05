@@ -1,7 +1,7 @@
 // Upload page UI: issue #28
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import CalendarFileImport from "../components/CalendarFileImport";
+import CalendarFileImport, { type CalendarFileImportHandle } from "../components/CalendarFileImport";
 import CanvasImport from "../components/CanvasImport";
 import ReviewList from "../components/ReviewList";
 import type { SavedSummary } from "../components/SavedPopup";
@@ -14,12 +14,23 @@ import { linkLibraryDeadlines } from "../lib/dateChanges";
 import { markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
 import { logEvent, type EventCounts } from "../lib/metrics";
 import { startParse, takeParseResult, useParseJob } from "../lib/parseJob";
+import { readSyllabusFile, type SyllabusFile } from "../lib/syllabusFile";
 import type { Deadline, UndatedItem } from "../types";
 import { useIsPhone } from "../lib/useIsPhone";
 
+// Where the deadlines under review came from. It travels with them (in pending) instead of sitting in its own state,
+// so a second import finishing can't relabel a review that's already open (#205). Only your own syllabus is shared
+// to the library: a Canvas import only has upcoming items and no weights, so sharing it would replace a fuller
+// syllabus (#62), and a library entry is already there.
+type Source = { kind: "syllabus"; instructor: string | null } | { kind: "canvas" } | { kind: "library"; id: string };
+
 function Upload() {
   const [text, setText] = useState("");
-  const [file, setFile] = useState<File|null>(null);
+  // The chosen file: a PDF the backend reads, or another kind already turned into text (lib/syllabusFile.ts)
+  const [file, setFile] = useState<Exclude<SyllabusFile, { kind: "calendar" }> | null>(null);
+  // Counts files picked, so a slow Word document picked first can't replace one picked after it
+  const picks = useRef(0);
+  const calendar = useRef<CalendarFileImportHandle>(null);
   // A file is being dragged over the drop area (only changes how it looks)
   const [dragging, setDragging] = useState(false);
   // The syllabus being read lives in lib/parseJob.ts, not here, so it carries on if the student switches tabs
@@ -28,47 +39,52 @@ function Upload() {
   const [error, setError] = useState("");
   // What's being reviewed (the page turns into the review while this is set). Undated items and the syllabus text
   // only come from your own upload.
-  const [pending, setPending] = useState<{ deadlines: Deadline[]; undated: UndatedItem[]; text: string | null } | null>(null);
+  const [pending, setPending] = useState<{
+    deadlines: Deadline[];
+    undated: UndatedItem[];
+    text: string | null;
+    from: Source;
+  } | null>(null);
+  // A Canvas import is running (it lives in CanvasImport). Nothing else starts meanwhile, so two imports never race
+  // for the review.
+  const [canvasLoading, setCanvasLoading] = useState(false);
   // A failed save keeps the review on screen with the error, so pressing Add again retries and nothing is lost
   const [saving, setSaving] = useState(false);
-  // Where the deadlines under review came from: a classmate's shared syllabus (its id), or null for your own upload
-  const [fromShared, setFromShared] = useState<string | null>(null);
-  // A Canvas import only has upcoming items and no weights, so sharing it would replace a fuller syllabus in the library (#62)
-  const [fromCanvas, setFromCanvas] = useState(false);
-  const [instructor, setInstructor] = useState<string | null>(null);
   // Share your own uploads to the course library (#66). Asked in the review, since it's about what gets saved.
   const [share, setShare] = useState(true);
   const navigate = useNavigate();
-  // The paste box stays folded until asked for (or until text is pasted onto the page, below), so the PDF drop
-  // area is the one thing to look at. Phones pin the main button above the tabs.
+  // The paste box stays folded until asked for (or until text is pasted onto the page, below), so the drop area is
+  // the one thing to look at. Phones pin the main button above the tabs.
   const isPhone = useIsPhone();
   const [pasteOpen, setPasteOpen] = useState(false);
   const showPaste = pasteOpen || text !== "";
   // The main button only shows once there's something to read
   const ready = file !== null || text.trim() !== "";
 
-  // The review replaces the whole page, so it starts at the top
-  const reviewing = pending !== null;
+  // The review replaces the whole page, so it starts at the top. Saving counts too: a save moves to the calendar.
+  const reviewing = pending !== null || saving;
   useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
   }, [reviewing]);
 
-  // Pasting anywhere on the page (not into a field) is a clear "here's my syllabus": a copied PDF is picked like
+  // Reading a syllabus, importing from Canvas and saving each block starting another import
+  const busy = loading || canvasLoading || saving;
+
+  // Pasting anywhere on the page (not into a field) is a clear "here's my syllabus": a copied file is picked like
   // a dropped one, and copied text opens the paste box with it already in.
   // Not while a syllabus is being read or reviewed, and never over text that's already in the box.
-  const busy = loading || reviewing;
+  const pasteOff = busy || reviewing;
   const hasText = text !== "";
   useEffect(() => {
-    if (busy) return;
+    if (pasteOff) return;
     function onPaste(e: ClipboardEvent) {
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, [contenteditable='true']") || !e.clipboardData) return;
-      const pdf = [...e.clipboardData.files].find((f) => f.type === "application/pdf");
+      const copied = e.clipboardData.files[0];
       const pasted = e.clipboardData.getData("text");
-      if (pdf) {
+      if (copied) {
         e.preventDefault();
-        setError("");
-        setFile(pdf);
+        pickFile(copied);
       } else if (pasted.trim() && !hasText) {
         e.preventDefault();
         setText(pasted);
@@ -77,86 +93,102 @@ function Upload() {
     }
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
-  }, [busy, hasText]);
+  }, [pasteOff, hasText]);
 
   // Save what the user confirmed in the review, then show it on the calendar, where a popup says what was
   // added and offers to add the next course (components/SavedPopup.tsx).
   // added is undated items the user gave a date. Those dates are the user's guess, not the syllabus's,
   // so they stay out of the course library for now.
   // fixes is what the student changed in the review, counted once the save works (lib/metrics.ts)
-  async function save(parsed: Deadline[], added: Deadline[], fixes: EventCounts) {
+  async function save(parsed: Deadline[], added: Deadline[], fixes: EventCounts, from: Source) {
     if (parsed.length + added.length === 0) return;
     setSaving(true);
     setError("");
     try {
       const all = [...parsed, ...added];
       const newIds = await saveDeadlines(all);
-      logEvent("review_saved", fromShared ? "library" : fromCanvas ? "canvas" : "syllabus", fixes);
+      logEvent("review_saved", from.kind, fixes);
       // Said on the calendar when the student asked to share but classmates won't see it
-      let note = share && !fromShared ? whyNotInLibrary(parsed, fromCanvas) : null;
+      let note = share && from.kind !== "library" ? whyNotInLibrary(parsed, from.kind === "canvas") : null;
       // The library is a bonus: if it fails, the user's own deadlines are already saved, so carry on
       try {
-        if (fromShared) {
-          await markUsed(fromShared);
+        if (from.kind === "library") {
+          await markUsed(from.id);
           // After markUsed: only people counted as using the entry are linked. This is what lets them hear
           // when classmates move one of these dates (lib/dateChanges.ts).
-          await linkLibraryDeadlines(fromShared);
+          await linkLibraryDeadlines(from.id);
         }
         // note is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
         // hidden entry that owned this course and prof, so nobody else's upload could be listed.
-        else if (share && !fromCanvas && parsed.length > 0 && note === null) await shareDeadlines(parsed, instructor);
+        else if (from.kind === "syllabus" && share && parsed.length > 0 && note === null)
+          await shareDeadlines(parsed, from.instructor);
       } catch (e) {
         console.error(e);
-        if (!fromShared) note = "Couldn't add it to the course library.";
+        if (from.kind !== "library") note = "Couldn't add it to the course library.";
       }
       const courses = [...new Set(all.flatMap((d) => (d.course === null ? [] : [normalizeCourse(d.course)])))].filter(Boolean);
       const saved: SavedSummary = { courses, added: newIds.length, newIds, note };
+      // saving stays on: this page is leaving, and turning it off first would hand a syllabus read that finished
+      // meanwhile to this page instead of keeping it for the next visit
       navigate("/", { state: { saved } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save deadlines.");
-    } finally {
       setSaving(false);
     }
   }
 
-  function pickFile(f: File | undefined){
+  // Any file is taken (#166): a calendar export goes to the calendar import below, the rest is read as a syllabus
+  async function pickFile(f: File | undefined) {
     if (!f) return;
-    if (f.type !== "application/pdf"){
-      setError("That file isn't a PDF.");
-      return;
-    }
+    const mine = ++picks.current;
     setError("");
-    setFile(f);
-    // One or the other is sent, never a mix: the PDF wins while it's chosen, so the pasted text goes
-    setText("");
+    try {
+      const picked = await readSyllabusFile(f);
+      if (mine !== picks.current) return;
+      if (picked.kind === "calendar") {
+        calendar.current?.pick(picked.file);
+        return;
+      }
+      setFile(picked);
+      // One or the other is sent, never a mix: the file wins while it's chosen, so the pasted text goes
+      setText("");
+    } catch (e) {
+      if (mine === picks.current) setError(e instanceof Error ? e.message : "Couldn't read that file.");
+    }
   }
 
-  // Text in the box means the student has moved on from the PDF (see the textarea's onChange)
+  // Text in the box means the student has moved on from the file (see the textarea's onChange)
   function handleSubmit() {
     setError("");
-    startParse(file && !text.trim() ? file : null, text);
+    if (!file || text.trim()) startParse(null, text);
+    else if (file.kind === "pdf") startParse(file.file, "");
+    else startParse(null, file.text);
   }
 
-  // When the syllabus has been read, here or while the student was on another tab, open the review
-  useEffect(
-    () =>
-      takeParseResult((done) => {
-        if (done.status === "failed") {
-          setError(done.error);
-          return;
-        }
-        setFromShared(null);
-        setFromCanvas(false);
-        setInstructor(done.result.instructor);
-        setPending({ deadlines: done.result.deadlines, undated: done.result.undated ?? [], text: done.text });
-      }),
-    [],
-  );
+  // When the syllabus has been read, here or while the student was on another tab, open the review.
+  // Not while another review is open or saving (#205): replacing it would save one import's items as the other's,
+  // and a save moves to the calendar, which would drop it. The result waits in lib/parseJob.ts and opens once
+  // the review is closed, or when the student comes back to Upload.
+  useEffect(() => {
+    if (reviewing) return;
+    return takeParseResult((done) => {
+      if (done.status === "failed") {
+        setError(done.error);
+        return;
+      }
+      setPending({
+        deadlines: done.result.deadlines,
+        undated: done.result.undated ?? [],
+        text: done.text,
+        from: { kind: "syllabus", instructor: done.result.instructor },
+      });
+    });
+  }, [reviewing]);
 
   // The main button: in the paste box on desktop, pinned to the bottom on phones
   const actions = (
     <>
-      <Button variant="primary" onClick={handleSubmit} disabled={!text.trim() && !file} loading={loading}>
+      <Button variant="primary" onClick={handleSubmit} disabled={canvasLoading || saving || (!text.trim() && !file)} loading={loading}>
         {loading ? (
           "Finding deadlines"
         ) : (
@@ -190,13 +222,13 @@ function Upload() {
         <ReviewList
           deadlines={pending.deadlines}
           undated={pending.undated}
-          source={fromShared ? "library" : fromCanvas ? "canvas" : "syllabus"}
+          source={pending.from.kind}
           syllabusText={pending.text}
           share={share}
           onShare={setShare}
           saving={saving}
           error={error}
-          onDone={save}
+          onDone={(parsed, added, fixes) => save(parsed, added, fixes, pending.from)}
           // Back to what was uploaded or pasted, still there, to try again or pick another
           onCancel={() => {
             setError("");
@@ -240,14 +272,17 @@ function Upload() {
         >
           <input
             type="file"
-            accept="application/pdf"
             className="sr-only"
-            onChange={(e) => pickFile(e.target.files?.[0])}
+            onChange={(e) => {
+              pickFile(e.target.files?.[0]);
+              // So choosing the same file again, after fixing it, still counts as a change
+              e.target.value = "";
+            }}
           />
           <span className="icon-tile">
             <IconUpload />
           </span>
-          <span className="dz-title">{dragging ? "Drop to upload" : file ? file.name : "Upload a PDF"}</span>
+          <span className="dz-title">{dragging ? "Drop to upload" : file ? file.file.name : "Upload your syllabus"}</span>
           {/* One line for both ways in (the whole area is clickable, and takes a dropped file), then the other way to
               add a syllabus. Phones and tablets can't drag files in, so they get "Tap here" instead (.dz-touch). */}
           <span className="muted dz-pointer">
@@ -258,7 +293,9 @@ function Upload() {
             {file ? "Tap here for another, or " : "Tap here, or "}
             {pasteLink}
           </span>
-          <span className="dz-hint muted">The PDF needs selectable text. Scanned pages won't work.</span>
+          <span className="dz-hint muted">
+            PDF, Word, slides or text. A calendar file (.ics) goes to your calendar. Scanned pages won't work.
+          </span>
         </label>
 
         {showPaste ? (
@@ -275,7 +312,7 @@ function Upload() {
               onChange={(e) => {
                 setText(e.target.value);
                 // "Couldn't read this PDF, try pasting the text": pasting has to actually switch to the text.
-                // Before, the PDF stayed chosen and was sent again, with the same error, until a reload.
+                // Before, the file stayed chosen and was sent again, with the same error, until a reload.
                 if (e.target.value.trim()) setFile(null);
               }}
               placeholder="Paste the schedule or assignment list from your syllabus"
@@ -310,28 +347,23 @@ function Upload() {
       {(!isPhone || !ready) && errorNotice}
 
       <SharedLibrary
-        disabled={loading}
+        disabled={busy}
         onUse={(s: SharedSyllabus) => {
           setError("");
-          setFromShared(s.id);
-          setFromCanvas(false);
-          setInstructor(s.instructor);
-          setPending({ deadlines: s.deadlines, undated: [], text: null });
+          setPending({ deadlines: s.deadlines, undated: [], text: null, from: { kind: "library", id: s.id } });
         }}
       />
 
       <CanvasImport
-        disabled={loading}
+        disabled={loading || saving}
+        onLoadingChange={setCanvasLoading}
         onImported={(deadlines) => {
           setError("");
-          setFromShared(null);
-          setFromCanvas(true);
-          setInstructor(null);
-          setPending({ deadlines, undated: [], text: null });
+          setPending({ deadlines, undated: [], text: null, from: { kind: "canvas" } });
         }}
       />
 
-      <CalendarFileImport disabled={loading || saving} />
+      <CalendarFileImport ref={calendar} disabled={loading || saving} />
 
       {isPhone && ready && (
         <div className="phone-bar">

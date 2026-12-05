@@ -10,13 +10,19 @@ import { Button, Input, Notice } from "./ui";
 
 type Props = {
   disabled: boolean;
+  // Tells the Upload page an import is running, so it doesn't start a syllabus read alongside it
+  onLoadingChange: (loading: boolean) => void;
   onImported: (deadlines: Deadline[]) => void;
 };
 
-function CanvasImport({ disabled, onImported }: Props) {
+function CanvasImport({ disabled, onLoadingChange, onImported }: Props) {
   const id = useId();
   const [url, setUrl] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoadingState] = useState(false);
+  function setLoading(next: boolean) {
+    setLoadingState(next);
+    onLoadingChange(next);
+  }
   const [message, setMessage] = useState<{ text: string; kind: "error" | "info" } | null>(null);
   // Most people import from Canvas once a term, so it stays one tap away instead of always open
   const [open, setOpen] = useState(false);

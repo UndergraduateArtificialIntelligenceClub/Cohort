@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Deadline } from "../types";
-import { courseLabel, isPersonal } from "../lib/courses";
+import { courseLabel, isPersonal, itemName } from "../lib/courses";
 import { loadDismissed, saveDismissed } from "../lib/finishAsk";
 import { morphName } from "../lib/morph";
 import { bySchedule, courseCount, daysUntil, isSatExam, longDate, makeForecast, makePlan, timeLabel, weekLabel } from "../lib/planner";
@@ -134,7 +134,7 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, fresh = fa
         className="ag-tick"
         onClick={() => onToggleDone(d)}
         aria-pressed={!!ticked}
-        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${courseLabel(d)} ${d.title}`}
+        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${itemName(d)}`}
       >
         <span>{ticked && <IconCheck size={14} />}</span>
       </button>
@@ -320,6 +320,7 @@ function AgendaList({
                   className="flex-1"
                   icon={<IconCheck />}
                   onClick={() => onToggleDone(hero)}
+                  aria-label={`Mark done: ${itemName(hero)}`}
                 >
                   Mark done
                 </Button>
@@ -398,8 +399,10 @@ function AgendaList({
                     </Button>
                   ) : (
                     <>
-                      <Button onClick={() => onToggleDone(d)}>Yes</Button>
-                      <Button variant="quiet" onClick={() => dismiss(d)}>
+                      <Button onClick={() => onToggleDone(d)} aria-label={`Yes, I finished ${itemName(d)}`}>
+                        Yes
+                      </Button>
+                      <Button variant="quiet" onClick={() => dismiss(d)} aria-label={`No, I didn't finish ${itemName(d)}`}>
                         No
                       </Button>
                     </>

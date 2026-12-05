@@ -479,6 +479,8 @@ function Calendar() {
       await setDone(deadline.id!, done);
     } catch (e) {
       apply(!done, deadline.done_at ?? null);
+      // Not done after all: stop the cross-off now, or the row stays crossed out (and Next up's button stays
+      // on "Done") for the rest of the pop, under the error saying it didn't save (#209)
       if (deadline.id) stopPop(deadline.id);
       dismissToast(key);
       setConfetti(null);
