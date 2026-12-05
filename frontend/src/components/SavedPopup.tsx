@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PERSONAL_LABEL } from "../lib/courses";
 import { markAsked, turnOnNotifications, usePushStatus, wasAsked } from "../lib/notifications";
 import { IconBell, IconCheck, IconPlus } from "./Icons";
 import InstallSteps from "./InstallSteps";
@@ -8,6 +9,7 @@ import { Button, FieldError, Notice, Sheet } from "./ui";
 export type SavedSummary = {
   courses: string[]; // the courses in what was saved, e.g. ["CMPUT 174"]
   added: number; // how many deadlines were new (ones already on the calendar are skipped when saving)
+  newIds?: string[]; // which ones, so they can drop onto the calendar one by one (Calendar.tsx)
   note: string | null; // why it isn't in the course library, when that needs saying (lib/library.ts)
 };
 
@@ -17,11 +19,33 @@ type Props = {
   onClose: () => void;
 };
 
-function heading({ courses, added }: SavedSummary): string {
+function heading({ courses: all, added }: SavedSummary): string {
+  // Personal is only there so a hidden Personal filter is turned back on (the calendar import), not a course
+  const courses = all.filter((c) => c !== PERSONAL_LABEL);
   if (added === 0) return "Already on your calendar";
   if (courses.length === 1) return `${courses[0]} added`;
   if (courses.length > 1) return `${courses.length} courses added`;
   return "Added to your calendar";
+}
+
+// The number of new deadlines counts up from 0 as the popup opens, right after they've dropped onto the
+// calendar behind it. Straight to the number with reduced motion.
+function useCountUp(target: number, ms = 700): number {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (target === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      // Fast at first, easing into the final number
+      setShown(Math.round(target * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target, ms]);
+  return target === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? target : shown;
 }
 
 // Shown on the calendar right after an upload is saved: what was added, and a nudge to add the next course
@@ -58,12 +82,18 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
   }
 
   const { added, note } = saved;
+  const counted = useCountUp(added);
   return (
     <Sheet title={heading(saved)} onClose={onClose}>
       <p className="text-ink-2">
-        {added === 0
-          ? "Those dates were saved before, so nothing changed."
-          : `${added} deadline${added === 1 ? " is" : "s are"} on your calendar.`}{" "}
+        {added === 0 ? (
+          "Those dates were saved before, so nothing changed."
+        ) : (
+          <>
+            <strong className="tabular text-ink">{counted}</strong> {added === 1 ? "deadline is" : "deadlines are"} on your
+            calendar.{added > 1 && ` That's ${added} you won't miss.`}
+          </>
+        )}{" "}
         Add your next course?
       </p>
       {note && <p className="muted mt-2 text-sm">{note}</p>}

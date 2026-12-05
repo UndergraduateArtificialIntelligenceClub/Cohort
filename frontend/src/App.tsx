@@ -232,7 +232,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Calendar />} />
         <Route path="/upload" element={<Upload />} />
-        <Route path="/study-buddy" element={<StudyBuddy />} />
+        <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
         {/* Not a tab: opened from the account menu */}
         <Route path="/account" element={<Account email={session?.user.email} />} />
         {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}

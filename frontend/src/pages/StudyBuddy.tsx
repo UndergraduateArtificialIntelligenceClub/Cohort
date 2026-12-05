@@ -1,47 +1,56 @@
-// Study buddy page: issue #67
-// Pick one of your courses, get paired with a classmate who's also looking, then chat.
-// The list is an inbox grouped by course: each chat shows its last message, time and an unread dot
-// (my_study_chats in 20261201140000_study_buddy_inbox.sql), and each course ends with its Find a buddy row.
+// Study buddy page: issue #67, with course study groups (#150) under their courses (#152).
+// Pick one of your courses, get paired with a classmate who's also looking, then chat. With 2 or more buddies in a
+// course you can start a study group there; invitations show under the course until they're answered.
+// The list is an inbox grouped by course: each chat (a buddy or a group) shows its last message, time and an unread
+// dot (my_study_conversations), and each course ends with its Find a buddy row.
 // Up to 5 buddies per course at once and 3 new ones a day (20261129120000_multiple_study_buddies.sql).
-// The rules (who can match, what a match sees, block and report) live in
-// supabase/migrations/20261119120000_study_buddy.sql. Calls to Supabase are in lib/studyBuddy.ts.
+// The rules (who can match, what a match sees, block and report) live in supabase/migrations; calls to Supabase are
+// in lib/studyBuddy.ts, and one open chat is components/StudyChatThread.tsx.
 // Laid out like the calendar list: plain rows on the white page, course names as small headings, and the open
 // chat beside the list with one hairline between them. Phones open a chat full screen.
-import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router";
-import BuddyProfile from "../components/BuddyProfile";
-import ConfirmDialog from "../components/ConfirmDialog";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router";
+import { IconAlert, IconPlus, IconSearch, IconUsers, IconX } from "../components/Icons";
+import NotificationPrompt from "../components/NotificationPrompt";
+import StudyChatThread from "../components/StudyChatThread";
+import { StudyGroupCreate } from "../components/StudyGroupCreate";
+import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
+import {
+  Avatar,
+  Button,
+  EmptyState,
+  IconButton,
+  Notice,
+  PageHeader,
+  Skeleton,
+  SkeletonBar,
+  SkeletonCircle,
+  SkeletonLines,
+  SkeletonRow,
+  Spinner,
+} from "../components/ui";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
+import { failure, fixFor } from "../lib/errors";
 import { todayISO } from "../lib/library";
-import { closeNotifications, markAsked, wasAsked } from "../lib/notifications";
+import { markAsked, wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,
-  MAX_MESSAGE,
-  MAX_REPORT,
   REQUEST_DAYS,
-  block,
   cancelRequest,
   findBuddy,
-  loadChats,
-  loadMessages,
+  loadConversations,
+  loadGroupInvites,
+  loadPairMatches,
   loadRequests,
-  markRead,
-  partnerName,
-  report,
-  sendMessage,
-  unmatch,
-  type StudyChat,
+  resolveStudyConversation,
+  subscribeStudyInbox,
+  type StudyConversation,
+  type StudyGroupInvite,
   type StudyMatch,
-  type StudyMessage,
-  type StudyRequest,
 } from "../lib/studyBuddy";
-import { supabase, supabaseConfigured } from "../lib/supabase";
+import { supabaseConfigured } from "../lib/supabase";
 import { useIsPhone } from "../lib/useIsPhone";
-import NotificationPrompt from "../components/NotificationPrompt";
-import { Avatar, Button, EmptyState, Field, FieldError, IconButton, Input, MenuItem, MenuList, Notice, PageHeader, Sheet, Skeleton, SkeletonBar, SkeletonCircle, SkeletonLines, SkeletonRow, Spinner, Textarea } from "../components/ui";
-import { IconAlert, IconChevronLeft, IconMore, IconPlus, IconSearch, IconSend, IconUsers, IconX } from "../components/Icons";
-import { failure, fixFor } from "../lib/errors";
 
 // Something that didn't load: what, and the fix. Never the raw error.
 const loadErrorText = (e: unknown, what: string) => {
@@ -56,179 +65,254 @@ function errorText(e: unknown, what: string) {
   return e.message;
 }
 
-// The other person's user id, from my side of the match. Seeds their avatar color (lib/avatarColor.ts), so the same
-// buddy has the same color in every course and on every device.
-const partnerId = (match: StudyMatch, me: string) => (match.user_a === me ? match.user_b : match.user_a);
-
-// Messages are grouped by sender: a run of messages from one person, with no pause this long, shares one avatar
-// and one time
-const RUN_GAP_MS = 10 * 60 * 1000;
-
-// "Nov 19"
+// Chats shown in a course before "Show more". Unread ones and the open one always show, so nothing new is hidden.
+const CHATS_SHOWN = 3;
 // The id of a course's heading in the list, also what a ?course= link scrolls to
 const courseHeadingId = (course: string) => `buddy-course-${course.replace(/\s+/g, "-")}`;
 
+// The other person in a buddy chat, from my side of the match. Seeds their avatar color (lib/avatarColor.ts), so
+// the same buddy has the same color in every course and on every device.
+function partnerOf(chat: StudyConversation, matches: StudyMatch[], me: string | undefined): string | undefined {
+  if (chat.kind !== "pair" || !me) return undefined;
+  const match = matches.find((m) => m.id === chat.match_id);
+  return match && (match.user_a === me ? match.user_b : match.user_a);
+}
+
+// "Nov 19"
 function shortDate(timestamp: string) {
   return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-// "3:05 PM"
-function clockTime(timestamp: string) {
-  return new Date(timestamp).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-
 // A chat row's time: "3:05 PM" today, "Nov 19" on other days
 function listTime(timestamp: string) {
-  return new Date(timestamp).toDateString() === new Date().toDateString() ? clockTime(timestamp) : shortDate(timestamp);
+  const date = new Date(timestamp);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : shortDate(timestamp);
 }
 
 // A chat row's second line: the last message, or a nudge if nobody has written yet
-function previewText(chat: StudyChat) {
-  if (chat.last_body === null) return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
-  return chat.last_from_me ? `You: ${chat.last_body}` : chat.last_body;
+function previewText(chat: StudyConversation) {
+  if (chat.last_body !== null) return chat.last_from_me ? `You: ${chat.last_body}` : chat.last_body;
+  if (chat.kind === "pair") return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
+  if (!chat.can_send) return "Waiting for a buddy to join";
+  return "No messages yet. Say hi!";
 }
 
-// The line between days in a chat: "Today", "Yesterday", "Wednesday, Dec 2"
-function dayLabel(timestamp: string) {
-  const date = new Date(timestamp);
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (date.toDateString() === new Date().toDateString()) return "Today";
-  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-}
+// What the chat side shows instead of a chat: starting a group in a course, or one invitation
+type Pane = { kind: "create"; course: string } | { kind: "invite"; invite: StudyGroupInvite };
 
-// A run of messages from one sender. day is set on the first run of each day, for the line above it.
-type Run = { mine: boolean; day: string | null; messages: StudyMessage[] };
-
-function toRuns(messages: StudyMessage[], me: string): Run[] {
-  const runs: Run[] = [];
-  messages.forEach((m, i) => {
-    const prev = messages[i - 1];
-    const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString();
-    const sameRun =
-      prev && !newDay && prev.sender === m.sender && Date.parse(m.created_at) - Date.parse(prev.created_at) <= RUN_GAP_MS;
-    if (sameRun) runs[runs.length - 1].messages.push(m);
-    else runs.push({ mine: m.sender === me, day: newDay ? dayLabel(m.created_at) : null, messages: [m] });
-  });
-  return runs;
-}
-
-function StudyBuddy() {
-  const [me, setMe] = useState<string | null>(null);
+function StudyBuddy({ userId }: { userId?: string }) {
   // Courses with an upcoming deadline on my calendar. null while loading.
   const [myCourses, setMyCourses] = useState<string[] | null>(null);
   // Loading the calendar failed, so we can't tell which courses are finished
   const [coursesFailed, setCoursesFailed] = useState(false);
-  const [requests, setRequests] = useState<StudyRequest[]>([]);
-  // My active chats, most recent activity first
-  const [chats, setChats] = useState<StudyChat[]>([]);
-  // The chat on screen. Kept even if the match ends, so we can say whose chat ended.
-  const [openMatch, setOpenMatch] = useState<StudyMatch | null>(null);
+  const [courseLoads, setCourseLoads] = useState(0);
+  // My chats (buddies and groups), most recent activity first
+  const [chats, setChats] = useState<StudyConversation[]>([]);
+  const [requests, setRequests] = useState<Awaited<ReturnType<typeof loadRequests>>>([]);
+  const [invites, setInvites] = useState<StudyGroupInvite[]>([]);
+  const [matches, setMatches] = useState<StudyMatch[]>([]);
+  const [inboxLoaded, setInboxLoaded] = useState(false);
+  // Goes up when who I'm matched or grouped with may have changed, so an open chat checks it can still be read
+  const [stateRevision, setStateRevision] = useState(0);
+  const [checkedLocation, setCheckedLocation] = useState<string>();
+  const [openedPane, setPane] = useState<Pane | null>(null);
   const [busyCourse, setBusyCourse] = useState<string | null>(null);
+  // Courses showing all their chats, past CHATS_SHOWN
+  const [expanded, setExpanded] = useState<string[]>([]);
   // The one-time "turn on notifications?" card, shown after the first buddy search (lib/notifications.ts)
   const [askNotify, setAskNotify] = useState(false);
   const [notice, setNotice] = useState("");
   // Something I did that didn't work (a search, Stop)
   const [error, setError] = useState("");
-  // The page's own data (courses, requests, chats) didn't load; offered again with Try again
+  // The page's own data (the inbox) didn't load; offered again with Try again
   const [loadError, setLoadError] = useState("");
+  const mounted = useRef(false);
+  const refreshVersion = useRef(0);
+  const conversationVersion = useRef(0);
+  const stateVersion = useRef(0);
   // Phones: the course list fills the page, and an open chat covers the whole screen like a messaging app
   const isPhone = useIsPhone();
-  // Tapping a study buddy notification opens /study-buddy?chat=<match id>
+  const locationKey = useLocation().key;
+  // A notification opens /study-buddy?conversation=<id> (or ?chat=<match id> from before groups)
   const [searchParams, setSearchParams] = useSearchParams();
-  const linkedChat = searchParams.get("chat");
+  const linkedConversation = searchParams.get("conversation");
+  const linkedMatch = searchParams.get("chat");
   // "Find a study buddy in CMPUT 174" on the calendar opens /study-buddy?course=CMPUT 174 (buddyLink)
   const linkedCourse = searchParams.get("course");
+  const hasThreadLink = linkedConversation !== null || linkedMatch !== null;
+  const selected = resolveStudyConversation(chats, linkedConversation, linkedMatch);
+  const unavailable = hasThreadLink && !selected && checkedLocation === locationKey;
+  // A chat link (a push, or the back button) wins over a form or invitation left open
+  const pane = hasThreadLink ? null : openedPane;
 
-  // Reload my requests and chats from Supabase
-  const refresh = useCallback(
-    () =>
-      Promise.all([loadRequests(), loadChats()])
-        .then(([newRequests, newChats]) => {
-          setRequests(newRequests);
-          setChats(newChats);
-        })
-        .catch((e) => setLoadError(loadErrorText(e, "Couldn't load your study buddies."))),
-    []
-  );
-
-  // Open a chat. It's read now, so its dot goes at once instead of waiting for the server to catch up.
-  const openChat = useCallback((match: StudyMatch) => {
-    setOpenMatch(match);
-    setNotice("");
-    setChats((current) => current.map((c) => (c.id === match.id ? { ...c, unread: false } : c)));
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
-  // Which courses I can look for a buddy in
-  const loadCourses = useCallback(
-    () =>
-      loadDeadlines()
-        .then((deadlines) => {
-          const today = todayISO();
-          // Personal items have no course, so they never count as being in one
-          const upcoming = deadlines.flatMap((d) => (d.date >= today && d.course !== null ? [normalizeCourse(d.course)] : []));
-          setMyCourses([...new Set(upcoming)].filter(Boolean));
-          setCoursesFailed(false);
-        })
-        .catch((e) => {
-          setMyCourses([]);
-          setCoursesFailed(true);
-          setLoadError(loadErrorText(e, "Couldn't load your courses."));
-        }),
-    []
+  // Reload my chats, and with stateChanged also my requests, invitations and matches. Answers that come back out of
+  // order never overwrite a newer one.
+  const refresh = useCallback((stateChanged = false) => {
+    if (!mounted.current) return Promise.resolve(null);
+    const version = ++refreshVersion.current;
+    if (stateChanged) {
+      void Promise.allSettled([loadRequests(), loadGroupInvites(), loadPairMatches()]).then(
+        ([nextRequests, nextInvites, nextMatches]) => {
+          if (!mounted.current || version < stateVersion.current) return;
+          stateVersion.current = version;
+          if (nextRequests.status === "fulfilled") setRequests(nextRequests.value);
+          if (nextInvites.status === "fulfilled") setInvites(nextInvites.value);
+          if (nextMatches.status === "fulfilled") setMatches(nextMatches.value);
+          const failed = [nextRequests, nextInvites, nextMatches].find((result) => result.status === "rejected");
+          if (failed?.status === "rejected") setError(loadErrorText(failed.reason, "Couldn't load your study buddies."));
+        }
+      );
+    }
+    return loadConversations()
+      .then((newChats) => {
+        if (mounted.current && version >= conversationVersion.current) {
+          conversationVersion.current = version;
+          setChats(newChats);
+          setInboxLoaded(true);
+          setLoadError("");
+        }
+        return newChats;
+      })
+      .catch((e) => {
+        if (mounted.current && version >= conversationVersion.current) {
+          setLoadError(loadErrorText(e, "Couldn't load your study buddies."));
+        }
+        return null;
+      })
+      .finally(() => {
+        if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
+      });
+  }, []);
+
+  const refreshState = useCallback(async () => {
+    await refresh(true);
+  }, [refresh]);
+
+  const updateThreadLink = useCallback(
+    (conversationId: number | null, replace = false) => {
+      if (!mounted.current) return;
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete("chat");
+          if (conversationId === null) next.delete("conversation");
+          else next.set("conversation", String(conversationId));
+          return next;
+        },
+        { replace }
+      );
+    },
+    [setSearchParams]
   );
 
-  // Who I am, and my courses
+  // After unmatching, blocking, reporting or leaving from the chat
+  const closeThread = useCallback(
+    (message: string) => {
+      setNotice(message);
+      updateThreadLink(null, true);
+      void refreshState();
+    },
+    [refreshState, updateThreadLink]
+  );
+
+  function openThread(conversationId: number) {
+    if (!mounted.current) return;
+    setNotice("");
+    setPane(null);
+    updateThreadLink(conversationId);
+  }
+
+  function openPane(next: Pane) {
+    setNotice("");
+    setPane(next);
+    updateThreadLink(null);
+  }
+
+  // Which courses I can look for a buddy in
   useEffect(() => {
-    if (!supabaseConfigured) return;
-    supabase.auth.getSession().then(({ data }) => setMe(data.session?.user.id ?? null));
-    loadCourses();
-  }, [loadCourses]);
+    if (!userId) return;
+    let active = true;
+    loadDeadlines()
+      .then((deadlines) => {
+        if (!active) return;
+        const today = todayISO();
+        // Personal items have no course, so they never count as being in one
+        const upcoming = deadlines.flatMap((d) => (d.date >= today && d.course !== null ? [normalizeCourse(d.course)] : []));
+        setMyCourses([...new Set(upcoming)].filter(Boolean));
+        setCoursesFailed(false);
+      })
+      .catch((e) => {
+        if (!active) return;
+        setMyCourses([]);
+        setCoursesFailed(true);
+        setLoadError(loadErrorText(e, "Couldn't load your courses."));
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId, courseLoads]);
 
   // Try again after a load failed: everything the page loads, from the start
   function reload() {
     setLoadError("");
     setMyCourses(null);
     setCoursesFailed(false);
-    loadCourses();
-    refresh();
+    setCourseLoads((n) => n + 1);
+    void refreshState();
   }
 
-  // Load my requests and chats, then keep them live: someone matching with me, a chat ending or being read,
+  // Load my chats, then keep them live: someone matching with me, a chat ending or being read, group invitations
   // and new messages (for the previews). Supabase only sends my own rows. A new match shows up as an unread
   // "New match. Say hi!" row, so there's no separate notice for it.
   useEffect(() => {
-    if (!supabaseConfigured || !me) return;
-    refresh();
-    const channel = supabase
-      .channel("study-buddy-page")
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_matches" }, () => refresh())
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_messages" }, () => refresh())
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
+    if (!userId) return;
+    void refresh(true);
+    const unsubscribe = subscribeStudyInbox("study-buddy-page", userId, (reason) => {
+      void refresh(reason !== "message");
+    });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshState();
     };
-  }, [me, refresh]);
+    window.addEventListener("online", refreshState);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("online", refreshState);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [userId, refresh, refreshState]);
 
-  // Open the chat a notification pointed to, then tidy the address bar.
-  // Loads the matches fresh, since a brand new match may not be in the list yet.
+  // Open the chat a link pointed to. Loads the chats fresh, since a brand new match may not be in the list yet.
   useEffect(() => {
-    if (!supabaseConfigured || !linkedChat || !me) return;
+    if (!userId || !hasThreadLink) return;
     let active = true;
-    loadChats()
-      .then((newChats) => {
-        if (!active) return;
-        setChats(newChats);
-        const chat = newChats.find((c) => String(c.id) === linkedChat);
-        if (chat) openChat(chat);
-        setSearchParams({}, { replace: true });
-      })
-      .catch((e) => setError(loadErrorText(e, "Couldn't open that chat.")));
+    void refresh().then((newChats) => {
+      if (!active || !newChats) return;
+      const thread = resolveStudyConversation(newChats, linkedConversation, linkedMatch);
+      if (thread && linkedConversation === null) updateThreadLink(thread.conversation_id, true);
+      setCheckedLocation(locationKey);
+    });
     return () => {
       active = false;
     };
-  }, [linkedChat, me, openChat, setSearchParams]);
+  }, [userId, hasThreadLink, linkedConversation, linkedMatch, locationKey, refresh, updateThreadLink]);
+
+  // An invitation leaves the list when it expires
+  useEffect(() => {
+    const expiry = Math.min(...invites.map((invite) => Date.parse(invite.expires_at)));
+    if (!Number.isFinite(expiry)) return;
+    const timer = window.setTimeout(refreshState, Math.max(1000, expiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [invites, refreshState]);
 
   // Bring the linked course into view once the list is drawn. It stays outlined until the page is left.
   const coursesLoaded = myCourses !== null;
@@ -249,12 +333,22 @@ function StudyBuddy() {
     );
   }
 
-  // My calendar's courses, plus any I'm still waiting or matched in
+  // Every course with something in it, so a chat or invitation in a course that's over still has a place.
+  // Like a messaging app, courses with something new come first, then the most recently active.
+  const hasNew = (course: string) =>
+    invites.some((invite) => invite.course === course) || chats.some((chat) => chat.course === course && chat.unread);
+  const lastActive = (course: string) =>
+    Math.max(0, ...chats.filter((chat) => chat.course === course).map((chat) => Date.parse(chat.last_at ?? chat.created_at)));
   const courses = [
-    ...new Set([...(myCourses ?? []), ...requests.map((r) => r.course), ...chats.map((c) => c.course)]),
-  ].sort();
-  const openIsActive = openMatch !== null && chats.some((c) => c.id === openMatch.id);
-  const noCourses = myCourses !== null && !coursesFailed && !loadError && courses.length === 0;
+    ...new Set([
+      ...(myCourses ?? []),
+      ...requests.map((request) => request.course),
+      ...chats.map((chat) => chat.course),
+      ...invites.map((invite) => invite.course),
+    ]),
+  ].sort((a, b) => Number(hasNew(b)) - Number(hasNew(a)) || lastActive(b) - lastActive(a) || a.localeCompare(b));
+  const loading = !coursesLoaded || (!inboxLoaded && !loadError);
+  const noCourses = !loading && !coursesFailed && !loadError && courses.length === 0;
 
   async function find(course: string) {
     setBusyCourse(course);
@@ -263,9 +357,10 @@ function StudyBuddy() {
     try {
       const match = await findBuddy(course);
       // Refresh first, so the new match is in the list before its chat opens
-      await refresh();
-      // No match means I'm waiting now, which the course's "Looking for a classmate" row shows
-      if (match) openChat(match);
+      const newChats = await refresh(true);
+      const chat = match && newChats?.find((candidate) => candidate.kind === "pair" && candidate.match_id === match.id);
+      if (chat) openThread(chat.conversation_id);
+      else if (match && mounted.current) setSearchParams({ chat: String(match.id) });
       // Asked once, ever: the first search is when knowing about a match or a reply starts to matter
       if (!wasAsked("study-buddy")) {
         markAsked("study-buddy");
@@ -284,7 +379,7 @@ function StudyBuddy() {
     try {
       await cancelRequest(course);
       setNotice("");
-      await refresh();
+      await refreshState();
     } catch (e) {
       setError(errorText(e, "Couldn't stop searching."));
     } finally {
@@ -292,12 +387,45 @@ function StudyBuddy() {
     }
   }
 
-  // After unmatching, blocking or reporting from the chat
-  function leaveChat(message: string) {
-    setOpenMatch(null);
-    setNotice(message);
-    refresh();
-  }
+  const side =
+    pane?.kind === "create" ? (
+      <StudyGroupCreate
+        key={pane.course}
+        course={pane.course}
+        onClose={() => setPane(null)}
+        onCreated={(conversationId) => {
+          void refreshState();
+          openThread(conversationId);
+        }}
+      />
+    ) : pane?.kind === "invite" ? (
+      <StudyGroupInvitePane
+        key={pane.invite.invite_id}
+        invite={pane.invite}
+        open={invites.some((invite) => invite.invite_id === pane.invite.invite_id)}
+        showBack={isPhone}
+        onBack={() => setPane(null)}
+        onChanged={refreshState}
+        onAccepted={openThread}
+      />
+    ) : null;
+
+  const thread = selected && userId && (
+    // A fresh thread for each chat, so messages and drafts don't carry over
+    <StudyChatThread
+      key={selected.conversation_id}
+      chat={selected}
+      me={userId}
+      matches={matches}
+      stateRevision={stateRevision}
+      onChanged={refreshState}
+      onLeave={closeThread}
+      onNotice={setNotice}
+      onBack={isPhone ? () => updateThreadLink(null) : undefined}
+    />
+  );
+
+  const pairChats = chats.filter((chat) => chat.kind === "pair");
 
   return (
     <main className="page buddy-page">
@@ -328,15 +456,15 @@ function StudyBuddy() {
           </IconButton>
         </Notice>
       )}
-      {notice && (
-        <Notice tone="info" className="mb-4">
-          {notice}
+      {(notice || unavailable) && (
+        <Notice tone="info" role="status" className="mb-4">
+          {notice || "This chat is no longer available."}
         </Notice>
       )}
       {askNotify && (
         <NotificationPrompt
           title="Want to know when you're matched?"
-          text="Cohort can tell you as soon as a classmate pairs with you, and when your buddy sends a message."
+          text="Cohort can tell you as soon as a classmate pairs with you, and when someone sends you a message."
           onClose={() => setAskNotify(false)}
         />
       )}
@@ -359,7 +487,7 @@ function StudyBuddy() {
             />
           )}
           {/* Loading: course headings and rows in grey (only if it takes a moment) */}
-          {myCourses === null && (
+          {loading && (
             <div role="status">
               <span className="sr-only">Loading your courses</span>
               <Skeleton>
@@ -381,16 +509,24 @@ function StudyBuddy() {
             </div>
           )}
 
-          {/* After my courses are in, so the list appears once, in order, instead of under the loading rows */}
-          {myCourses !== null &&
+          {/* After my courses and chats are in, so the list appears once, in order, instead of under the loading rows */}
+          {!loading &&
             courses.map((course) => {
-              // Most recent activity first, since loadChats orders them that way
-              const courseChats = chats.filter((c) => c.course === course);
-              const waiting = requests.find((r) => r.course === course);
-              const full = courseChats.length >= MAX_BUDDIES_PER_COURSE;
+              const courseChats = chats.filter((chat) => chat.course === course);
+              const open = expanded.includes(course);
+              const shownChats = open
+                ? courseChats
+                : courseChats.filter(
+                    (chat, i) => i < CHATS_SHOWN || chat.unread || chat.conversation_id === selected?.conversation_id
+                  );
+              const hiddenCount = courseChats.length - shownChats.length;
+              const courseInvites = invites.filter((invite) => invite.course === course);
+              const buddyCount = courseChats.filter((chat) => chat.kind === "pair").length;
+              const waiting = requests.find((request) => request.course === course);
+              const full = buddyCount >= MAX_BUDDIES_PER_COURSE;
               // Finding a buddy needs an upcoming deadline in the course (find_study_buddy refuses otherwise).
-              // A finished course stays listed while you have buddies in it, and those chats keep working.
-              const finished = myCourses !== null && !coursesFailed && !myCourses.includes(course);
+              // A finished course stays listed while you have chats in it, and those keep working.
+              const finished = coursesLoaded && !coursesFailed && !myCourses.includes(course);
               const busy = busyCourse !== null;
               const headingId = courseHeadingId(course);
               // Why there's no Find a buddy row, in its place
@@ -406,43 +542,98 @@ function StudyBuddy() {
                   aria-labelledby={headingId}
                   className={`buddy-course${course === linkedCourse ? " is-linked" : ""}`}
                 >
-                  <h2 id={headingId} className="buddy-course-name">
-                    {course}
-                  </h2>
+                  <div className="buddy-course-title">
+                    <h2 id={headingId} className="buddy-course-name">
+                      {course}
+                    </h2>
+                    {/* A group needs at least 2 buddies from the course to invite */}
+                    {buddyCount >= 2 && (
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        icon={<IconUsers size={14} />}
+                        className="buddy-start-group"
+                        aria-current={(pane?.kind === "create" && pane.course === course) || undefined}
+                        onClick={() => openPane({ kind: "create", course })}
+                      >
+                        Start a study group
+                      </Button>
+                    )}
+                  </div>
                   <ul className="buddy-chats">
-                    {me &&
-                      courseChats.map((chat) => {
-                        const name = partnerName(chat, me);
-                        const open = openMatch?.id === chat.id;
-                        // The open chat is being read, even if the server hasn't caught up yet
-                        const unread = chat.unread && !open;
-                        return (
-                          <li key={chat.id}>
-                            <button
-                              type="button"
-                              onClick={() => openChat(chat)}
-                              aria-current={open || undefined}
-                              className={`chat-row ${unread ? "is-unread" : ""}`}
-                            >
-                              <Avatar name={name} seed={partnerId(chat, me)} size="lg" />
-                              <span className="row-text">
-                                <span className="chat-row-top">
-                                  <span className="row-title">{name}</span>
-                                  <time dateTime={chat.last_at ?? chat.created_at} className="chat-row-time">
-                                    {listTime(chat.last_at ?? chat.created_at)}
-                                  </time>
-                                </span>
-                                <span className="chat-row-preview">{previewText(chat)}</span>
+                    {courseInvites.map((invite) => (
+                      <li key={`invite-${invite.invite_id}`}>
+                        <button
+                          type="button"
+                          onClick={() => openPane({ kind: "invite", invite })}
+                          aria-current={(pane?.kind === "invite" && pane.invite.invite_id === invite.invite_id) || undefined}
+                          className="chat-row is-unread"
+                        >
+                          <span className="chat-row-icon is-group">
+                            <IconUsers size={16} />
+                          </span>
+                          <span className="row-text">
+                            <span className="row-title">{invite.label}</span>
+                            <span className="chat-row-preview">Group invitation from {invite.inviter_name}</span>
+                          </span>
+                          <span className="unread-dot">
+                            <span className="sr-only">New</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                    {shownChats.map((chat) => {
+                      const time = chat.last_at ?? chat.created_at;
+                      const current = !pane && selected?.conversation_id === chat.conversation_id;
+                      // The open chat is being read, even if the server hasn't caught up yet
+                      const unread = chat.unread && !current;
+                      return (
+                        <li key={chat.conversation_id}>
+                          <button
+                            type="button"
+                            onClick={() => openThread(chat.conversation_id)}
+                            aria-current={current || undefined}
+                            className={`chat-row${unread ? " is-unread" : ""}`}
+                          >
+                            {chat.kind === "group" ? (
+                              <span className="chat-row-icon is-group">
+                                <IconUsers size={16} />
                               </span>
-                              {unread && (
-                                <span className="unread-dot">
-                                  <span className="sr-only">Unread</span>
-                                </span>
-                              )}
-                            </button>
-                          </li>
-                        );
-                      })}
+                            ) : (
+                              <Avatar name={chat.label} seed={partnerOf(chat, matches, userId)} size="lg" />
+                            )}
+                            <span className="row-text">
+                              <span className="chat-row-top">
+                                <span className="row-title">{chat.label}</span>
+                                <time dateTime={time} className="chat-row-time">
+                                  {listTime(time)}
+                                </time>
+                              </span>
+                              <span className="chat-row-preview">{previewText(chat)}</span>
+                            </span>
+                            {unread && (
+                              <span className="unread-dot">
+                                <span className="sr-only">Unread</span>
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                    {(hiddenCount > 0 || (open && courseChats.length > CHATS_SHOWN)) && (
+                      <li>
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          onClick={() =>
+                            setExpanded((current) => (open ? current.filter((c) => c !== course) : [...current, course]))
+                          }
+                          className="chat-row chat-row-more"
+                        >
+                          {open ? "Show fewer" : `Show ${hiddenCount} more`}
+                        </button>
+                      </li>
+                    )}
                     {waiting ? (
                       <li>
                         <div className="chat-row is-looking">
@@ -470,16 +661,17 @@ function StudyBuddy() {
                       !full &&
                       !finished && (
                         <li>
-                          <button type="button" disabled={busy} onClick={() => find(course)} className="chat-row chat-row-find">
+                          <button
+                            type="button"
+                            disabled={busy || !inboxLoaded}
+                            onClick={() => find(course)}
+                            className="chat-row chat-row-find"
+                          >
                             <span className="chat-row-icon">
                               {busyCourse === course ? <Spinner /> : <IconPlus size={16} />}
                             </span>
                             <span className="row-title">
-                              {busyCourse === course
-                                ? "Searching…"
-                                : courseChats.length
-                                  ? "Find another buddy"
-                                  : "Find a buddy"}
+                              {busyCourse === course ? "Searching…" : buddyCount ? "Find another buddy" : "Find a buddy"}
                             </span>
                           </button>
                         </li>
@@ -498,448 +690,43 @@ function StudyBuddy() {
 
         {!isPhone && !noCourses && (
           <section aria-label="Chat" className="buddy-chat">
-            {openMatch && me && openIsActive ? (
-              // A fresh chat for each match, so messages and drafts don't carry over
-              <Chat key={openMatch.id} match={openMatch} me={me} onLeave={leaveChat} />
-            ) : openMatch && me ? (
-              <div key={`ended-${openMatch.id}`} className="chat-blank">
-                <p>
-                  Your chat with {partnerName(openMatch, me)} in {openMatch.course} has ended.
-                </p>
-                <Button size="sm" onClick={() => setOpenMatch(null)}>
-                  Close
-                </Button>
-              </div>
-            ) : (
-              <div className="chat-blank">
-                {me && chats.length > 0 ? (
-                  <>
-                    <span className="chat-blank-faces">
-                      {chats.slice(0, 3).map((chat) => (
-                        <Avatar key={chat.id} name={partnerName(chat, me)} seed={partnerId(chat, me)} size="xl" />
-                      ))}
-                    </span>
+            {side ||
+              thread || (
+                <div className="chat-blank">
+                  {pairChats.length > 0 ? (
+                    <>
+                      <span className="chat-blank-faces">
+                        {pairChats.slice(0, 3).map((chat) => (
+                          <Avatar
+                            key={chat.conversation_id}
+                            name={chat.label}
+                            seed={partnerOf(chat, matches, userId)}
+                            size="xl"
+                          />
+                        ))}
+                      </span>
+                      <p>Pick a chat to open it</p>
+                    </>
+                  ) : chats.length > 0 ? (
                     <p>Pick a chat to open it</p>
-                  </>
-                ) : (
-                  // Nothing to open yet; the Find a buddy rows beside it are how one starts. (Not while loading, or when
-                  // the chats didn't load: then it isn't known.)
-                  myCourses !== null && !loadError && (
-                    <EmptyState tone="quiet" icon={<IconUsers size={24} />} titleAs="p" title="No chats yet" />
-                  )
-                )}
-              </div>
-            )}
+                  ) : (
+                    // Nothing to open yet; the Find a buddy rows beside it are how one starts. (Not while loading, or
+                    // when the chats didn't load: then it isn't known.)
+                    !loading &&
+                    !loadError && <EmptyState tone="quiet" icon={<IconUsers size={24} />} titleAs="p" title="No chats yet" />
+                  )}
+                </div>
+              )}
           </section>
         )}
       </div>
 
-      {isPhone && openMatch && me && (
+      {isPhone && (side || thread) && (
         <section aria-label="Chat" className="chat-screen">
-          {openIsActive ? (
-            <Chat key={openMatch.id} match={openMatch} me={me} onLeave={leaveChat} onBack={() => setOpenMatch(null)} />
-          ) : (
-            <>
-              <div className="chat-head">
-                <IconButton label="Back to your courses" onClick={() => setOpenMatch(null)}>
-                  <IconChevronLeft size={22} />
-                </IconButton>
-              </div>
-              <div className="chat-blank">
-                <p>
-                  Your chat with {partnerName(openMatch, me)} in {openMatch.course} has ended.
-                </p>
-              </div>
-            </>
-          )}
+          {side || thread}
         </section>
       )}
     </main>
-  );
-}
-
-type ChatProps = {
-  match: StudyMatch;
-  me: string;
-  onLeave: (notice: string) => void;
-  // Phones only: back to the course list. Also opens the ··· menu as a bottom sheet instead of a dropdown.
-  onBack?: () => void;
-};
-
-function Chat({ match, me, onLeave, onBack }: ChatProps) {
-  const [messages, setMessages] = useState<StudyMessage[]>([]);
-  // The newest message that was already there when the chat opened. Only messages after it pop in, so opening a
-  // chat doesn't replay the whole conversation. null until the first load is back.
-  const [settledId, setSettledId] = useState<number | null>(null);
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  // The messages didn't load: what to do about it. Bumping loadCount (Try again) loads them again.
-  const [loadFailed, setLoadFailed] = useState("");
-  const [loadCount, setLoadCount] = useState(0);
-  const [reporting, setReporting] = useState(false);
-  const [reason, setReason] = useState("");
-  // The ··· menu: Unmatch, Block and Report
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  // Their profile popup (components/BuddyProfile.tsx), opened from the header or their avatar on a message
-  const [profileOpen, setProfileOpen] = useState(false);
-  // Unmatch or Block was pressed: asks in ConfirmDialog first
-  const [asking, setAsking] = useState<"unmatch" | "block" | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const name = partnerName(match, me);
-  const seed = partnerId(match, me);
-
-  // Add messages we don't have yet (my own send and the live echo both arrive)
-  const merge = useCallback((incoming: StudyMessage[]) => {
-    setMessages((current) => {
-      const seen = new Set(current.map((m) => m.id));
-      const added = incoming.filter((m) => !seen.has(m.id));
-      return added.length ? [...current, ...added].sort((a, b) => a.id - b.id) : current;
-    });
-  }, []);
-
-  // Load the chat (again after Try again)
-  useEffect(() => {
-    loadMessages(match.id)
-      .then((loaded) => {
-        merge(loaded);
-        setSettledId(loaded.reduce((newest, m) => Math.max(newest, m.id), 0));
-      })
-      .catch((e) => {
-        console.error(e);
-        setLoadFailed(fixFor(e));
-      });
-  }, [match.id, merge, loadCount]);
-
-  // Mark it read, and listen for new messages while it's open
-  useEffect(() => {
-    markRead(match.id).catch(console.error);
-    // Its notification is old news now
-    closeNotifications(`chat-${match.id}`).catch(console.error);
-    const channel = supabase
-      .channel(`study-chat-${match.id}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "study_messages", filter: `match_id=eq.${match.id}` },
-        (payload) => {
-          const message = payload.new as StudyMessage;
-          merge([message]);
-          // I'm looking at it, so it's not unread. Only if I really am: a chat left open in a background tab
-          // used to mark every new message read, so no notification ever went out for it.
-          if (message.sender !== me && document.visibilityState === "visible") markRead(match.id).catch(console.error);
-        }
-      )
-      .subscribe();
-    // Back on the tab: now it's been seen
-    const onVisible = () => {
-      if (document.visibilityState === "visible") markRead(match.id).catch(console.error);
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      supabase.removeChannel(channel);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [match.id, me, merge]);
-
-  // Keep the newest message in view
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages.length]);
-
-  // The desktop dropdown closes on Escape or a click anywhere else, like the + menu (components/AddMenu.tsx)
-  useEffect(() => {
-    if (!menuOpen || onBack) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenuOpen(false);
-    }
-    function onPointerDown(e: PointerEvent) {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    }
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [menuOpen, onBack]);
-
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body) return;
-    setDraft("");
-    setError("");
-    try {
-      merge([await sendMessage(match.id, body)]);
-    } catch (err) {
-      // Put it back so it isn't lost
-      setDraft(body);
-      setError(errorText(err, "Couldn't send."));
-    }
-  }
-
-  // Run unmatch, block or report, then close the chat with a message
-  async function run(action: () => Promise<void>, notice: string) {
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-      onLeave(notice);
-    } catch (e) {
-      setError(errorText(e, "Something went wrong. Please try again."));
-      setBusy(false);
-    }
-  }
-
-  function confirmUnmatch() {
-    setAsking("unmatch");
-  }
-
-  function confirmBlock() {
-    setAsking("block");
-  }
-
-  function sendReport(e: FormEvent) {
-    e.preventDefault();
-    run(() => report(match.id, reason), `Thanks for telling us. The Cohort team will look at your report, and ${name} is blocked.`);
-  }
-
-  // The ··· menu's items: a dropdown on desktop, a bottom sheet on phones
-  function pick(action: () => void) {
-    setMenuOpen(false);
-    action();
-  }
-  const menuItems = (
-    <MenuList>
-      <MenuItem onClick={() => pick(confirmUnmatch)}>Unmatch</MenuItem>
-      <MenuItem danger onClick={() => pick(confirmBlock)}>
-        Block {name}
-      </MenuItem>
-      <MenuItem danger onClick={() => pick(() => setReporting(true))}>
-        Report {name}
-      </MenuItem>
-    </MenuList>
-  );
-
-  const runs = toRuns(messages, me);
-
-  return (
-    <div className="chat-pane">
-      <div className="chat-head">
-        {onBack && (
-          <IconButton label="Back to your courses" onClick={onBack}>
-            <IconChevronLeft size={22} />
-          </IconButton>
-        )}
-        <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
-          <Avatar name={name} seed={seed} size="lg" />
-          <span className="row-text">
-            <span className="row-title">{name}</span>
-            <span className="row-meta">{match.course}</span>
-          </span>
-          <span className="sr-only">View profile</span>
-        </button>
-        <div ref={menuRef} className="chat-menu">
-          <IconButton
-            label="Chat options"
-            title="Chat options"
-            className="chat-more"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            disabled={busy}
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <IconMore size={20} />
-          </IconButton>
-          {menuOpen && !onBack && <div className="account-menu chat-menu-list">{menuItems}</div>}
-        </div>
-      </div>
-
-      {menuOpen && onBack && (
-        <Sheet title={`Chat with ${name}`} showTitle={false} onClose={() => setMenuOpen(false)}>
-          {menuItems}
-          <Button size="lg" block className="mt-3" onClick={() => setMenuOpen(false)}>
-            Cancel
-          </Button>
-        </Sheet>
-      )}
-
-      {asking === "unmatch" && (
-        <ConfirmDialog
-          title={`Unmatch with ${name}?`}
-          confirmLabel="Unmatch"
-          onCancel={() => setAsking(null)}
-          onConfirm={() => {
-            setAsking(null);
-            run(() => unmatch(match.id), `You unmatched with ${name}. You won't be paired again in ${match.course} for a day.`);
-          }}
-        >
-          The chat closes for both of you, and you won't be paired again in {match.course} for a day. To never be
-          paired with {name} again, block them instead.
-        </ConfirmDialog>
-      )}
-
-      {asking === "block" && (
-        <ConfirmDialog
-          title={`Block ${name}?`}
-          confirmLabel="Block"
-          danger
-          onCancel={() => setAsking(null)}
-          onConfirm={() => {
-            setAsking(null);
-            run(() => block(match.id), `You blocked ${name}. You won't be paired with them again. You can undo this on the Manage account page.`);
-          }}
-        >
-          The chat ends now and you won't be paired with them again, in any course, unless you unblock them from
-          Manage account. They'll only see that the chat ended.
-        </ConfirmDialog>
-      )}
-
-      {profileOpen && (
-        <BuddyProfile
-          matchId={match.id}
-          name={name}
-          seed={seed}
-          course={match.course}
-          onClose={() => setProfileOpen(false)}
-          onBlock={() => {
-            setProfileOpen(false);
-            confirmBlock();
-          }}
-          onReport={() => {
-            setProfileOpen(false);
-            setReporting(true);
-          }}
-        />
-      )}
-
-      {reporting && (
-        <form onSubmit={sendReport} className="chat-report">
-          <Field
-            label={
-              <>
-                What happened? This goes to the Cohort team with a copy of this chat, not to {name}. Reporting also
-                blocks them.
-              </>
-            }
-          >
-            <Textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              maxLength={MAX_REPORT}
-              className="h-20"
-              autoFocus
-            />
-          </Field>
-          <div className="flex gap-2">
-            <Button type="submit" variant="danger" size="sm" disabled={busy || !reason.trim()}>
-              Send report and block
-            </Button>
-            <Button variant="quiet" size="sm" onClick={() => setReporting(false)}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      )}
-
-      <div ref={listRef} aria-live="polite" className="chat-log">
-        <p className="chat-safety">Meet somewhere public on campus, and don't share personal details until you're comfortable.</p>
-
-        {/* Couldn't load: in the middle of the chat, where the messages would be */}
-        {loadFailed && messages.length === 0 && (
-          <EmptyState
-            tone="error"
-            role="alert"
-            className="chat-state"
-            icon={<IconAlert size={24} />}
-            title="Couldn't load messages"
-            titleAs="p"
-            text={loadFailed}
-            actions={
-              <Button
-                onClick={() => {
-                  setLoadFailed("");
-                  setLoadCount((n) => n + 1);
-                }}
-              >
-                Try again
-              </Button>
-            }
-          />
-        )}
-
-        {messages.length === 0 && settledId !== null && (
-          <div className="chat-hello">
-            <Avatar name={name} seed={seed} size="xl" />
-            <p>Say hi to {name} and suggest a time and place to study.</p>
-          </div>
-        )}
-
-        {runs.map((run) => {
-          const last = run.messages[run.messages.length - 1];
-          return (
-            <Fragment key={run.messages[0].id}>
-              {run.day && <p className="chat-day">{run.day}</p>}
-              <div className={`msg-run ${run.mine ? "mine" : ""}`}>
-                {/* Out of the tab order and hidden from screen readers: the header button opens the same profile */}
-                {!run.mine && (
-                  <button
-                    type="button"
-                    className="msg-avatar"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    title={`${name}'s profile`}
-                    onClick={() => setProfileOpen(true)}
-                  >
-                    <Avatar name={name} seed={seed} size="lg" />
-                  </button>
-                )}
-                <div className="msg-stack">
-                  {run.messages.map((m) => (
-                    <div
-                      key={m.id}
-                      title={`${dayLabel(m.created_at)}, ${clockTime(m.created_at)}`}
-                      className={`bubble ${settledId !== null && m.id > settledId ? "is-new" : ""}`}
-                    >
-                      {m.body}
-                    </div>
-                  ))}
-                  <time dateTime={last.created_at} className="msg-time">
-                    <span className="sr-only">{run.mine ? "You" : name}, </span>
-                    {clockTime(last.created_at)}
-                  </time>
-                </div>
-              </div>
-            </Fragment>
-          );
-        })}
-      </div>
-
-      {error && <FieldError className="chat-error">{error}</FieldError>}
-
-      <form onSubmit={send} className="composer">
-        <Input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          maxLength={MAX_MESSAGE}
-          placeholder={`Message ${name}`}
-          aria-label="Message"
-          className="composer-input"
-          autoFocus
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          className="send-btn"
-          aria-label="Send"
-          title="Send"
-          disabled={busy || !draft.trim()}
-        >
-          <IconSend size={18} />
-        </Button>
-      </form>
-    </div>
   );
 }
 

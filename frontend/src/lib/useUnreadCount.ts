@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { setAppBadge } from "./notifications";
-import { unreadCount } from "./studyBuddy";
-import { supabase, supabaseConfigured } from "./supabase";
+import { subscribeStudyInbox, unreadCount } from "./studyBuddy";
+import { supabaseConfigured } from "./supabase";
 
 // Unread study buddy chats (#67): active chats with a new match or a message you haven't opened yet.
 // App.tsx calls this once and hands the number to both navs (top tabs on desktop, bottom tabs on phones).
@@ -9,32 +9,28 @@ import { supabase, supabaseConfigured } from "./supabase";
 // userId is who's logged in (undefined when nobody is): the count is fetched again when that changes, so it
 // isn't stuck at 0 after logging in, and the next person on this browser never sees the last one's number.
 export function useUnreadCount(userId: string | undefined): number {
-  const [count, setCount] = useState(0);
+  const [result, setResult] = useState<{ userId: string; count: number }>();
+  const count = result?.userId === userId ? result?.count ?? 0 : 0;
 
   useEffect(() => {
     if (!supabaseConfigured || !userId) return;
     let active = true;
+    let latestRequest = 0;
     const update = () => {
+      const request = ++latestRequest;
       unreadCount()
-        .then((n) => {
-          if (active) setCount(n);
+        .then((count) => {
+          if (active && request === latestRequest) setResult({ userId, count });
         })
         .catch(console.error);
     };
     update();
-    // New or ended matches, chats being opened (read), and new messages. Supabase only sends my own rows.
-    const channel = supabase
-      .channel("study-buddy-badge")
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_matches" }, update)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_messages" }, update)
-      .subscribe();
+    const unsubscribe = subscribeStudyInbox("study-buddy-badge", userId, update);
     // In case a live update was missed while the tab was in the background
     window.addEventListener("focus", update);
     return () => {
       active = false;
-      // Whoever logs in next starts from nothing
-      setCount(0);
-      supabase.removeChannel(channel);
+      unsubscribe();
       window.removeEventListener("focus", update);
     };
   }, [userId]);

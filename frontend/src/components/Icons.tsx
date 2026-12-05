@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 // Line icons in Lucide's style (1.75 stroke, 16px), drawn inline so there's no icon package to install.
 // Brand marks (logo, Google) are below.
@@ -27,6 +27,13 @@ function Icon({ size = 16, className = "", children }: IconProps & { children: R
 export const IconCheck = (p: IconProps) => (
   <Icon {...p}>
     <path d="M20 6 9 17l-5-5" />
+  </Icon>
+);
+
+// The on-time streak (components/TermProgress.tsx) and the line after ticking something done
+export const IconBolt = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
   </Icon>
 );
 
@@ -165,6 +172,27 @@ export const IconBell = (p: IconProps) => (
   </Icon>
 );
 
+// Light, dark and system (follow the device) for the theme choice in the account menu
+export const IconSun = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+  </Icon>
+);
+
+export const IconMoon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+  </Icon>
+);
+
+export const IconMonitor = (p: IconProps) => (
+  <Icon {...p}>
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <path d="M8 21h8M12 17v4" />
+  </Icon>
+);
+
 export const IconDownload = (p: IconProps) => (
   <Icon {...p}>
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -295,13 +323,21 @@ export const IconSearch = (p: IconProps) => (
   </Icon>
 );
 
-// Calendar mark with an accent square, from CalendarAI Mini
-export function Logo({ size = 20 }: { size?: number }) {
+// The overlap mark: two rounded squares, two people, and the green where they meet. The same drawing is in
+// public/favicon.svg and the app icons (public/icon-*.png, public/apple-touch-icon.png).
+export function Logo({ size = 24 }: { size?: number }) {
+  // Each copy of the logo on a page needs its own clip id
+  const clip = useId();
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true" className="flex-none">
-      <rect x="3" y="6" width="26" height="23" rx="5" fill="var(--ink)" />
-      <path d="M10 3v6M22 3v6" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
-      <rect x="18" y="19" width="6" height="6" rx="1.5" fill="var(--brand)" />
+      <defs>
+        <clipPath id={clip}>
+          <rect x="3" y="3" width="17" height="17" rx="4" />
+        </clipPath>
+      </defs>
+      <rect x="3" y="3" width="17" height="17" rx="4" fill="var(--ink)" />
+      <rect x="12" y="12" width="17" height="17" rx="4" fill="var(--ink)" />
+      <rect x="12" y="12" width="17" height="17" rx="4" fill="var(--brand)" clipPath={`url(#${clip})`} />
     </svg>
   );
 }

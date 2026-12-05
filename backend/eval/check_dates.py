@@ -77,6 +77,15 @@ check("the same schedule pasted in January", parse("Assignment 1 due Jan 22\nMid
 check("a Fall schedule pasted in December stays", parse("Lab 1 Sept 15\nFinal Dec 18", ["2026-09-15", "2026-12-18"], "2026-12-03")[0], ["2026-09-15", "2026-12-18"])
 check("an old schedule that writes its year stays", parse("Assignment 1 due Jan 22, 2026", ["2026-01-22"], "2026-12-20")[0], ["2026-01-22"])
 check("a named old term stays", parse("Winter 2026\nAssignment 1 due Jan 22", ["2026-01-22"], "2026-12-20")[0], ["2026-01-22"])
+# A date in a footer says when the page was written, not the schedule's year
+for footer in ["Last updated Nov 30, 2026", "Updated 30 November 2026", "Revised 2026-11-30", "Last updated 11/30/2026"]:
+    check(f"a Winter schedule pasted in December with {footer!r} in its footer",
+          parse(f"Assignment 1 due Jan 22\nMidterm Feb 25\n{footer}", ["2026-01-22", "2026-02-25"], "2026-12-05")[0], ["2027-01-22", "2027-02-25"])
+check("an old schedule that writes its year on a day off stays",
+      parse("Assignment 1 due Jan 22\nNo class Feb 16, 2026 (Family Day)\nMidterm Mar 3", ["2026-01-22", "2026-03-03"], "2026-12-05")[0], ["2026-01-22", "2026-03-03"])
+check("an old schedule updated just before its term stays",
+      parse("Assignment 1 due Jan 22\nLast updated January 5th, 2026", ["2026-01-22"], "2026-12-05")[0], ["2026-01-22"])
+check("an old schedule that writes its year on its own stays", parse("2026 schedule\nAssignment 1 due Jan 22", ["2026-01-22"], "2026-12-05")[0], ["2026-01-22"])
 
 # ---------- Dates that aren't days ----------
 check("an impossible date is asked about, not saved", parse("Fall 2026", ["2026-11-31", "2026-10-01", "TBA"], "2026-09-05"), (["2026-10-01"], ["Item 1", "Item 3"]))
@@ -90,6 +99,27 @@ dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "al
 check("unless the syllabus lists that Friday itself", "2027-02-19" in dates, True)
 check("a rule with nothing to say where it stops is asked about",
       parse("Quizzes every Friday starting Jan 15 (10%)", [], "2027-01-05", [weekly]), ([], ["Weekly Quiz"]))
+
+# ---------- Weights ----------
+# The database refuses a weight outside 0 to 100 (20261204120000_weight_range.sql), and one such weight would
+# stop the whole upload from saving, so the parser turns it into "unknown" instead.
+def weights(given: list, recurring: list[dict] | None = None):
+    answer = GeminiParse.model_validate({
+        "deadlines": [
+            {"course": "TEST 101", "title": f"Item {n}", "date": "2027-02-01", "category": "assignment", "source_text": "s", "weight": w}
+            for n, w in enumerate(given, 1)
+        ],
+        "recurring": recurring or [],
+    })
+    deadlines, _ = backend.finish_parse(answer, "STAT 252 Winter 2027", date(2027, 1, 5))
+    return [d.weight for d in deadlines]
+
+
+check("real weights are kept, split ones rounded", weights([15, 0, 100, 0.714, None]), [15, 0, 100, 0.71, None])
+check("a weight that can't be a percent becomes unknown", weights([120, -5, 100.5, float("inf"), float("nan")]), [None] * 5)
+check("a weekly group's weight is split", weights([], [{**weekly, "end": "2027-04-09"}]), [0.83] * 12)
+check("a weekly group worth more than the course isn't split into believable ones",
+      weights([], [{**weekly, "end": "2027-04-09", "weight": 150}]), [None] * 12)
 
 # ---------- Canvas ----------
 for title, want in {

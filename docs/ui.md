@@ -137,7 +137,7 @@ The grey shape of a screen while it loads, so nothing jumps when it arrives.
 
 ## Adding a component
 If you need something the kit doesn't have, and you'll use it in more than one place, add it to `src/components/ui`:
-1. Put its styles in `src/index.css`, using the existing color and size variables, with a dark mode check.
+1. Put its styles in `src/index.css`, using the existing color and size variables. Dark mode is chosen in the account menu (`lib/theme.ts` sets `<html data-theme="dark">`), so a dark-only rule starts with `:where(:root[data-theme="dark"])`, never `@media (prefers-color-scheme: dark)`.
 2. Write the component so the people using it pick from a few named props (`variant`, `size`), not class names.
 3. Start the file with a comment that shows how to use it, export it from `ui/index.ts`, and add it to this page.
 4. Add its class names to `KIT_CLASSES` in `frontend/eslint.config.js`, so nobody writes them by hand.

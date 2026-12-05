@@ -61,7 +61,7 @@ function Account({ email }: { email: string | undefined }) {
           <IconTrash size={20} />
           <span className="set-text">
             <span className="set-label">Delete account</span>
-            <span className="set-meta">With your deadlines, shared syllabi and study buddy chats</span>
+            <span className="set-meta">With your deadlines, shared syllabi, study buddy chats and study group messages</span>
           </span>
         </button>
       </section>

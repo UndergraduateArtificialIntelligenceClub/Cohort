@@ -1,18 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { logOut } from "../lib/logout";
+import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
-import { IconLogout, IconUserCircle } from "./Icons";
-import { MenuItem, MenuList, Sheet } from "./ui";
+import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
+import { MenuItem, MenuList, Segmented, Sheet } from "./ui";
+
+const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
+  { value: "system", icon: <IconMonitor />, title: "Match system" },
+  { value: "light", icon: <IconSun />, title: "Light" },
+  { value: "dark", icon: <IconMoon />, title: "Dark" },
+];
 
 // The account button at the right of the top bar: your first letter in a circle (your email is in the menu).
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
-// then Log out. The Terms and Privacy links are in the footer at the bottom of every page (#61).
+// then Log out, and under them light or dark mode (System follows the device, and is the default). The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
 function AccountMenu({ email }: { email: string | undefined }) {
   const [open, setOpen] = useState(false);
   const isPhone = useIsPhone();
   const navigate = useNavigate();
+  const theme = useTheme();
   const close = () => setOpen(false);
 
   const items = (
@@ -30,6 +38,24 @@ function AccountMenu({ email }: { email: string | undefined }) {
         Log out
       </MenuItem>
     </MenuList>
+  );
+
+  const themes = (
+    <Segmented
+      label="Theme"
+      className="account-theme"
+      value={theme}
+      onChange={setTheme}
+      options={THEMES.map((t) => ({
+        value: t.value,
+        label: (
+          <>
+            {t.icon}
+            <span className="sr-only">{t.title}</span>
+          </>
+        ),
+      }))}
+    />
   );
 
   return (
@@ -54,11 +80,13 @@ function AccountMenu({ email }: { email: string | undefined }) {
           <Sheet title="Account" showTitle={false} onClose={close}>
             {email && <p className="muted mb-2 truncate text-xs">Signed in as {email}</p>}
             {items}
+            {themes}
           </Sheet>
         ) : (
           <Dropdown onClose={close}>
             {email && <p className="account-email">{email}</p>}
             {items}
+            {themes}
           </Dropdown>
         ))}
     </div>

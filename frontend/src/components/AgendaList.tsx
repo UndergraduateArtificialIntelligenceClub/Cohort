@@ -30,6 +30,10 @@ type Props = {
   // Exams with a "How cooked are you?" card waiting above the list (lib/examPoll.ts). Answering that ticks them
   // done, so they aren't also asked about under "Did you finish?".
   polled?: Set<string>;
+  popping?: ReadonlySet<string>; // just ticked: shown ticked, with the pop (Calendar.tsx)
+  progress?: ReactNode; // the term bar (components/TermProgress.tsx), first thing in the list
+  // Right after an upload: when each new row drops in (Calendar.tsx, dropOrder). Undefined for the others.
+  dropStyle?: (d: Deadline) => CSSProperties | undefined;
 };
 
 // Deadlines further out than this wait behind "Show later deadlines", so the list stays short
@@ -111,30 +115,28 @@ type RowProps = {
   onToggleDone: (d: Deadline) => void;
   // Just added: it drops into its place
   fresh?: boolean;
+  popping?: boolean; // just ticked: shown ticked, with the cross-off (Calendar.tsx)
+  drop?: CSSProperties; // just uploaded: drops in, after this delay
 };
 
 // One deadline: a big tick circle on the left, the rest opens it in place. Also used under the month grid.
-export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, fresh = false }: RowProps) {
+// Ticking (not unticking) gets a little celebration: the tick pops and a line crosses the title out
+// (.is-popping in index.css), while Calendar.tsx keeps it in popping.
+export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, fresh = false, popping = false, drop }: RowProps) {
+  const ticked = d.done || popping;
   return (
-    <li className={`ag-row${d.done ? " is-done" : ""}${fresh ? " is-fresh" : ""}`} style={courseVar(color, d)}>
+    <li
+      className={`ag-row${ticked ? " is-done" : ""}${fresh ? " is-fresh" : ""}${popping ? " is-popping" : ""}${drop ? " is-dropping" : ""}`}
+      style={{ ...courseVar(color, d), ...drop }}
+    >
       <button
         type="button"
         className="ag-tick"
-        onClick={(e) => {
-          // Ticking (not unticking) gets a little celebration: .is-popping in index.css, for one play
-          if (!d.done) {
-            const tick = e.currentTarget;
-            tick.classList.remove("is-popping");
-            void tick.offsetWidth;
-            tick.classList.add("is-popping");
-            setTimeout(() => tick.classList.remove("is-popping"), 600);
-          }
-          onToggleDone(d);
-        }}
-        aria-pressed={!!d.done}
-        aria-label={`${d.done ? "Mark not done" : "Mark done"}: ${courseLabel(d)} ${d.title}`}
+        onClick={() => onToggleDone(d)}
+        aria-pressed={!!ticked}
+        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${courseLabel(d)} ${d.title}`}
       >
-        <span>{d.done && <IconCheck size={14} />}</span>
+        <span>{ticked && <IconCheck size={14} />}</span>
       </button>
       <button type="button" className="ag-main" data-opens={d.id} onClick={() => onOpen(d)}>
         <span className="ag-title">{d.title}</span>
@@ -193,7 +195,22 @@ export function AgendaSkeleton() {
   );
 }
 
-function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek, onAdd, polled, editing, editor, fresh }: Props) {
+function AgendaList({
+  deadlines,
+  courseColors,
+  today,
+  onOpen,
+  onToggleDone,
+  onShowWeek,
+  onAdd,
+  polled,
+  editing,
+  editor,
+  fresh,
+  popping,
+  progress,
+  dropStyle,
+}: Props) {
   const [dismissed, setDismissed] = useState(loadDismissed);
   const [showLater, setShowLater] = useState(false);
 
@@ -237,11 +254,14 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
         onOpen={onOpen}
         onToggleDone={onToggleDone}
         fresh={!!d.id && d.id === fresh}
+        popping={!!d.id && !!popping?.has(d.id)}
+        drop={dropStyle?.(d)}
       />
     );
 
   return (
     <div className="agenda">
+      {progress}
       {/* ---------- Hell week coming up ---------- */}
       {hell && (
         <button type="button" className="ag-hell" onClick={() => onShowWeek(hell.start)}>
@@ -288,15 +308,22 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
               {hero.weight != null && <Weight percent={hero.weight} />}
             </p>
             <div className="ag-hero-actions">
-              <Button
-                variant="primary"
-                size="lg"
-                className="flex-1"
-                icon={<IconCheck />}
-                onClick={() => onToggleDone(hero)}
-              >
-                Mark done
-              </Button>
+              {/* Just tapped: says so with a pop for a moment, then the next one takes its place */}
+              {hero.id && popping?.has(hero.id) ? (
+                <Button variant="primary" size="lg" className="flex-1 is-popping" icon={<IconCheck />} disabled>
+                  Done
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  className="flex-1"
+                  icon={<IconCheck />}
+                  onClick={() => onToggleDone(hero)}
+                >
+                  Mark done
+                </Button>
+              )}
               <Button size="lg" onClick={() => onOpen(hero)}>
                 Details
               </Button>
@@ -369,9 +396,17 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
       {/* ---------- Everything coming up, by day ---------- */}
       {groups.map((g) => (
         <section key={g.date} className="ag-sec" aria-label={dayHeading(g.date, today)} data-day={g.date}>
-          <h2 className="ag-h" style={headVar(g.date)}>
-            {dayHeading(g.date, today)}
-          </h2>
+          {g.date === today && g.items.every((d) => d.done) ? (
+            // Everything due today is ticked (the rows stay, crossed out)
+            <h2 className="ag-h is-cleared" style={headVar(g.date)}>
+              <IconCheck size={14} />
+              You're clear today
+            </h2>
+          ) : (
+            <h2 className="ag-h" style={headVar(g.date)}>
+              {dayHeading(g.date, today)}
+            </h2>
+          )}
           <ul className="ag-list">{g.items.map(row)}</ul>
         </section>
       ))}
