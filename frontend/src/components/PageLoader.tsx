@@ -1,8 +1,10 @@
 import { Component, Suspense, type ReactNode } from "react";
+import { PageLoadError } from "../lib/lazyPage";
 
 // Pages download when they're opened (#24), so a page can be waiting for its code, or fail to get it (offline, or
 // a deploy replaced its file). This shows "Loading…" for the first and a way to try again for the second, instead
-// of a blank screen. A new `resetKey` (the address) clears the error, so the other tabs still open.
+// of a blank screen. A new `resetKey` (the address) clears the error, so the other tabs still open. A page that
+// crashed is passed on to components/ErrorBoundary.tsx, which says so instead of blaming the connection.
 export default function PageLoader({ children, resetKey }: { children: ReactNode; resetKey?: string }) {
   return (
     <LoadBoundary resetKey={resetKey}>
@@ -12,21 +14,24 @@ export default function PageLoader({ children, resetKey }: { children: ReactNode
 }
 
 type Props = { children: ReactNode; resetKey?: string };
-type State = { failed: boolean; resetKey?: string };
+type State = { error: unknown; resetKey?: string };
 
 class LoadBoundary extends Component<Props, State> {
-  state: State = { failed: false, resetKey: this.props.resetKey };
+  state: State = { error: null, resetKey: this.props.resetKey };
 
-  static getDerivedStateFromError(): Partial<State> {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown): Partial<State> {
+    return { error };
   }
 
   static getDerivedStateFromProps(props: Props, state: State): Partial<State> | null {
-    return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey };
+    return props.resetKey === state.resetKey ? null : { error: null, resetKey: props.resetKey };
   }
 
   render() {
-    if (!this.state.failed) return this.props.children;
+    const { error } = this.state;
+    if (!error) return this.props.children;
+    // Not a download problem: let the error boundary around this one show it
+    if (!(error instanceof PageLoadError)) throw error;
     return (
       <div className="p-8 text-center">
         <p role="alert" className="error-text">This page couldn't load. Check your connection and try again.</p>
