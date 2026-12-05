@@ -9,6 +9,7 @@ import {
   type Reaction,
 } from "../lib/chatMessages";
 import { gifUrl } from "../lib/giphy";
+import type { AvatarLook } from "../lib/avatar";
 import Avatar from "./Avatar";
 import MessageText from "./MessageText";
 import { IconDownload, IconFile, IconForward, IconMore, IconPlus, IconReply, IconSmile } from "./Icons";
@@ -39,6 +40,8 @@ type Props = {
   message: Message;
   me: string;
   nameOf: (userId: string) => string;
+  // The sender's picture, or undefined for their grey letter
+  look?: AvatarLook;
   // The message this one replies to, if it's loaded. Undefined when it isn't (older than the loaded ones).
   original: Message | undefined;
   reactions: MessageReaction[];
@@ -67,6 +70,7 @@ export default function ChatMessage({
   message,
   me,
   nameOf,
+  look,
   original,
   reactions,
   quick,
@@ -181,10 +185,10 @@ export default function ChatMessage({
             title={`${name}'s profile`}
             onClick={onAvatar}
           >
-            <Avatar name={name} size="lg" />
+            <Avatar name={name} look={look} size="lg" />
           </button>
         ) : startsRun ? (
-          <Avatar name={name} size="lg" />
+          <Avatar name={name} look={look} size="lg" />
         ) : (
           <span className="w-8 flex-none" />
         ))}

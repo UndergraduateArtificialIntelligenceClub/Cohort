@@ -7,10 +7,11 @@ import type { ForwardTarget } from "../components/ForwardSheet";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
+import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
-import { todayISO } from "../lib/library";
+import { todayISO } from "../lib/planner";
 import { wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,
@@ -70,6 +71,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [requests, setRequests] = useState<Awaited<ReturnType<typeof loadRequests>>>([]);
   const [invites, setInvites] = useState<Awaited<ReturnType<typeof loadGroupInvites>>>([]);
   const [matches, setMatches] = useState<Awaited<ReturnType<typeof loadPairMatches>>>([]);
+  // Each pair chat's buddy picture (lib/avatar.ts), by match id. Missing means their grey letter.
+  const [avatars, setAvatars] = useState<Record<number, AvatarLook>>({});
   const [inboxLoaded, setInboxLoaded] = useState(false);
   const [stateRevision, setStateRevision] = useState(0);
   const [checkedLocation, setCheckedLocation] = useState<string>();
@@ -93,8 +96,14 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const hasThreadLink = linkedConversation !== null || linkedMatch !== null;
   const selected = resolveStudyConversation(chats, linkedConversation, linkedMatch);
   const unavailable = hasThreadLink && !selected && checkedLocation === locationKey;
+  // The open invitation was accepted somewhere else (another device or tab): I'm in its group now, so the
+  // group opens (the effect below) instead of the invitation saying "no longer available"
+  const openedInvite = !hasThreadLink && openedPane?.kind === "invite" ? openedPane.invite : null;
+  const joinedGroup = openedInvite && chats.some((chat) => chat.conversation_id === openedInvite.conversation_id)
+    ? openedInvite.conversation_id
+    : null;
   // A chat link (a push, or the back button) wins over a form or invitation left open
-  const pane = hasThreadLink ? null : openedPane;
+  const pane = hasThreadLink || joinedGroup !== null ? null : openedPane;
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -104,18 +113,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const refresh = useCallback((stateChanged = false) => {
     if (!mounted.current) return Promise.resolve(null);
     const version = ++refreshVersion.current;
-    if (stateChanged) {
-      void Promise.allSettled([loadRequests(), loadGroupInvites(), loadPairMatches()]).then(([nextRequests, nextInvites, nextMatches]) => {
-        if (!mounted.current || version < stateVersion.current) return;
-        stateVersion.current = version;
-        if (nextRequests.status === "fulfilled") setRequests(nextRequests.value);
-        if (nextInvites.status === "fulfilled") setInvites(nextInvites.value);
-        if (nextMatches.status === "fulfilled") setMatches(nextMatches.value);
-        const failure = [nextRequests, nextInvites, nextMatches].find((result) => result.status === "rejected");
-        if (failure?.status === "rejected") setError(errorText(failure.reason, "Couldn't load study buddies."));
-      });
-    }
-    return loadConversations()
+    const conversations = loadConversations()
       .then((newChats) => {
         if (mounted.current && version >= conversationVersion.current) {
           conversationVersion.current = version;
@@ -128,10 +126,23 @@ function StudyBuddy({ userId }: { userId?: string }) {
       .catch((e) => {
         if (mounted.current && version >= conversationVersion.current) setLoadError(errorText(e, "Couldn't load your inbox."));
         return null;
-      })
-      .finally(() => {
-        if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
       });
+    if (stateChanged) {
+      // Waits for the chats too, so an invitation accepted on another device turns into its group before it
+      // leaves the invite list. Otherwise its open card would flash "no longer available" first.
+      void Promise.allSettled([loadRequests(), loadGroupInvites(), loadPairMatches(), conversations]).then(([nextRequests, nextInvites, nextMatches]) => {
+        if (!mounted.current || version < stateVersion.current) return;
+        stateVersion.current = version;
+        if (nextRequests.status === "fulfilled") setRequests(nextRequests.value);
+        if (nextInvites.status === "fulfilled") setInvites(nextInvites.value);
+        if (nextMatches.status === "fulfilled") setMatches(nextMatches.value);
+        const failure = [nextRequests, nextInvites, nextMatches].find((result) => result.status === "rejected");
+        if (failure?.status === "rejected") setError(errorText(failure.reason, "Couldn't load study buddies."));
+      });
+    }
+    return conversations.finally(() => {
+      if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
+    });
   }, []);
 
   const refreshState = useCallback(async () => { await refresh(true); }, [refresh]);
@@ -153,18 +164,22 @@ function StudyBuddy({ userId }: { userId?: string }) {
     void refreshState();
   }, [refreshState, updateThreadLink]);
 
-  function openThread(conversationId: number) {
+  const openThread = useCallback((conversationId: number) => {
     if (!mounted.current) return;
     setNotice("");
     setPane(null);
     updateThreadLink(conversationId);
-  }
+  }, [updateThreadLink]);
 
   function openPane(next: Pane) {
     setNotice("");
     setPane(next);
     updateThreadLink(null);
   }
+
+  useEffect(() => {
+    if (joinedGroup !== null) openThread(joinedGroup);
+  }, [joinedGroup, openThread]);
 
   useEffect(() => {
     if (!userId) return;
@@ -221,6 +236,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
     const timer = window.setTimeout(refreshState, Math.max(1000, expiry - Date.now()));
     return () => window.clearTimeout(timer);
   }, [invites, refreshState]);
+
+  // Buddies' pictures, loaded again only when the set of pair chats changes, not on every new message (a photo
+  // is about 15 KB)
+  const pairIds = chats.flatMap((chat) => (chat.kind === "pair" ? [chat.match_id] : [])).join(",");
+  useEffect(() => {
+    if (!supabaseConfigured || !pairIds) return;
+    let active = true;
+    loadBuddyAvatars().then((newAvatars) => active && setAvatars(newAvatars));
+    return () => {
+      active = false;
+    };
+  }, [pairIds]);
 
   const coursesLoaded = myCourses !== null;
   useEffect(() => {
@@ -323,6 +350,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       chat={selected}
       me={userId}
       matches={matches}
+      avatars={avatars}
       stateRevision={stateRevision}
       onChanged={refreshState}
       onLeave={closeThread}
@@ -443,7 +471,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                           {chat.kind === "group" ? (
                             <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
                           ) : (
-                            <Avatar name={chat.label} size="lg" />
+                            <Avatar name={chat.label} look={avatars[chat.match_id]} size="lg" />
                           )}
                           <span className="row-text">
                             <span className="chat-row-top">

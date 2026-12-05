@@ -4,6 +4,7 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 
 - [The live site](#the-live-site)
 - [Keeping the backend awake](#keeping-the-backend-awake)
+- [Upload size and login](#upload-size-and-login)
 - [Data shape](#data-shape)
 - [Parser eval](#parser-eval)
 - [Course library](#course-library)
@@ -23,8 +24,17 @@ Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.ap
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
 
+Continue with Google, the email confirmation link and the password reset link send people back to the page they were on, not the home page, so a study buddy link opened while logged out still opens after they sign in (#67, `returnUrl()` in [frontend/src/lib/supabase.ts](../frontend/src/lib/supabase.ts)). Supabase accepts any page on the Site URL's own address, so the live site needs no change. Any other address in Redirect URLs must end in `/**` (for example `http://localhost:5173/**`), or Supabase sends people from it to the Site URL's home page instead.
+
+### Security headers
+[frontend/vercel.json](../frontend/vercel.json) sends security headers with every page. Nothing to set up: they ship with the deploy. The main one is the Content-Security-Policy, which lists the only places the app may load code from or send data to: our own site, Google Fonts, Supabase (`*.supabase.co`, including Realtime) and the backend on Render (`*.onrender.com`). The others stop other sites from showing Cohort inside a frame (so nobody can trick a click on a hidden "Delete account"), stop browsers guessing file types, and keep full page addresses out of the `Referer` sent to other sites.
+
+- **Adding an outside service** (analytics, a Supabase custom domain, moving the backend off Render): add its address to `connect-src` (or `script-src`, `img-src`...) in vercel.json in the same PR, or the browser blocks it in production. Local `npm run dev` doesn't use vercel.json, so it won't show up there; check the browser console on the Vercel preview.
+- **The theme script in index.html** is allowed by its exact text's hash. After editing it, `npm run build` fails and prints the new hash to put in `script-src`.
+- **Vercel's preview toolbar** (comments on preview deployments) is blocked by the policy. The app itself works on previews.
+
 ## Keeping the backend awake
-The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
+The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207090000_backend_heartbeat.sql](../supabase/migrations/20261207090000_backend_heartbeat.sql)). That request never calls Gemini.
 
 Setup (project lead, once): run the migration, then give the database the backend's address in the Supabase SQL editor:
 ```sql
@@ -33,6 +43,11 @@ select vault.create_secret('https://<service>.onrender.com', 'cohort_backend_url
 Until that secret exists the job does nothing. To check it's working, `select * from net._http_response order by created desc limit 5;` should show status 200 replies, and Render's logs show a `GET /` every 10 minutes.
 
 Render gives 750 free instance hours a month per workspace, and one service awake all month uses at most 744. If the workspace gets a second free service, turn the heartbeat off with `select cron.unschedule('cohort-backend-heartbeat');`.
+
+## Upload size and login
+FastAPI reads a request's whole body before it checks the login, so anyone could send 60 MB without logging in and the backend held it in memory (about 200 MB) just to say "Please log in first". A few at once would restart the free Render server, which also wipes the day's upload counts. `LoginBeforeBody` in [backend/main.py](../backend/main.py) now checks the login and the size of `/parse`, `/parse-pdf` and `/import-calendar` before reading any of the body. A new route that takes a file or long text needs a line in `UPLOAD_LIMITS` next to it.
+
+Setup: none beyond redeploying the backend on Render.
 
 ## Data shape
 Every deadline looks like this, in both the frontend ([frontend/src/types.ts](../frontend/src/types.ts)) and the backend ([backend/models.py](../backend/models.py)). If you change it, change both files in the same pull request.
@@ -90,7 +105,7 @@ Gemini gets `GeminiParse`'s schema: `ParseResponse` (`deadlines`, `undated`, `in
 
 Two things are worked out in Python after Gemini answers, because Gemini gets arithmetic wrong on long syllabi:
 - **The year.** A date outside the term the syllabus names ("Fall 2026") is moved into it when only one year fits (`fit_to_term()` in [backend/main.py](../backend/main.py)).
-- **Weekly deadlines (#103).** For "due every Thursday, starting Sept. 17, except Nov. 12", Gemini returns one `recurring` rule (weekday, start, end, skipped dates, extra dates, the group's weight), and `expand_recurring()` makes one deadline per date with the weight split evenly. `recurring` never reaches the frontend. When the syllabus doesn't say when the series stops, it stops on the term's last day of classes from `LAST_DAY_OF_CLASSES` in `main.py`. **Add each new term's last day of classes there** from the U of A academic schedule. A term that isn't listed falls back to the syllabus's last dated item.
+- **Weekly deadlines (#103).** For "due every Thursday, starting Sept. 17, except Nov. 12", Gemini returns one `recurring` rule (weekday, start, end, skipped dates, extra dates, the group's weight), and `expand_recurring()` makes one deadline per date with the weight split evenly. `recurring` never reaches the frontend. When the syllabus doesn't say when the series stops, it stops on the term's last day of classes from `LAST_DAY_OF_CLASSES` in `main.py`. **Add each new term's last day of classes there before it starts**, copied from the U of A Calendar's Academic Schedule and checked by a person (and its week with no classes in `NO_CLASSES`). If a syllabus names a term that isn't listed, its open-ended weekly items are asked about in the review popup, and the backend logs "Fall 2027 isn't in LAST_DAY_OF_CLASSES" on Render. They used to stop at the syllabus's last dated item, which can be weeks before classes end while the weights still add up to 100%. A syllabus that names no term still stops at its last dated item that isn't the final.
 
 Course names are stored normalized: trimmed, upper case, single spaces, and a space where the subject's letters first meet the number (`"cmput174"` → `"CMPUT 174"`, while `"INT D 137B"` stays as it is). The rule is `normalizeCourse()` in [frontend/src/lib/courses.ts](../frontend/src/lib/courses.ts) and `public.normalize_course()` in [supabase/migrations/20261127120000_course_code_spacing.sql](../supabase/migrations/20261127120000_course_code_spacing.sql), which every table's CHECK uses. To set it up, deploy the frontend first, then run that migration (an older page saving `"cmput174"` would be refused). [supabase/scripts/test_course_code_spacing.sql](../supabase/scripts/test_course_code_spacing.sql) checks it.
 
@@ -228,6 +243,13 @@ In pair chats and study groups, text between ``` fences becomes a code block wit
 
 To set it up, run [supabase/migrations/20261208145000_chat_code_blocks.sql](../supabase/migrations/20261208145000_chat_code_blocks.sql) **before** deploying the frontend. Until it runs, messages over 2000 characters are refused. [supabase/scripts/test_chat_code_blocks.sql](../supabase/scripts/test_chat_code_blocks.sql) checks it.
 
+### Profile pictures
+Pressing your picture at the top of Manage account opens a picker: your first letter on grey or one of the 12 course colors, an emoji on a color, or a photo. Your study buddies see it in the inbox, the chat and the profile popup, and you see it on your account button. Only people you have an active pair match with see your picture, through `study_buddy_avatars`, and it's saved only through `save_avatar`. In a study group, members see your picture only if they also have an active match with you; everyone else sees your grey letter. Reporting a pair chat saves a copy of the reported person's photo; reporting a group message doesn't. A photo is cut to a 192px square in the browser (`photoFromFile` in [frontend/src/lib/avatar.ts](../frontend/src/lib/avatar.ts)), about 15 KB, and stored in the `profiles` row rather than Supabase Storage, so it's deleted with the account and there's no bucket to set up. All of this is in [supabase/migrations/20261208146000_profile_avatars.sql](../supabase/migrations/20261208146000_profile_avatars.sql). The color CHECK (0 to 11) must match `PALETTE`'s length, like `course_colors`. The database only takes the 40 emoji the picker offers (`is_avatar_emoji`), so a new one goes in both `AVATAR_EMOJIS` and that function.
+
+To set it up, run that migration after the chat migrations above, since it replaces `report_study_buddy` from `20261208144500_chat_previews.sql` (keeping its GIFs and files) and adds the photo. It can run before or after the frontend deploys: until it runs, everyone shows as their grey letter and Save on the picker shows an error. [supabase/scripts/test_profile_avatars.sql](../supabase/scripts/test_profile_avatars.sql) checks it.
+
+The Privacy Policy and Terms now mention pictures.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 
@@ -280,12 +302,13 @@ There are three switches: "Deadline reminders" (everything in the table except t
 
 Cohort asks people to turn notifications on exactly twice, and only while they're off: once in the popup after their first upload is saved, and once after their first study buddy search. Whatever they answer, it never asks again in that place (`wasAsked()` in [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts)). Notifications on the Manage account page is where to change it later.
 
-The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other.
+The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other. Both count every course, even ones hidden with the calendar's course chips: those are saved only in the browser, so the notification can't see them.
 
 How it fits together:
 - [frontend/public/sw.js](../frontend/public/sw.js) shows the notifications. [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts) turns them on and off.
 - [supabase/migrations/20261121120000_notifications.sql](../supabase/migrations/20261121120000_notifications.sql) set it up, and [20261203150000_more_notifications.sql](../supabase/migrations/20261203150000_more_notifications.sql) has the newest rules for what's due. A `pg_cron` job checks every minute.
 - [supabase/functions/send-notifications](../supabase/functions/send-notifications) sends the pushes.
+- Browsers sometimes replace a device's push subscription on their own. `sw.js` then moves it to the new address itself, so reminders keep coming without opening the app (#51). It has no login, so `renew_push_subscription` in [20261209100000_renew_push_subscription.sql](../supabase/migrations/20261209100000_renew_push_subscription.sql) takes the old subscription's secret as proof. Run that migration **before** deploying the frontend that goes with it; until then the worker's request fails and the app catches up on its next visit, as before. [supabase/scripts/test_renew_push_subscription.sql](../supabase/scripts/test_renew_push_subscription.sql) checks it.
 
 Working on something else? You can skip all of this. Without `VITE_VAPID_PUBLIC_KEY`, the Notifications panel just says it isn't set up.
 
@@ -338,9 +361,9 @@ Saving an upload goes to the calendar and opens a popup ([frontend/src/component
 On phones the login page shows "Get Cohort as an app first" above the sign-in card ([frontend/src/components/InstallCard.tsx](../frontend/src/components/InstallCard.tsx)). It's asked before signing in on purpose: an iPhone's Home Screen app has its own login, so installing first means signing in once. On iPhone, notifications only work from the Home Screen app, so this matters. Android gets the browser's own install dialog. iPhone gets steps written for the browser in use (Safari before and after version 26, Chrome, or an app's built-in browser like Instagram's, which can't install at all), from `installGuide()` in [frontend/src/lib/install.ts](../frontend/src/lib/install.ts). **Check the steps on a real iPhone when Apple moves the Share button again.**
 
 ## How cooked are you?
-Two one-tap questions around an exam, each a card at the top of the calendar:
-- **How ready are you?** The day before, and on the day until the exam starts: "Ready" to "Not at all". Someone who answers "Not really" or worse gets a link to study buddy.
-- **How cooked are you?** Once it's over: "Aced it" to "Burnt to a crisp". Answering ticks the exam done.
+Two questions around an exam, each a card at the top of the calendar. You drag a slider through the five answers and press Confirm:
+- **How ready are you?** The day before, and on the day until the exam starts: "NOT AT ALL" to "READY" (dragging right means more ready). Someone who answers "Not really" or worse gets a link to study buddy.
+- **How cooked are you?** Once it's over: "LOCKED IN" to "IT'S GENUINELY WRAPS". Answering ticks the exam done.
 
 After answering you see how everyone else feels. It gives people a reason to open Cohort around an exam, not only when a reminder arrives.
 
@@ -353,7 +376,7 @@ After answering you see how everyone else feels. It gives people a reason to ope
 The rules are in [20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql), [20261203160000_ready_poll.sql](../supabase/migrations/20261203160000_ready_poll.sql) and [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts).
 
 ## Term wrapped
-Near the end of term, the day after the last deadline on your calendar, `/wrapped` opens: deadlines survived, exams written, your hell week, your busiest day, how many times you said you were cooked, and how you get things done (last minute or early). A card on the calendar and a notification say it's ready. "Share a picture" makes a story-sized image with a few numbers and mycohort.ca on it, on the person's device. It has no course names, and nothing is posted for them.
+Near the end of term, the day after the last deadline on your calendar, `/wrapped` opens: deadlines survived, exams written, your hell week, your busiest day, how many times you said you were cooked, and how you get things done (last minute or early). A card on the calendar and a notification say it's ready. It's one loud poster covering the whole screen ([frontend/src/components/WrappedCard.tsx](../frontend/src/components/WrappedCard.tsx)): the story layout on phones, the pattern on the left and the numbers on the right on computers. The shuffle button changes its colors and pattern. "Share" makes the same card at Instagram story size into a picture, on the person's device. It lists the person's own course codes (up to 5, then "+2"), nothing about anyone else, and nothing is posted for them. The card's font (Baloo 2) is loaded only when wrapped opens.
 
 - It needs 5 school deadlines in the term, and stays open through the first week of the next term.
 - Terms are Winter (January to April), Spring/Summer (May to August) and Fall (September to December).
@@ -388,7 +411,7 @@ Ticking a deadline done is meant to feel like a small win, so people come back t
 
 They aren't deadlines: they can't be ticked, moved or deleted, and nothing counts them (the sidebar, hell week, reminders, term wrapped). They're a list in [frontend/src/lib/campusDates.ts](../frontend/src/lib/campusDates.ts), so there's nothing to set up.
 
-**Every term, before it starts:** add the new term's dates to that file, copied from the U of A Calendar's Academic Schedule and the Registrar's Registration Dates and Deadlines page, for standard 13-week classes. Have a person check each one against those pages. A wrong withdrawal deadline costs a student a W or a term's fees, so never guess one. Winter 2027 is in. Good Friday and Easter Monday aren't, because nobody has confirmed them yet.
+**Every term, before it starts:** add the new term's dates to that file, copied from the U of A Calendar's Academic Schedule and the Registrar's Registration Dates and Deadlines page, for standard 13-week classes. Have a person check each one against those pages. A wrong withdrawal deadline costs a student a W or a term's fees, so never guess one. Winter 2027 is in. Add the term to `LAST_DAY_OF_CLASSES` and `NO_CLASSES` in `backend/main.py` at the same time. Good Friday and Easter Monday aren't, because nobody has confirmed them yet.
 
 **Moving a deadline.** On a computer, a deadline can be dragged to another day on the month grid. Only the day changes; its time stays. A line above the calendar says what moved and from where, with Undo, because a drag can be a slip. If saving fails (the same thing is already on that day), it goes back and the error shows above the calendar. Phones change the date in the deadline's popup: the bars are too small to grab there.
 
@@ -439,6 +462,7 @@ Gemini reads the syllabus; everything after that is plain code in [backend/main.
 - **Wrong years.** A date outside the term is moved into it when only one year fits (#128), but never a date that's inside another term the syllabus names, and never into a term that ended more than a month ago.
 - **No term and no years.** Gemini is told to use this year. If every date then comes back more than half a year in the past and the text never writes that year, they're next year's (a Winter schedule pasted in December). A date written more than a month away from every deadline, like "Last updated Nov 30, 2026" in a footer, doesn't count as writing the year.
 - **Not a day.** "Nov 31" or "TBA" in a date goes to the undated list, where the review popup asks for it. It used to make the whole upload unsaveable.
+- **An item Gemini wrote wrong.** One item with a missing date, a category not in the list or a broken repeating rule goes to the undated list without its date, and the rest of the syllabus is kept (`read_reply`). It used to fail the whole upload with a technical error. A reply that isn't readable at all, usually one cut off partway, is refused with "Couldn't read the deadlines this time", because what's before the cut would look like the whole syllabus.
 - **Repeating rules.** With nothing to say where a rule stops, it's asked about instead of becoming one deadline with the whole weight. Dates in Reading Week are skipped unless the syllabus lists them (`NO_CLASSES`, updated each term next to `LAST_DAY_OF_CLASSES`).
 - **Edmonton time.** Alberta stopped changing its clocks in 2026. The backend always uses the `tzdata` package pinned in `requirements.txt`, never the server's own files, which can be older and an hour off all winter.
 

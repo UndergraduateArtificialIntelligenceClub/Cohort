@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import {
   DEFAULT_REACTIONS,
   loadQuickReactions,
@@ -68,6 +69,8 @@ type Props = {
   onScroll: () => void;
   // First name of someone in the chat
   nameOf: (userId: string) => string;
+  // Someone's picture (lib/avatar.ts), or undefined for their grey letter
+  lookOf?: (userId: string) => AvatarLook | undefined;
   // Opens a sender's profile, or undefined when it can't be opened (someone who left the group)
   avatarAction: (message: Message) => (() => void) | undefined;
   // Group chats: report someone else's message
@@ -99,6 +102,7 @@ export default function ChatThread({
   listRef,
   onScroll,
   nameOf,
+  lookOf,
   avatarAction,
   onReport,
   canSend,
@@ -243,6 +247,7 @@ export default function ChatThread({
                 message={m}
                 me={me}
                 nameOf={nameOf}
+                look={lookOf?.(m.sender)}
                 original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
                 reactions={reactions.get(m.id) ?? []}
                 quick={quick}

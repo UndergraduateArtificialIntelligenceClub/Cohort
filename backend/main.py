@@ -1,4 +1,6 @@
 import io
+import json
+import logging
 import os
 import zipfile
 import zoneinfo
@@ -6,6 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from typing import get_args
 from zoneinfo import ZoneInfo
 from threading import Lock
 from urllib.parse import urlsplit
@@ -14,8 +17,10 @@ from icalendar import Calendar
 import re
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from google import genai
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -23,6 +28,7 @@ from pypdf import PageObject, PdfReader
 
 from models import (
     CalendarEvent,
+    Category,
     CalendarImportResponse,
     Deadline,
     GeminiParse,
@@ -110,6 +116,9 @@ EDMONTON = ZoneInfo("America/Edmonton")
 CANVAS_TIMEZONE = EDMONTON
 
 
+log = logging.getLogger(__name__)
+
+
 def edmonton_today() -> date:
     """Today at the U of A. The server's own clock is UTC, which is already tomorrow by 5 or 6 PM in Edmonton."""
     return datetime.now(EDMONTON).date()
@@ -119,17 +128,23 @@ MODEL = "gemini-3.5-flash-lite"
 
 app = FastAPI()
 
+
+# An unexpected bug used to come back as a bare 500 from outside the CORS middleware, so it had no CORS headers.
+# The browser then hides it and reports a network failure, and students were told to check whether the backend
+# was running (#40). Catching it here, inside CORS (this is added first, so CORS wraps it), sends a 500 the app
+# can read. The traceback still goes to the server log.
+@app.middleware("http")
+async def unexpected_errors(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:
+        logging.getLogger("uvicorn.error").exception("Unexpected error on %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=500, content={"detail": "Something went wrong on our end. Try again in a minute."})
+
+
 origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
 if os.getenv("FRONTEND_URL"):
     origins.append(os.getenv("FRONTEND_URL"))
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 
 class ParseRequest(BaseModel):
     text: str
@@ -178,8 +193,15 @@ def daily_read(user: dict, upload_id: str):
         raise
 
 
-def require_user(authorization: str | None = Header(default=None)) -> dict:
+def require_user(request: Request) -> dict:
     """Check the login token with Supabase, so only logged in users can spend our Gemini quota."""
+    # The upload routes were already checked by LoginBeforeBody, before their body was read
+    if hasattr(request.state, "user"):
+        return request.state.user
+    return check_login(request.headers.get("authorization"))
+
+
+def check_login(authorization: str | None) -> dict:
     if not SUPABASE_URL or not SUPABASE_KEY:
         # No Supabase keys in backend/.env: allow it locally so teammates can still work on parsing,
         # like the frontend does. FRONTEND_URL is only set on the deployed backend, so refuse there.
@@ -199,6 +221,68 @@ def require_user(authorization: str | None = Header(default=None)) -> dict:
     if res.status_code != 200:
         raise HTTPException(status_code=401, detail="Your login expired. Please log in again.")
     return res.json()
+
+
+# The upload routes, the most each request may be in bytes, and what to say when it's more. A little over each
+# file limit for the form around the file. Pasted text is sent as JSON, where one character can take up to
+# 12 bytes (an emoji escaped as \ud83d\ude00), so 100,000 characters always fit.
+UPLOAD_LIMITS = {
+    "/parse": (1_300_000, "That text is too long. Please shorten it to 100,000 characters or fewer."),
+    "/parse-pdf": (MAX_PDF_SIZE + 100_000, "That PDF is too big, try pasting the text."),
+    "/import-calendar": (MAX_CALENDAR_FILE_SIZE + 100_000, "That file is over 5 MB. Export just the calendar you need."),
+}
+
+
+class LoginBeforeBody:
+    """Checks an upload's login and size before any of it is read.
+
+    FastAPI reads the whole body before it runs require_user, so anyone could send 60 MB and the server held
+    it all (about 200 MB of memory for /parse) just to answer "Please log in first". A few at once would
+    restart the free Render server, which also wipes the day's upload counts.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        upload = UPLOAD_LIMITS.get(scope["path"]) if scope["type"] == "http" else None
+        if upload is None:
+            return await self.app(scope, receive, send)
+        limit, too_big = upload
+
+        request = Request(scope)
+        length = request.headers.get("content-length")
+        try:
+            if length and int(length) > limit:
+                raise HTTPException(status_code=413, detail=too_big)
+            # Kept on the request so require_user doesn't ask Supabase again
+            request.state.user = await run_in_threadpool(check_login, request.headers.get("authorization"))
+        except HTTPException as e:
+            return await JSONResponse({"detail": e.detail}, status_code=e.status_code)(scope, receive, send)
+
+        # A chunked upload has no Content-Length, so count what arrives as well and stop at the limit
+        received = 0
+
+        async def counted_receive():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(status_code=413, detail=too_big)
+            return message
+
+        await self.app(scope, counted_receive, send)
+
+
+app.add_middleware(LoginBeforeBody)
+# Added last so it's outermost: LoginBeforeBody's refusals need CORS headers too, or the browser shows a
+# network error instead of the message
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 def validate_canvas_url(url: str) -> None:
@@ -317,13 +401,18 @@ def gemini_error(e: Exception) -> HTTPException:
     return HTTPException(status_code=502, detail="Something went wrong talking to Gemini.")
 
 
+# "Spring/Summer 2027" is one term, May to August, not Summer alone: read as Summer, its May dates were left in
+# the wrong year while June's were moved, splitting one course across two years
+SPRING_SUMMER = r"spring[ \t]*(?:/|&|and|-|–)[ \t]*summer"
 # "Fall 2026", "Winter Term 2027", and "Fall/Winter 2026-2027" or "Winter 2026/27" for a school year
 SEASON_YEAR = re.compile(
-    r"\b(fall|winter|spring|summer)\s*(?:term|session)?\s*[,-]?\s*(20\d\d)(?:\s*[-–/]\s*(20\d\d|\d\d)\b)?",
+    rf"\b({SPRING_SUMMER}|fall|winter|spring|summer)\s*(?:term|session)?\s*[,-]?\s*(20\d\d)(?:\s*[-–/]\s*(20\d\d|\d\d)\b)?",
     re.IGNORECASE,
 )
 # "2026-Fall", "2026 Fall": on one line, and the year mustn't be the end of something else (see terms_in)
-YEAR_SEASON = re.compile(r"(?<![\w/.-])(20\d\d)[ \t]*[-–]?[ \t]*(fall|winter|spring|summer)\b", re.IGNORECASE)
+YEAR_SEASON = re.compile(
+    rf"(?<![\w/.-])(20\d\d)[ \t]*[-–]?[ \t]*({SPRING_SUMMER}|fall|winter|spring|summer)\b", re.IGNORECASE
+)
 # "December 15, " or "15 Dec " right before a year: that year belongs to a date, not to a term
 DATE_BEFORE = re.compile(
     r"(?:\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(?:\d{1,2}(?:st|nd|rd|th)?)?,?|\d{1,2}(?:st|nd|rd|th)?,?)\s*$",
@@ -341,12 +430,19 @@ TERM_MONTHS = {
     "winter": ((-1, 12), (0, 5)), # Dec to May
     "spring": ((0, 4), (0, 7)),   # Apr to Jul
     "summer": ((0, 6), (0, 9)),   # Jun to Sep
+    "spring/summer": ((0, 4), (0, 9)),  # Apr to Sep
 }
 
 
+def season_of(name: str) -> str:
+    """Lowercase, and every way of writing Spring/Summer ("Spring & Summer", "Spring-Summer") as "spring/summer"."""
+    name = name.lower()
+    return "spring/summer" if "summer" in name and "spring" in name else name
+
+
 # The last day of classes, for a weekly deadline whose syllabus never says when it stops (#103). From the
-# U of A's academic schedule: add the next year's terms when they're published. Other terms fall back to the
-# syllabus's last dated item.
+# U of A's academic schedule: add each term before it starts, copied from the Calendar and checked by a person.
+# A syllabus for a term that isn't here gets its open-ended weekly items asked about, never cut short.
 LAST_DAY_OF_CLASSES = {
     ("fall", 2026): date(2026, 12, 8),
     ("winter", 2027): date(2027, 4, 9),
@@ -367,7 +463,7 @@ def terms_in(text: str) -> list[Term]:
     """
     found: list[tuple[int, Term]] = []
     for match in SEASON_YEAR.finditer(text):
-        season, year = match.group(1).lower(), int(match.group(2))
+        season, year = season_of(match.group(1)), int(match.group(2))
         second = match.group(3)
         if second is not None:
             second_year = int(second) if len(second) == 4 else 2000 + int(second)
@@ -384,7 +480,7 @@ def terms_in(text: str) -> list[Term]:
         # "posted December 15, 2026\nWinter 2027" is not Winter 2026
         if DATE_BEFORE.search(text[: match.start()]):
             continue
-        found.append((match.start(), (match.group(2).lower(), int(match.group(1)))))
+        found.append((match.start(), (season_of(match.group(2)), int(match.group(1)))))
     terms: list[Term] = []
     for _, term in sorted(found, key=lambda item: item[0]):
         if term not in terms:
@@ -402,10 +498,17 @@ def term_window(term: Term) -> Window:
     return first, date.fromordinal(next_month.toordinal() - 1)
 
 
+# Exactly "YYYY-MM-DD". Since Python 3.11, date.fromisoformat() also reads "20261210" and "2026-W50-4", which
+# the review popup shows as "Invalid Date" and the database may refuse, so the shape is checked first.
+ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
 def as_date(value: str | None) -> date | None:
-    """A real "YYYY-MM-DD" day, or None ("2026-11-31", "TBA", nothing)."""
+    """A real "YYYY-MM-DD" day, or None ("2026-11-31", "20261210", "2026-W50-4", "TBA", nothing)."""
+    if not value or not ISO_DAY.fullmatch(value):
+        return None
     try:
-        return date.fromisoformat(value) if value else None
+        return date.fromisoformat(value)
     except ValueError:
         return None
 
@@ -425,7 +528,7 @@ def pick_term(terms: list[Term], days: list[date]) -> Term | None:
     return max(terms, key=inside)  # max keeps the first of equals
 
 
-def fit_to_term(value: str, window: Window | None, keep: list[Window] = []) -> str:
+def fit_to_term(value: str, window: Window | None, keep: list[Window] = [], spill: list[Window] = []) -> str:
     """Move a "YYYY-MM-DD" date that's outside the syllabus's term into it, if only one year fits. Else unchanged.
 
     On long PDFs Gemini sometimes reads the month and day right but writes the wrong year: STAT 151's Fall 2026
@@ -433,28 +536,39 @@ def fit_to_term(value: str, window: Window | None, keep: list[Window] = []) -> s
     would never see those deadlines. Picking a year is arithmetic, so it's done here instead of with another
     prompt rule. Dates that fit no year of the term are left alone, and so is a date inside any other term the
     syllabus names (keep): in a two-term course the Winter dates are right where they are.
+
+    A date whose month isn't in the term at all can still go to one of the other named terms that's still going
+    on or coming up (spill), again only if one day fits: a Fall/Winter 2026-27 course's February midterm that
+    came back in 2026 is in Winter 2027, not left a year early (#36).
     """
     if window is None:
         return value
-    first, last = window
     day = as_date(value)
     if day is None:
         return value
     if any(start <= day <= stop for start, stop in [window, *keep]):
         return value
-    fits = []
-    for year in range(first.year, last.year + 1):
-        try:
-            candidate = day.replace(year=year)
-        except ValueError:  # Feb 29 in a year that doesn't have one
-            continue
-        if first <= candidate <= last:
-            fits.append(candidate)
-    return fits[0].isoformat() if len(fits) == 1 else value
+    for windows in ([window], spill):
+        fits = set()
+        for first, last in windows:
+            for year in range(first.year, last.year + 1):
+                try:
+                    candidate = day.replace(year=year)
+                except ValueError:  # Feb 29 in a year that doesn't have one
+                    continue
+                if first <= candidate <= last:
+                    fits.add(candidate)
+        if fits:
+            return fits.pop().isoformat() if len(fits) == 1 else value
+    return value
 
 
-def year_fix(text: str, days: list[date], today: date) -> tuple[Term | None, Window | None, list[Window]]:
-    """Which term the syllabus is for, and the window wrong-year dates may be moved into (None: move nothing).
+def year_fix(
+    text: str, days: list[date], today: date
+) -> tuple[Term | None, Window | None, list[Window], list[Window]]:
+    """Which term the syllabus is for, the window wrong-year dates may be moved into (None: move nothing), the
+    other named terms' windows (whose dates are left alone), and those of them still going on or coming up (which
+    a date that fits no year of the main term may be moved into).
 
     Moving a date is only safe toward a term that's still going on or coming up. A syllabus that only mentions
     an old term ("last offered Winter 2026") must never have its correct dates dragged back into it, so a term
@@ -463,12 +577,12 @@ def year_fix(text: str, days: list[date], today: date) -> tuple[Term | None, Win
     terms = terms_in(text)
     term = pick_term(terms, days)
     if term is None:
-        return None, None, []
+        return None, None, [], []
     window = term_window(term)
     keep = [term_window(other) for other in terms if other != term]
     if window[1] < today - timedelta(days=30):
-        return term, None, keep
-    return term, window, keep
+        return term, None, keep, []
+    return term, window, keep, [other for other in keep if other[1] >= today - timedelta(days=30)]
 
 
 def add_year(day: date) -> date:
@@ -542,36 +656,30 @@ MAX_RECURRING_DATES = 20
 
 
 def expand_recurring(
-    rules: list[Recurring], window: Window | None, last_class: date | None, others: list[Deadline],
+    rules: list[Recurring], window: Window | None, open_end: date | None,
     keep: list[Window] = [], no_classes: Window | None = None,
 ) -> tuple[list[Deadline], list[UndatedItem]]:
     """Turn each repeating rule into one deadline per date (#103), with the group's weight split evenly over them.
 
-    With no end date, it stops on the term's last day of classes, or if that isn't known, at the last other
-    deadline in the syllabus that isn't the final exam. A rule whose dates can't be worked out becomes one
-    undated item, so the review popup still asks the student for it instead of it disappearing. That includes
-    a rule with nothing to say where it stops: one "Weekly Quiz" carrying all 10% would look complete and isn't.
-    Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself.
+    A rule with no end date stops on open_end (see finish_parse). A rule whose dates can't be worked out becomes
+    one undated item, so the review popup still asks the student for it instead of it disappearing. That
+    includes a rule with nothing to say where it stops: one "Weekly Quiz" carrying all 10% would look complete
+    and isn't. Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself.
     """
     deadlines, undated = [], []
-    other_days = []
-    for other in others:
-        try:
-            if other.category != "final":
-                other_days.append(date.fromisoformat(other.date))
-        except ValueError:
-            pass
-
     for rule in rules:
         def day(value: str) -> date:
-            return date.fromisoformat(fit_to_term(value, window, keep))
+            fitted = as_date(fit_to_term(value, window, keep))
+            if fitted is None:
+                raise ValueError(f"not a YYYY-MM-DD day: {value!r}")
+            return fitted
 
         try:
             start = day(rule.start)
             if rule.end:
                 end = day(rule.end)
             else:
-                end = last_class or max(other_days, default=None)
+                end = open_end
             skip = {day(value) for value in rule.skip}
             also = {day(value) for value in rule.also}
         except ValueError:
@@ -697,17 +805,7 @@ def extract_deadlines(text: str, today: date | None = None) -> SyllabusParse:
     except Exception as e:
         raise gemini_error(e)
 
-    # Check Gemini's answer has the right shape.
-    try:
-        result = GeminiParse.model_validate_json(raw)
-    except ValidationError as e:
-        first = e.errors()[0]
-        where = ".".join(str(part) for part in first["loc"])
-        raise HTTPException(
-            status_code=502,
-            detail=f"Gemini returned deadlines in an unexpected format ({where}: {first['msg']}). Try again.",
-        )
-
+    result = read_reply(raw)
     deadlines, undated = finish_parse(result, text, today)
 
     # Only the start is sent back: the course code is near the top, and a huge PDF shouldn't mean a huge reply
@@ -716,6 +814,64 @@ def extract_deadlines(text: str, today: date | None = None) -> SyllabusParse:
         undated=undated,
         instructor=result.instructor,
         text=text[:MAX_TEXT_LENGTH],
+    )
+
+
+def read_reply(raw: str | None) -> GeminiParse:
+    """Gemini's answer, keeping every item it wrote right.
+
+    One item Gemini wrote wrong (a null date, a category not in the list) used to fail the whole syllabus with
+    pydantic's error text. Now that item is asked about instead (see ask_about), and the rest are kept.
+
+    A reply that isn't readable JSON at all, usually one cut off partway, is refused: the items before the cut
+    would look like the whole syllabus while everything after it was missing.
+    """
+    try:
+        reply = json.loads(raw or "")
+    except ValueError:
+        reply = None
+    lists = ("deadlines", "undated", "recurring")
+    if not isinstance(reply, dict) or not all(isinstance(reply.get(key, []), list) for key in lists):
+        raise HTTPException(
+            status_code=502,
+            detail="Couldn't read the deadlines this time. Try again, or paste just the schedule.",
+        )
+
+    instructor = reply.get("instructor")
+    result = GeminiParse(deadlines=[], instructor=instructor if isinstance(instructor, str) else None)
+    for key, model, kept in (
+        ("deadlines", Deadline, result.deadlines),
+        ("undated", UndatedItem, result.undated),
+        ("recurring", Recurring, result.recurring),
+    ):
+        for item in reply.get(key, []):
+            try:
+                kept.append(model.model_validate(item))
+            except ValidationError:
+                asked = ask_about(item)
+                if asked:
+                    result.undated.append(asked)
+    return result
+
+
+def ask_about(item: object) -> UndatedItem | None:
+    """An item Gemini wrote wrong, as an undated item, so the review popup asks the student for its date.
+
+    Its date isn't kept even when it looks fine: Gemini got something about this item wrong, and a wrong date
+    that a student trusts is worse than asking. Without a course and a title there's nothing to ask about.
+    """
+    if not isinstance(item, dict):
+        return None
+    course, title = item.get("course"), item.get("title")
+    if not isinstance(course, str) or not course.strip() or not isinstance(title, str) or not title.strip():
+        return None
+    category, source_text, weight = item.get("category"), item.get("source_text"), item.get("weight")
+    return UndatedItem(
+        course=course,
+        title=title,
+        category=category if category in get_args(Category) else "other",
+        source_text=source_text if isinstance(source_text, str) else "",
+        weight=weight if isinstance(weight, (int, float)) and not isinstance(weight, bool) else None,
     )
 
 
@@ -751,12 +907,20 @@ def finish_parse(result: GeminiParse, text: str, today: date) -> tuple[list[Dead
             rule.skip = [later(value) for value in rule.skip]
             rule.also = [later(value) for value in rule.also]
 
-    term, window, keep = year_fix(text, days + starts, today)
+    term, window, keep, spill = year_fix(text, days + starts, today)
     for deadline in dated:
-        deadline.date = fit_to_term(deadline.date, window, keep)
-    recurring, more_undated = expand_recurring(
-        result.recurring, window, LAST_DAY_OF_CLASSES.get(term), dated, keep, NO_CLASSES.get(term)
-    )
+        deadline.date = fit_to_term(deadline.date, window, keep, spill)
+    # Where a weekly rule with no end date stops: the term's last day of classes. A syllabus that names no term
+    # has none, so it's the last dated item that isn't the final exam. A named term missing from the table has
+    # no good guess: its last dated item can be weeks early (a project due in early November in a term whose
+    # classes run to December) and the weights would still add up to 100%, so those rules are asked about.
+    if term is None:
+        open_end = max((date.fromisoformat(d.date) for d in dated if d.category != "final"), default=None)
+    else:
+        open_end = LAST_DAY_OF_CLASSES.get(term)
+        if open_end is None and window is not None and any(not rule.end for rule in result.recurring):
+            log.warning("%s %d isn't in LAST_DAY_OF_CLASSES, so weekly items were asked about", term[0].title(), term[1])
+    recurring, more_undated = expand_recurring(result.recurring, window, open_end, keep, NO_CLASSES.get(term))
     return dated + recurring, undated + more_undated
 
 
