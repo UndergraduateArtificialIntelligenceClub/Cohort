@@ -273,8 +273,10 @@ export async function saveNotificationSettings(settings: NotificationSettings): 
 // ---------- Asking to turn them on ----------
 // Cohort asks exactly twice, ever, and only while notifications are off: once after the first syllabus is saved
 // ("deadlines", in components/SavedPopup.tsx) and once after the first study buddy search ("study-buddy", in
-// pages/StudyBuddy.tsx). Whatever the answer, that place never asks again; Notifications on the Manage account
-// page is where to change your mind. Kept per browser, so a new phone may ask once more.
+// pages/StudyBuddy.tsx). An ask only counts once its question is on screen, not when it couldn't show (notifications
+// already on, blocked or unsupported) or they left first. Whatever the answer, that place never asks again;
+// Notifications on the Manage account page is where to change your mind. Kept per browser, so a new phone may ask
+// once more.
 export type AskPlace = "deadlines" | "study-buddy";
 
 export function wasAsked(place: AskPlace): boolean {
