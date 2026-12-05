@@ -89,7 +89,9 @@
   --course-mix: white;
   --glass-blur: blur(18px) saturate(180%);
 
-  /* Code in chat messages (components/MessageText.tsx): one quiet surface that reads the same in both bubble colours */
+  /* Code in chat messages (components/MessageText.tsx): one quiet surface that reads the same in both bubble colours.
+     The code's own text uses --ink, --ink-2 and --ink-3, which change with the theme, so --code-bg and the syntax
+     colours must be redefined for dark mode too, or the code turns light grey on a light box. */
   --code-bg: #fcfbf9;
   /* Syntax colours: few and muted, so keywords, strings and numbers are findable without a rainbow */
   --code-keyword: #5b4b8a;
@@ -172,6 +174,13 @@
      against --surface, so dots and bars stay visible. The saved color (a position in PALETTE) doesn't change. */
   --course-lift: 45%;
   --course-mix: #b4b4b4;
+
+  /* Code in chat messages: a dark box a step below the page, since a pale one glares on black. On it, plain code
+     (--ink) is 15:1, --ink-2 is 9:1 and comments (--ink-3) 6.5:1; the syntax colours are 7:1 or more. */
+  --code-bg: #161615;
+  --code-keyword: #a99ae0;
+  --code-string: #7cc4a0;
+  --code-number: #7aaee0;
 }
 
 /* Course names are how you find things, and grey reads dimmer on black than on white: full text color here,
@@ -3530,7 +3539,7 @@
     font-size: 0.9em;
   }
 
-  /* ``` blocks: their own light surface, so code looks the same in your bubble and theirs */
+  /* ``` blocks: their own surface (light, or dark in dark mode), so code looks the same in your bubble and theirs */
   .msg-code {
     margin: var(--space-1) 0;
     overflow: hidden;
