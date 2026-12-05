@@ -147,6 +147,11 @@ Forward sends a copy of a message to up to 5 of your other chats, like WhatsApp:
 
 To set it up, run [supabase/migrations/20261205141000_chat_forwarding.sql](../supabase/migrations/20261205141000_chat_forwarding.sql) **before** deploying the frontend. [supabase/scripts/test_chat_forwarding.sql](../supabase/scripts/test_chat_forwarding.sql) checks it.
 
+### Chat: reactions
+Reactions are one per person per message and can be any emoji, like Instagram. Six are one tap away (the smiley on the message toolbar, or the top of the phone menu), and "+" opens a full picker with search and skin tones, with your six on top and Customize beside them. Customize lets you swap any of the six; they're saved to your account in `quick_reactions`, so they follow you between devices. The defaults are ❤️ 😂 🥀 😭 💀 🙏 (`DEFAULT_REACTIONS`). The picker is emoji-mart, loaded the first time it's opened, with its data bundled so nothing goes to another service. The database checks a reaction is only emoji, never text (`is_emoji`), and takes none after a chat ends (`study_message_chat_open`, which group chats will need to replace).
+
+To set it up, run [supabase/migrations/20261205142000_chat_reactions.sql](../supabase/migrations/20261205142000_chat_reactions.sql) **before** deploying the frontend. Until it runs, the chat shows an error instead of reactions. [supabase/scripts/test_chat_reactions.sql](../supabase/scripts/test_chat_reactions.sql) checks it.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

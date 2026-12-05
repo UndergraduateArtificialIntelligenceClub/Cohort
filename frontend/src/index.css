@@ -2236,7 +2236,8 @@
     }
   }
 
-  /* One message: their avatar and the bubble with its toolbar. Theirs on the left, mine on the right. */
+  /* One message: their avatar, the bubble with its toolbar, and the reactions under it.
+     Theirs on the left, mine on the right. */
   .msg {
     position: relative;
     display: flex;
@@ -2298,7 +2299,7 @@
     }
   }
 
-  /* Reply and forward: shown while the message is hovered or has focus. Touch screens use press and hold. */
+  /* React, reply and forward: shown while the message is hovered or has focus. Touch screens use press and hold. */
   .msg-tools {
     position: relative;
     display: flex;
@@ -2309,7 +2310,8 @@
   }
 
   .msg:hover .msg-tools,
-  .msg:focus-within .msg-tools {
+  .msg:focus-within .msg-tools,
+  .msg-tools.is-open {
     opacity: 1;
   }
 
@@ -2323,6 +2325,227 @@
     width: 26px;
     height: 26px;
     color: var(--ink-3);
+  }
+
+  /* The six reactions: a pill above the toolbar, or a row at the top of the phone menu */
+  .reaction-picker {
+    position: absolute;
+    bottom: calc(100% + var(--space-1));
+    left: 0;
+    z-index: 5;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .msg.is-mine .reaction-picker {
+    right: 0;
+    left: auto;
+  }
+
+  .reaction-picker.is-below {
+    top: calc(100% + var(--space-1));
+    bottom: auto;
+  }
+
+  .reaction-picker button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
+  }
+
+  .reaction-picker button:hover {
+    background: var(--subtle);
+    transform: scale(1.15);
+  }
+
+  /* "+" after the quick reactions: every other emoji, in a circle like Instagram's */
+  .reaction-picker .reaction-more {
+    display: inline-grid;
+    place-items: center;
+    background: var(--subtle);
+    color: var(--ink-2);
+  }
+
+  .reaction-picker .reaction-more:hover {
+    background: var(--border);
+    color: var(--ink);
+    transform: none;
+  }
+
+  /* The full picker: my six with Customize, then every emoji */
+  .emoji-panel {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .sheet .emoji-panel {
+    border: 0;
+  }
+
+  .emoji-quick {
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .emoji-quick-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .emoji-quick-head .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .emoji-quick-row {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .emoji-quick-row button,
+  .emoji-slots button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
+  }
+
+  .emoji-quick-row button:hover {
+    background: var(--subtle);
+    transform: scale(1.12);
+  }
+
+  /* Customize: the six, with the one being replaced marked */
+  .emoji-slots {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+  }
+
+  .emoji-slots button {
+    width: 48px;
+    height: 48px;
+    font-size: 28px;
+  }
+
+  .emoji-slots button[aria-checked="true"] {
+    background: var(--subtle);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .sheet .emoji-picker,
+  .modal .emoji-picker {
+    justify-items: center;
+  }
+
+  /* The full emoji picker (components/EmojiPicker.tsx): a popover beside the button on desktop, a sheet on phones */
+  .emoji-popover {
+    position: fixed;
+    z-index: 60;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .emoji-picker {
+    display: grid;
+    min-height: 120px;
+  }
+
+  .emoji-picker > * {
+    grid-area: 1 / 1;
+  }
+
+  .sheet .emoji-picker em-emoji-picker {
+    height: 50vh;
+    height: 50dvh;
+    --shadow: none;
+  }
+
+  .reaction-picker.is-sheet {
+    position: static;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .reaction-picker.is-sheet button {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+
+  /* Reactions tuck under the bubble's bottom edge, like WhatsApp. Yours is outlined in the accent. */
+  .msg-reactions {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-top: -6px;
+    padding: 0 var(--space-2);
+  }
+
+  .reaction-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--ink-2);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .reaction-chip:hover {
+    border-color: var(--border-strong);
+  }
+
+  .reaction-chip.is-mine {
+    border-color: var(--accent);
+    background: var(--accent-subtle);
+    color: var(--accent);
+  }
+
+  .reaction-chip span {
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
   }
 
   .msg-forwarded {
@@ -3427,4 +3650,15 @@ body > [role="dialog"] {
     height: 2px;
     border-top: 2px dotted var(--border-strong);
   }
+}
+
+/* emoji-mart's picker (components/EmojiPicker.tsx) in the app's colours and type. It reads these as "r, g, b". */
+em-emoji-picker {
+  --rgb-accent: 31, 122, 90;
+  --rgb-background: 255, 255, 255;
+  --rgb-color: 28, 26, 23;
+  --color-border: rgba(28, 26, 23, 0.08);
+  --font-family: var(--font-body);
+  --border-radius: var(--radius);
+  --shadow: none;
 }
