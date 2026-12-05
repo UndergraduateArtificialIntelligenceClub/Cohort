@@ -14,8 +14,10 @@ from icalendar import Calendar
 import re
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from google import genai
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -123,14 +125,6 @@ origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
 if os.getenv("FRONTEND_URL"):
     origins.append(os.getenv("FRONTEND_URL"))
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
 class ParseRequest(BaseModel):
     text: str
 
@@ -178,8 +172,15 @@ def daily_read(user: dict, upload_id: str):
         raise
 
 
-def require_user(authorization: str | None = Header(default=None)) -> dict:
+def require_user(request: Request) -> dict:
     """Check the login token with Supabase, so only logged in users can spend our Gemini quota."""
+    # The upload routes were already checked by LoginBeforeBody, before their body was read
+    if hasattr(request.state, "user"):
+        return request.state.user
+    return check_login(request.headers.get("authorization"))
+
+
+def check_login(authorization: str | None) -> dict:
     if not SUPABASE_URL or not SUPABASE_KEY:
         # No Supabase keys in backend/.env: allow it locally so teammates can still work on parsing,
         # like the frontend does. FRONTEND_URL is only set on the deployed backend, so refuse there.
@@ -199,6 +200,68 @@ def require_user(authorization: str | None = Header(default=None)) -> dict:
     if res.status_code != 200:
         raise HTTPException(status_code=401, detail="Your login expired. Please log in again.")
     return res.json()
+
+
+# The upload routes, the most each request may be in bytes, and what to say when it's more. A little over each
+# file limit for the form around the file. Pasted text is sent as JSON, where one character can take up to
+# 12 bytes (an emoji escaped as \ud83d\ude00), so 100,000 characters always fit.
+UPLOAD_LIMITS = {
+    "/parse": (1_300_000, "That text is too long. Please shorten it to 100,000 characters or fewer."),
+    "/parse-pdf": (MAX_PDF_SIZE + 100_000, "That PDF is too big, try pasting the text."),
+    "/import-calendar": (MAX_CALENDAR_FILE_SIZE + 100_000, "That file is over 5 MB. Export just the calendar you need."),
+}
+
+
+class LoginBeforeBody:
+    """Checks an upload's login and size before any of it is read.
+
+    FastAPI reads the whole body before it runs require_user, so anyone could send 60 MB and the server held
+    it all (about 200 MB of memory for /parse) just to answer "Please log in first". A few at once would
+    restart the free Render server, which also wipes the day's upload counts.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        upload = UPLOAD_LIMITS.get(scope["path"]) if scope["type"] == "http" else None
+        if upload is None:
+            return await self.app(scope, receive, send)
+        limit, too_big = upload
+
+        request = Request(scope)
+        length = request.headers.get("content-length")
+        try:
+            if length and int(length) > limit:
+                raise HTTPException(status_code=413, detail=too_big)
+            # Kept on the request so require_user doesn't ask Supabase again
+            request.state.user = await run_in_threadpool(check_login, request.headers.get("authorization"))
+        except HTTPException as e:
+            return await JSONResponse({"detail": e.detail}, status_code=e.status_code)(scope, receive, send)
+
+        # A chunked upload has no Content-Length, so count what arrives as well and stop at the limit
+        received = 0
+
+        async def counted_receive():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(status_code=413, detail=too_big)
+            return message
+
+        await self.app(scope, counted_receive, send)
+
+
+app.add_middleware(LoginBeforeBody)
+# Added last so it's outermost: LoginBeforeBody's refusals need CORS headers too, or the browser shows a
+# network error instead of the message
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 def validate_canvas_url(url: str) -> None:
