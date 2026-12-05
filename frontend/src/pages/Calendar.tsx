@@ -421,14 +421,13 @@ function Calendar() {
     const deadline = (deadlines ?? []).find((d) => d.id === suggestion.deadline_id);
     return deadline && deadline.date === suggestion.from_date && !deadline.done ? [{ suggestion, deadline }] : [];
   });
-  // Only while I still have nothing called a final on that very day: I may have typed it in since the
-  // questions were loaded. (A final project doesn't hide it; which finals are exams is the database's call.)
-  const finalDates = finalSuggestions.filter(
-    (s) =>
-      !(deadlines ?? []).some(
-        (d) => d.category === "final" && d.date === s.to_date && d.course !== null && normalizeCourse(d.course) === s.course
-      )
-  );
+  // Only while I still take the course and have nothing called a final on that very day: I may have deleted the
+  // course or typed the final in since the questions were loaded. (A final project doesn't hide it; which
+  // finals are exams is the database's call.)
+  const finalDates = finalSuggestions.filter((s) => {
+    const inCourse = (deadlines ?? []).filter((d) => d.course !== null && normalizeCourse(d.course) === s.course);
+    return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
+  });
   const showList = isPhone && view === "list" && hasDeadlines;
   // Something was due today and it's all ticked (and done popping): the sidebar's Today says so
   const dueToday = (deadlines ?? []).filter((d) => d.date === today);

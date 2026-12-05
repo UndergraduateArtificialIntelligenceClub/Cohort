@@ -1,27 +1,35 @@
-import { useState } from "react";
-import { turnOnNotifications, usePushStatus } from "../lib/notifications";
+import { useEffect, useState } from "react";
+import { type AskPlace, markAsked, turnOnNotifications, usePushStatus } from "../lib/notifications";
 import { IconBell } from "./Icons";
 import InstallSteps from "./InstallSteps";
 
 type Props = {
+  // Which of the two asks this is (see "Asking to turn them on" in lib/notifications.ts)
+  place: AskPlace;
   title: string;
   text: string;
   // "Not now", or they turned them on
   onClose: () => void;
 };
 
-// The card that asks to turn on notifications. Whoever shows it decides when, and makes sure it's only once
-// (wasAsked and markAsked in lib/notifications.ts): this card just asks. The browser's own question only appears
-// after "Turn on". Shows nothing when notifications are already on or can't work here.
+// The card that asks to turn on notifications. Whoever shows it decides when, and checks wasAsked first; the card
+// marks the ask as used only once it's actually on screen. Shows nothing when notifications are already on,
+// blocked or can't work here, and then the ask is saved for later. The browser's own question only appears
+// after "Turn on".
 // iPhone and iPad in the browser: notifications only work from the Home Screen app, so the card says that
 // instead and "Show me how" opens the steps.
-function NotificationPrompt({ title, text, onClose }: Props) {
+function NotificationPrompt({ place, title, text, onClose }: Props) {
   const status = usePushStatus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showSteps, setShowSteps] = useState(false);
+  const shown = status === "off" || status === "install-first";
 
-  if (status !== "off" && status !== "install-first") return null;
+  useEffect(() => {
+    if (shown) markAsked(place);
+  }, [shown, place]);
+
+  if (!shown) return null;
   const installFirst = status === "install-first";
 
   async function turnOn() {
