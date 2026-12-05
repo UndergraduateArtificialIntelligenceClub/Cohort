@@ -19,13 +19,15 @@ import { useIsPhone } from "../lib/useIsPhone";
 // The backend's MAX_PDF_SIZE (backend/main.py). Checked here too so a 30 MB PDF is refused before it's uploaded (#46)
 const MAX_PDF_BYTES = 10_000_000;
 
-// Where a review's deadlines came from. It's kept with the review and with a failed save, so retrying uses that
-// review's own source instead of whatever was opened since. sharedId is the classmate's shared syllabus for "library".
-type Origin = { kind: "syllabus" | "canvas" | "library"; sharedId: string | null; instructor: string | null };
+// Where the deadlines under review came from. It travels with them (in review, and in each unsaved batch for a retry)
+// instead of sitting in its own state, so a second import finishing can't relabel a review that's already open.
+// Only your own syllabus is shared to the library: a Canvas import only has upcoming items and no weights, so
+// sharing it would replace a fuller syllabus (#62), and a library entry is already there.
+type Source = { kind: "syllabus"; instructor: string | null } | { kind: "canvas" } | { kind: "library"; id: string };
 // What the review popup shows: undated items and the syllabus text only come from your own upload
-type Review = { deadlines: Deadline[]; undated: UndatedItem[]; text: string | null; origin: Origin };
-// What was confirmed in one review. share is the popup's "Share with classmates" tick (#66).
-type Batch = { parsed: Deadline[]; added: Deadline[]; fixes: EventCounts; origin: Origin; share: boolean };
+type Review = { deadlines: Deadline[]; undated: UndatedItem[]; text: string | null; from: Source };
+// What was confirmed in one review. share is the popup's "Share with classmates" tick (#66), only offered for a syllabus.
+type Batch = { parsed: Deadline[]; added: Deadline[]; fixes: EventCounts; from: Source; share: boolean };
 
 function Upload() {
   const [text, setText] = useState("");
@@ -40,6 +42,9 @@ function Upload() {
   // another parse from the day's limit (#46). It goes once it's saved or a newer review replaces it.
   const [review, setReview] = useState<Review | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
+  // A Canvas import is running (it lives in CanvasImport). Nothing else starts meanwhile, so two imports never race
+  // for the review popup.
+  const [canvasLoading, setCanvasLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   // Confirmed deadlines that failed to save. "Try saving again" retries them, and the next save takes them along,
   // so a later upload that saves can't drop them without a word (#46).
@@ -63,35 +68,37 @@ function Upload() {
       const newIds = await saveDeadlines(all);
       setUnsaved([]);
       const notes = new Set<string>();
-      for (const { parsed, fixes, origin, share } of batches) {
-        logEvent("review_saved", origin.kind, fixes);
-        // share is only ever true for your own syllabus: the review popup doesn't offer it for Canvas (#62) or the
-        // library. Said on the calendar when the student asked to share but classmates won't see it.
-        const why = share ? whyNotInLibrary(parsed) : null;
+      for (const { parsed, fixes, from, share } of batches) {
+        logEvent("review_saved", from.kind, fixes);
+        // The review popup only offers sharing for your own syllabus, and only a syllabus source can reach
+        // shareDeadlines. Said on the calendar when the student asked to share but classmates won't see it.
+        const why = share && from.kind === "syllabus" ? whyNotInLibrary(parsed) : null;
         if (why) notes.add(why);
         // The library is a bonus: if it fails, the user's own deadlines are already saved, so carry on
         try {
-          if (origin.sharedId) {
-            await markUsed(origin.sharedId);
+          if (from.kind === "library") {
+            await markUsed(from.id);
             // After markUsed: only people counted as using the entry are linked. This is what lets them hear
             // when classmates move one of these dates (lib/dateChanges.ts).
-            await linkLibraryDeadlines(origin.sharedId);
+            await linkLibraryDeadlines(from.id);
           }
           // why is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
           // hidden entry that owned this course and prof, so nobody else's upload could be listed.
-          else if (share && parsed.length > 0 && why === null) await shareDeadlines(parsed, origin.instructor);
+          else if (from.kind === "syllabus" && share && parsed.length > 0 && why === null)
+            await shareDeadlines(parsed, from.instructor);
         } catch (e) {
           console.error(e);
-          if (!origin.sharedId) notes.add("Couldn't add it to the course library.");
+          if (from.kind !== "library") notes.add("Couldn't add it to the course library.");
         }
       }
       const courses = [...new Set(all.flatMap((d) => (d.course === null ? [] : [normalizeCourse(d.course)])))].filter(Boolean);
       const saved: SavedSummary = { courses, added: newIds.length, newIds, note: [...notes].join(" ") || null };
+      // saving stays on: this page is leaving, and turning it off first would hand a syllabus read that finished
+      // meanwhile to this page instead of keeping it for the next visit
       navigate("/", { state: { saved } });
     } catch (e) {
       setUnsaved(batches);
       setError(e instanceof Error ? e.message : "Couldn't save deadlines.");
-    } finally {
       setSaving(false);
     }
   }
@@ -124,23 +131,31 @@ function Upload() {
     startParse(file && !text.trim() ? file : null, text);
   }
 
-  // When the syllabus has been read, here or while the student was on another tab, open the review popup
-  useEffect(
-    () =>
-      takeParseResult((done) => {
-        if (done.status === "failed") {
-          setError(done.error);
-          return;
-        }
-        openReview({
-          deadlines: done.result.deadlines,
-          undated: done.result.undated ?? [],
-          text: done.text,
-          origin: { kind: "syllabus", sharedId: null, instructor: done.result.instructor },
-        });
-      }),
-    [],
-  );
+  // When the syllabus has been read, here or while the student was on another tab, open the review popup.
+  // Not while another review is open or saving: replacing it would save one import's items as the other's,
+  // and a save moves to the calendar, which would drop it. The result waits in lib/parseJob.ts and opens once
+  // the review is closed, or when the student comes back to Upload. A cancelled review that's only kept for
+  // "Back to review" is replaced, like any newer review.
+  const reviewing = reviewOpen || saving;
+  useEffect(() => {
+    if (reviewing) return;
+    return takeParseResult((done) => {
+      if (done.status === "failed") {
+        setError(done.error);
+        return;
+      }
+      openReview({
+        deadlines: done.result.deadlines,
+        undated: done.result.undated ?? [],
+        text: done.text,
+        from: { kind: "syllabus", instructor: done.result.instructor },
+      });
+    });
+  }, [reviewing]);
+
+  // Reading a syllabus, importing from Canvas and saving each block starting another import (or reopening a review,
+  // which an import finishing would then replace)
+  const busy = loading || canvasLoading || saving;
 
   // Saving status and the main button: in the paste box on desktop, pinned to the bottom on phones
   const actions = (
@@ -156,14 +171,14 @@ function Upload() {
         </button>
       )}
       {review && !reviewOpen && !saving && (
-        <button type="button" onClick={() => setReviewOpen(true)} disabled={loading} className="btn">
+        <button type="button" onClick={() => setReviewOpen(true)} disabled={busy} className="btn">
           Back to review
         </button>
       )}
       <button
         type="button"
         onClick={handleSubmit}
-        disabled={loading || saving || (!text.trim() && !file)}
+        disabled={busy || (!text.trim() && !file)}
         className="btn btn-primary"
       >
         {loading ? (
@@ -202,13 +217,13 @@ function Upload() {
       </div>
 
       <SharedLibrary
-        disabled={loading || saving}
+        disabled={busy}
         onUse={(s: SharedSyllabus) =>
           openReview({
             deadlines: s.deadlines,
             undated: [],
             text: null,
-            origin: { kind: "library", sharedId: s.id, instructor: s.instructor },
+            from: { kind: "library", id: s.id },
           })
         }
       />
@@ -297,9 +312,8 @@ function Upload() {
 
       <CanvasImport
         disabled={loading || saving}
-        onImported={(deadlines) =>
-          openReview({ deadlines, undated: [], text: null, origin: { kind: "canvas", sharedId: null, instructor: null } })
-        }
+        onLoadingChange={setCanvasLoading}
+        onImported={(deadlines) => openReview({ deadlines, undated: [], text: null, from: { kind: "canvas" } })}
       />
 
       <CalendarFileImport disabled={loading || saving} />
@@ -315,12 +329,12 @@ function Upload() {
         <ReviewPopup
           deadlines={review.deadlines}
           undated={review.undated}
-          source={review.origin.kind}
+          source={review.from.kind}
           syllabusText={review.text}
           onDone={(parsed, added, fixes, share) => {
             setReview(null);
             setReviewOpen(false);
-            save([...unsaved, { parsed, added, fixes, origin: review.origin, share }]);
+            save([...unsaved, { parsed, added, fixes, from: review.from, share }]);
           }}
           onCancel={() => {
             setReviewOpen(false);

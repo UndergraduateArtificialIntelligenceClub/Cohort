@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import {
   MAX_LOADED_MESSAGES,
   loadMessages,
@@ -38,6 +39,8 @@ type Props = {
   chat: StudyConversation;
   me: string;
   matches: StudyMatch[];
+  // Buddies' pictures by match id, from study_buddy_avatars() (lib/avatar.ts)
+  avatars: Record<number, AvatarLook>;
   stateRevision: number;
   onChanged: () => Promise<void>;
   onLeave: (notice: string) => void;
@@ -47,7 +50,7 @@ type Props = {
   onBack?: () => void;
 };
 
-function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave, onNotice, forwardTargets, onBack }: Props) {
+function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged, onLeave, onNotice, forwardTargets, onBack }: Props) {
   const { conversation_id: conversationId, kind, match_id: matchId } = chat;
   const [{ messages, truncated }, setHistory] = useState(EMPTY_HISTORY);
   const [details, setDetails] = useState<GroupDetails | null>(null);
@@ -288,6 +291,16 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
     return match.user_a === userId ? match.user_a_name : match.user_b_name;
   }
 
+  // Someone's picture. In a group, only a member you also have an active pair match with, since only they can be
+  // in study_buddy_avatars(); everyone else is their grey letter.
+  function lookOf(userId: string): AvatarLook | undefined {
+    if (chat.kind === "pair") return avatars[chat.match_id];
+    return matches
+      .filter((match) => match.user_a === userId || match.user_b === userId)
+      .map((match) => avatars[match.id])
+      .find(Boolean);
+  }
+
   async function blockPeer(target: StudyGroupMember) {
     setBlocking(true);
     setActionError("");
@@ -313,6 +326,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
         <PairStudyChatHeader
           matchId={chat.match_id}
           name={chat.label}
+          look={avatars[chat.match_id]}
           course={chat.course}
           onBack={onBack}
           onLeave={leave}
@@ -361,6 +375,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
         listRef={listRef}
         onScroll={scrollMessages}
         nameOf={(userId) => senderName(userId) ?? FORMER_MEMBER}
+        lookOf={lookOf}
         avatarAction={(message) => {
           if (chat.kind === "pair") return () => setPairProfileOpen(true);
           if (!details?.members.some((member) => member.user_id === message.sender)) return undefined;
@@ -408,6 +423,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
           key={`${profileMember.user_id}:${profileMatch?.id ?? ""}`}
           matchId={profileMatch?.id}
           name={profileMember.first_name}
+          look={lookOf(profileMember.user_id)}
           course={profileMatch?.course ?? chat.course}
           onClose={() => setProfile(null)}
           onBlock={() => {
