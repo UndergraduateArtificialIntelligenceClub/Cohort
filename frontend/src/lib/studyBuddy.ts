@@ -114,6 +114,8 @@ export const MAX_NEW_PER_DAY = 3;
 export const MAX_GROUP_MEMBERS = 6;
 export const MAX_GROUP_TITLE = 80;
 export const MAX_REPORT = 1000;
+// Shown for messages from someone who has left a group, since a group only lists its current members (#60)
+export const FORMER_MEMBER = "Former member";
 
 const MATCH_COLUMNS = "id, course, user_a, user_b, user_a_name, user_b_name, ended_at, created_at";
 

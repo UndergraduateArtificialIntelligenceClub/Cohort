@@ -7,6 +7,7 @@ import type { ForwardTarget } from "../components/ForwardSheet";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
+import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
@@ -73,6 +74,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [requests, setRequests] = useState<Awaited<ReturnType<typeof loadRequests>>>([]);
   const [invites, setInvites] = useState<Awaited<ReturnType<typeof loadGroupInvites>>>([]);
   const [matches, setMatches] = useState<Awaited<ReturnType<typeof loadPairMatches>>>([]);
+  // Each pair chat's buddy picture (lib/avatar.ts), by match id. Missing means their grey letter.
+  const [avatars, setAvatars] = useState<Record<number, AvatarLook>>({});
   const [inboxLoaded, setInboxLoaded] = useState(false);
   const [stateRevision, setStateRevision] = useState(0);
   const [checkedLocation, setCheckedLocation] = useState<string>();
@@ -254,6 +257,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return () => window.clearTimeout(timer);
   }, [invites, refreshState]);
 
+  // Buddies' pictures, loaded again only when the set of pair chats changes, not on every new message (a photo
+  // is about 15 KB)
+  const pairIds = chats.flatMap((chat) => (chat.kind === "pair" ? [chat.match_id] : [])).join(",");
+  useEffect(() => {
+    if (!supabaseConfigured || !pairIds) return;
+    let active = true;
+    loadBuddyAvatars().then((newAvatars) => active && setAvatars(newAvatars));
+    return () => {
+      active = false;
+    };
+  }, [pairIds]);
+
   const coursesLoaded = myCourses !== null;
   useEffect(() => {
     if (!linkedCourse || !coursesLoaded) return;
@@ -355,6 +370,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       chat={selected}
       me={userId}
       matches={matches}
+      avatars={avatars}
       stateRevision={stateRevision}
       onChanged={refreshState}
       onLeave={(message) => {
@@ -478,7 +494,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                           {chat.kind === "group" ? (
                             <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
                           ) : (
-                            <Avatar name={chat.label} size="lg" />
+                            <Avatar name={chat.label} look={avatars[chat.match_id]} size="lg" />
                           )}
                           <span className="row-text">
                             <span className="chat-row-top">

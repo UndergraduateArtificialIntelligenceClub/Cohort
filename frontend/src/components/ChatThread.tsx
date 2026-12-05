@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import {
   DEFAULT_REACTIONS,
   loadQuickReactions,
@@ -57,6 +58,9 @@ type Props = {
   joinMarkers: StudyGroupJoinMarker[];
   // Older messages weren't loaded
   truncated: boolean;
+  // Loads the page of messages before the oldest one shown, and whether that's running
+  onShowOlder: () => void;
+  loadingOlder: boolean;
   // Access is checked and the messages are loaded
   ready: boolean;
   // Still loading, with nothing gone wrong
@@ -65,6 +69,8 @@ type Props = {
   onScroll: () => void;
   // First name of someone in the chat
   nameOf: (userId: string) => string;
+  // Someone's picture (lib/avatar.ts), or undefined for their grey letter
+  lookOf?: (userId: string) => AvatarLook | undefined;
   // Opens a sender's profile, or undefined when it can't be opened (someone who left the group)
   avatarAction: (message: Message) => (() => void) | undefined;
   // Group chats: report someone else's message
@@ -89,11 +95,14 @@ export default function ChatThread({
   messages,
   joinMarkers,
   truncated,
+  onShowOlder,
+  loadingOlder,
   ready,
   loading,
   listRef,
   onScroll,
   nameOf,
+  lookOf,
   avatarAction,
   onReport,
   canSend,
@@ -212,6 +221,11 @@ export default function ChatThread({
     <>
       <div ref={listRef} onScroll={onScroll} role="log" aria-label="Messages" className="chat-list">
         {loading && <p className="muted m-auto text-xs">Loading messages.</p>}
+        {ready && truncated && (
+          <button type="button" className="btn btn-quiet btn-sm shrink-0 self-center" disabled={loadingOlder} onClick={onShowOlder}>
+            {loadingOlder ? "Loading older messages." : "Show older messages"}
+          </button>
+        )}
         {ready && rows.length === 0 && <p className="muted m-auto text-center text-xs">{emptyText}</p>}
         {ready &&
           rows.map((row, i) => {
@@ -233,6 +247,7 @@ export default function ChatThread({
                 message={m}
                 me={me}
                 nameOf={nameOf}
+                look={lookOf?.(m.sender)}
                 original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
                 reactions={reactions.get(m.id) ?? []}
                 quick={quick}

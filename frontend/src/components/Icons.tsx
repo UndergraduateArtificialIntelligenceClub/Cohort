@@ -115,6 +115,12 @@ export const IconChevronRight = (p: IconProps) => (
   </Icon>
 );
 
+export const IconPencil = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z" />
+  </Icon>
+);
+
 export const IconMore = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="12" cy="5" r="1" />
@@ -173,6 +179,15 @@ export const IconDownload = (p: IconProps) => (
   <Icon {...p}>
     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
     <path d="m7 10 5 5 5-5M12 15V3" />
+  </Icon>
+);
+
+// Term wrapped's "change the look" button
+export const IconShuffle = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m18 14 4 4-4 4M18 2l4 4-4 4" />
+    <path d="M2 18h1.97a4 4 0 0 0 3.3-1.7l5.45-8.6a4 4 0 0 1 3.3-1.7H22" />
+    <path d="M2 6h1.97a4 4 0 0 1 3.3 1.7l.71 1.12M22 18h-6.04a4 4 0 0 1-3.3-1.7l-.71-1.12" />
   </Icon>
 );
 
