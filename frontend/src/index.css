@@ -84,6 +84,13 @@
   --course-mix: white;
   --glass-blur: blur(18px) saturate(180%);
 
+  /* Code in chat messages (components/MessageText.tsx): one quiet surface that reads the same in both bubble colours */
+  --code-bg: #fcfbf9;
+  /* Syntax colours: few and muted, so keywords, strings and numbers are findable without a rainbow */
+  --code-keyword: #5b4b8a;
+  --code-string: #2f6b4f;
+  --code-number: #2d5f8b;
+
   --duration: 120ms;
   /* Overshoots a little and settles: for things that should feel alive, like a tick popping */
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -728,6 +735,13 @@
     transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease);
   }
 
+  /* A course as a chip, tinted with its color (--c): the classes you share with a study buddy (BuddyProfile.tsx) */
+  .chip-course {
+    border-color: color-mix(in srgb, var(--c, var(--ink-3)) 30%, var(--border));
+    background: color-mix(in srgb, var(--c, var(--ink-3)) 8%, var(--surface));
+    color: var(--ink);
+  }
+
   button.chip {
     cursor: pointer;
   }
@@ -976,29 +990,6 @@
 
   .chat-profile:hover {
     background: var(--subtle);
-  }
-
-  /* One of the buddy's messages, with their avatar on the first of a run and a same-width gap on the rest */
-  .msg-row {
-    display: flex;
-    align-items: flex-start;
-    align-self: flex-start;
-    gap: var(--space-2);
-    max-width: 80%;
-  }
-
-  .msg-row .bubble {
-    min-width: 0;
-    max-width: none;
-  }
-
-  .group-msg-row {
-    max-width: 92%;
-  }
-
-  .group-message-action {
-    flex: none;
-    align-self: center;
   }
 
   .msg-avatar {
@@ -2551,9 +2542,21 @@
     color: var(--ink-2);
   }
 
-  /* ---------- Study buddy chat ---------- */
+  /* ---------- Study buddy chat (components/ChatThread.tsx, ChatMessage.tsx, ChatComposer.tsx) ---------- */
+  .chat-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 0;
+    padding: var(--space-4);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
   .bubble {
     align-self: flex-start;
+    min-width: 0;
     max-width: 75%;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius);
@@ -2573,6 +2576,819 @@
     margin-top: 2px;
     font-size: var(--text-sm);
     opacity: 0.6;
+  }
+
+  /* A GIF or a picture on its own: a thin frame instead of the bubble's padding */
+  .bubble.is-media {
+    padding: 3px;
+  }
+
+  .bubble.is-media time {
+    padding: 0 var(--space-1) 2px;
+  }
+
+  /* Buttons inside my dark bubble take its text colour */
+  .bubble.mine .icon-btn {
+    color: inherit;
+  }
+
+  .bubble.mine .icon-btn:hover {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+    color: inherit;
+  }
+
+  /* Phones: press and hold opens the message menu, so the browser's own text selection stays out of the way.
+     Copy text is in that menu, and code blocks have their own Copy. */
+  @media (pointer: coarse) {
+    .bubble {
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+  }
+
+  /* One message: their avatar, the bubble with its toolbar, and the reactions under it.
+     Theirs on the left, mine on the right. */
+  .msg {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    align-self: flex-start;
+    gap: var(--space-2);
+    max-width: 80%;
+    transition: transform var(--duration) var(--ease);
+  }
+
+  .msg.is-mine {
+    align-self: flex-end;
+  }
+
+  /* Group chats name the sender, so their messages get a little more room */
+  .msg.group-msg-row {
+    max-width: 92%;
+  }
+
+  .msg-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .msg.is-mine .msg-main {
+    align-items: flex-end;
+  }
+
+  .msg-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .msg.is-mine .msg-line {
+    flex-direction: row-reverse;
+  }
+
+  .msg-line .bubble {
+    max-width: none;
+  }
+
+  /* Swiping right to reply shows the reply arrow in the space the message leaves */
+  .msg-swipe-hint {
+    position: absolute;
+    top: 50%;
+    left: -28px;
+    color: var(--ink-3);
+    transform: translateY(-50%);
+  }
+
+  /* The message a reply jumped to */
+  .msg.is-flashing .bubble {
+    animation: msg-flash 1.2s var(--ease);
+  }
+
+  @keyframes msg-flash {
+    0%,
+    40% {
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+  }
+
+  /* React, reply and forward: shown while the message is hovered or has focus. Touch screens use press and hold. */
+  .msg-tools {
+    position: relative;
+    display: flex;
+    flex: none;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity var(--duration) var(--ease);
+  }
+
+  .msg:hover .msg-tools,
+  .msg:focus-within .msg-tools,
+  .msg-tools.is-open {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .msg-tools {
+      display: none;
+    }
+  }
+
+  .msg-tools .icon-btn {
+    width: 26px;
+    height: 26px;
+    color: var(--ink-3);
+  }
+
+  /* The six reactions: a pill above the toolbar, or a row at the top of the phone menu */
+  .reaction-picker {
+    position: absolute;
+    bottom: calc(100% + var(--space-1));
+    left: 0;
+    z-index: 5;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .msg.is-mine .reaction-picker {
+    right: 0;
+    left: auto;
+  }
+
+  .reaction-picker.is-below {
+    top: calc(100% + var(--space-1));
+    bottom: auto;
+  }
+
+  .reaction-picker button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
+  }
+
+  .reaction-picker button:hover {
+    background: var(--subtle);
+    transform: scale(1.15);
+  }
+
+  /* "+" after the quick reactions: every other emoji, in a circle like Instagram's */
+  .reaction-picker .reaction-more {
+    display: inline-grid;
+    place-items: center;
+    background: var(--subtle);
+    color: var(--ink-2);
+  }
+
+  .reaction-picker .reaction-more:hover {
+    background: var(--border);
+    color: var(--ink);
+    transform: none;
+  }
+
+  /* The full picker: my six with Customize, then every emoji */
+  .emoji-panel {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .sheet .emoji-panel {
+    border: 0;
+  }
+
+  .emoji-quick {
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .emoji-quick-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .emoji-quick-head .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .emoji-quick-row {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .emoji-quick-row button,
+  .emoji-slots button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
+  }
+
+  .emoji-quick-row button:hover {
+    background: var(--subtle);
+    transform: scale(1.12);
+  }
+
+  /* Customize: the six, with the one being replaced marked */
+  .emoji-slots {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+  }
+
+  .emoji-slots button {
+    width: 48px;
+    height: 48px;
+    font-size: 28px;
+  }
+
+  .emoji-slots button[aria-checked="true"] {
+    background: var(--subtle);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .sheet .emoji-picker,
+  .modal .emoji-picker {
+    justify-items: center;
+  }
+
+  /* The full emoji picker (components/EmojiPicker.tsx): a popover beside the button on desktop, a sheet on phones */
+  .emoji-popover {
+    position: fixed;
+    z-index: 60;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .emoji-picker {
+    display: grid;
+    min-height: 120px;
+  }
+
+  .emoji-picker > * {
+    grid-area: 1 / 1;
+  }
+
+  .sheet .emoji-picker em-emoji-picker {
+    height: 50vh;
+    height: 50dvh;
+    --shadow: none;
+  }
+
+  .reaction-picker.is-sheet {
+    position: static;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .reaction-picker.is-sheet button {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+
+  /* Reactions tuck under the bubble's bottom edge, like WhatsApp. Yours is outlined in the accent. */
+  .msg-reactions {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-top: -6px;
+    padding: 0 var(--space-2);
+  }
+
+  .reaction-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--ink-2);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .reaction-chip:hover {
+    border-color: var(--border-strong);
+  }
+
+  .reaction-chip.is-mine {
+    border-color: var(--accent);
+    background: var(--accent-subtle);
+    color: var(--accent);
+  }
+
+  .reaction-chip span {
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .msg-forwarded {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: 2px;
+    font-size: var(--text-sm);
+    font-style: italic;
+    opacity: 0.7;
+  }
+
+  /* The quoted message in a reply, and in the composer while replying: an accent bar, who, and two lines */
+  .msg-quote {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  .msg-quote:disabled {
+    cursor: default;
+  }
+
+  .bubble.mine .msg-quote {
+    border-left-color: var(--accent-subtle);
+  }
+
+  .msg-quote-name {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .msg-quote-text {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--text-sm);
+    opacity: 0.8;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  /* Fixed heights, so a GIF or picture loading doesn't push the chat around */
+  .msg-gif {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: 160px;
+    border-radius: 4px;
+  }
+
+  .msg-image {
+    display: grid;
+    place-items: center;
+    width: 240px;
+    max-width: 100%;
+    height: 180px;
+    border-radius: 4px;
+    background: var(--subtle);
+    color: var(--ink-3);
+    overflow: hidden;
+  }
+
+  .msg-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Any other file: its type icon, name, size and a download button */
+  .msg-file {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: min(220px, 100%);
+    max-width: 320px;
+    white-space: normal;
+  }
+
+  .msg-file + span,
+  .msg-image + span {
+    display: block;
+    margin-top: var(--space-1);
+  }
+
+  .msg-file-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  .msg-file-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .msg-file-name {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .msg-file-meta {
+    font-size: var(--text-sm);
+    opacity: 0.7;
+  }
+
+  /* The composer: attach, message, GIF and Send in one row, with the reply or file being sent above it */
+  .composer {
+    position: relative;
+    flex: none;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+
+  .composer-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+
+  .composer-row .icon-btn {
+    width: var(--control);
+    height: var(--control);
+  }
+
+  textarea.composer-input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--control);
+    max-height: 200px;
+    padding-block: 5px;
+    resize: none;
+  }
+
+  .composer-gif {
+    flex: none;
+    height: var(--control);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+
+  .composer-gif:hover,
+  .composer-gif.is-open {
+    border-color: var(--border-strong);
+    background: var(--subtle);
+    color: var(--ink);
+  }
+
+  .composer-reply,
+  .composer-file {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  .composer-reply .msg-quote {
+    flex: 1;
+    margin: 0;
+    cursor: default;
+  }
+
+  .composer-file {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius);
+    background: var(--subtle);
+  }
+
+  .composer .error-text {
+    margin-bottom: var(--space-2);
+  }
+
+  /* Forward: my other chats with a tick each */
+  .forward-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 50vh;
+    margin: 0;
+    padding: 0 var(--space-2);
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .forward-check {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 50%;
+    color: var(--surface);
+  }
+
+  .forward-check.is-on {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  /* ---------- Code in chat messages (components/MessageText.tsx) ---------- */
+  /* `inline code`: a tint of the text colour, so it works on both the light and the dark bubble */
+  .msg-inline-code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+
+  /* ``` blocks: their own light surface, so code looks the same in your bubble and theirs */
+  .msg-code {
+    margin: var(--space-1) 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--code-bg);
+    color: var(--ink);
+    white-space: normal;
+  }
+
+  .msg-code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 2px var(--space-1) 2px var(--space-2);
+    border-bottom: 1px solid var(--border);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+
+  .msg-code-copy {
+    padding: 2px var(--space-2);
+    border-radius: 4px;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    transition: background-color var(--duration) var(--ease);
+  }
+
+  .msg-code-copy:hover {
+    background: var(--subtle);
+  }
+
+  .msg-code-copy:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* Long lines scroll sideways instead of wrapping, and long code scrolls inside the block */
+  .msg-code pre {
+    max-height: 360px;
+    margin: 0;
+    padding: var(--space-2);
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    white-space: pre;
+    overflow-wrap: normal;
+    tab-size: 4;
+  }
+
+  .msg-code pre:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  /* highlight.js tokens. Names of things (functions, classes) are bold, not coloured; comments step back. */
+  .msg-code .hljs-keyword,
+  .msg-code .hljs-type,
+  .msg-code .hljs-selector-tag,
+  .msg-code .hljs-name,
+  .msg-code .hljs-doctag {
+    color: var(--code-keyword);
+  }
+
+  .msg-code .hljs-string,
+  .msg-code .hljs-regexp,
+  .msg-code .hljs-char.escape_,
+  .msg-code .hljs-template-tag,
+  .msg-code .hljs-symbol {
+    color: var(--code-string);
+  }
+
+  .msg-code .hljs-number,
+  .msg-code .hljs-literal,
+  .msg-code .hljs-attr,
+  .msg-code .hljs-attribute,
+  .msg-code .hljs-variable.constant_ {
+    color: var(--code-number);
+  }
+
+  .msg-code .hljs-title,
+  .msg-code .hljs-section,
+  .msg-code .hljs-selector-id,
+  .msg-code .hljs-selector-class {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .msg-code .hljs-built_in,
+  .msg-code .hljs-params,
+  .msg-code .hljs-property {
+    color: var(--ink-2);
+  }
+
+  .msg-code .hljs-comment,
+  .msg-code .hljs-quote {
+    color: var(--ink-3);
+    font-style: italic;
+  }
+
+  .msg-code .hljs-meta,
+  .msg-code .hljs-tag,
+  .msg-code .hljs-punctuation {
+    color: var(--ink-3);
+  }
+
+  .msg-code .hljs-meta .hljs-string {
+    color: var(--code-string);
+  }
+
+  .msg-code .hljs-addition {
+    background: var(--accent-subtle);
+  }
+
+  .msg-code .hljs-deletion {
+    background: var(--danger-subtle);
+  }
+
+  .msg-code .hljs-emphasis {
+    font-style: italic;
+  }
+
+  .msg-code .hljs-strong {
+    font-weight: 600;
+  }
+
+  /* ---------- GIF picker (components/GifPicker.tsx) ---------- */
+  /* Floats above the chat composer, anchored to its right edge. The composer's wrapper is position: relative. */
+  .gif-picker {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--space-2));
+    z-index: 30;
+    display: flex;
+    width: 360px;
+    max-width: 100%;
+    height: 420px;
+    max-height: 70vh;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .gif-picker-search {
+    flex: none;
+    padding: var(--space-2);
+  }
+
+  /* .input-wrap places its icon at left: 10px; the extra padding here moves it in line with the input */
+  .gif-picker-search > svg {
+    left: calc(var(--space-2) + 10px);
+  }
+
+  .gif-picker-body {
+    flex: 1;
+    min-height: 0;
+    padding: 0 var(--space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Two columns that GIFs of different heights pack into, top to bottom */
+  .gif-picker-grid {
+    columns: 2;
+    column-gap: var(--space-1);
+    transition: opacity var(--duration) var(--ease);
+  }
+
+  /* The last results, while a new search loads */
+  .gif-picker-grid.is-stale {
+    opacity: 0.5;
+  }
+
+  .gif-picker-item {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--space-1);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--subtle);
+    cursor: pointer;
+    overflow: hidden;
+    break-inside: avoid;
+  }
+
+  .gif-picker-item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .gif-picker-item img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity var(--duration) var(--ease);
+  }
+
+  .gif-picker-item:hover img {
+    opacity: 0.85;
+  }
+
+  .gif-picker-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-6) var(--space-4);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+
+  /* Phones: the full width of the composer and half the screen tall, where the keyboard was */
+  @media (max-width: 640px) {
+    .gif-picker {
+      left: 0;
+      width: auto;
+      max-width: none;
+      height: 50vh;
+      height: 50dvh;
+      max-height: none;
+    }
   }
 
   /* ---------- Calendar page: grid + sidebar (components/CalendarSidebar.tsx) ---------- */
@@ -3881,4 +4697,15 @@ body > [role="dialog"] {
     height: 2px;
     border-top: 2px dotted var(--border-strong);
   }
+}
+
+/* emoji-mart's picker (components/EmojiPicker.tsx) in the app's colours and type. It reads these as "r, g, b". */
+em-emoji-picker {
+  --rgb-accent: 31, 122, 90;
+  --rgb-background: 255, 255, 255;
+  --rgb-color: 28, 26, 23;
+  --color-border: rgba(28, 26, 23, 0.08);
+  --font-family: var(--font-body);
+  --border-radius: var(--radius);
+  --shadow: none;
 }
