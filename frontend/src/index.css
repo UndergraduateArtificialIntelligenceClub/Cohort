@@ -3587,32 +3587,6 @@
     font-size: 0.9em;
   }
 
-  /* ||spoilers||: a solid block of the text's own colour until pressed, so it works in both bubbles and both themes */
-  .msg-spoiler {
-    padding: 0 2px;
-    border-radius: 4px;
-    background: color-mix(in srgb, currentColor 32%, transparent);
-    cursor: pointer;
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
-  }
-
-  .msg-spoiler:not(.is-shown) > span {
-    color: transparent;
-    user-select: none;
-  }
-
-  @media (hover: hover) {
-    .msg-spoiler:not(.is-shown):hover {
-      background: color-mix(in srgb, currentColor 44%, transparent);
-    }
-  }
-
-  .msg-spoiler.is-shown {
-    background: color-mix(in srgb, currentColor 10%, transparent);
-    cursor: auto;
-  }
-
   /* ``` blocks: their own surface (light, or dark in dark mode), so code looks the same in your bubble and theirs */
   .msg-code {
     margin: var(--space-1) 0;
@@ -3720,6 +3694,32 @@
   .msg-code .hljs-tag,
   .msg-code .hljs-punctuation {
     color: var(--ink-3);
+  }
+
+  /* ||spoilers||: a solid block of the text's own colour until pressed, so it works in both bubbles and both themes */
+  .msg-spoiler {
+    padding: 0 2px;
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 32%, transparent);
+    cursor: pointer;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .msg-spoiler:not(.is-shown) > span {
+    color: transparent;
+    user-select: none;
+  }
+
+  @media (hover: hover) {
+    .msg-spoiler:not(.is-shown):hover {
+      background: color-mix(in srgb, currentColor 44%, transparent);
+    }
+  }
+
+  .msg-spoiler.is-shown {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    cursor: auto;
   }
 
   .msg-code .hljs-meta .hljs-string {

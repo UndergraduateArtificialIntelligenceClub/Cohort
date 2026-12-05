@@ -320,7 +320,16 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
             GIF
           </button>
         )}
-        <button type="submit" disabled={!canSend} className="btn btn-primary">
+        {/* Pressing Send leaves focus in the box. Otherwise, on a phone, the box losing focus hides the formatting
+            row under it mid-tap, Send moves up out from under the finger and the first tap does nothing. */}
+        <button
+          type="submit"
+          disabled={!canSend}
+          className="btn btn-primary"
+          onMouseDown={(e) => {
+            if (document.activeElement === textRef.current) e.preventDefault();
+          }}
+        >
           <IconSend />
           Send
         </button>
