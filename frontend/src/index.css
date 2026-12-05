@@ -39,6 +39,13 @@
   --warn: #b54708;
   --warn-subtle: #fdf3e7;
 
+  /* The main button and your own chat messages. Black here; green in dark mode, where a big pale slab glares */
+  --primary: var(--ink);
+  --primary-hover: var(--ink-hover);
+  --on-primary: var(--surface);
+  --bubble-mine: var(--ink);
+  --on-bubble-mine: var(--surface);
+
   --text-sm: 12px;
   --text-md: 14px;
   --text-lg: 18px;
@@ -70,39 +77,53 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Dark mode: the same warm neutrals, dimmed. Text keeps 4.5:1 or better on --surface (--ink-3 is 5.3:1), and the
-   green, red and orange are lighter so they read on the dark page. Buttons filled with --ink, --accent or --danger
-   use --surface for their words, which turns dark here, so they stay readable. */
+/* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
+   muddy), lighter surfaces for what sits on top, and borders doing the work shadows do in light mode. Text keeps
+   4.5:1 or better on --surface (--ink-3 is 4.9:1). The main button and your own messages are green instead of a
+   pale slab, and tints stay faint so course colors and warnings don't turn brown. */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #161513;
-  --surface: #1e1d1a;
-  --subtle: #282622;
-  --border: #33312c;
-  --border-strong: #45423b;
-  --border-hover: #5c5850;
-  --ink: #eeebe5;
-  --ink-hover: #d6d2ca;
-  --ink-2: #b5afa5;
-  --ink-3: #958f85;
+  --bg: #141414;
+  --surface: #1b1b1a;
+  --subtle: #242423;
+  --border: #2b2b29;
+  --border-strong: #393936;
+  --border-hover: #4f4f4b;
+  --ink: #ecebe7;
+  --ink-hover: #ffffff;
+  --ink-2: #a9a8a3;
+  --ink-3: #8a8984;
 
-  --accent: #5cc796;
-  --accent-subtle: #1a2e24;
-  --danger: #ff7a6e;
-  --danger-subtle: #3a1d19;
-  --warn: #f2a65a;
-  --warn-subtle: #36260f;
+  --accent: #63b892;
+  --accent-subtle: #1c2a23;
+  --danger: #ef7a70;
+  --danger-subtle: #2c1c1a;
+  --warn: #e3a15c;
+  --warn-subtle: #1f1b16;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
-  --scrim: rgba(0, 0, 0, 0.55);
-  /* Course colors are darker than the page here, so a stronger tint keeps events as easy to spot */
-  --tint: 24%;
-  --tint-hover: 32%;
+  /* White on #2a7f5b is 4.9:1 */
+  --primary: #2a7f5b;
+  --primary-hover: #308c65;
+  --on-primary: #ffffff;
+  --bubble-mine: #1f3d30;
+  --on-bubble-mine: var(--ink);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 12px 32px rgba(0, 0, 0, 0.55);
+  --scrim: rgba(0, 0, 0, 0.6);
+  /* Mixing a course color into a dark surface browns it, so the tint stays light and the color shows in the edge */
+  --tint: 13%;
+  --tint-hover: 20%;
   /* Indigo, Wine and Brown are nearly as dark as the page: lightened, every course color is at least 3:1 against
      --surface, so dots and bars stay visible. The saved color (a position in PALETTE) doesn't change. */
-  --course-lift: 30%;
+  --course-lift: 28%;
+}
+
+/* A solid orange tag shouts on a dark page: tinted instead, like the other tags */
+:root[data-theme="dark"] .ag-hell .hell-tag {
+  background: color-mix(in srgb, var(--warn) 18%, var(--surface));
+  color: var(--warn);
 }
 
 /* While light and dark swap (lib/theme.ts), nothing fades, so every color changes in the same frame */
@@ -338,15 +359,15 @@
   }
 
   .btn-primary {
-    background: var(--ink);
-    border-color: var(--ink);
+    background: var(--primary);
+    border-color: var(--primary);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(28, 26, 23, 0.2);
-    color: var(--surface);
+    color: var(--on-primary);
   }
 
   .btn-primary:hover:not(:disabled) {
-    border-color: var(--ink-hover);
-    background: var(--ink-hover);
+    border-color: var(--primary-hover);
+    background: var(--primary-hover);
   }
 
   .btn-danger {
@@ -542,9 +563,9 @@
   }
 
   .chip[aria-pressed="true"] {
-    border-color: var(--ink);
-    background: var(--ink);
-    color: var(--surface);
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
   }
 
   /* Course chips under the Calendar title (components/CalendarFilters.tsx). Each chip is two buttons:
@@ -2279,8 +2300,8 @@
 
   .bubble.mine {
     align-self: flex-end;
-    background: var(--ink);
-    color: var(--surface);
+    background: var(--bubble-mine);
+    color: var(--on-bubble-mine);
   }
 
   .bubble time {

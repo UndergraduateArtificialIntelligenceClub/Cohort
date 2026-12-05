@@ -10,7 +10,7 @@ export type Theme = "system" | "light" | "dark";
 const KEY = "cohort:theme";
 const DARK = window.matchMedia("(prefers-color-scheme: dark)");
 // --bg in index.css, for the phone's status bar and browser chrome
-const BAR_COLOR = { light: "#faf9f7", dark: "#161513" };
+const BAR_COLOR = { light: "#faf9f7", dark: "#141414" };
 
 const listeners = new Set<() => void>();
 
