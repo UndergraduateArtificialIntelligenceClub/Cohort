@@ -1,6 +1,6 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
-import { addDays, courseCount, daysUntil, isFinalExam, toISO, weekStart, weightOf } from "./planner";
+import { addDays, courseCount, daysUntil, isFinalExam, isSatExam, toISO, weekStart, weightOf } from "./planner";
 import { streakOf } from "./rewards";
 import { loadChats } from "./studyBuddy";
 import { supabase } from "./supabase";
@@ -89,7 +89,7 @@ export type Wrapped = {
   term: Term;
   survived: number; // school deadlines that have passed
   courses: number;
-  exams: number; // midterms and finals
+  exams: number; // midterms and finals you sat, not a "Final project" or a take-home (isSatExam in lib/planner.ts)
   heaviest: { start: string; due: number; courses: number } | null; // the week with the most weight due
   busiestDay: { date: string; due: number } | null; // only when 3 or more landed on one day
   ticked: number;
@@ -153,7 +153,7 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
     term,
     survived: mine.length,
     courses: courseCount(mine),
-    exams: mine.filter((d) => d.category === "midterm" || d.category === "final").length,
+    exams: mine.filter(isSatExam).length,
     heaviest:
       heavyStart && heavy && heavy.items.length >= 3
         ? { start: heavyStart, due: heavy.items.length, courses: courseCount(heavy.items) }
