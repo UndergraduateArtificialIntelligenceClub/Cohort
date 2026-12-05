@@ -16,7 +16,7 @@ type Props = {
 };
 
 // A study buddy's profile, opened by clicking their avatar or the chat's header: their initial, first name,
-// the course you matched in, the classes you share and their bio. Only ever the first name (#67); the bio and
+// the course you matched in, their bio and the classes you share. Only ever the first name (#67); the bio and
 // shared classes are only readable while the match is active (study_buddy_bio in 20261201120000_profiles_bio.sql,
 // mutual_courses in 20261205130000_mutual_courses.sql).
 function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Props) {
@@ -33,10 +33,11 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
       .then(setBio)
       .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load their profile."));
     loadMutualCourses(matchId)
-      .then((courses) => setShared(courses ?? []))
+      // The course you matched in first, since that's how you know them, then the rest in order
+      .then((courses) => setShared((courses ?? []).sort((a, b) => Number(b === course) - Number(a === course))))
       .catch(console.error);
     loadCourseColors().then(setColors).catch(console.error);
-  }, [matchId]);
+  }, [matchId, course]);
 
   return (
     <Sheet title={`${name}'s profile`} showTitle={false} onClose={onClose}>
@@ -47,22 +48,6 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
           <p className="muted text-sm">Your study buddy in {course}</p>
         </div>
       </div>
-
-      {shared.length > 0 && (
-        <div className="mt-4 border-t border-border pt-4">
-          <h3 className="field-label mb-1">
-            {shared.length === 1 ? "1 class together" : `${shared.length} classes together`}
-          </h3>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1">
-            {shared.map((c) => (
-              <li key={c} className="inline-flex items-center gap-2 font-medium">
-                <i className="dot" style={{ "--c": PALETTE[colors[c]]?.hex } as CSSProperties} />
-                {c}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       <div className="mt-4 border-t border-border pt-4">
         <h3 className="field-label mb-1">About</h3>
@@ -78,6 +63,26 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
           <p className="muted">{name} hasn't written anything about themselves yet.</p>
         )}
       </div>
+
+      {shared.length > 0 && (
+        <div className="mt-4 border-t border-border pt-4">
+          <h3 className="field-label mb-2">
+            {shared.length === 1 ? "1 class together" : `${shared.length} classes together`}
+          </h3>
+          <ul className="chips" aria-label="Classes you share">
+            {shared.map((c) => (
+              <li
+                key={c}
+                className="chip chip-course"
+                style={{ "--c": PALETTE[colors[c]]?.hex } as CSSProperties}
+              >
+                <i className="dot" />
+                {c}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onBlock}>

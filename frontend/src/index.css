@@ -476,6 +476,13 @@
     transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease);
   }
 
+  /* A course as a chip, tinted with its color (--c): the classes you share with a study buddy (BuddyProfile.tsx) */
+  .chip-course {
+    border-color: color-mix(in srgb, var(--c, var(--ink-3)) 30%, var(--border));
+    background: color-mix(in srgb, var(--c, var(--ink-3)) 8%, var(--surface));
+    color: var(--ink);
+  }
+
   button.chip {
     cursor: pointer;
   }
