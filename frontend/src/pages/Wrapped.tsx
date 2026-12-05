@@ -8,6 +8,7 @@ import {
   loadWrappedExtras,
   makeWrapped,
   termOf,
+  wrappedOpening,
   wrappedTerm,
   STREAK_MIN,
   WRAPPED_MIN,
@@ -87,12 +88,18 @@ function Wrapped() {
     );
   }
   if (state === "not-yet") {
+    // Every rule in wrappedTerm, with this term's dates. A date that has passed no longer holds it back, so
+    // it's left out (in the first week of the next term, the last term's dates are behind us).
+    const today = todayISO();
+    const { term, earliest, withoutFinal } = wrappedOpening(today);
     return (
       <main className="page">
         <h1 className="page-title">Your wrapped isn't ready yet</h1>
         <p className="page-sub">
-          It opens near the end of term, the day after the last deadline on your calendar, once you have at least{" "}
-          {WRAPPED_MIN} school deadlines in the term.
+          It opens the day after your last {term.label} deadline, once you have at least {WRAPPED_MIN} school
+          deadlines in the term{today < earliest ? `, and not before ${longDate(earliest)}` : ""}.
+          {today < withoutFinal &&
+            ` Without a final exam on your calendar, it waits until exams are over, on ${longDate(withoutFinal)}.`}
         </p>
         <Link to="/" className="btn mt-5">
           Back to your calendar
@@ -110,7 +117,7 @@ function Wrapped() {
           <h1 className="page-title">{w.term.label}, wrapped</h1>
           <p className="page-sub">
             {state.preview
-              ? "A preview of your term so far. The real thing opens the day after your last deadline."
+              ? "A preview of your term so far. The real thing opens at the end of term."
               : "Your term in a few numbers. Only you can see this page."}
           </p>
         </div>
