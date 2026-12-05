@@ -79,8 +79,9 @@
   /* How strongly a calendar event is tinted with its course color (hovered: --tint-hover) */
   --tint: 12%;
   --tint-hover: 20%;
-  /* How much white is mixed into a course color wherever it's drawn: none here, more in dark mode */
+  /* How much of --course-mix goes into a course color wherever it's drawn: none here, more in dark mode */
   --course-lift: 0%;
+  --course-mix: white;
   --glass-blur: blur(18px) saturate(180%);
 
   --duration: 120ms;
@@ -130,19 +131,20 @@
   --btn-border-hover: rgba(255, 255, 255, 0.06);
   --chip-border: transparent;
   --chip-bg-hover: #31312f;
-  --grid-line: #252524;
+  --grid-line: #232322;
 
   /* The faint top highlight is what makes a filled control look raised instead of flat */
   --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 12px 32px rgba(0, 0, 0, 0.55);
   --scrim: rgba(0, 0, 0, 0.6);
-  /* Mixing a course color into a dark surface browns it, so in dark mode the event's title takes the color too
-     (see .ev-pill below), and that carries the hue */
-  --tint: 18%;
-  --tint-hover: 26%;
-  /* Indigo, Wine and Brown are nearly as dark as the page: lightened, every course color is at least 3:1 against
-     --surface, so dots and bars stay visible. The saved color (a position in PALETTE) doesn't change. */
-  --course-lift: 28%;
+  --tint: 14%;
+  --tint-hover: 22%;
+  /* The course colors are bright and differ a lot in lightness, which glows on black and makes a calendar of
+     them look like a box of highlighters. In dark mode each is mixed 45% toward a soft grey, in oklch so it keeps
+     its hue: they come out calmer and close in lightness, and still tell apart. The darkest (Indigo) is 3.2:1
+     against --surface, so dots and bars stay visible. The saved color (a position in PALETTE) doesn't change. */
+  --course-lift: 45%;
+  --course-mix: #b4b4b4;
 }
 
 /* Course names are how you find things, and grey reads dimmer on black than on white: full text color here,
@@ -156,22 +158,18 @@
   color: var(--ink-2);
 }
 
+/* Panels: the step from page to panel already shows the edge, so the outline is only a hairline, like macOS.
+   A grey line drawn around every panel is what makes a dark page look like a wireframe. */
+:root[data-theme="dark"] .panel {
+  border-color: rgba(255, 255, 255, 0.045);
+}
+
 /* A solid orange tag shouts on a dark page: tinted instead, like the other tags */
 :root[data-theme="dark"] .ag-hell .hell-tag {
   background: color-mix(in srgb, var(--warn) 18%, var(--surface));
   color: var(--warn);
 }
 
-/* Events: the title in a light version of the course color, like Apple Calendar's dark mode, so a gold or orange
-   course reads as gold, not as the brown its tint makes on black. The time stays quieter. Done and U of A dates
-   keep their own grey. */
-:root[data-theme="dark"] .ev-pill:not(.is-done, .ev-campus) {
-  color: color-mix(in srgb, color-mix(in srgb, var(--c), white var(--course-lift)), white 55%);
-}
-:root[data-theme="dark"] .ev-pill:not(.is-done, .ev-campus) .ev-time {
-  color: inherit;
-  opacity: 0.75;
-}
 
 /* Today: the green date is enough. A green-tinted cell turns murky on black. */
 :root[data-theme="dark"] .cal-today {
@@ -777,7 +775,7 @@
   button.cal-course-dot:hover .dot,
   button.cal-course-dot[aria-expanded="true"] .dot {
     transform: scale(1.25);
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in srgb, var(--c), white var(--course-lift));
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
   }
 
   .cal-course-name {
@@ -856,7 +854,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--c), white var(--course-lift));
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
     color: var(--surface);
     cursor: pointer;
     transition: box-shadow var(--duration) var(--ease);
@@ -867,7 +865,7 @@
   }
 
   .swatch[aria-pressed="true"] {
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--c), white var(--course-lift));
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
   }
 
   /* Hide done: a small switch in the calendar's header, next to Today */
@@ -1168,7 +1166,7 @@
     height: 8px;
     flex: none;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--c, var(--ink-3)), white var(--course-lift));
+    background: color-mix(in oklch, var(--c, var(--ink-3)), var(--course-mix) var(--course-lift));
   }
 
   .notice {
@@ -1582,7 +1580,7 @@
   .cooked {
     margin-bottom: var(--space-4);
     padding: var(--space-4);
-    border-left: 3px solid color-mix(in srgb, var(--c, var(--border-strong)), white var(--course-lift));
+    border-left: 3px solid color-mix(in oklch, var(--c, var(--border-strong)), var(--course-mix) var(--course-lift));
   }
 
   .cooked-head {
@@ -1867,8 +1865,8 @@
     padding: var(--space-4);
     border: 1px solid var(--border);
     border-radius: 14px;
-    background: color-mix(in srgb, color-mix(in srgb, var(--c), white var(--course-lift)) 6%, var(--surface));
-    box-shadow: inset 4px 0 0 color-mix(in srgb, var(--c), white var(--course-lift)), var(--shadow-sm);
+    background: color-mix(in srgb, color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift)) 6%, var(--surface));
+    box-shadow: inset 4px 0 0 color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift)), var(--shadow-sm);
   }
 
   .ag-hero-title {
@@ -2786,7 +2784,7 @@
 
   .term-tick.is-done {
     height: 100%;
-    background: color-mix(in srgb, var(--c, var(--ink-3)), white var(--course-lift));
+    background: color-mix(in oklch, var(--c, var(--ink-3)), var(--course-mix) var(--course-lift));
   }
 
   .term-tick.is-new {
@@ -2850,7 +2848,7 @@
     width: 7px;
     height: 10px;
     border-radius: 2px;
-    background: color-mix(in srgb, var(--c), white var(--course-lift));
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
     opacity: 0;
     animation: confetti 1000ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
   }
@@ -3324,15 +3322,15 @@ html:root {
   min-width: 0;
   padding: 1px 6px;
   border-radius: var(--radius);
-  background: color-mix(in srgb, color-mix(in srgb, var(--c), white var(--course-lift)) var(--tint), var(--surface));
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--c), white var(--course-lift));
+  background: color-mix(in srgb, color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift)) var(--tint), var(--surface));
+  box-shadow: inset 2px 0 0 color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
   color: var(--ink);
   font-weight: 500;
   line-height: 1.5;
   cursor: pointer;
 }
 .ev-pill:hover {
-  background: color-mix(in srgb, color-mix(in srgb, var(--c), white var(--course-lift)) var(--tint-hover), var(--surface));
+  background: color-mix(in srgb, color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift)) var(--tint-hover), var(--surface));
 }
 .ev-pill.is-done {
   color: var(--ink-3);
@@ -3441,7 +3439,7 @@ html:root {
   .ev-pill {
     height: 6px;
     padding: 0;
-    background: color-mix(in srgb, var(--c), white var(--course-lift));
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
     box-shadow: none;
   }
   .ev-text {
