@@ -43,6 +43,9 @@ export function termOf(iso: string): Term {
   };
 }
 
+// The 25th of the term's last month: exams are over by then, whether or not the finals made it onto the calendar
+export const examsOverOn = (term: Term) => `${term.end.slice(0, 8)}25`;
+
 // Under this many school deadlines there isn't a term to sum up
 export const WRAPPED_MIN = 5;
 
@@ -68,8 +71,7 @@ export function wrappedTerm(deadlines: Deadline[], today: string): Term | null {
 // The term wrappedTerm looks at today and its two dates, so the "isn't ready yet" page can say them (#55b)
 export function wrappedOpening(today: string) {
   const term = termOf(addDays(today, -7));
-  const lastMonth = term.end.slice(0, 8);
-  return { term, earliest: `${lastMonth}08`, withoutFinal: `${lastMonth}25` };
+  return { term, earliest: `${term.end.slice(0, 8)}08`, withoutFinal: examsOverOn(term) };
 }
 
 // ---------- The numbers ----------
