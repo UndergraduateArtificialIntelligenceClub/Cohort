@@ -1,5 +1,5 @@
 // Manage account: opened from the account menu (components/AccountMenu.tsx).
-// Your bio for study buddies, notifications, the people you've blocked, and deleting your account, in that order,
+// Your bio and links for study buddies, notifications, the people you've blocked, and deleting your account, in that order,
 // so the one you can't undo is last and set apart.
 import { useEffect, useState, type FormEvent } from "react";
 import Avatar from "../components/Avatar";
@@ -7,7 +7,19 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import DeleteAccount from "../components/DeleteAccount";
 import { IconChevronRight } from "../components/Icons";
 import { NotificationOptions } from "../components/NotificationSettings";
-import { MAX_BIO_CHARS, MAX_BIO_WORDS, countWords, loadMyBio, saveBio } from "../lib/profile";
+import {
+  MAX_BIO_CHARS,
+  MAX_BIO_WORDS,
+  countWords,
+  loadMyBio,
+  loadMyLinks,
+  parseEmail,
+  parseInstagram,
+  parseLinkedIn,
+  saveBio,
+  saveLinks,
+  type ProfileLinks,
+} from "../lib/profile";
 import { loadBlocked, unblock, type BlockedPerson } from "../lib/studyBuddy";
 import { supabaseConfigured } from "../lib/supabase";
 
@@ -33,6 +45,15 @@ function Account({ email }: { email: string | undefined }) {
           <p className="muted mt-2 text-sm">Your bio needs login. Add the Supabase keys to frontend/.env (see the README).</p>
         )}
       </section>
+
+      {supabaseConfigured && (
+        <section className="panel p-5" aria-labelledby="links-title">
+          <h2 id="links-title" className="section-title">
+            Links on your profile
+          </h2>
+          <LinksForm />
+        </section>
+      )}
 
       <section className="panel p-5" aria-labelledby="notifications-title">
         <h2 id="notifications-title" className="section-title mb-3">
@@ -114,8 +135,8 @@ function BioForm() {
     <form onSubmit={save} className="mt-1 flex flex-col gap-2">
       <p className="muted text-sm">
         Your study buddies see this with your first name. Nobody else does. Say what you're studying, when you're free
-        or how you like to study. Leave out your phone number, socials and anything you wouldn't tell a classmate
-        you've just met.
+        or how you like to study. Add your Instagram or LinkedIn under Links on your profile, not here. Leave out your
+        phone number and anything you wouldn't tell a classmate you've just met.
       </p>
       <label className="field">
         <span className="sr-only">About you</span>
@@ -142,6 +163,118 @@ function BioForm() {
             Save
           </button>
         </div>
+      </div>
+      {error && <p className="error-text">{error}</p>}
+    </form>
+  );
+}
+
+const NO_LINKS: ProfileLinks = { instagram: "", linkedin: "", email: "" };
+
+// "Links on your profile": Instagram and LinkedIn show as buttons in the profile popup, the email as plain text
+function LinksForm() {
+  // What's saved. null while loading.
+  const [saved, setSaved] = useState<ProfileLinks | null>(null);
+  const [draft, setDraft] = useState<ProfileLinks>(NO_LINKS);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [justSaved, setJustSaved] = useState(false);
+
+  useEffect(() => {
+    loadMyLinks()
+      .then((links) => {
+        setSaved(links);
+        setDraft(links);
+      })
+      .catch((e) => {
+        setError(e instanceof Error ? e.message : "Couldn't load your links.");
+        setSaved(NO_LINKS);
+      });
+  }, []);
+
+  const changed =
+    saved !== null &&
+    (draft.instagram.trim() !== saved.instagram ||
+      draft.linkedin.trim() !== saved.linkedin ||
+      draft.email.trim() !== saved.email);
+
+  function edit(field: keyof ProfileLinks, value: string) {
+    setDraft((current) => ({ ...current, [field]: value }));
+    setJustSaved(false);
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!changed || busy) return;
+    const instagram = parseInstagram(draft.instagram);
+    const linkedin = parseLinkedIn(draft.linkedin);
+    const email = parseEmail(draft.email);
+    if (instagram === null) return setError("That doesn't look like an Instagram username.");
+    if (linkedin === null) return setError("That doesn't look like a LinkedIn profile link.");
+    if (email === null) return setError("That doesn't look like an email address.");
+    setBusy(true);
+    setError("");
+    try {
+      const links = await saveLinks({ instagram, linkedin, email });
+      setSaved(links);
+      setDraft(links);
+      setJustSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't save your links.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const loading = saved === null;
+
+  return (
+    <form onSubmit={save} className="mt-1 flex flex-col gap-3">
+      <p className="muted text-sm">Only study buddies you're matched with see these, on your profile.</p>
+      <label className="field">
+        <span className="field-label">Instagram</span>
+        <input
+          className="input"
+          value={draft.instagram}
+          onChange={(e) => edit("instagram", e.target.value)}
+          disabled={loading || busy}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder={loading ? "Loading…" : "@username or link"}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">LinkedIn</span>
+        <input
+          className="input"
+          value={draft.linkedin}
+          onChange={(e) => edit("linkedin", e.target.value)}
+          disabled={loading || busy}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder={loading ? "Loading…" : "linkedin.com/in/your-name"}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Email</span>
+        <input
+          className="input"
+          type="email"
+          value={draft.email}
+          onChange={(e) => edit("email", e.target.value)}
+          disabled={loading || busy}
+          placeholder={loading ? "Loading…" : "you@ualberta.ca"}
+        />
+        <span className="text-xs text-ink-3">Doesn't have to be the email you log in with.</span>
+      </label>
+      <div className="flex items-center justify-end gap-2">
+        {justSaved && !changed && <span className="muted text-sm">Saved</span>}
+        <button type="submit" className="btn btn-primary btn-sm" disabled={!changed || busy}>
+          {busy && <span className="spinner" />}
+          Save
+        </button>
       </div>
       {error && <p className="error-text">{error}</p>}
     </form>

@@ -60,7 +60,7 @@ function Terms() {
         study group of up to 6 with your buddies from one course. Be respectful. Don't harass, threaten or pressure anyone,
         don't send sexual or hateful content, and don't ask for or share anything that would break the
         University's rules on academic integrity, such as answers to graded work.
-        The same goes for your bio, which your study buddies see.
+        The same goes for your bio and the links on your profile, which your study buddies see.
       </p>
       <p>
         You can unmatch or block someone at any time. Unmatching ends the chat, and you won't be paired with
