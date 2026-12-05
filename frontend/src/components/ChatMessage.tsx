@@ -6,10 +6,11 @@ import {
   type Reaction,
 } from "../lib/chatMessages";
 import Avatar from "./Avatar";
-import { IconForward, IconPlus, IconReply, IconSmile } from "./Icons";
+import { IconForward, IconMore, IconPlus, IconReply, IconSmile } from "./Icons";
 
 // One message in a study buddy chat (components/ChatThread.tsx lays them out).
-// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: react, reply, forward.
+// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: react, reply, forward, and in a
+// group, report.
 // Phones: press and hold opens the same actions in a sheet (onMenu), and swiping a message right replies, like
 // WhatsApp. Reactions sit just under the bubble; tapping one adds or takes back yours.
 
@@ -40,14 +41,21 @@ type Props = {
   quick: string[];
   // Their first message after a pause gets their avatar, like Discord
   startsRun: boolean;
-  onReact: (emoji: Reaction) => void;
+  // A group chat: their name shows on the first of a run, and their avatar is a button for screen readers too,
+  // since there's no single header that opens everyone's profile
+  group: boolean;
+  // Missing when the chat can't take messages (the database takes no reactions or replies then)
+  onReact?: (emoji: Reaction) => void;
   // "+" after the quick reactions: every other emoji, opened beside this button
   onMoreReactions: (anchor: DOMRect) => void;
-  onReply: () => void;
+  onReply?: () => void;
   onForward: () => void;
   onMenu: () => void;
   onJumpTo: (messageId: number) => void;
-  onAvatar: () => void;
+  // Missing when their profile can't be opened (someone who has left the group)
+  onAvatar?: () => void;
+  // Group chats, someone else's message
+  onReport?: () => void;
 };
 
 export default function ChatMessage({
@@ -58,6 +66,7 @@ export default function ChatMessage({
   reactions,
   quick,
   startsRun,
+  group,
   onReact,
   onMoreReactions,
   onReply,
@@ -65,6 +74,7 @@ export default function ChatMessage({
   onMenu,
   onJumpTo,
   onAvatar,
+  onReport,
 }: Props) {
   const mine = message.sender === me;
   const [picking, setPicking] = useState(false);
@@ -98,8 +108,8 @@ export default function ChatMessage({
   const counts: { emoji: string; people: MessageReaction[] }[] = [];
   for (const r of reactions) {
     if (!r.emoji) continue;
-    const group = counts.find((c) => c.emoji === r.emoji);
-    if (group) group.people.push(r);
+    const same = counts.find((c) => c.emoji === r.emoji);
+    if (same) same.people.push(r);
     else counts.push({ emoji: r.emoji, people: [r] });
   }
 
@@ -125,14 +135,14 @@ export default function ChatMessage({
       setSwipe(0);
       return;
     }
-    setSwipe(Math.max(0, Math.min(dx, SWIPE_REPLY_PX + 16)));
+    if (onReply) setSwipe(Math.max(0, Math.min(dx, SWIPE_REPLY_PX + 16)));
   }
 
   function onPointerEnd() {
     const p = press.current;
     if (!p) return;
     window.clearTimeout(p.timer);
-    if (!p.held && swipe >= SWIPE_REPLY_PX) onReply();
+    if (!p.held && swipe >= SWIPE_REPLY_PX) onReply?.();
     press.current = null;
     setSwipe(0);
   }
@@ -140,7 +150,7 @@ export default function ChatMessage({
   return (
     <div
       id={`msg-${message.id}`}
-      className={`msg${mine ? " is-mine" : ""}${startsRun ? " starts-run" : ""}`}
+      className={`msg${mine ? " is-mine" : ""}${startsRun ? " starts-run" : ""}${group ? " group-msg-row" : ""}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -152,18 +162,22 @@ export default function ChatMessage({
       style={swipe ? { transform: `translateX(${swipe}px)` } : undefined}
     >
       {!mine &&
-        (startsRun ? (
-          // Out of the tab order and hidden from screen readers: the chat's header opens the same profile
+        (startsRun && onAvatar ? (
+          // In a pair chat, out of the tab order and hidden from screen readers: the chat's header opens the same
+          // profile
           <button
             type="button"
             className="msg-avatar"
-            tabIndex={-1}
-            aria-hidden="true"
+            tabIndex={group ? undefined : -1}
+            aria-hidden={group ? undefined : true}
+            aria-label={`View ${name}'s profile`}
             title={`${name}'s profile`}
             onClick={onAvatar}
           >
             <Avatar name={name} size="lg" />
           </button>
+        ) : startsRun ? (
+          <Avatar name={name} size="lg" />
         ) : (
           <span className="w-8 flex-none" />
         ))}
@@ -176,6 +190,7 @@ export default function ChatMessage({
         )}
         <div className="msg-line">
           <div className={`bubble${mine ? " mine" : ""}`}>
+            {group && !mine && startsRun && <span className="block text-xs font-semibold">{name}</span>}
             {message.forwarded && (
               <span className="msg-forwarded">
                 <IconForward size={12} />
@@ -204,7 +219,7 @@ export default function ChatMessage({
           </div>
 
           <div ref={tools} className={`msg-tools${picking ? " is-open" : ""}`} role="toolbar" aria-label="Message actions">
-            {picking && (
+            {picking && onReact && (
               <div className={`reaction-picker${pickBelow ? " is-below" : ""}`}>
                 {quick.map((emoji, i) => (
                   <button
@@ -233,25 +248,40 @@ export default function ChatMessage({
                 </button>
               </div>
             )}
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="React"
-              title="React"
-              onClick={(e) => {
-                const list = e.currentTarget.closest(".chat-list")?.getBoundingClientRect();
-                setPickBelow(list !== undefined && e.currentTarget.getBoundingClientRect().top - list.top < 56);
-                setPicking(!picking);
-              }}
-            >
-              <IconSmile size={16} />
-            </button>
-            <button type="button" className="icon-btn" aria-label="Reply" title="Reply" onClick={onReply}>
-              <IconReply size={16} />
-            </button>
+            {onReact && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="React"
+                title="React"
+                onClick={(e) => {
+                  const list = e.currentTarget.closest(".chat-list")?.getBoundingClientRect();
+                  setPickBelow(list !== undefined && e.currentTarget.getBoundingClientRect().top - list.top < 56);
+                  setPicking(!picking);
+                }}
+              >
+                <IconSmile size={16} />
+              </button>
+            )}
+            {onReply && (
+              <button type="button" className="icon-btn" aria-label="Reply" title="Reply" onClick={onReply}>
+                <IconReply size={16} />
+              </button>
+            )}
             <button type="button" className="icon-btn" aria-label="Forward" title="Forward" onClick={onForward}>
               <IconForward size={16} />
             </button>
+            {onReport && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Report message from ${name}`}
+                title="Report message"
+                onClick={onReport}
+              >
+                <IconMore size={16} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -266,8 +296,9 @@ export default function ChatMessage({
                   type="button"
                   className={`reaction-chip${minePicked ? " is-mine" : ""}`}
                   title={who}
-                  aria-label={`${emoji} from ${who}. ${minePicked ? "Take back yours" : "Add yours"}`}
-                  onClick={() => onReact(emoji)}
+                  aria-label={onReact ? `${emoji} from ${who}. ${minePicked ? "Take back yours" : "Add yours"}` : `${emoji} from ${who}`}
+                  disabled={!onReact}
+                  onClick={() => onReact?.(emoji)}
                 >
                   {emoji}
                   {people.length > 1 && <span>{people.length}</span>}

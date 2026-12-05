@@ -1,6 +1,6 @@
 import { APP_NAME } from "./config";
 import { weekLabel } from "./planner";
-import type { Wrapped } from "./wrapped";
+import { STREAK_MIN, type Wrapped } from "./wrapped";
 
 // The picture people share from term wrapped: a tall card (Instagram story size) with a few of their numbers
 // and mycohort.ca on it, which is how classmates hear about Cohort. Drawn on a canvas in the browser, so
@@ -11,15 +11,28 @@ const WIDTH = 1080;
 const HEIGHT = 1920;
 const MARGIN = 96;
 
-// Colors and fonts come from the same CSS variables as the rest of the app (src/index.css)
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+// Colors and fonts come from the same CSS variables as the rest of the app (src/index.css), always the light ones:
+// the picture is posted to stories and group chats, so it looks the same whatever mode the sharer uses. Read from
+// a hidden element marked light, which gets the light colors even when the page is dark.
+function lightTokens(): (name: string) => string {
+  const probe = document.createElement("div");
+  probe.dataset.theme = "light";
+  probe.hidden = true;
+  document.body.append(probe);
+  const style = getComputedStyle(probe);
+  const values = new Map<string, string>();
+  for (const name of ["--font-heading", "--font-body", "--bg", "--ink", "--ink-2", "--ink-3", "--accent", "--border-strong"]) {
+    values.set(name, style.getPropertyValue(name).trim());
+  }
+  probe.remove();
+  return (name) => values.get(name) ?? "";
 }
 
 // The few lines that go on the picture: a big number or name, and what it means
 export function shareLines(w: Wrapped): { big: string; small: string }[] {
   const lines = [{ big: String(w.survived), small: `deadline${w.survived === 1 ? "" : "s"} survived` }];
   if (w.exams > 0) lines.push({ big: String(w.exams), small: `exam${w.exams === 1 ? "" : "s"} written` });
+  if (w.bestStreak >= STREAK_MIN) lines.push({ big: `${w.bestStreak} in a row`, small: "my longest on-time streak" });
   if (w.heaviest) lines.push({ big: weekLabel(w.heaviest.start), small: `my hell week: ${w.heaviest.due} things due` });
   if (w.cookedTimes > 0) {
     lines.push({ big: `${w.cookedTimes}×`, small: `said I was cooked. Survived ${w.cookedTimes === 1 ? "it" : "them all"}.` });
@@ -36,6 +49,8 @@ export async function drawWrappedImage(w: Wrapped): Promise<Blob> {
   canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can't make the picture.");
+
+  const token = lightTokens();
 
   const heading = token("--font-heading");
   const body = token("--font-body");

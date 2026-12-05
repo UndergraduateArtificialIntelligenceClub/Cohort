@@ -8,6 +8,10 @@ import { IconSend, IconX } from "./Icons";
 
 type Props = {
   placeholder: string;
+  // While the chat is still checking access and loading
+  disabled: boolean;
+  // Pair chats on a computer start in the box; on phones and in groups the keyboard stays down until tapped
+  autoFocus: boolean;
   replyTo: { message: ChatMessage; name: string } | null;
   onCancelReply: () => void;
   onSend: (draft: Draft) => Promise<void>;
@@ -16,7 +20,7 @@ type Props = {
 // Touch keyboards have no Shift+Enter, so Enter is a new line there and the Send button sends
 const coarsePointer = () => window.matchMedia("(pointer: coarse)").matches;
 
-export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSend }: Props) {
+export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo, onCancelReply, onSend }: Props) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -46,7 +50,7 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
-    if (sending || !text.trim()) return;
+    if (sending || disabled || !text.trim()) return;
     send({ body: text }, () => {
       setText("");
       requestAnimationFrame(resize);
@@ -63,10 +67,10 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
     submit();
   }
 
-  const canSend = !sending && text.trim() !== "";
+  const canSend = !sending && !disabled && text.trim() !== "";
 
   return (
-    <div className="composer">
+    <div className="composer chat-bottom">
       {replyTo && (
         <div className="composer-reply">
           <span className="msg-quote">
@@ -95,7 +99,8 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
           placeholder={placeholder}
           aria-label="Message"
           className="input composer-input"
-          autoFocus
+          disabled={disabled}
+          autoFocus={autoFocus}
         />
         <button type="submit" disabled={!canSend} className="btn btn-primary">
           <IconSend />
