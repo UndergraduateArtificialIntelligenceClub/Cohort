@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
-import { supabase } from "../lib/supabase";
+import { authErrorText, supabase } from "../lib/supabase";
 
 type Props = {
   email: string;
@@ -29,7 +29,7 @@ function ForgotPassword({ email: typedEmail, onBack }: Props) {
         redirectTo: window.location.origin,
       });
       if (error) {
-        setMessage({ text: error.message, kind: "error" });
+        setMessage({ text: authErrorText(error), kind: "error" });
       } else {
         setSent(true);
         setMessage({

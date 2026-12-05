@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { logOut } from "../lib/logout";
+import { useLogOut } from "../lib/logout";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
 import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
@@ -21,6 +21,7 @@ function AccountMenu({ email }: { email: string | undefined }) {
   const isPhone = useIsPhone();
   const navigate = useNavigate();
   const theme = useTheme();
+  const { loggingOut, logOut } = useLogOut();
   const close = () => setOpen(false);
 
   const items = (
@@ -39,9 +40,15 @@ function AccountMenu({ email }: { email: string | undefined }) {
         </button>
       </li>
       <li>
-        <button type="button" className="sheet-item" onClick={logOut}>
-          <IconLogout size={20} />
-          Log out
+        <button type="button" className="sheet-item" onClick={logOut} disabled={loggingOut}>
+          {loggingOut ? (
+            <span className="sheet-item-spinner">
+              <span className="spinner" />
+            </span>
+          ) : (
+            <IconLogout size={20} />
+          )}
+          {loggingOut ? "Logging out…" : "Log out"}
         </button>
       </li>
     </ul>

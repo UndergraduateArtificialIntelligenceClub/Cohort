@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
 import { IconEye, IconEyeOff } from "../components/Icons";
-import { supabase } from "../lib/supabase";
+import { authErrorText, supabase } from "../lib/supabase";
 
 const MIN_LENGTH = 6;
 
@@ -35,7 +35,7 @@ function ResetPassword({ email, onDone }: Props) {
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) {
-        setMessage({ text: error.message, kind: "error" });
+        setMessage({ text: authErrorText(error), kind: "error" });
       } else {
         setSaved(true);
         setMessage({ text: "Password updated. Use it next time you sign in.", kind: "info" });

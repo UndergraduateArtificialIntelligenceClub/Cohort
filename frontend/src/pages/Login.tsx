@@ -1,9 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { GoogleIcon, IconAlert, IconCheck, IconExternal, IconEye, IconEyeOff, IconInfo, Logo } from "../components/Icons";
 import InstallCard from "../components/InstallCard";
 import LoginDemo from "../components/LoginDemo";
 import { APP_NAME } from "../lib/config";
-import { supabase } from "../lib/supabase";
+import { authErrorText, supabase } from "../lib/supabase";
 import ForgotPassword from "./ForgotPassword";
 
 // Login and signup with @ualberta.ca emails: issue #31. Continue with Google: issue #65.
@@ -15,6 +16,9 @@ import ForgotPassword from "./ForgotPassword";
 const SCHOOL_DOMAIN = "ualberta.ca";
 // Sign-up is UAlberta-only, so visitors (recruiters, mostly) get a hosted walkthrough instead
 const TOUR_URL = "https://cohort-landing-pg.vercel.app/";
+// "Forgot password?" gets its own address, so the phone's Back button returns to sign in instead of leaving
+// the site (#70). Shown here rather than as a route in App.tsx, so it keeps the email typed on this page.
+const FORGOT_PATH = "/forgot-password";
 
 type Mode = "signin" | "signup";
 type Message = { text: string; kind: "error" | "info" };
@@ -53,7 +57,8 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState<Message | null>(oauthError);
   const [busy, setBusy] = useState<Busy>(null);
-  const [forgot, setForgot] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   // Clear a Google error out of the address bar so a refresh doesn't show it again
   useEffect(() => {
@@ -71,7 +76,7 @@ function Login() {
         options: { redirectTo: window.location.origin, queryParams: { hd: SCHOOL_DOMAIN } },
       });
       if (error) {
-        setMessage({ text: error.message, kind: "error" });
+        setMessage({ text: authErrorText(error), kind: "error" });
         setBusy(null);
       }
       // On success the browser is already leaving for Google, so keep the button disabled
@@ -104,7 +109,7 @@ function Login() {
           const text =
             error.code === "email_not_confirmed"
               ? "Please confirm your email first. Check your inbox for the link."
-              : error.message;
+              : authErrorText(error);
           setMessage({ text, kind: "error" });
         }
       } else {
@@ -115,7 +120,7 @@ function Login() {
           options: { emailRedirectTo: window.location.origin },
         });
         if (error) {
-          setMessage({ text: error.message, kind: "error" });
+          setMessage({ text: authErrorText(error), kind: "error" });
         } else if (!data.session) {
           // Email confirmation is on, so there's no session until they click the link
           setPassword("");
@@ -135,7 +140,12 @@ function Login() {
     submit("signin");
   }
 
-  if (forgot) return <ForgotPassword email={email} onBack={() => setForgot(false)} />;
+  if (location.pathname === FORGOT_PATH) {
+    // Came from this page: step back, so Back afterwards doesn't return to the reset form.
+    // Opened straight from a link ("default" is the first page this tab loaded): go to sign in instead of leaving.
+    const back = () => (location.key === "default" ? navigate("/", { replace: true }) : navigate(-1));
+    return <ForgotPassword email={email} onBack={back} />;
+  }
 
   return (
     // flex-1 (not full screen height) leaves room for the Terms/Privacy footer that App.tsx puts under this page
@@ -214,7 +224,7 @@ function Login() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => setForgot(true)}
+                  onClick={() => navigate(FORGOT_PATH)}
                   disabled={busy !== null}
                   className={`text-xs font-medium text-(--accent) underline-offset-[3px] hover:underline ${focusRing}`}
                 >
