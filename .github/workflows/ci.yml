@@ -43,3 +43,5 @@ jobs:
       - run: python eval/check_dates.py
       # Google Calendar sync both ways, against made-up Google calendars: no Google account needed
       - run: python eval/check_google_calendar.py
+      # The 20 reads a day: failed reads and a phone's resend don't use one up, the 21st is refused. Gemini is faked
+      - run: python eval/check_parse_limit.py
