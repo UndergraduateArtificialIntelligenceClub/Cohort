@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router";
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
@@ -19,6 +19,7 @@ import Account from "./pages/Account";
 import Admin from "./pages/Admin";
 import Calendar from "./pages/Calendar";
 import Login from "./pages/Login";
+import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
 import ResetPassword from "./pages/ResetPassword";
 import StudyBuddy from "./pages/StudyBuddy";
@@ -204,6 +205,12 @@ function App() {
           <Route path="/privacy" element={<Privacy />} />
           {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
           <Route path="/admin" element={<Admin />} />
+          {/* A logged-out visitor's address is kept so it opens after login, so typing /login and signing in
+              lands here. Send that, and addresses people guess for the calendar, to the calendar. */}
+          {["/login", "/signup", "/calendar", "/home"].map((path) => (
+            <Route key={path} path={path} element={<Navigate to="/" replace />} />
+          ))}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </PageErrorBoundary>
       {/* Small Terms and Privacy links at the bottom of every page, so they're always reachable (#61) */}
