@@ -2,7 +2,7 @@
 
 New to the team? Start here, then read [CONTRIBUTING.md](../CONTRIBUTING.md) before your first pull request. How each feature works, and the setup each one needs on Supabase, is in [how-it-works.md](how-it-works.md).
 
-You need Node 22 or newer (check with `node -v`), Python 3.10 or newer, and git.
+You need Node 22.22 or newer (check with `node -v`), Python 3.10 or newer, and git. An older Node 22 stops `npm install` with an "Unsupported engine" error; update Node and run it again.
 
 ## 1. Clone
 ```bash
