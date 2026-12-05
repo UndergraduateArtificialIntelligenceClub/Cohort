@@ -237,8 +237,10 @@ export async function turnOffNotifications(): Promise<void> {
 // The login is gone, so the server can't be told; once this browser unsubscribes, the push service answers
 // "gone" and the sender deletes the row.
 export async function turnOffNotificationsAfterLogout(userId: string | undefined): Promise<void> {
-  // Still on means the Log out button didn't run (it remembers first, and its memory mustn't be wiped)
-  if (readStored(ON_KEY)) rememberNotificationsFor(userId);
+  // Still on means the Log out button didn't run (it remembers first, and its memory mustn't be wiped). Not when
+  // the session ended while Cohort was closed: who it was is unknown then, and forgetting would leave them off
+  // after logging back in.
+  if (userId && readStored(ON_KEY)) rememberNotificationsFor(userId);
   store(ON_KEY, null);
   await forgetForWorker();
   await (await currentSubscription())?.unsubscribe();
