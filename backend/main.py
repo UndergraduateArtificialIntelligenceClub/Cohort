@@ -1,5 +1,6 @@
 import io
 import json
+import logging
 import os
 import zipfile
 import zoneinfo
@@ -113,6 +114,9 @@ CANVAS_HOSTNAME = "canvas.ualberta.ca"
 zoneinfo.reset_tzpath(to=[])
 EDMONTON = ZoneInfo("America/Edmonton")
 CANVAS_TIMEZONE = EDMONTON
+
+
+log = logging.getLogger(__name__)
 
 
 def edmonton_today() -> date:
@@ -411,8 +415,8 @@ TERM_MONTHS = {
 
 
 # The last day of classes, for a weekly deadline whose syllabus never says when it stops (#103). From the
-# U of A's academic schedule: add the next year's terms when they're published. Other terms fall back to the
-# syllabus's last dated item.
+# U of A's academic schedule: add each term before it starts, copied from the Calendar and checked by a person.
+# A syllabus for a term that isn't here gets its open-ended weekly items asked about, never cut short.
 LAST_DAY_OF_CLASSES = {
     ("fall", 2026): date(2026, 12, 8),
     ("winter", 2027): date(2027, 4, 9),
@@ -615,26 +619,17 @@ MAX_RECURRING_DATES = 20
 
 
 def expand_recurring(
-    rules: list[Recurring], window: Window | None, last_class: date | None, others: list[Deadline],
+    rules: list[Recurring], window: Window | None, open_end: date | None,
     keep: list[Window] = [], no_classes: Window | None = None,
 ) -> tuple[list[Deadline], list[UndatedItem]]:
     """Turn each repeating rule into one deadline per date (#103), with the group's weight split evenly over them.
 
-    With no end date, it stops on the term's last day of classes, or if that isn't known, at the last other
-    deadline in the syllabus that isn't the final exam. A rule whose dates can't be worked out becomes one
-    undated item, so the review popup still asks the student for it instead of it disappearing. That includes
-    a rule with nothing to say where it stops: one "Weekly Quiz" carrying all 10% would look complete and isn't.
-    Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself.
+    A rule with no end date stops on open_end (see finish_parse). A rule whose dates can't be worked out becomes
+    one undated item, so the review popup still asks the student for it instead of it disappearing. That
+    includes a rule with nothing to say where it stops: one "Weekly Quiz" carrying all 10% would look complete
+    and isn't. Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself.
     """
     deadlines, undated = [], []
-    other_days = []
-    for other in others:
-        try:
-            if other.category != "final":
-                other_days.append(date.fromisoformat(other.date))
-        except ValueError:
-            pass
-
     for rule in rules:
         def day(value: str) -> date:
             fitted = as_date(fit_to_term(value, window, keep))
@@ -647,7 +642,7 @@ def expand_recurring(
             if rule.end:
                 end = day(rule.end)
             else:
-                end = last_class or max(other_days, default=None)
+                end = open_end
             skip = {day(value) for value in rule.skip}
             also = {day(value) for value in rule.also}
         except ValueError:
@@ -878,9 +873,17 @@ def finish_parse(result: GeminiParse, text: str, today: date) -> tuple[list[Dead
     term, window, keep = year_fix(text, days + starts, today)
     for deadline in dated:
         deadline.date = fit_to_term(deadline.date, window, keep)
-    recurring, more_undated = expand_recurring(
-        result.recurring, window, LAST_DAY_OF_CLASSES.get(term), dated, keep, NO_CLASSES.get(term)
-    )
+    # Where a weekly rule with no end date stops: the term's last day of classes. A syllabus that names no term
+    # has none, so it's the last dated item that isn't the final exam. A named term missing from the table has
+    # no good guess: its last dated item can be weeks early (a project due in early November in a term whose
+    # classes run to December) and the weights would still add up to 100%, so those rules are asked about.
+    if term is None:
+        open_end = max((date.fromisoformat(d.date) for d in dated if d.category != "final"), default=None)
+    else:
+        open_end = LAST_DAY_OF_CLASSES.get(term)
+        if open_end is None and window is not None and any(not rule.end for rule in result.recurring):
+            log.warning("%s %d isn't in LAST_DAY_OF_CLASSES, so weekly items were asked about", term[0].title(), term[1])
+    recurring, more_undated = expand_recurring(result.recurring, window, open_end, keep, NO_CLASSES.get(term))
     return dated + recurring, undated + more_undated
 
 

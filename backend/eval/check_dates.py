@@ -108,6 +108,17 @@ check("a rule that ends on a week date is asked about",
       parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "end": "2027-W14-5"}]), ([], ["Weekly Quiz"]))
 check("a rule with nothing to say where it stops is asked about",
       parse("Quizzes every Friday starting Jan 15 (10%)", [], "2027-01-05", [weekly]), ([], ["Weekly Quiz"]))
+check("with no term named, it stops at the last item that isn't the final",
+      parse("Quizzes every Friday starting Jan 15 (10%)", ["2027-02-26"], "2027-01-05", [weekly])[0][1:], [
+          "2027-01-15", "2027-01-22", "2027-01-29", "2027-02-05", "2027-02-12", "2027-02-19", "2027-02-26"])
+# A term missing from LAST_DAY_OF_CLASSES: Fall 2027's quizzes used to stop at a project due Nov 5 though
+# classes run into December, with the weights still adding up to 100%. Asking beats a date that's weeks early.
+fall_quiz = {**weekly, "start": "2027-09-10"}
+check("a term with no last day of classes asks, instead of stopping at the last other item",
+      parse("STAT 252 Fall 2027", ["2027-10-20", "2027-11-05"], "2027-09-01", [fall_quiz]),
+      (["2027-10-20", "2027-11-05"], ["Weekly Quiz"]))
+check("unless the syllabus says when it ends",
+      parse("STAT 252 Fall 2027", ["2027-11-05"], "2027-09-01", [{**fall_quiz, "end": "2027-12-03"}])[0][-1], "2027-12-03")
 
 # ---------- Weights ----------
 # The database refuses a weight outside 0 to 100 (20261204120000_weight_range.sql), and one such weight would
