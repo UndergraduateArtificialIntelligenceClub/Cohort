@@ -524,6 +524,11 @@
     text-underline-offset: 3px;
   }
 
+  .link:disabled {
+    color: var(--ink-2);
+    cursor: default;
+  }
+
   /* ---------- Buttons ---------- */
   .btn {
     display: inline-flex;
@@ -1433,7 +1438,8 @@
     font-size: var(--text-md);
   }
 
-  .account-menu .sheet-item svg {
+  .account-menu .sheet-item svg,
+  .account-menu .sheet-item-spinner {
     width: 16px;
     height: 16px;
   }
@@ -1540,6 +1546,20 @@
     font-weight: 500;
     text-align: left;
     cursor: pointer;
+  }
+
+  /* Busy, like "Logging out…" */
+  .sheet-item:disabled {
+    color: var(--ink-2);
+    cursor: default;
+  }
+
+  /* In the icon's place, the same width, so the label doesn't move */
+  .sheet-item-spinner {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
   }
 
   .sheet-list li:first-child .sheet-item {

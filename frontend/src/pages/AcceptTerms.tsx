@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
 import { APP_NAME } from "../lib/config";
 import { acceptTerms } from "../lib/legal";
-import { logOut } from "../lib/logout";
+import { useLogOut } from "../lib/logout";
 
 // Shown by App.tsx after login, instead of the app, until the account has agreed to the Terms of Service and
 // Privacy Policy (issue #61): new Google and email accounts, and accounts from before #61. Once is enough. Later
@@ -19,6 +19,7 @@ function AcceptTerms({ email, onAccepted }: Props) {
   const [agreeError, setAgreeError] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
+  const { loggingOut, logOut } = useLogOut();
   const agreeRef = useRef<HTMLInputElement>(null);
 
   async function handleSubmit(e: FormEvent) {
@@ -92,8 +93,8 @@ function AcceptTerms({ email, onAccepted }: Props) {
         {/* A way out for someone who doesn't agree, or who signed in with the wrong account */}
         <p className="muted text-center text-xs">
           {email ? `Signed in as ${email}. ` : ""}
-          <button type="button" onClick={logOut} className="link">
-            Log out
+          <button type="button" onClick={logOut} disabled={loggingOut} className="link">
+            {loggingOut ? "Logging out…" : "Log out"}
           </button>
         </p>
       </form>
