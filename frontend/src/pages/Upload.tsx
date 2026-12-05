@@ -1,5 +1,5 @@
 // Upload page UI: issue #28
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import CalendarFileImport, { type CalendarFileImportHandle } from "../components/CalendarFileImport";
 import CanvasImport from "../components/CanvasImport";
@@ -199,20 +199,22 @@ function Upload() {
   // Not while another review is open or saving (#205): replacing it would save one import's items as the other's,
   // and a save moves to the calendar, which would drop it. The result waits in lib/parseJob.ts and opens once
   // the review is closed, or when the student comes back to Upload.
+  // An effect event, so it sees the latest failed save (openReview) without subscribing again
+  const onParsed = useEffectEvent((done: Parameters<Parameters<typeof takeParseResult>[0]>[0]) => {
+    if (done.status === "failed") {
+      setError(done.error);
+      return;
+    }
+    openReview({
+      deadlines: done.result.deadlines,
+      undated: done.result.undated ?? [],
+      text: done.text,
+      from: { kind: "syllabus", instructor: done.result.instructor },
+    });
+  });
   useEffect(() => {
     if (reviewing) return;
-    return takeParseResult((done) => {
-      if (done.status === "failed") {
-        setError(done.error);
-        return;
-      }
-      openReview({
-        deadlines: done.result.deadlines,
-        undated: done.result.undated ?? [],
-        text: done.text,
-        from: { kind: "syllabus", instructor: done.result.instructor },
-      });
-    });
+    return takeParseResult(onParsed);
   }, [reviewing]);
 
   // The main button: in the paste box on desktop, pinned to the bottom on phones. Before it, a way back to a
