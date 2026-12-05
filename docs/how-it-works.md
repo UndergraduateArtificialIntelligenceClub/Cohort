@@ -155,6 +155,11 @@ To set it up, run that migration **before** deploying the frontend. Until it run
 
 The Privacy Policy and Terms now mention bios.
 
+### Classes you share
+The profile popup also lists the classes you and your buddy both have this term ("3 classes together"), each with your own color for it. A class counts when you both have a deadline in it in the current term (Edmonton's today, same terms as `term_of`), so a course one of you took last year doesn't show. It's only course codes: never their deadlines, dates or the courses only they have, and only while the chat is active, like the bio. The rule is `mutual_courses` in [supabase/migrations/20261205130000_mutual_courses.sql](../supabase/migrations/20261205130000_mutual_courses.sql).
+
+To set it up, run that migration (after the notifications one that adds `term_of`). It can run before or after the frontend deploys: until it runs, the popup just leaves the section out. [supabase/scripts/test_mutual_courses.sql](../supabase/scripts/test_mutual_courses.sql) checks it.
+
 ### Study groups
 
 Each pair chat and study group has a conversation ID. Messages stay in `study_messages` with their original IDs. The group-capable inbox uses `my_study_conversations()`, and group push links use `/study-buddy?conversation=<id>`. During rollout, pair push links include both IDs so older clients can open them. Those clients can keep using pair match IDs for their inbox, message reads and writes, and mark-read calls. Keep resolving older `/study-buddy?chat=<match_id>` links through an authorized pair lookup. [Issue #137](https://github.com/UndergraduateArtificialIntelligenceClub/Cohort/issues/137)
@@ -360,6 +365,13 @@ Ticking a deadline done is meant to feel like a small win, so people come back t
 - **Classmates who finished it too:** "14 classmates in CMPUT 274 finished it too" joins the line when 5 or more people have ticked the same deadline (same course, day and title). `classmates_done()` decides and returns 0 under 5, so the app never sees a small number or anyone's name.
 - **The Sunday summary** starts with "Last week: all 6 on time." (or "4 of 6") when at least half of last week's school deadlines were on time, and says nothing otherwise.
 - **Term wrapped** shows your longest on-time streak (from 3).
+- **Reminders** (the night before, and the 9am "due today" list) end with "Keep your 9 in a row going." when the streak is 3 or more and what's due includes schoolwork. The Edge Function claims what's due as before, then asks `streaks_for()` for those people; if that fails, the pushes go out without the line.
+- **"You're clear today":** ticking the last thing due today (personal ones too) says so in the line, and the sidebar's Today (and the phone list's Today) changes to "You're clear today" with a check.
+- **Last week, in the app:** the first time someone opens Cohort in a week, a card says "Last week: all 6 on time" (or "5 of 6") with its bars filling, when at least half were on time. Most people never get the Sunday push, since an iPhone only shows pushes once Cohort is on the Home Screen. It's shown once a week per device (`cohort:last-week-seen` in localStorage).
+- **After an upload,** the new deadlines drop onto the calendar one at a time (earliest first, the first 20), then the "added" popup opens with the number counting up: "23 deadlines are on your calendar. That's 23 you won't miss."
+- **Exam polls:** after answering, a line above the bars says where you stand: "You're less cooked than 70% of your class" when at least half said worse, otherwise "You're not alone: 40% said the same or worse". It only uses the totals the card already shows, which exist from 5 answers.
+
+**Setup for the streak in reminders:** run [20261208100000_streak_reminders.sql](../supabase/migrations/20261208100000_streak_reminders.sql), then redeploy the function (`supabase functions deploy send-notifications --no-verify-jwt`).
 
 **Setup:** run [20261207100000_rewards.sql](../supabase/migrations/20261207100000_rewards.sql) in the SQL Editor, then redeploy the `send-notifications` function (`supabase functions deploy send-notifications --no-verify-jwt`) so the Sunday summary uses the new line. Until the migration runs, the classmates line just doesn't appear and the summary goes out as before.
 
@@ -417,7 +429,7 @@ Gemini reads the syllabus; everything after that is plain code in [backend/main.
 
 - **Which term.** A syllabus can name several ("Fall/Winter 2026-2027", or "adapted from the Fall 2025 outline"). The term is the one most of its dates are already in. A year that's part of a date ("posted December 15, 2026" above "Winter 2027") is not a term.
 - **Wrong years.** A date outside the term is moved into it when only one year fits (#128), but never a date that's inside another term the syllabus names, and never into a term that ended more than a month ago.
-- **No term and no years.** Gemini is told to use this year. If every date then comes back more than half a year in the past and the text never writes that year, they're next year's (a Winter schedule pasted in December).
+- **No term and no years.** Gemini is told to use this year. If every date then comes back more than half a year in the past and the text never writes that year, they're next year's (a Winter schedule pasted in December). A date written more than a month away from every deadline, like "Last updated Nov 30, 2026" in a footer, doesn't count as writing the year.
 - **Not a day.** "Nov 31" or "TBA" in a date goes to the undated list, where the review popup asks for it. It used to make the whole upload unsaveable.
 - **Repeating rules.** With nothing to say where a rule stops, it's asked about instead of becoming one deadline with the whole weight. Dates in Reading Week are skipped unless the syllabus lists them (`NO_CLASSES`, updated each term next to `LAST_DAY_OF_CLASSES`).
 - **Edmonton time.** Alberta stopped changing its clocks in 2026. The backend always uses the `tzdata` package pinned in `requirements.txt`, never the server's own files, which can be older and an hour off all winter.
