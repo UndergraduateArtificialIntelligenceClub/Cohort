@@ -302,7 +302,7 @@ There are three switches: "Deadline reminders" (everything in the table except t
 
 Cohort asks people to turn notifications on exactly twice, and only while they're off: once in the popup after their first upload is saved, and once after their first study buddy search. Whatever they answer, it never asks again in that place (`wasAsked()` in [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts)). Notifications on the Manage account page is where to change it later.
 
-The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other.
+The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other. Both count every course, even ones hidden with the calendar's course chips: those are saved only in the browser, so the notification can't see them.
 
 How it fits together:
 - [frontend/public/sw.js](../frontend/public/sw.js) shows the notifications. [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts) turns them on and off.
