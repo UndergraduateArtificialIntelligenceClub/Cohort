@@ -4,8 +4,8 @@ import { STREAK_MIN, type Wrapped } from "../lib/wrapped";
 import { CARD_FONT, CARD_H, CARD_W, LOOKS, type Pattern } from "../lib/wrappedImage";
 
 // Term wrapped as one loud poster, drawn as an SVG: a bold black-and-white pattern, the big number in a bright
-// color with a chunky outline, a tilted sticker, then the rest of the numbers in big type. Numbers only, never
-// course names (the privacy rules), because this is the picture that gets posted.
+// color with a chunky outline, a tilted sticker, then the rest of the numbers in big type, and the person's own
+// course codes. Nothing about anyone else, because this is the picture that gets posted.
 // Without `screen` it's the story-sized picture that's shared (lib/wrappedImage.ts). With `screen` it's drawn to
 // fill that screen exactly: tall screens (phones) get the story layout with the pattern stretched to fill the
 // height, wide ones (computers) put the pattern on the left and the numbers on the right.
@@ -75,7 +75,8 @@ function layoutFor(screen?: Screen): Layout {
   return story(w * u, h * u, buttons * u + 14);
 }
 
-type Stat = { label: string; value: string; wide?: boolean };
+// courses: the row of course codes, which wraps onto a second line (courseLines) instead of shrinking
+type Stat = { label: string; value: string; wide?: boolean; courses?: string[] };
 
 // The numbers under the big one, in the order they're worth telling. Each shows only when there's something to
 // say. Written as "my" and "I", because it's posted by the person it's about.
@@ -89,11 +90,37 @@ function cardStats(w: Wrapped): Stat[] {
   if (w.buddies > 0) stats.push({ label: w.buddies === 1 ? "Study buddy" : "Study buddies", value: String(w.buddies) });
   if (w.helped > 0) stats.push({ label: w.helped === 1 ? "Classmate helped" : "Classmates helped", value: String(w.helped) });
   if (w.exams > 0) stats.push({ label: w.exams === 1 ? "Exam written" : "Exams written", value: String(w.exams) });
-  stats.push({ label: w.courses === 1 ? "Course" : "Courses", value: String(w.courses) });
-  // Four rows fit: eight numbers, or six and the style across the last row
-  const shown = stats.slice(0, w.style ? 6 : 8);
-  if (w.style) shown.push({ label: "How I get things done", value: w.style, wide: true });
-  return shown;
+  // Rows across the whole card: my courses, then how I get things done
+  const wide: Stat[] = [];
+  if (w.courseNames.length > 0) {
+    wide.push({
+      label: w.courseNames.length === 1 ? "My course" : "My courses",
+      value: w.courseNames.join(", "),
+      wide: true,
+      courses: w.courseNames,
+    });
+  }
+  if (w.style) wide.push({ label: "How I get things done", value: w.style, wide: true });
+  // Four rows fit: two numbers to a row, and each wide row takes a whole one
+  return [...stats.slice(0, (4 - wide.length) * 2), ...wide];
+}
+
+// The course codes, as many to a line as fit at COURSE_SIZE, on at most two lines; any left over are counted
+// ("+2") so the codes stay big enough to read on a phone
+const COURSE_SIZE = 60;
+const COURSE_LINE = 68;
+function courseLines(names: string[], width: number): string[] {
+  const lines: string[] = [];
+  let used = 0;
+  for (const name of names) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && textWidth(`${last} · ${name}`, 800, COURSE_SIZE) <= width) lines[lines.length - 1] = `${last} · ${name}`;
+    else if (lines.length < 2) lines.push(name);
+    else break;
+    used++;
+  }
+  if (used < names.length) lines[lines.length - 1] += ` +${names.length - used}`;
+  return lines;
 }
 
 // Reads the card's colors from the CSS variables, so they live with the rest of the app's colors
@@ -157,11 +184,16 @@ export default function WrappedCard({ stats: w, look: lookIndex, shown, screen, 
     if (!item.wide && last && last.length === 1 && !last[0].wide) last.push(item);
     else rows.push([item]);
   }
+  // The course row is taller when its codes take two lines
+  const courseRow = rows.find((cells) => cells[0].courses)?.[0];
+  const lines = courseRow?.courses ? courseLines(courseRow.courses, area.w) : [];
+  const heightOf = (cells: Stat[]) => (cells[0].courses ? 102 + (lines.length - 1) * COURSE_LINE + 34 : ROW_H);
+  const total = rows.reduce((sum, cells) => sum + heightOf(cells), 0);
   // Fewer rows are set bigger, so a short term still fills the space instead of leaving a gap
-  const k = Math.min(1.7, area.h / (ROW_H * rows.length));
-  const row = ROW_H * k;
+  const k = Math.min(1.7, area.h / total);
   const colW = (area.w - 48) / 2;
-  const top = area.y + (area.h - rows.length * row) / 2;
+  const top = area.y + (area.h - total * k) / 2;
+  const rowTops = rows.map((_, r) => top + rows.slice(0, r).reduce((sum, cells) => sum + heightOf(cells), 0) * k);
 
   // On a narrow phone the buttons sit where the footer goes; the footer is still on the shared picture
   const footRoom = screen ? (screen.buttonsLeft * W) / screen.w - 24 : Infinity;
@@ -245,16 +277,24 @@ export default function WrappedCard({ stats: w, look: lookIndex, shown, screen, 
       {rows.map((cells, r) =>
         cells.map((s, c) => {
           const x = area.x + c * (colW + 48);
-          const y = top + r * row;
+          const y = rowTops[r];
           const width = s.wide ? area.w : colW;
           return (
             <g key={s.label}>
               <text x={x} y={y + 36 * k} fontSize={fit(s.label, 600, 34 * k, width)} fontWeight="600" fill={ink} opacity="0.8">
                 {s.label}
               </text>
-              <text x={x} y={y + 112 * k} fontSize={fit(s.value, 800, 80 * k, width)} fontWeight="800" fill={ink}>
-                {s.value}
-              </text>
+              {s.courses ? (
+                lines.map((line, i) => (
+                  <text key={line} x={x} y={y + (102 + i * COURSE_LINE) * k} fontSize={fit(line, 800, COURSE_SIZE * k, width)} fontWeight="800" fill={ink}>
+                    {line}
+                  </text>
+                ))
+              ) : (
+                <text x={x} y={y + 112 * k} fontSize={fit(s.value, 800, 80 * k, width)} fontWeight="800" fill={ink}>
+                  {s.value}
+                </text>
+              )}
             </g>
           );
         })
