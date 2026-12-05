@@ -150,6 +150,16 @@ function Upload() {
     </>
   );
 
+  // Shown where the student is looking when it happens: under the upload boxes, next to the button, on desktop,
+  // and in the pinned bar above the button on phones. It used to sit under Canvas and calendar import, off screen,
+  // so tapping the button seemed to do nothing. role="alert" reads it out to screen readers.
+  const errorNotice = error && (
+    <div className="notice notice-error" role="alert">
+      <IconAlert />
+      <span>{error}</span>
+    </div>
+  );
+
   return (
     <main className="page add-page">
       <div className="page-head">
@@ -253,6 +263,8 @@ function Upload() {
         )}
       </div>
 
+      {!isPhone && errorNotice}
+
       <CanvasImport
         disabled={loading || saving}
         onImported={(deadlines) => {
@@ -265,13 +277,6 @@ function Upload() {
       />
 
       <CalendarFileImport disabled={loading || saving} />
-
-      {error && (
-        <div className="notice notice-error" role="alert">
-          <IconAlert />
-          <span>{error}</span>
-        </div>
-      )}
 
       <fieldset className="options">
         <legend className="section-title">Options</legend>
@@ -286,7 +291,12 @@ function Upload() {
         </label>
       </fieldset>
 
-      {isPhone && <div className="phone-bar">{actions}</div>}
+      {isPhone && (
+        <div className="phone-bar">
+          {errorNotice}
+          {actions}
+        </div>
+      )}
 
       {pending && (
         <ReviewPopup
