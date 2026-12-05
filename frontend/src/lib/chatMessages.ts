@@ -178,6 +178,11 @@ export async function uploadChatFile(file: File): Promise<{ path: string; name: 
   const { error } = await supabase.storage
     .from(FILE_BUCKET)
     .upload(path, file, { contentType: file.type || "application/octet-stream" });
+  // The database refuses an 11th file that hasn't been sent within a day (can_upload_chat_file in
+  // 20261208144700_chat_file_cleanup.sql). Unsent ones are deleted after a day.
+  if (error && /row-level security/i.test(error.message)) {
+    throw new Error("You've attached too many files without sending them. Try again tomorrow.");
+  }
   if (error) throw new Error(`Couldn't upload ${file.name}: ${error.message}`);
   return { path, name: file.name.slice(0, 200) };
 }
