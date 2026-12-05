@@ -24,6 +24,13 @@ Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.ap
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
 
+### Security headers
+[frontend/vercel.json](../frontend/vercel.json) sends security headers with every page. Nothing to set up: they ship with the deploy. The main one is the Content-Security-Policy, which lists the only places the app may load code from or send data to: our own site, Google Fonts, Supabase (`*.supabase.co`, including Realtime) and the backend on Render (`*.onrender.com`). The others stop other sites from showing Cohort inside a frame (so nobody can trick a click on a hidden "Delete account"), stop browsers guessing file types, and keep full page addresses out of the `Referer` sent to other sites.
+
+- **Adding an outside service** (analytics, a Supabase custom domain, moving the backend off Render): add its address to `connect-src` (or `script-src`, `img-src`...) in vercel.json in the same PR, or the browser blocks it in production. Local `npm run dev` doesn't use vercel.json, so it won't show up there; check the browser console on the Vercel preview.
+- **The theme script in index.html** is allowed by its exact text's hash. After editing it, `npm run build` fails and prints the new hash to put in `script-src`.
+- **Vercel's preview toolbar** (comments on preview deployments) is blocked by the policy. The app itself works on previews.
+
 ## Keeping the backend awake
 The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
 
