@@ -827,6 +827,15 @@
     max-width: none;
   }
 
+  .group-msg-row {
+    max-width: 92%;
+  }
+
+  .group-message-action {
+    flex: none;
+    align-self: center;
+  }
+
   .msg-avatar {
     flex: none;
     width: 32px;
@@ -1858,7 +1867,7 @@
     animation: fade-in var(--duration) var(--ease);
   }
 
-  .chat-screen > form:last-child {
+  .chat-screen > .chat-bottom {
     padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   }
 

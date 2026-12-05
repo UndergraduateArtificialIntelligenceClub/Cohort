@@ -56,17 +56,22 @@ function Terms() {
 
       <h2>Study buddy and messages</h2>
       <p>
-        Study buddy pairs you with another student in one of your courses so you can chat. Be respectful. Don't
-        harass, threaten or pressure anyone, don't send sexual or hateful content, and don't ask for or share
-        anything that would break the University's rules on academic integrity, such as answers to graded work.
+        Study buddy pairs you with a student in one of your courses so you can chat. You can also invite buddies
+        from the same course to form a study group. Be respectful. Don't harass, threaten or pressure anyone,
+        don't send sexual or hateful content, and don't ask for or share anything that would break the
+        University's rules on academic integrity, such as answers to graded work.
         The same goes for your bio, which your study buddies see.
       </p>
       <p>
-        You can unmatch or block someone at any time. Unmatching ends the chat, and you won't be paired with
-        that person again in that course for at least a day. Blocking ends it for good, in every course, unless
-        you unblock them from the Manage account page. If you report someone, they're blocked and our team reads
-        your note, a copy of the chat and their bio to decide what to do. We may warn, suspend or remove an
-        account that breaks these terms.
+        Unmatching ends your pair chat. You can be paired with that person in the same course again after a day,
+        and you both stay in groups you've joined. If you block someone, your pair chats with them end and you
+        leave every group you share. They can't be paired with you while the block is in place. You can unblock
+        someone from the Manage account page.
+      </p>
+      <p>
+        Reporting a study buddy in a pair chat also blocks them. In a group, you can report another member's
+        message that you can see and choose whether to block the sender. The team reviews your reason and the
+        context described in the Privacy Policy. We may warn, suspend or remove an account that breaks these terms.
       </p>
 
       <h2>Acceptable use</h2>

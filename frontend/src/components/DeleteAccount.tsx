@@ -7,8 +7,7 @@ import Sheet from "./Sheet";
 // The word you type to unlock the delete button.
 const CONFIRM_WORD = "delete";
 
-// Confirm popup for deleting your account. The backend deletes the login (DELETE /account),
-// and the database cascades away everything tied to it. Then we log this browser out.
+// DELETE /account removes the login and triggers the database's account cleanup.
 // You have to type "delete" first, so someone who opens this out of curiosity can't delete
 // their account by clicking the red button without reading. Any capitals count, because
 // phones often capitalize the first letter.
@@ -47,8 +46,9 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Delete your account?" onClose={deleting ? () => {} : onClose}>
       <p className="mb-3">
-        This deletes your account, your deadlines, the syllabi you've shared, and your study-buddy chats.
-        This can't be undone.
+        This permanently deletes your account, deadlines, shared syllabi and pair chats. It also removes you and
+        the messages you sent from study groups. If other members remain in a group you own, the earliest to join
+        takes over. The Cohort team keeps submitted reports.
       </p>
       <form onSubmit={handleDelete}>
         <label className="field mb-3">
