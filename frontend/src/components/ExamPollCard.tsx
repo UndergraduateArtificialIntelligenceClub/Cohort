@@ -99,7 +99,7 @@ export function PollSummary({ vote }: { vote: ExamVote }) {
 
 function ExamPollCard({ poll, color, onAnswer, onClose }: Props) {
   const { exam, kind, vote } = poll;
-  const { question, answers } = POLLS[kind];
+  const { question, answers, emoji } = POLLS[kind];
   const count = answers.length;
   // The slider starts in the middle, which isn't an answer until the student moves it or taps it
   const [spot, setSpot] = useState(Math.ceil(count / 2));
@@ -167,23 +167,27 @@ function ExamPollCard({ poll, color, onAnswer, onClose }: Props) {
               </button>
             )}
           </div>
-          <input
-            type="range"
-            className="cooked-range"
-            min={1}
-            max={count}
-            step={1}
-            value={spot}
-            disabled={sending}
-            aria-label={question}
-            aria-valuetext={answers[answer - 1]}
-            data-picked={picked}
-            style={{ "--p": (spot - 1) / (count - 1) } as CSSProperties}
-            onChange={(e) => move(Number(e.target.value))}
-            // Tapping the thumb without moving it picks the middle answer
-            onPointerUp={() => setPicked(true)}
-            onKeyDown={onKeyDown}
-          />
+          {/* The emoji for the answer under the thumb sits on the thumb. Only for show: the slider itself tells
+              screen readers the answer. */}
+          <div className="cooked-slider" data-picked={picked} style={{ "--p": (spot - 1) / (count - 1) } as CSSProperties}>
+            <input
+              type="range"
+              className="cooked-range"
+              min={1}
+              max={count}
+              step={1}
+              value={spot}
+              disabled={sending}
+              aria-label={question}
+              aria-valuetext={answers[answer - 1]}
+              data-picked={picked}
+              onChange={(e) => move(Number(e.target.value))}
+              // Tapping the thumb without moving it picks the middle answer
+              onPointerUp={() => setPicked(true)}
+              onKeyDown={onKeyDown}
+            />
+            <span className="cooked-thumb-emoji" aria-hidden="true">{emoji[answer - 1]}</span>
+          </div>
           <p className="muted mt-2 text-xs">
             Answer to see how {kind === "ready" ? "the rest of your class feels" : "everyone else who wrote it feels"}.
             Nobody sees what you picked.

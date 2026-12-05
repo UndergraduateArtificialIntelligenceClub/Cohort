@@ -1669,10 +1669,33 @@
   }
 
   /* The slider. A native range input, so keyboard, touch and screen readers just work; what you see is drawn on
-     its track and thumb. React sets --p (0 to 1, where the thumb is). The track fills with the accent up to the
+     its track and thumb (--thumb and --p come from .cooked-slider). The track fills with the accent up to the
      thumb once an answer is picked, and a small dot marks each of the five answers. */
+  /* The slider and the emoji on its thumb. React sets --p here (0 to 1, where the thumb is), so the emoji can sit
+     where the browser draws the thumb: half a thumb in from the left, plus that share of the rest. */
+  .cooked-slider {
+    --thumb: 34px;
+    position: relative;
+    margin: var(--space-1) 0 0;
+  }
+
+  .cooked-thumb-emoji {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--thumb) / 2 + var(--p) * (100% - var(--thumb)));
+    font-size: 18px;
+    line-height: 1;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: opacity var(--duration) var(--ease);
+  }
+
+  /* Untouched, the middle answer is only a hint, like its words */
+  .cooked-slider[data-picked="false"] .cooked-thumb-emoji {
+    opacity: 0.45;
+  }
+
   .cooked-range {
-    --thumb: 22px;
     --track: 6px;
     --step: calc((100% - var(--thumb)) / 4);
     --fill: calc(var(--thumb) / 2 + var(--p) * (100% - var(--thumb)));
@@ -1686,8 +1709,8 @@
     display: block;
     width: 100%;
     /* Tall enough to grab with a thumb on a phone */
-    height: 40px;
-    margin: var(--space-1) 0 0;
+    height: 44px;
+    margin: 0;
     background: transparent;
     cursor: pointer;
     appearance: none;

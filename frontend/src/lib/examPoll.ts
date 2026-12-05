@@ -13,9 +13,18 @@ export type PollKind = "ready" | "cooked";
 
 // Answers 1 to 5, best to worst, for each question. The database only stores the number.
 // The ends of each scale are in capitals, so the extremes read as extreme
-export const POLLS: Record<PollKind, { question: string; answers: readonly string[] }> = {
-  ready: { question: "How ready are you?", answers: ["READY", "Mostly ready", "Getting there", "Not really", "NOT AT ALL"] },
-  cooked: { question: "How cooked are you?", answers: ["LOCKED IN", "Pretty good", "Idk", "Cooked", "IT'S GENUINELY WRAPS"] },
+// Each answer's emoji, in the same order, rides on the slider's thumb (components/ExamPollCard.tsx).
+export const POLLS: Record<PollKind, { question: string; answers: readonly string[]; emoji: readonly string[] }> = {
+  ready: {
+    question: "How ready are you?",
+    answers: ["READY", "Mostly ready", "Getting there", "Not really", "NOT AT ALL"],
+    emoji: ["😎", "🙂", "😅", "😬", "😵"],
+  },
+  cooked: {
+    question: "How cooked are you?",
+    answers: ["LOCKED IN", "Pretty good", "Idk", "Cooked", "IT'S GENUINELY WRAPS"],
+    emoji: ["🔒", "🙂", "🤷", "🍳", "💀"],
+  },
 };
 
 // How long after the exam its "cooked" card stays on the calendar (the database takes answers for a week)
