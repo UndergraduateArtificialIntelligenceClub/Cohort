@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Deadline } from "../types";
-import { courseLabel } from "../lib/courses";
+import { courseLabel, itemName } from "../lib/courses";
 import { loadDismissed, saveDismissed } from "../lib/finishAsk";
 import { bySchedule, courseCount, daysUntil, longDate, makeForecast, makePlan, weekLabel, whenLabel } from "../lib/planner";
 import { IconCheck, IconChevronRight } from "./Icons";
@@ -69,7 +69,7 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = 
         className="ag-tick"
         onClick={() => onToggleDone(d)}
         aria-pressed={!!ticked}
-        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${courseLabel(d)} ${d.title}`}
+        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${itemName(d)}`}
       >
         <span>{ticked && <IconCheck size={14} />}</span>
       </button>
@@ -173,7 +173,12 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
                   Done
                 </button>
               ) : (
-                <button type="button" className="btn btn-primary btn-lg flex-1" onClick={() => onToggleDone(hero)}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg flex-1"
+                  onClick={() => onToggleDone(hero)}
+                  aria-label={`Mark done: ${itemName(hero)}`}
+                >
                   <IconCheck />
                   Mark done
                 </button>
@@ -200,23 +205,44 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
             Did you finish?
           </h2>
           <ul className="ag-list">
-            {askFinished.map((d) => (
-              <li key={d.id} className="ag-ask" style={courseVar(courseColors[courseLabel(d)])}>
-                <button type="button" className="ag-main" onClick={() => onOpen(d)}>
-                  <span className="ag-title">{d.title}</span>
-                  <span className="ag-meta">
-                    <i className="dot" />
-                    {courseLabel(d)} · {longDate(d.date)}
-                  </span>
-                </button>
-                <button type="button" className="btn" onClick={() => onToggleDone(d)}>
-                  Yes
-                </button>
-                <button type="button" className="btn btn-quiet" onClick={() => dismiss(d)}>
-                  No
-                </button>
-              </li>
-            ))}
+            {askFinished.map((d) => {
+              // Just answered "Yes": the row says "Done" with a pop until it goes (POP_MS in Calendar.tsx), like
+              // Next up, and takes no taps. It used to look unanswered for 2.2 seconds, so people tapped "Yes"
+              // again, which counted as undo and saved it not done. "Done" is narrower than "Yes" and "No", so the
+              // title is off too, or that second tap could open the deadline instead.
+              const answered = !!d.id && !!popping?.has(d.id);
+              return (
+                <li key={d.id} className="ag-ask" style={courseVar(courseColors[courseLabel(d)])}>
+                  <button type="button" className="ag-main" onClick={() => onOpen(d)} disabled={answered}>
+                    <span className="ag-title">{d.title}</span>
+                    <span className="ag-meta">
+                      <i className="dot" />
+                      {courseLabel(d)} · {longDate(d.date)}
+                    </span>
+                  </button>
+                  {answered ? (
+                    <button type="button" className="btn is-popping" disabled>
+                      <IconCheck size={16} className="text-accent" />
+                      Done
+                    </button>
+                  ) : (
+                    <>
+                      <button type="button" className="btn" onClick={() => onToggleDone(d)} aria-label={`Yes, I finished ${itemName(d)}`}>
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-quiet"
+                        onClick={() => dismiss(d)}
+                        aria-label={`No, I didn't finish ${itemName(d)}`}
+                      >
+                        No
+                      </button>
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

@@ -1,10 +1,12 @@
 // Import from Google Calendar on the Upload page: a small box for students who already keep their dates in
 // another calendar. They upload its export, tick the events they want, and those are saved as personal items.
 // The rules (which events, no duplicates) are in lib/calendarImport.ts and POST /import-calendar.
-import { useId, useRef, useState } from "react";
+// A calendar file dropped on the main upload area is handed here too, through ref (see Upload.tsx).
+import { useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
-import { readCalendarFile, isCalendarFile, toPersonal, type CalendarImport } from "../lib/calendarImport";
+import { failureMessage } from "../lib/apiErrors";
+import { PICKER_LIMIT, readCalendarFile, isCalendarFile, toPersonal, type CalendarImport } from "../lib/calendarImport";
 import { PERSONAL_LABEL } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
 import { logEvent } from "../lib/metrics";
@@ -12,13 +14,26 @@ import { longDate, timeLabel } from "../lib/planner";
 import type { SavedSummary } from "./SavedPopup";
 import { IconAlert, IconCalendar, IconCheck, IconInfo, IconUpload } from "./Icons";
 
-type Props = {
-  disabled: boolean;
+export type CalendarFileImportHandle = {
+  pick: (file: File) => void;
 };
 
-function CalendarFileImport({ disabled }: Props) {
+type Props = {
+  disabled: boolean;
+  ref?: Ref<CalendarFileImportHandle>;
+};
+
+// Only for a file with more than the backend's 2,000 upcoming events, which nothing can bring in
+function tooManyNote(tooMany: number): string {
+  return tooMany > 0
+    ? ` It has more than 2,000 events coming up, so the last ${tooMany} can't be brought in. Export just the calendar you need instead.`
+    : "";
+}
+
+function CalendarFileImport({ disabled, ref }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const section = useRef<HTMLElement>(null);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{
@@ -49,7 +64,7 @@ function CalendarFileImport({ disabled }: Props) {
         setMessage({
           text:
             result.already > 0
-              ? "Everything coming up in that calendar is already on yours."
+              ? "Everything coming up in that calendar is already on yours." + tooManyNote(result.tooMany)
               : "That calendar has no one-time events in the next six months.",
           kind: "info",
         });
@@ -60,13 +75,7 @@ function CalendarFileImport({ disabled }: Props) {
       setFound(result);
     } catch (e) {
       logEvent("parse_failed", "calendar");
-      const text =
-        e instanceof TypeError
-          ? "Couldn't reach the server. Is the backend running?"
-          : e instanceof Error
-            ? e.message
-            : "Something went wrong.";
-      setMessage({ text, kind: "error" });
+      setMessage({ text: failureMessage(e), kind: "error" });
     } finally {
       setLoading(false);
     }
@@ -98,10 +107,18 @@ function CalendarFileImport({ disabled }: Props) {
     }
   }
 
+  // Dropped on the upload area above: bring this box into view so its spinner and any message can be seen
+  useImperativeHandle(ref, () => ({
+    pick(file: File) {
+      section.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      pick(file);
+    },
+  }));
+
   const count = found ? found.events.length - skipped.size : 0;
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="panel canvas">
+    <section ref={section} aria-labelledby={`${id}-heading`} className="panel canvas">
       <div className="calendar-import">
         <div className="calendar-import-text">
           <h2 id={`${id}-heading`} className="section-title canvas-title">
@@ -173,7 +190,9 @@ function CalendarFileImport({ disabled }: Props) {
                 These are added as personal dates. Untick anything you don't need here.
                 {found.already > 0 &&
                   ` ${found.already} already on your calendar ${found.already === 1 ? "is" : "are"} left out.`}
-                {found.leftOut > 0 && ` Only the soonest ${found.events.length + found.already} are shown.`}
+                {found.next > 0 &&
+                  ` These are the soonest ${PICKER_LIMIT}. Add them, then choose the file again for the other ${found.next}.`}
+                {tooManyNote(found.tooMany)}
               </p>
               <button
                 type="button"
