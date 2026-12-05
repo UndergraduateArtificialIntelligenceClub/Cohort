@@ -78,8 +78,9 @@
 }
 
 /* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
-   muddy), lighter surfaces for what sits on top, and borders doing the work shadows do in light mode. Text keeps
-   4.5:1 or better on --surface (--ink-3 is 4.9:1). The main button and your own messages are green instead of a
+   muddy), lighter surfaces for what sits on top, and borders doing the work shadows do in light mode. Secondary text
+   is brighter than the bare minimum, since grey reads dimmer on black: --ink-3 is 6.7:1 on --surface and 6.1:1
+   on --subtle. The main button and your own messages are green instead of a
    pale slab, and tints stay faint so course colors and warnings don't turn brown. */
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -92,8 +93,8 @@
   --border-hover: #4f4f4b;
   --ink: #ecebe7;
   --ink-hover: #ffffff;
-  --ink-2: #a9a8a3;
-  --ink-3: #8a8984;
+  --ink-2: #c4c3be;
+  --ink-3: #a3a29d;
 
   --accent: #63b892;
   --accent-subtle: #1c2a23;
@@ -118,6 +119,17 @@
   /* Indigo, Wine and Brown are nearly as dark as the page: lightened, every course color is at least 3:1 against
      --surface, so dots and bars stay visible. The saved color (a position in PALETTE) doesn't change. */
   --course-lift: 28%;
+}
+
+/* Course names are how you find things, and grey reads dimmer on black than on white: full text color here,
+   with the course's dot next to them still saying which one */
+:root[data-theme="dark"] .side-course,
+:root[data-theme="dark"] .buddy-course-name {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .chat-profile .row-meta {
+  color: var(--ink-2);
 }
 
 /* A solid orange tag shouts on a dark page: tinted instead, like the other tags */
