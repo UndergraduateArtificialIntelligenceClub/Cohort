@@ -9,6 +9,7 @@ import { useUnreadCount } from "./lib/useUnreadCount";
 import AccountMenu from "./components/AccountMenu";
 import Footer from "./components/Footer";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
+import UploadBadge from "./components/UploadBadge";
 import { IconBell, IconCalendar, IconUpload, IconUsers, Logo } from "./components/Icons";
 import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
@@ -147,13 +148,14 @@ function App() {
         <nav className="nav">
           <NavLink to="/" className="brand">
             <Logo />
-            {APP_NAME}
+            <span className="brand-name">{APP_NAME}</span>
           </NavLink>
           <div className="tabs">
             {links.map((link) => (
               <NavLink key={link.to} to={link.to} end className="tab">
                 {link.label}
                 {link.to === "/study-buddy" && <StudyBuddyBadge count={unread} />}
+                {link.to === "/upload" && <UploadBadge />}
               </NavLink>
             ))}
           </div>
@@ -184,13 +186,14 @@ function App() {
             <Icon size={22} />
             {label}
             {to === "/study-buddy" && <StudyBuddyBadge count={unread} />}
+            {to === "/upload" && <UploadBadge />}
           </NavLink>
         ))}
       </nav>
       <Routes>
         <Route path="/" element={<Calendar />} />
         <Route path="/upload" element={<Upload />} />
-        <Route path="/study-buddy" element={<StudyBuddy />} />
+        <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
         {/* Not a tab: opened from the account menu */}
         <Route path="/account" element={<Account email={session?.user.email} />} />
         {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
@@ -232,7 +235,7 @@ function LegalShell({ homeLabel, children }: { homeLabel: string; children: Reac
         <nav className="nav">
           <Link to="/" className="brand">
             <Logo />
-            {APP_NAME}
+            <span className="brand-name">{APP_NAME}</span>
           </Link>
           <div className="nav-right">
             <Link to="/" className="btn btn-sm">

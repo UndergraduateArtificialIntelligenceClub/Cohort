@@ -1,12 +1,11 @@
 -- Study buddy chat: send GIFs from GIPHY.
--- Run after 20261205142000_chat_reactions.sql. Safe to run twice.
+-- Run after 20261208142000_chat_reactions.sql. Safe to run twice.
 --
 -- study_messages.gif_id is a GIPHY id. Only the id is stored and the app builds the GIPHY address, so a message
 -- can't point the other person's browser at any other site. A GIF is a message of its own, with no text, so body
--- can now be empty when there's a GIF.
--- This never asks which chat a message is in: it lets study_messages' own read policy decide what the sender can
--- see. Group chats (#137) move messages from match_id to a conversation id; they should alter study_messages in
--- place, so the columns the chat features add stay.
+-- can now be empty when there's a GIF. Pair chats and groups alike: the existing send policy decides where a GIF
+-- can go. The chat list (my_study_conversations) shows a GIF's last_body as null with a last_at, which the app
+-- shows as "Sent a GIF".
 
 ALTER TABLE public.study_messages ALTER COLUMN body DROP NOT NULL;
 ALTER TABLE public.study_messages ADD COLUMN IF NOT EXISTS gif_id TEXT;

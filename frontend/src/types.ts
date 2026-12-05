@@ -22,6 +22,9 @@ export type Deadline = {
   // The exact sentence from the syllabus. null for dates the user added themselves
   source_text: string | null;
   weight?: number | null; // percent of final grade, e.g. 15. The backend sends null when unknown
+  // When it was ticked done, set by the database (supabase/migrations/20261203130000_done_at.sql). Saved
+  // deadlines only, never sent by the parser. null when not done, or ticked before this was recorded.
+  done_at?: string | null;
 };
 
 // A graded item the syllabus gives no date for (a final exam scheduled later, participation, "TBA").

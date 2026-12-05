@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { forwardMessage, type ChatKey, type ChatMessage } from "../lib/chatMessages";
+import { forwardMessage, type ChatMessage } from "../lib/chatMessages";
+import type { ChatKey } from "../lib/studyBuddy";
 import Avatar from "./Avatar";
 import Sheet from "./Sheet";
-import { IconCheck, IconForward } from "./Icons";
+import { IconCheck, IconForward, IconUsers } from "./Icons";
 
-// Forward a message to some of my other chats, like WhatsApp: tick up to 5 and send. The copy shows as
-// "Forwarded", without who wrote it.
+// Forward a message to some of my other chats, pair or group, like WhatsApp: tick up to 5 and send. The copy shows
+// as "Forwarded", without who wrote it.
 
-export type ForwardTarget = { id: string; key: ChatKey; name: string; course: string };
+export type ForwardTarget = { id: string; key: ChatKey; name: string; course: string; group: boolean };
 
 // WhatsApp's limit, so one message can't be sprayed across everyone at once
 const MAX_TARGETS = 5;
@@ -63,7 +64,13 @@ export default function ForwardSheet({ message, targets, onClose, onSent }: Prop
                   disabled={busy || full}
                   onClick={() => toggle(t.id)}
                 >
-                  <Avatar name={t.name} size="lg" />
+                  {t.group ? (
+                    <span className="chat-row-icon is-group">
+                      <IconUsers size={16} />
+                    </span>
+                  ) : (
+                    <Avatar name={t.name} size="lg" />
+                  )}
                   <span className="row-text">
                     <span className="row-title">{t.name}</span>
                     <span className="row-meta">{t.course}</span>
