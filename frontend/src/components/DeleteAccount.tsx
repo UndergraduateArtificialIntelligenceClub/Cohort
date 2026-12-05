@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { failureMessage, responseError } from "../lib/apiErrors";
 import { deleteMyChatFiles } from "../lib/chatMessages";
 import { API } from "../lib/config";
@@ -8,6 +8,11 @@ import { Button, Field, FieldError, Input, Sheet } from "./ui";
 
 // The word you type to unlock the delete button.
 const CONFIRM_WORD = "delete";
+// The backend is on Render, which puts it to sleep when nobody's used it for a while, and waking it takes up to
+// a minute. Past this, stop waiting so the sheet doesn't say "Deleting…" forever (#70).
+const GIVE_UP_MS = 90_000;
+// When to say why it's taking a while
+const SLOW_MS = 5_000;
 
 // Files sent in chats are deleted first, since storage keeps them after the account is gone. Then DELETE /account
 // removes the login and triggers the database's account cleanup.
@@ -18,21 +23,37 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [typed, setTyped] = useState("");
+  const [slow, setSlow] = useState(false);
   const confirmed = typed.trim().toLowerCase() === CONFIRM_WORD;
+
+  // Wake the backend while they read and type, so deleting doesn't also wait for it to start (#70)
+  useEffect(() => {
+    fetch(`${API}/`).catch(() => {});
+  }, []);
 
   async function handleDelete(e: FormEvent) {
     e.preventDefault();
     if (!confirmed || deleting) return;
     setDeleting(true);
     setError("");
+    const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
     try {
       await deleteMyChatFiles();
-      const res = await fetch(`${API}/account`, { method: "DELETE", headers: await authHeaders() });
+      const res = await fetch(`${API}/account`, {
+        method: "DELETE",
+        headers: await authHeaders(),
+        signal: AbortSignal.timeout(GIVE_UP_MS),
+      });
       if (!res.ok) throw new Error(await responseError(res));
       await logOut();
     } catch (e) {
-      setError(failureMessage(e));
+      // Checked before failureMessage, which would show the browser's own "signal timed out"
+      if (e instanceof DOMException && e.name === "TimeoutError") setError("The server didn't answer. Try again in a minute.");
+      else setError(failureMessage(e));
       setDeleting(false);
+    } finally {
+      clearTimeout(slowTimer);
+      setSlow(false);
     }
   }
 
@@ -56,6 +77,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
           />
         </Field>
         {error && <FieldError className="mb-3">{error}</FieldError>}
+        {slow && <p className="muted mb-3">Waking up the server. This can take up to a minute.</p>}
         <div className="flex justify-end gap-2">
           <Button variant="quiet" onClick={onClose} disabled={deleting}>
             Cancel

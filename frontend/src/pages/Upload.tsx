@@ -23,11 +23,19 @@ import { useIsPhone } from "../lib/useIsPhone";
 // own syllabus is shared to the library: a Canvas import only has upcoming items and no weights, so sharing it would
 // replace a fuller syllabus (#62), and a library entry is already there.
 type Source = { kind: "syllabus"; instructor: string | null } | { kind: "canvas" } | { kind: "library"; id: string };
-// What the review shows: undated items and the syllabus text only come from your own upload
+// What the review shows. The syllabus text only comes from your own upload; undated items come from an upload or a
+// library entry (bug 44, #221), never Canvas.
 type Review = { deadlines: Deadline[]; undated: UndatedItem[]; text: string | null; from: Source };
 // What was confirmed in one review. share is the review's "Share with classmates" tick (#66), only offered for a
-// syllabus.
-type Batch = { parsed: Deadline[]; added: Deadline[]; fixes: EventCounts; from: Source; share: boolean };
+// syllabus. undated is every item the syllabus gave no date for, kept so a retried save still shares them (bug 44).
+type Batch = {
+  parsed: Deadline[];
+  added: Deadline[];
+  undated: UndatedItem[];
+  fixes: EventCounts;
+  from: Source;
+  share: boolean;
+};
 
 function Upload() {
   const [text, setText] = useState("");
@@ -106,7 +114,8 @@ function Upload() {
   // Save what the user confirmed in the review, then show it on the calendar, where a popup says what was
   // added and offers to add the next course (components/SavedPopup.tsx).
   // added is undated items the user gave a date. Those dates are the user's guess, not the syllabus's,
-  // so they stay out of the course library for now.
+  // so they're shared without it. undated is every item the syllabus gave no date for, the ones the user dated too:
+  // that's what the course library keeps, so classmates who use it are asked about them as well (bug 44).
   // fixes is what the student changed in the review, counted once the save works (lib/metrics.ts)
   // batches: what to save, the earlier failed ones first. fromReview: the last one is the open review's, which stays
   // on screen if this fails (the others wait in unsaved).
@@ -120,7 +129,7 @@ function Upload() {
       setUnsaved([]);
       setFailed(null);
       const notes = new Set<string>();
-      for (const { parsed, fixes, from, share } of batches) {
+      for (const { parsed, undated, fixes, from, share } of batches) {
         logEvent("review_saved", from.kind, fixes);
         // Only a syllabus can be shared. Said on the calendar when the student asked to share but classmates
         // won't see it.
@@ -137,7 +146,7 @@ function Upload() {
           // why is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
           // hidden entry that owned this course and prof, so nobody else's upload could be listed.
           else if (from.kind === "syllabus" && share && parsed.length > 0 && why === null)
-            await shareDeadlines(parsed, from.instructor);
+            await shareDeadlines(parsed, undated, from.instructor);
         } catch (e) {
           console.error(e);
           if (from.kind !== "library") notes.add("Couldn't add it to the course library.");
@@ -274,8 +283,11 @@ function Upload() {
           onShare={setShare}
           saving={saving}
           error={error}
-          onDone={(parsed, added, fixes) =>
-            save([...unsaved, { parsed, added, fixes, from: review.from, share: review.from.kind === "syllabus" && share }], true)
+          onDone={(parsed, added, undated, fixes) =>
+            save(
+              [...unsaved, { parsed, added, undated, fixes, from: review.from, share: review.from.kind === "syllabus" && share }],
+              true
+            )
           }
           // Back to what was uploaded or pasted, still there, to try again or pick another. The review is kept for
           // "Back to review" (#217), unless nothing was found.
@@ -403,7 +415,7 @@ function Upload() {
       <SharedLibrary
         disabled={busy}
         onUse={(s: SharedSyllabus) => {
-          openReview({ deadlines: s.deadlines, undated: [], text: null, from: { kind: "library", id: s.id } });
+          openReview({ deadlines: s.deadlines, undated: s.undated, text: null, from: { kind: "library", id: s.id } });
         }}
       />
 

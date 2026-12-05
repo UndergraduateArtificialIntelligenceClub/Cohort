@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useMe } from "../lib/avatar";
-import { logOut } from "../lib/logout";
+import { useLogOut } from "../lib/logout";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
 import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
-import { Avatar, MenuItem, MenuList, Segmented, Sheet } from "./ui";
+import { Avatar, MenuItem, MenuList, Segmented, Sheet, Spinner } from "./ui";
 
 const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
   { value: "system", icon: <IconMonitor />, title: "Match system" },
@@ -24,6 +24,7 @@ function AccountMenu({ email }: { email: string | undefined }) {
   const isPhone = useIsPhone();
   const navigate = useNavigate();
   const theme = useTheme();
+  const { loggingOut, logOut } = useLogOut();
   const close = () => setOpen(false);
 
   const items = (
@@ -37,8 +38,17 @@ function AccountMenu({ email }: { email: string | undefined }) {
       >
         Manage account
       </MenuItem>
-      <MenuItem icon={<IconLogout size={20} />} onClick={logOut}>
-        Log out
+      {/* Busy while it runs, so a double tap doesn't log out twice (#222) */}
+      <MenuItem icon={
+          loggingOut ? (
+            <span className="sheet-item-spinner">
+              <Spinner />
+            </span>
+          ) : (
+            <IconLogout size={20} />
+          )
+        } disabled={loggingOut} onClick={logOut}>
+        {loggingOut ? "Logging out…" : "Log out"}
       </MenuItem>
     </MenuList>
   );

@@ -584,6 +584,11 @@
     text-underline-offset: 3px;
   }
 
+  .link:disabled {
+    color: var(--ink-2);
+    cursor: default;
+  }
+
   /* ---------- Buttons ----------
      Pills. Secondary buttons are white with a soft lip under them; the main one is lime. Pressing any of them
      squashes it a little (0.96), so a tap always feels like it landed. */
@@ -1609,12 +1614,13 @@
   }
 
   @media (hover: hover) {
-    .account-menu .sheet-item:hover {
+    .account-menu .sheet-item:hover:not(:disabled) {
       background: var(--subtle);
     }
   }
 
-  .account-menu .sheet-item svg {
+  .account-menu .sheet-item svg,
+  .account-menu .sheet-item-spinner {
     width: 16px;
     height: 16px;
   }
@@ -1688,6 +1694,20 @@
     text-align: left;
     cursor: pointer;
     transition: background-color var(--duration) var(--ease-out);
+  }
+
+  /* Busy, like "Logging out…" */
+  .sheet-item:disabled {
+    color: var(--ink-2);
+    cursor: default;
+  }
+
+  /* In the icon's place, the same width, so the label doesn't move */
+  .sheet-item-spinner {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
   }
 
   .sheet-list li:first-child .sheet-item {
