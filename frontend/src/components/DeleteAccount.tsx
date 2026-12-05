@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { deleteMyChatFiles } from "../lib/chatMessages";
 import { API } from "../lib/config";
 import { logOut } from "../lib/logout";
 import { authHeaders, NETWORK_ERROR } from "../lib/supabase";
@@ -12,7 +13,8 @@ const GIVE_UP_MS = 90_000;
 // When to say why it's taking a while
 const SLOW_MS = 5_000;
 
-// DELETE /account removes the login and triggers the database's account cleanup.
+// Files sent in chats are deleted first, since storage keeps them after the account is gone. Then DELETE /account
+// removes the login and triggers the database's account cleanup.
 // You have to type "delete" first, so someone who opens this out of curiosity can't delete
 // their account by clicking the red button without reading. Any capitals count, because
 // phones often capitalize the first letter.
@@ -35,6 +37,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
     setError("");
     const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
     try {
+      await deleteMyChatFiles();
       const res = await fetch(`${API}/account`, {
         method: "DELETE",
         headers: await authHeaders(),
@@ -67,8 +70,8 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Delete your account?" onClose={deleting ? () => {} : onClose}>
       <p className="mb-3">
-        This deletes your account, your deadlines, the syllabi you've shared, your study-buddy chats and the
-        messages you sent in study groups. This can't be undone.
+        This deletes your account, your deadlines, the syllabi you've shared, your study-buddy chats, the
+        messages you sent in study groups and the files you sent in chats. This can't be undone.
       </p>
       <form onSubmit={handleDelete}>
         <label className="field mb-3">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { clearFilters } from "./filters";
 import { clearParseJob } from "./parseJob";
 import { rememberNotificationsFor, turnOffNotifications } from "./notifications";
 import { supabase } from "./supabase";
@@ -27,6 +28,8 @@ async function run(): Promise<void> {
   await supabase.auth.signOut({ scope: "local" });
   // A syllabus read for this account shouldn't pop up for whoever logs in next
   clearParseJob();
+  // Nor should the calendar filters, which name this person's courses
+  clearFilters();
 }
 
 // For a Log out button: whether this button's logout is still running (up to 3 seconds while notifications
