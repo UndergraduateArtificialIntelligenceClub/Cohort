@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { failureMessage, responseError } from "../lib/apiErrors";
 import { deleteMyChatFiles } from "../lib/chatMessages";
 import { API } from "../lib/config";
 import { logOut } from "../lib/logout";
-import { authHeaders, NETWORK_ERROR } from "../lib/supabase";
+import { authHeaders } from "../lib/supabase";
 import Sheet from "./Sheet";
 
 // The word you type to unlock the delete button.
@@ -43,23 +44,12 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
         headers: await authHeaders(),
         signal: AbortSignal.timeout(GIVE_UP_MS),
       });
-      if (!res.ok) {
-        let message = `Server error (${res.status})`;
-        try {
-          const body = await res.json();
-          if (body.detail) message = body.detail;
-        } catch {
-          // the body wasn't JSON, so keep the generic message
-        }
-        throw new Error(message);
-      }
+      if (!res.ok) throw new Error(await responseError(res));
       await logOut();
     } catch (e) {
-      // fetch throws a TypeError ("Failed to fetch") when the server can't be reached at all
-      if (e instanceof TypeError) setError(NETWORK_ERROR);
-      else if (e instanceof DOMException && e.name === "TimeoutError")
-        setError("The server didn't answer. Try again in a minute.");
-      else setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      // Checked before failureMessage, which would show the browser's own "signal timed out"
+      if (e instanceof DOMException && e.name === "TimeoutError") setError("The server didn't answer. Try again in a minute.");
+      else setError(failureMessage(e));
       setDeleting(false);
     } finally {
       clearTimeout(slowTimer);

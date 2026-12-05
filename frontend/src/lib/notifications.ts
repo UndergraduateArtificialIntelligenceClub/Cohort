@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { isAppleMobile, isInstalled } from "./install";
-import { supabase } from "./supabase";
+import { supabase, supabaseKey, supabaseUrl } from "./supabase";
 
 // Push notifications: deadline reminders and study buddy alerts, plus the number on the app icon.
 // No UI here; components/NotificationSettings.tsx, NotificationPrompt.tsx and NotificationListener.tsx call these.
@@ -156,6 +156,37 @@ async function saveSubscription(sub: PushSubscription): Promise<void> {
     p_auth: keys.auth,
   });
   if (error) throw new Error(`Couldn't turn on notifications: ${error.message}`);
+  await leaveForWorker({
+    rpc: `${supabaseUrl}/rest/v1/rpc/renew_push_subscription`,
+    key: supabaseKey,
+    vapidKey: VAPID_PUBLIC_KEY,
+    endpoint,
+    auth: keys.auth,
+  });
+}
+
+// When the browser renews the subscription with Cohort closed, public/sw.js moves it to the new address
+// itself (#51). It has no login, so it needs the address and secret the server has as proof, plus where to send
+// them. Cache Storage, because a service worker can't read localStorage. If storage is blocked, the app still
+// catches up the next time it's opened (syncNotifications).
+const PUSH_CACHE = "cohort-push";
+const PUSH_RECORD = "/push-subscription.json";
+
+async function leaveForWorker(record: { rpc: string; key: string; vapidKey: string; endpoint: string; auth: string }) {
+  try {
+    const cache = await caches.open(PUSH_CACHE);
+    await cache.put(PUSH_RECORD, new Response(JSON.stringify(record)));
+  } catch {
+    // Storage blocked
+  }
+}
+
+async function forgetForWorker() {
+  try {
+    await caches.delete(PUSH_CACHE);
+  } catch {
+    // Storage blocked
+  }
 }
 
 // "Turn on". Call it straight from a tap: Safari only shows the permission question after one.
@@ -188,6 +219,7 @@ export function rememberNotificationsFor(userId: string | undefined): void {
 // "Turn off", and logging out. Only this device; the person's other devices keep theirs.
 export async function turnOffNotifications(): Promise<void> {
   store(ON_KEY, null);
+  await forgetForWorker();
   const sub = await currentSubscription();
   if (sub) {
     const { error } = await supabase.rpc("delete_push_subscription", { p_endpoint: sub.endpoint });
@@ -241,8 +273,10 @@ export async function saveNotificationSettings(settings: NotificationSettings): 
 // ---------- Asking to turn them on ----------
 // Cohort asks exactly twice, ever, and only while notifications are off: once after the first syllabus is saved
 // ("deadlines", in components/SavedPopup.tsx) and once after the first study buddy search ("study-buddy", in
-// pages/StudyBuddy.tsx). Whatever the answer, that place never asks again; Notifications on the Manage account
-// page is where to change your mind. Kept per browser, so a new phone may ask once more.
+// pages/StudyBuddy.tsx). An ask only counts once its question is on screen, not when it couldn't show (notifications
+// already on, blocked or unsupported) or they left first. Whatever the answer, that place never asks again;
+// Notifications on the Manage account page is where to change your mind. Kept per browser, so a new phone may ask
+// once more.
 export type AskPlace = "deadlines" | "study-buddy";
 
 export function wasAsked(place: AskPlace): boolean {
