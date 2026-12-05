@@ -2149,6 +2149,11 @@
     animation: rise-in var(--duration) var(--ease);
   }
 
+  /* A popup takes focus itself when it opens (lib/useDialog.ts), so the ring would go round the whole popup */
+  .modal:focus {
+    outline: none;
+  }
+
   .modal-head {
     display: flex;
     min-height: var(--control-sm);
