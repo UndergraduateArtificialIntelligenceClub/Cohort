@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { useMe } from "../lib/avatar";
 import { logOut } from "../lib/logout";
 import { useIsPhone } from "../lib/useIsPhone";
+import Avatar from "./Avatar";
 import { IconLogout, IconUserCircle } from "./Icons";
 import Sheet from "./Sheet";
 
-// The account button at the right of the top bar: your email on desktop, a person icon on phones.
+// The account button at the right of the top bar: your picture, plus your email on desktop.
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
 // then Log out. The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
 function AccountMenu({ email }: { email: string | undefined }) {
   const [open, setOpen] = useState(false);
+  const me = useMe();
   const isPhone = useIsPhone();
   const navigate = useNavigate();
   const close = () => setOpen(false);
@@ -50,7 +53,8 @@ function AccountMenu({ email }: { email: string | undefined }) {
         title={email}
         onClick={() => setOpen(!open)}
       >
-        <IconUserCircle size={isPhone ? 22 : 18} />
+        {/* Your picture, as your study buddies see it. A person icon until it loads, or with no login. */}
+        {me ? <Avatar name={me.name} look={me.look} /> : <IconUserCircle size={isPhone ? 22 : 18} />}
         <span className="nav-email">{email}</span>
       </button>
 

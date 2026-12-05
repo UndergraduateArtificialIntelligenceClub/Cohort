@@ -135,6 +135,13 @@ To set it up, run that migration **before** deploying the frontend. Until it run
 
 The Privacy Policy and Terms now mention bios.
 
+### Profile pictures
+Pressing your picture at the top of Manage account opens a picker: your first letter on grey or one of the 12 course colors, an emoji on a color, or a photo. Your study buddies see it in the inbox, the chat and the profile popup, and you see it on your account button. Only people you have an active match with see your picture, through `study_buddy_avatars`, and it's saved only through `save_avatar`. Reports save a copy of the reported person's photo. A photo is cut to a 192px square in the browser (`photoFromFile` in [frontend/src/lib/avatar.ts](../frontend/src/lib/avatar.ts)), about 15 KB, and stored in the `profiles` row rather than Supabase Storage, so it's deleted with the account and there's no bucket to set up. All of this is in [supabase/migrations/20261205120000_profile_avatars.sql](../supabase/migrations/20261205120000_profile_avatars.sql). The color CHECK (0 to 11) must match `PALETTE`'s length, like `course_colors`.
+
+To set it up, run that migration (after the bios one). It can run before or after the frontend deploys: until it runs, everyone shows as their grey letter and Save on the picker shows an error. [supabase/scripts/test_profile_avatars.sql](../supabase/scripts/test_profile_avatars.sql) checks it.
+
+The Privacy Policy and Terms now mention pictures.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

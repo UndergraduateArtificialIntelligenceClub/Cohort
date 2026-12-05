@@ -1,0 +1,178 @@
+-- Profile pictures: your study buddies see a photo, an emoji or your first letter on a color you pick, in place
+-- of the plain grey letter. Chosen on the Manage account page (frontend/src/components/AvatarPicker.tsx).
+-- Run after 20261204120000_weight_range.sql. Safe to run twice.
+--
+-- Who sees it: the same people who see your bio, only those you have an active study buddy match with, through
+-- study_buddy_avatars() below. Users can read their own row directly and change it only through save_avatar().
+--
+-- Stored in profiles next to the bio, not in Supabase Storage: a photo is cut to a small square in the browser
+-- (about 15 KB), so it fits in a column, and it's deleted with the account (#85) like the rest of the row
+-- without a separate cleanup for files.
+--
+-- Which picture: a photo if there is one, else the emoji, else the letter. avatar_color (a position in PALETTE,
+-- frontend/src/lib/courseColors.ts, like course_colors) colors the letter or the emoji's background; null is the
+-- default grey. A photo and an emoji can't both be set.
+--
+-- Reports: report_study_buddy() now also keeps the reported person's photo, as it keeps their bio, so the team
+-- sees what was shown even if it's changed afterwards.
+
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_emoji TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_color SMALLINT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_photo TEXT;
+
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_avatar_check;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_avatar_check CHECK (
+    NOT (avatar_photo IS NOT NULL AND avatar_emoji IS NOT NULL)
+    -- Same 12 colors as course_colors
+    AND (avatar_color IS NULL OR avatar_color BETWEEN 0 AND 11)
+    -- One emoji, which can be several code points (skin tones, flags, joined emoji), and never letters or digits,
+    -- so it can't be used to write a word
+    AND (avatar_emoji IS NULL OR (
+        char_length(avatar_emoji) BETWEEN 1 AND 16 AND avatar_emoji !~ '[[:alnum:][:space:]]'
+    ))
+    -- Only a JPEG or WebP picture, as made by photoFromFile() in frontend/src/lib/avatar.ts. 200,000 characters
+    -- is about 150 KB, ten times what the browser makes, so this is only a backstop.
+    AND (avatar_photo IS NULL OR (
+        char_length(avatar_photo) <= 200000
+        AND avatar_photo ~ '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/]+=*$'
+    ))
+);
+
+-- Every change on the Manage account page. Replaces the whole picture, so the three columns always agree.
+CREATE OR REPLACE FUNCTION public.save_avatar(p_emoji TEXT, p_color INTEGER, p_photo TEXT)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    me UUID := auth.uid();
+    emoji TEXT := nullif(btrim(coalesce(p_emoji, '')), '');
+    photo TEXT := nullif(p_photo, '');
+BEGIN
+    IF me IS NULL THEN
+        RAISE EXCEPTION 'Please log in first.';
+    END IF;
+    IF photo IS NOT NULL AND emoji IS NOT NULL THEN
+        RAISE EXCEPTION 'Pick a photo or an emoji, not both.';
+    END IF;
+    IF p_color IS NOT NULL AND p_color NOT BETWEEN 0 AND 11 THEN
+        RAISE EXCEPTION 'That color isn''t one of the choices.';
+    END IF;
+    IF emoji IS NOT NULL AND (char_length(emoji) > 16 OR emoji ~ '[[:alnum:][:space:]]') THEN
+        RAISE EXCEPTION 'Pick one emoji.';
+    END IF;
+    IF photo IS NOT NULL AND char_length(photo) > 200000 THEN
+        RAISE EXCEPTION 'That photo is too big. Try another.';
+    END IF;
+    IF photo IS NOT NULL AND photo !~ '^data:image/(jpeg|webp);base64,[A-Za-z0-9+/]+=*$' THEN
+        RAISE EXCEPTION 'That file isn''t a photo Cohort can use. Try a JPEG or PNG.';
+    END IF;
+
+    INSERT INTO public.profiles (user_id, avatar_emoji, avatar_color, avatar_photo, updated_at)
+    VALUES (me, emoji, p_color, photo, now())
+    ON CONFLICT (user_id) DO UPDATE
+    SET avatar_emoji = EXCLUDED.avatar_emoji,
+        avatar_color = EXCLUDED.avatar_color,
+        avatar_photo = EXCLUDED.avatar_photo,
+        updated_at = now();
+END;
+$$;
+
+-- The other person's picture in each of my active chats, for the inbox, the chat and the profile popup.
+-- Chats where they haven't picked one aren't returned (the page shows the grey letter).
+CREATE OR REPLACE FUNCTION public.study_buddy_avatars()
+RETURNS TABLE (match_id BIGINT, emoji TEXT, color SMALLINT, photo TEXT)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT m.id, p.avatar_emoji, p.avatar_color, p.avatar_photo
+    FROM public.study_matches m
+    JOIN public.profiles p
+        ON p.user_id = CASE WHEN m.user_a = (SELECT auth.uid()) THEN m.user_b ELSE m.user_a END
+    WHERE m.ended_at IS NULL
+      AND (SELECT auth.uid()) IN (m.user_a, m.user_b)
+      AND (p.avatar_emoji IS NOT NULL OR p.avatar_color IS NOT NULL OR p.avatar_photo IS NOT NULL);
+$$;
+
+-- Reports keep a copy of the reported person's photo, like the copy of their bio
+ALTER TABLE public.study_buddy_reports ADD COLUMN IF NOT EXISTS reported_photo TEXT;
+
+-- Same as in 20261201120000_profiles_bio.sql, plus reported_photo
+CREATE OR REPLACE FUNCTION public.report_study_buddy(p_match_id BIGINT, p_reason TEXT)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    me UUID := auth.uid();
+    reason TEXT := btrim(coalesce(p_reason, ''));
+    m public.study_matches;
+    other UUID;
+    other_name TEXT;
+    chat JSONB;
+BEGIN
+    IF me IS NULL THEN
+        RAISE EXCEPTION 'Please log in first.';
+    END IF;
+    IF reason = '' THEN
+        RAISE EXCEPTION 'Say what happened first.';
+    END IF;
+    IF char_length(reason) > 1000 THEN
+        RAISE EXCEPTION 'Keep it under 1000 characters.';
+    END IF;
+
+    SELECT * INTO m FROM public.study_matches
+    WHERE id = p_match_id AND me IN (user_a, user_b);
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'That chat was not found.';
+    END IF;
+    IF m.user_a = me THEN
+        other := m.user_b;
+        other_name := m.user_b_name;
+    ELSE
+        other := m.user_a;
+        other_name := m.user_a_name;
+    END IF;
+
+    -- Oldest first, so it reads like the chat did
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+               'from', CASE WHEN recent.sender = me THEN 'reporter' ELSE 'reported' END,
+               'body', recent.body,
+               'at', recent.created_at
+           ) ORDER BY recent.created_at), '[]'::jsonb)
+    INTO chat
+    FROM (
+        SELECT sender, body, created_at FROM public.study_messages
+        WHERE match_id = m.id
+        ORDER BY created_at DESC
+        LIMIT 100
+    ) recent;
+
+    INSERT INTO public.study_buddy_reports
+        (match_id, course, reported_by, reporter_email, reported_user, reported_email, reported_name, reported_bio,
+         reported_photo, reason, messages)
+    VALUES (
+        m.id, m.course, me, (SELECT email FROM auth.users WHERE id = me),
+        other, (SELECT email FROM auth.users WHERE id = other), other_name,
+        nullif((SELECT bio FROM public.profiles WHERE user_id = other), ''),
+        (SELECT avatar_photo FROM public.profiles WHERE user_id = other),
+        reason, chat
+    )
+    ON CONFLICT (match_id, reported_by) DO UPDATE
+    SET reason = EXCLUDED.reason, messages = EXCLUDED.messages, reported_bio = EXCLUDED.reported_bio,
+        reported_photo = EXCLUDED.reported_photo, created_at = now(), reviewed_at = NULL, review_note = NULL;
+
+    PERFORM public.block_study_buddy(m.id);
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.save_avatar(TEXT, INTEGER, TEXT) FROM public, anon;
+REVOKE EXECUTE ON FUNCTION public.study_buddy_avatars() FROM public, anon;
+REVOKE EXECUTE ON FUNCTION public.report_study_buddy(BIGINT, TEXT) FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.save_avatar(TEXT, INTEGER, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.study_buddy_avatars() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.report_study_buddy(BIGINT, TEXT) TO authenticated;

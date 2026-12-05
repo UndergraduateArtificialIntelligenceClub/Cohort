@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import BuddyProfile from "../components/BuddyProfile";
+import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
@@ -86,6 +87,8 @@ function StudyBuddy() {
   const [requests, setRequests] = useState<StudyRequest[]>([]);
   // My active chats, most recent activity first
   const [chats, setChats] = useState<StudyChat[]>([]);
+  // Each chat's buddy picture (lib/avatar.ts), by match id. Missing means their grey letter.
+  const [avatars, setAvatars] = useState<Record<number, AvatarLook>>({});
   // The chat on screen. Kept even if the match ends, so we can say whose chat ended.
   const [openMatch, setOpenMatch] = useState<StudyMatch | null>(null);
   const [busyCourse, setBusyCourse] = useState<string | null>(null);
@@ -153,6 +156,18 @@ function StudyBuddy() {
       supabase.removeChannel(channel);
     };
   }, [me, refresh]);
+
+  // Buddies' pictures, loaded again only when the set of chats changes, not on every new message (a photo is
+  // about 15 KB)
+  const chatIds = chats.map((c) => c.id).join(",");
+  useEffect(() => {
+    if (!supabaseConfigured || !chatIds) return;
+    let active = true;
+    loadBuddyAvatars().then((newAvatars) => active && setAvatars(newAvatars));
+    return () => {
+      active = false;
+    };
+  }, [chatIds]);
 
   // Open the chat a notification pointed to, then tidy the address bar.
   // Loads the matches fresh, since a brand new match may not be in the list yet.
@@ -323,7 +338,7 @@ function StudyBuddy() {
                             aria-current={open || undefined}
                             className={`chat-row ${unread ? "is-unread" : ""}`}
                           >
-                            <Avatar name={name} size="lg" />
+                            <Avatar name={name} look={avatars[chat.id]} size="lg" />
                             <span className="row-text">
                               <span className="chat-row-top">
                                 <span className="row-title">{name}</span>
@@ -398,7 +413,7 @@ function StudyBuddy() {
           <section aria-label="Chat" className="panel flex h-[min(640px,75vh)] min-h-[28rem] flex-col">
             {openMatch && me && openIsActive ? (
               // A fresh chat for each match, so messages and drafts don't carry over
-              <Chat key={openMatch.id} match={openMatch} me={me} onLeave={leaveChat} />
+              <Chat key={openMatch.id} match={openMatch} me={me} look={avatars[openMatch.id]} onLeave={leaveChat} />
             ) : openMatch && me ? (
               <div className="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center">
                 <p className="muted">
@@ -432,7 +447,14 @@ function StudyBuddy() {
       {isPhone && openMatch && me && (
         <section aria-label="Chat" className="chat-screen">
           {openIsActive ? (
-            <Chat key={openMatch.id} match={openMatch} me={me} onLeave={leaveChat} onBack={() => setOpenMatch(null)} />
+            <Chat
+              key={openMatch.id}
+              match={openMatch}
+              me={me}
+              look={avatars[openMatch.id]}
+              onLeave={leaveChat}
+              onBack={() => setOpenMatch(null)}
+            />
           ) : (
             <>
               <div className="chat-top">
@@ -454,12 +476,14 @@ function StudyBuddy() {
 type ChatProps = {
   match: StudyMatch;
   me: string;
+  // Their picture, if they've picked one
+  look: AvatarLook | undefined;
   onLeave: (notice: string) => void;
   // Phones only: back to the course list. Also swaps the header buttons for a ⋮ menu.
   onBack?: () => void;
 };
 
-function Chat({ match, me, onLeave, onBack }: ChatProps) {
+function Chat({ match, me, look, onLeave, onBack }: ChatProps) {
   const [messages, setMessages] = useState<StudyMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -570,7 +594,7 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
             <IconChevronLeft size={22} />
           </button>
           <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
-            <Avatar name={name} size="lg" />
+            <Avatar name={name} look={look} size="lg" />
             <span className="row-text">
               <span className="row-title">{name}</span>
               <span className="row-meta">{match.course}</span>
@@ -584,7 +608,7 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
       ) : (
         <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-3">
           <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
-            <Avatar name={name} size="lg" />
+            <Avatar name={name} look={look} size="lg" />
             <span className="row-text">
               <span className="row-title">{name}</span>
               <span className="row-meta">{match.course}</span>
@@ -653,6 +677,7 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
         <BuddyProfile
           matchId={match.id}
           name={name}
+          look={look}
           course={match.course}
           onClose={() => setProfileOpen(false)}
           onBlock={() => {
@@ -786,7 +811,7 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
                   title={`${name}'s profile`}
                   onClick={() => setProfileOpen(true)}
                 >
-                  <Avatar name={name} size="lg" />
+                  <Avatar name={name} look={look} size="lg" />
                 </button>
               ) : (
                 <span className="w-8 flex-none" />

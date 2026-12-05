@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import { loadBuddyBio } from "../lib/profile";
 import Avatar from "./Avatar";
 import Sheet from "./Sheet";
@@ -6,6 +7,8 @@ import Sheet from "./Sheet";
 type Props = {
   matchId: number;
   name: string;
+  // Their picture, if they've picked one (lib/avatar.ts)
+  look: AvatarLook | undefined;
   course: string;
   onClose: () => void;
   // The chat's own Block and Report (pages/StudyBuddy.tsx), so they work the same from here
@@ -13,10 +16,10 @@ type Props = {
   onReport: () => void;
 };
 
-// A study buddy's profile, opened by clicking their avatar or the chat's header: their initial, first name,
+// A study buddy's profile, opened by clicking their avatar or the chat's header: their picture, first name,
 // the course you matched in and their bio. Only ever the first name (#67); the bio is only readable while the
 // match is active (study_buddy_bio in 20261201120000_profiles_bio.sql).
-function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Props) {
+function BuddyProfile({ matchId, name, look, course, onClose, onBlock, onReport }: Props) {
   // undefined while loading, null if the chat has ended, "" if they haven't written a bio
   const [bio, setBio] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState("");
@@ -30,7 +33,7 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
   return (
     <Sheet title={`${name}'s profile`} showTitle={false} onClose={onClose}>
       <div className="flex flex-col items-center gap-2 pt-2 text-center">
-        <Avatar name={name} size="xl" />
+        <Avatar name={name} look={look} size="xl" />
         <div>
           <p className="modal-title">{name}</p>
           <p className="muted text-sm">Your study buddy in {course}</p>

@@ -696,11 +696,42 @@
     font-size: var(--text-md);
   }
 
-  /* The top of the profile popup (components/BuddyProfile.tsx) */
+  /* The top of the profile popup (components/BuddyProfile.tsx) and Manage account */
   .avatar-xl {
     width: 64px;
     height: 64px;
     font: 600 var(--text-xl) / 1 var(--font-heading);
+  }
+
+  /* A color the person picked (components/Avatar.tsx sets --c from the course palette): a pale wash, and the letter in a
+     dark shade of it so even Gold and Sky read */
+  .avatar-colored {
+    border-color: color-mix(in srgb, var(--c) 35%, transparent);
+    background: color-mix(in srgb, var(--c) 18%, var(--surface));
+    color: color-mix(in oklab, var(--c) 65%, var(--ink));
+  }
+
+  /* An emoji fills more of the circle than a letter would */
+  .avatar-emoji {
+    font-size: 13px;
+  }
+
+  .avatar-lg.avatar-emoji {
+    font-size: 20px;
+  }
+
+  .avatar-xl.avatar-emoji {
+    font-size: 36px;
+  }
+
+  .avatar-photo {
+    overflow: hidden;
+  }
+
+  .avatar-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   /* A chat's header (avatar, name and course) opens the buddy's profile. Looks like plain text until hovered. */
