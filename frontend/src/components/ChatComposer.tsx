@@ -1,8 +1,10 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MAX_MESSAGE, messageSummary, type ChatMessage, type Draft } from "../lib/chatMessages";
+import { gifsEnabled } from "../lib/giphy";
+import GifPicker from "./GifPicker";
 import { IconSend, IconX } from "./Icons";
 
-// The box at the bottom of a study buddy chat. One row: the message and Send. Above it, while replying: the
+// The box at the bottom of a study buddy chat. One row: the message, GIF, Send. Above it, while replying: the
 // message being replied to.
 // Enter sends and Shift+Enter starts a new line.
 
@@ -22,6 +24,7 @@ const coarsePointer = () => window.matchMedia("(pointer: coarse)").matches;
 
 export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo, onCancelReply, onSend }: Props) {
   const [text, setText] = useState("");
+  const [gifOpen, setGifOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -71,6 +74,16 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
 
   return (
     <div className="composer chat-bottom">
+      {gifOpen && (
+        <GifPicker
+          onClose={() => setGifOpen(false)}
+          onPick={(gif) => {
+            setGifOpen(false);
+            send({ gif_id: gif.id }, () => {});
+          }}
+        />
+      )}
+
       {replyTo && (
         <div className="composer-reply">
           <span className="msg-quote">
@@ -102,6 +115,19 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
           disabled={disabled}
           autoFocus={autoFocus}
         />
+        {gifsEnabled && (
+          <button
+            type="button"
+            className={`composer-gif${gifOpen ? " is-open" : ""}`}
+            aria-label="Send a GIF"
+            aria-expanded={gifOpen}
+            disabled={disabled}
+            data-gif-toggle
+            onClick={() => setGifOpen(!gifOpen)}
+          >
+            GIF
+          </button>
+        )}
         <button type="submit" disabled={!canSend} className="btn btn-primary">
           <IconSend />
           Send

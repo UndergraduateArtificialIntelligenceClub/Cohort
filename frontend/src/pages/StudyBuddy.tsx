@@ -46,8 +46,12 @@ function listTime(timestamp: string) {
     : shortDate(timestamp);
 }
 
+// A GIF has no text, so its last_body is null, but it still has a last_at
 function previewText(chat: StudyConversation) {
-  if (chat.last_body !== null) return chat.last_from_me ? `You: ${chat.last_body}` : chat.last_body;
+  if (chat.last_at !== null) {
+    const text = chat.last_body ?? "Sent a GIF";
+    return chat.last_from_me ? `You: ${text}` : text;
+  }
   if (chat.kind === "pair") return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
   if (!chat.can_send) return "Waiting for a buddy to join";
   return "No messages yet. Say hi!";

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import {
   MAX_LOADED_MESSAGES,
   loadMessages,
+  messageSummary,
   sendMessage,
   type ChatMessage as StudyMessage,
   type Draft,
@@ -432,7 +433,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
         <StudyGroupReport
           conversationId={conversationId}
           messageId={reportMessage.id}
-          messageBody={reportMessage.body}
+          messageBody={messageSummary(reportMessage)}
           senderName={senderName(reportMessage.sender)}
           onClose={() => setReportMessage(null)}
           onReported={(blocked) => {

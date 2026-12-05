@@ -86,7 +86,7 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), your bio if you've written one, the course you matched in, and the messages and reactions you
+          you signed up with email), your bio if you've written one, the course you matched in, and the messages, reactions and GIFs you
           send them. They can forward a message you sent to their other chats; the copy says "Forwarded" and never
           who wrote it. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
           study buddy ever sees your email address, CCID or photo, and nobody is told if you block or report them.
@@ -129,6 +129,10 @@ function Privacy() {
         </li>
         <li>
           <strong>Google Gemini:</strong> reads deadlines from syllabus text.
+        </li>
+        <li>
+          <strong>GIPHY:</strong> when you search for a GIF in a chat, your search and your device's address go to
+          GIPHY to find GIFs, and GIFs in chats load from GIPHY. GIPHY never gets your name, email or messages.
         </li>
         <li>
           <strong>Google sign-in:</strong> if you choose to log in with Google.
