@@ -91,6 +91,26 @@ async function push(target: PushTarget, payload: PushPayload, kind: DueRow["kind
   }
 }
 
+// "Keep your 9 in a row going." on reminders and the 9am list (streaks_for in 20261208100000_streak_reminders.sql).
+// Only for pushes about schoolwork: personal items aren't in the streak. A nice extra, so if the lookup fails
+// (say, before that migration has run), the pushes go out without it.
+async function addStreaks(rows: DueRow[]) {
+  const school = (items: { course: string | null }[]) => items.some((d) => d.course !== null);
+  const wanted = rows.filter(
+    (row) => (row.kind === "deadlines" && school(row.data.tomorrow)) || (row.kind === "today" && school(row.data.today))
+  );
+  if (wanted.length === 0) return;
+  const { data, error } = await db.rpc("streaks_for", { p_users: [...new Set(wanted.map((row) => row.user_id))] });
+  if (error) {
+    console.error("streaks_for failed, sending without streaks:", error.message);
+    return;
+  }
+  const streaks = new Map((data as { user_id: string; streak: number }[]).map((s) => [s.user_id, s.streak]));
+  for (const row of wanted) {
+    if (row.kind === "deadlines" || row.kind === "today") row.data.streak = streaks.get(row.user_id);
+  }
+}
+
 Deno.serve(async (req) => {
   if (!sameSecret(req.headers.get("x-notify-secret") ?? "", env("NOTIFY_SECRET"))) {
     return new Response("Not allowed", { status: 401 });
@@ -114,6 +134,7 @@ Deno.serve(async (req) => {
   }
 
   const rows = (data ?? []) as DueRow[];
+  await addStreaks(rows);
   let sent = 0;
   let failed = 0;
   const gone: string[] = [];

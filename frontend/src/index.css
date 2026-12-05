@@ -363,6 +363,14 @@
   }
 }
 
+/* Right after an upload, each new deadline drops onto the calendar in turn (Calendar.tsx sets the delay) */
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.94);
+  }
+}
+
 @keyframes tick-grow {
   from {
     transform: scaleY(0.2);
@@ -718,6 +726,13 @@
     font-size: var(--text-sm);
     font-weight: 500;
     transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease);
+  }
+
+  /* A course as a chip, tinted with its color (--c): the classes you share with a study buddy (BuddyProfile.tsx) */
+  .chip-course {
+    border-color: color-mix(in srgb, var(--c, var(--ink-3)) 30%, var(--border));
+    background: color-mix(in srgb, var(--c, var(--ink-3)) 8%, var(--surface));
+    color: var(--ink);
   }
 
   button.chip {
@@ -2979,6 +2994,76 @@
   .side-day.is-leaving .side-row.is-popping,
   .side-day .rows.is-leaving .side-row.is-popping {
     animation: leave-fade 220ms 1700ms var(--ease) forwards;
+  }
+
+  /* Just uploaded: hidden until its turn, then drops in with a little bounce */
+  .ev-pill.is-dropping,
+  .ag-row.is-dropping {
+    animation: drop-in 420ms var(--spring) both;
+  }
+
+  /* Everything due today is ticked: "You're clear today" in green, its check popping in */
+  .side-day-label.is-cleared,
+  .ag-h.is-cleared {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    animation: fade-in 300ms var(--ease);
+  }
+
+  .side-day-label.is-cleared svg,
+  .ag-h.is-cleared svg {
+    animation: tick-pop 420ms 120ms var(--spring) both;
+  }
+
+  /* "You're less cooked than 70% of your class" above the poll's bars (components/ExamPollCard.tsx) */
+  .poll-standing {
+    margin-bottom: var(--space-2);
+    font: 600 var(--text-lg) / 1.3 var(--font-heading);
+    animation: rise-in 300ms var(--ease);
+  }
+
+  /* "Last week: all 6 on time" (components/LastWeekCard.tsx): its bars fill in one after another */
+  .week-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    animation: rise-in 260ms var(--ease);
+  }
+
+  .week-card-label {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .week-card-big {
+    font: 600 var(--text-lg) / 1.2 var(--font-heading);
+  }
+
+  .week-card-bar {
+    display: flex;
+    flex: 1 1 120px;
+    align-items: flex-end;
+    gap: 3px;
+    max-width: 220px;
+    height: 22px;
+  }
+
+  /* A week has a handful of deadlines: thin bars like the term bar's, not wide blocks */
+  .week-card .term-tick {
+    flex: 0 0 8px;
+  }
+
+  .week-card .term-tick.is-new {
+    animation: tick-grow 520ms var(--spring) both;
+  }
+
+  .week-card .icon-btn {
+    margin-left: auto;
   }
 
   /* What appears once a row has gone eases in instead of popping in */
