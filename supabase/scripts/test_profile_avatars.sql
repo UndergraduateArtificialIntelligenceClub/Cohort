@@ -1,4 +1,4 @@
--- Tests for profile pictures: supabase/migrations/20261208100000_profile_avatars.sql.
+-- Tests for profile pictures: supabase/migrations/20261208110000_profile_avatars.sql.
 --
 -- How to run: after running that migration, paste the whole file into Supabase → SQL Editor and run it,
 -- or `psql "$DATABASE_URL" -f supabase/scripts/test_profile_avatars.sql`.
