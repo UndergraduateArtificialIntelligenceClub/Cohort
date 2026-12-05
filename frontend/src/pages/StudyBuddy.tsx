@@ -29,6 +29,9 @@ import { supabaseConfigured } from "../lib/supabase";
 import { useIsPhone } from "../lib/useIsPhone";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+// Chats shown in a course before "Show more". Unread ones and the open one always show, so nothing new is hidden.
+const CHATS_SHOWN = 3;
 const courseHeadingId = (course: string) => `buddy-course-${course.replace(/\s+/g, "-")}`;
 
 function shortDate(timestamp: string) {
@@ -64,6 +67,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [checkedLocation, setCheckedLocation] = useState<string>();
   const [openedPane, setPane] = useState<Pane | null>(null);
   const [busyCourse, setBusyCourse] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string[]>([]);
   const [askNotify, setAskNotify] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -225,13 +229,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
     );
   }
 
-  // Every course with something in it, so a chat or invitation in a course that's over still has a place
+  // Every course with something in it, so a chat or invitation in a course that's over still has a place.
+  // Like a messaging app, courses with something new come first, then the most recently active.
+  const hasNew = (course: string) =>
+    invites.some((invite) => invite.course === course) || chats.some((chat) => chat.course === course && chat.unread);
+  const lastActive = (course: string) =>
+    Math.max(0, ...chats.filter((chat) => chat.course === course).map((chat) => Date.parse(chat.last_at ?? chat.created_at)));
   const courses = [...new Set([
     ...(myCourses ?? []),
     ...requests.map((request) => request.course),
     ...chats.map((chat) => chat.course),
     ...invites.map((invite) => invite.course),
-  ])].sort();
+  ])].sort((a, b) => Number(hasNew(b)) - Number(hasNew(a)) || lastActive(b) - lastActive(a) || a.localeCompare(b));
 
   async function find(course: string) {
     setBusyCourse(course);
@@ -328,7 +337,10 @@ function StudyBuddy({ userId }: { userId?: string }) {
       )}
 
       <div className="grid items-start gap-4 min-[721px]:grid-cols-[minmax(250px,340px)_minmax(0,1fr)]">
-        <section aria-labelledby="buddy-courses" className="panel min-w-0 p-4">
+        <section
+          aria-labelledby="buddy-courses"
+          className="panel min-w-0 p-4 min-[721px]:h-[min(640px,75vh)] min-[721px]:min-h-[28rem] min-[721px]:overflow-y-auto"
+        >
           <div className="section-head mb-1">
             <h2 id="buddy-courses" className="section-title">Your courses</h2>
             <span className="muted text-xs">Up to {MAX_BUDDIES_PER_COURSE} per course, {MAX_NEW_PER_DAY} new a day</span>
@@ -343,6 +355,11 @@ function StudyBuddy({ userId }: { userId?: string }) {
 
           {courses.map((course) => {
             const courseChats = chats.filter((chat) => chat.course === course);
+            const open = expanded.includes(course);
+            const shownChats = open
+              ? courseChats
+              : courseChats.filter((chat, i) => i < CHATS_SHOWN || chat.unread || chat.conversation_id === selected?.conversation_id);
+            const hiddenCount = courseChats.length - shownChats.length;
             const courseInvites = invites.filter((invite) => invite.course === course);
             const buddyCount = courseChats.filter((chat) => chat.kind === "pair").length;
             const waiting = requests.find((request) => request.course === course);
@@ -353,7 +370,21 @@ function StudyBuddy({ userId }: { userId?: string }) {
             return (
               <section key={course} aria-labelledby={headingId} className={`buddy-course${course === linkedCourse ? " is-linked" : ""}`}>
                 <div className="buddy-course-head">
-                  <h3 id={headingId} className="buddy-course-name">{course}</h3>
+                  <div className="buddy-course-title">
+                    <h3 id={headingId} className="buddy-course-name">{course}</h3>
+                    {/* A group needs at least 2 buddies from the course to invite */}
+                    {buddyCount >= 2 && (
+                      <button
+                        type="button"
+                        onClick={() => openPane({ kind: "create", course })}
+                        aria-current={(pane?.kind === "create" && pane.course === course) || undefined}
+                        className="btn btn-sm btn-start-group"
+                      >
+                        <IconUsers size={14} />
+                        Start a study group
+                      </button>
+                    )}
+                  </div>
                   {finished && !waiting ? (
                     <p className="row-meta">No upcoming deadlines, so no new buddies here. Your chats stay open.</p>
                   ) : full && (
@@ -379,7 +410,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                       </button>
                     </li>
                   ))}
-                  {courseChats.map((chat) => {
+                  {shownChats.map((chat) => {
                     const time = chat.last_at ?? chat.created_at;
                     return (
                       <li key={chat.conversation_id}>
@@ -408,6 +439,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
                       </li>
                     );
                   })}
+                  {(hiddenCount > 0 || (open && courseChats.length > CHATS_SHOWN)) && (
+                    <li>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setExpanded((current) => open ? current.filter((c) => c !== course) : [...current, course])}
+                        className="chat-row chat-row-more"
+                      >
+                        {open ? "Show fewer" : `Show ${hiddenCount} more`}
+                      </button>
+                    </li>
+                  )}
                 </ul>
 
                 {waiting ? (
@@ -440,18 +483,6 @@ function StudyBuddy({ userId }: { userId?: string }) {
                   </button>
                 )}
 
-                {/* A group needs at least 2 buddies from the course to invite */}
-                {buddyCount >= 2 && (
-                  <button
-                    type="button"
-                    onClick={() => openPane({ kind: "create", course })}
-                    aria-current={(pane?.kind === "create" && pane.course === course) || undefined}
-                    className="btn btn-start-group mt-2 w-full"
-                  >
-                    <IconUsers size={18} />
-                    Start a study group
-                  </button>
-                )}
               </section>
             );
           })}

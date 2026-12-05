@@ -978,7 +978,23 @@
     background: var(--subtle);
   }
 
-  /* "Start a study group" at the end of a course */
+  /* Course name, with "Start a study group" on the right. Wraps under the name when the column is narrow. */
+  .buddy-course-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  /* "Show 4 more" under a course's newest chats, lined up with the names */
+  .chat-row-more {
+    padding-left: calc(var(--space-2) + 32px + var(--space-3));
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+
+  /* "Start a study group" next to the course name */
   .btn-start-group {
     border-color: var(--accent);
     color: var(--accent);
