@@ -2599,25 +2599,6 @@
     margin-left: calc(-1 * var(--space-2));
   }
 
-  /* "Share anonymously with classmates", in the review popup's footer above Add (#46). Its own row: the popup is
-     too narrow for it and both buttons on one line. */
-  .review-share {
-    flex-basis: 100%;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
-    color: var(--ink-2);
-    cursor: pointer;
-  }
-
-  .review-share input {
-    width: 16px;
-    height: 16px;
-    margin: 0;
-    accent-color: var(--accent);
-  }
-
   .review-list {
     margin: var(--space-1) 0 0;
     padding: 0;
@@ -4604,11 +4585,6 @@
 
   .modal-actions > .flex-1 {
     display: none;
-  }
-
-  /* Tall enough to tap */
-  .review-share {
-    min-height: 36px;
   }
 
   .modal-actions .btn {
