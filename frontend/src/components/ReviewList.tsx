@@ -32,8 +32,10 @@ type Props = {
   error: string;
   // parsed: the deadlines kept, with their course's name as typed here. added: undated items the student gave a
   // date and anything moved to Personal, kept apart because those are theirs, not the syllabus's, so they aren't
-  // shared to the course library. fixes: how much the student changed, for the parse quality numbers on /admin
-  onDone: (parsed: Deadline[], added: Deadline[], fixes: EventCounts) => void;
+  // shared to the course library. undated: every undated item of the courses being saved, dated or not, as the
+  // syllabus gave it but under the course's name as typed here, so the course library can ask classmates about them
+  // too (bug 44, #221). fixes: how much the student changed, for the parse quality numbers on /admin
+  onDone: (parsed: Deadline[], added: Deadline[], undated: UndatedItem[], fixes: EventCounts) => void;
   onCancel: () => void;
 };
 
@@ -226,9 +228,15 @@ function ReviewList({ deadlines, undated, source, syllabusText, share, onShare, 
     // Personal items and dates the student gave are theirs, not the syllabus's, so they stay out of the library
     const theirs = (it: Item) => it.undated || it.courseId === null;
     const added = kept.filter(theirs);
+    const stillUndated = items.flatMap((it) => {
+      const course = nameOf(it.courseId);
+      const u = it.undated && !it.removed && course ? undated[Number(it.id.slice("review-undated-".length))] : undefined;
+      return u && course ? [{ ...u, course }] : [];
+    });
     onDone(
       kept.filter((it) => !theirs(it)).map(toDeadline),
       added.map(toDeadline),
+      stillUndated,
       {
         found: deadlines.length,
         undated: undated.length,

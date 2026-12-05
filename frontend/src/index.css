@@ -30,6 +30,10 @@
   --border: #ebece8;
   --border-strong: #d6d8d3;
   --border-hover: #b4b7b1;
+  /* A text field's edge is how you see there's a field at all, so it needs 3:1 against the page, a panel and
+     --subtle (WCAG 1.4.11, #73). The other borders stay faint. */
+  --input-border: #878a85;
+  --input-border-hover: #7a7d78;
   --ink: #18191b;
   --ink-hover: #2e3033;
   --ink-2: #55585d;
@@ -157,6 +161,8 @@
   --border: #2c302e;
   --border-strong: #3a3f3c;
   --border-hover: #4d534f;
+  --input-border: #6f7571;
+  --input-border-hover: #878d89;
   --ink: #f1f3f1;
   --ink-hover: #ffffff;
   --ink-2: #a8aeaa;
@@ -610,6 +616,11 @@
     text-underline-offset: 3px;
   }
 
+  .link:disabled {
+    color: var(--ink-2);
+    cursor: default;
+  }
+
   /* ---------- Buttons ----------
      Pills. Secondary buttons are white with a soft lip under them; the main one is lime. Pressing any of them
      squashes it a little (0.96), so a tap always feels like it landed. */
@@ -803,7 +814,7 @@
     width: 100%;
     height: calc(var(--control) + 4px);
     padding: 0 var(--space-3);
-    border: 1.5px solid var(--border);
+    border: 1.5px solid var(--input-border);
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--ink);
@@ -815,7 +826,7 @@
 
   @media (hover: hover) {
     .input:hover:not(:focus) {
-      border-color: var(--border-hover);
+      border-color: var(--input-border-hover);
     }
   }
 
@@ -1277,6 +1288,30 @@
     color: color-mix(in oklab, var(--c, var(--brand)) 55%, white);
   }
 
+  /* A picked emoji (lib/avatar.ts) fills more of the circle than a letter would */
+  .avatar-emoji {
+    font-size: 13px;
+  }
+
+  .avatar-lg.avatar-emoji {
+    font-size: 20px;
+  }
+
+  .avatar-xl.avatar-emoji {
+    font-size: 36px;
+  }
+
+  /* A picked photo fills the circle */
+  .avatar-photo {
+    overflow: hidden;
+  }
+
+  .avatar-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
   /* Course color dot. Set --c on it or a parent. */
   .dot {
     display: inline-block;
@@ -1297,6 +1332,9 @@
     background: var(--subtle);
     color: var(--ink-2);
     font-size: var(--text-md);
+    /* Notices quote titles and error messages. A URL or snake_case title has no spaces to wrap at, so it
+       breaks mid-word rather than push the page wider than a phone (#188). */
+    overflow-wrap: anywhere;
     animation: rise-in var(--duration-3) var(--ease-out) backwards;
   }
 
@@ -1608,12 +1646,13 @@
   }
 
   @media (hover: hover) {
-    .account-menu .sheet-item:hover {
+    .account-menu .sheet-item:hover:not(:disabled) {
       background: var(--subtle);
     }
   }
 
-  .account-menu .sheet-item svg {
+  .account-menu .sheet-item svg,
+  .account-menu .sheet-item-spinner {
     width: 16px;
     height: 16px;
   }
@@ -1689,6 +1728,20 @@
     transition: background-color var(--duration) var(--ease-out);
   }
 
+  /* Busy, like "Logging out…" */
+  .sheet-item:disabled {
+    color: var(--ink-2);
+    cursor: default;
+  }
+
+  /* In the icon's place, the same width, so the label doesn't move */
+  .sheet-item-spinner {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+  }
+
   .sheet-list li:first-child .sheet-item {
     border-top: 0;
   }
@@ -1745,61 +1798,138 @@
     color: var(--accent);
   }
 
-  /* ---------- Term wrapped (pages/Wrapped.tsx, components/WrappedCard.tsx) ----------
-     One loud story card, the one place the app is a poster instead of a page: it's the picture people share, so
-     it's drawn as an SVG and its colors are below ("Term wrapped's card"). The page is just the card and two buttons. */
-  .wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  /* The card fills the height it can at story shape (9:16), never wider than a phone's card */
-  .wrap-stage {
-    width: min(100%, 420px, calc((100dvh - 230px) * 9 / 16));
-    min-width: min(100%, 300px);
-    perspective: 1400px;
-  }
-
-  .wrap-tilt {
-    transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
-    transition: transform 500ms var(--ease-out);
-  }
-
-  .wrap-stage:hover .wrap-tilt {
-    transition-duration: 120ms;
+  /* ---------- Term wrapped (pages/Wrapped.tsx, components/WrappedScreen.tsx and WrappedCard.tsx) ----------
+     One loud poster over the whole screen, the one place the app isn't a page: it's the picture people share, so
+     it's drawn as an SVG, and its colors are the --wrap ones in the tokens. The buttons float on it in the card's
+     own style: paper pills with a thick black edge and a hard shadow, like the sticker. */
+  .wrap-screen {
+    /* The buttons' height: bigger on a computer, where the poster is bigger */
+    --wrap-btn: 44px;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    overflow: hidden;
+    background: var(--wrap-bg);
+    animation: fade-in 240ms var(--ease);
   }
 
   .wrap-card {
     display: block;
     width: 100%;
-    height: auto;
-    border-radius: 28px;
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 0.08),
-      0 18px 40px -12px rgb(0 0 0 / 0.28);
-    animation: fade-in var(--duration-3) var(--ease-out) backwards;
+    height: 100%;
   }
 
-  .wrap-actions {
+  /* The pattern's hop when the look changes, around its own middle */
+  .wrap-art {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .wrap-buttons {
+    position: absolute;
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    margin-top: var(--space-5);
+    gap: var(--space-2);
   }
 
-  /* The card lands like it was tossed onto the table (only when motion is welcome) */
-  @media (prefers-reduced-motion: no-preference) {
-    .wrap-card {
-      animation: wrap-toss 700ms var(--ease-pop) backwards;
+  .wrap-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    height: var(--wrap-btn);
+    padding: 0;
+    border: 3px solid var(--wrap-ink);
+    border-radius: 999px;
+    background: var(--wrap-paper);
+    box-shadow: 3px 3px 0 var(--wrap-ink);
+    color: var(--wrap-ink);
+    font: 800 17px / 1 "Baloo 2", system-ui, sans-serif;
+    cursor: pointer;
+    transition-property: translate, box-shadow;
+    transition-duration: var(--duration);
+    transition-timing-function: var(--ease);
+  }
+
+  .wrap-btn:hover:not(:disabled) {
+    translate: -1px -1px;
+    box-shadow: 4px 4px 0 var(--wrap-ink);
+  }
+
+  .wrap-btn:active:not(:disabled) {
+    translate: 2px 2px;
+    box-shadow: 1px 1px 0 var(--wrap-ink);
+  }
+
+  .wrap-btn:focus-visible {
+    outline: 3px solid var(--wrap-paper);
+    outline-offset: 3px;
+  }
+
+  .wrap-btn:disabled {
+    cursor: progress;
+  }
+
+  .wrap-btn-round {
+    width: var(--wrap-btn);
+  }
+
+  /* Share, in the look's bright color */
+  .wrap-btn-main {
+    padding: 0 var(--space-4) 0 14px;
+    background: var(--wrap-pop);
+  }
+
+  @media (min-width: 1024px) and (min-height: 640px) {
+    .wrap-screen {
+      --wrap-btn: 56px;
     }
 
-    @keyframes wrap-toss {
-      from {
-        opacity: 0;
-        transform: translateY(40px) rotate(-6deg) scale(0.9);
-      }
+    .wrap-btn-main {
+      padding: 0 var(--space-5) 0 var(--space-4);
+      font-size: 20px;
     }
+
+    .wrap-buttons {
+      right: var(--space-6);
+      bottom: var(--space-6);
+      gap: var(--space-3);
+    }
+
+    .wrap-note {
+      right: var(--space-6);
+      bottom: calc(var(--space-6) + var(--wrap-btn) + var(--space-3));
+    }
+  }
+
+  .wrap-btn .spinner {
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+  }
+
+  /* "Saved to your downloads", or why the picture couldn't be made, just above the buttons */
+  .wrap-note {
+    position: absolute;
+    right: max(var(--space-4), env(safe-area-inset-right));
+    bottom: calc(var(--space-4) + var(--wrap-btn) + var(--space-3) + env(safe-area-inset-bottom));
+    max-width: min(360px, calc(100vw - 2 * var(--space-4)));
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 3px solid var(--wrap-ink);
+    border-radius: 14px;
+    background: var(--wrap-paper);
+    box-shadow: 3px 3px 0 var(--wrap-ink);
+    color: var(--wrap-ink);
+    font-size: var(--text-md);
+    font-weight: 500;
+    animation: fade-in var(--duration) var(--ease);
+  }
+
+  .wrap-note.is-error {
+    background: var(--wrap-butter);
   }
 
   /* ---------- "How ready are you?" and "How cooked are you?" (components/ExamPollCard.tsx) ----------
@@ -1841,6 +1971,7 @@
     color: var(--ink-2);
     font-size: var(--text-sm);
     font-weight: 700;
+    overflow-wrap: anywhere;
   }
 
   .cooked-answer {
@@ -2087,7 +2218,8 @@
 
   .cooked-bars li {
     display: grid;
-    grid-template-columns: 9.5em 1fr 3em;
+    /* A long answer ("IT'S GENUINELY WRAPS") wraps on a small phone rather than squeezing its bar away */
+    grid-template-columns: minmax(6em, 12em) minmax(64px, 1fr) 3em;
     align-items: center;
     gap: var(--space-3);
     color: var(--ink-2);
@@ -2301,6 +2433,11 @@
 
   .date-change .muted {
     font-size: var(--text-sm);
+  }
+
+  /* Only the title breaks mid-word, so the course code beside it stays whole */
+  .date-change-what strong {
+    overflow-wrap: anywhere;
   }
 
   .date-change-actions {
@@ -2573,6 +2710,11 @@
     padding-left: 0;
   }
 
+  /* Just answered "Yes" (AgendaList.tsx): it looks the same but can't be opened until it goes */
+  .ag-ask .ag-main:disabled {
+    cursor: default;
+  }
+
   /* Next up: the one thing to do now, the one bright block on the page */
   .ag-hero {
     position: relative;
@@ -2597,6 +2739,7 @@
     font: 900 30px / 1.1 var(--font-heading);
     letter-spacing: -0.02em;
     text-align: left;
+    overflow-wrap: anywhere;
     cursor: pointer;
   }
 
@@ -2706,6 +2849,7 @@
     gap: 2px var(--space-2);
     min-width: 0;
     font-size: var(--text-md);
+    overflow-wrap: anywhere;
   }
 
   .ag-hell-head {
@@ -2771,6 +2915,7 @@
     bottom: var(--dock-space);
     z-index: 5;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     margin: var(--space-4) calc(-1 * var(--space-4)) 0;
@@ -2778,6 +2923,11 @@
     background: color-mix(in srgb, var(--bg) 88%, transparent);
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
+  }
+
+  /* An upload error gets its own row above the button, so it's on screen however far down the page is */
+  .phone-bar > .notice {
+    flex-basis: 100%;
   }
 
   .phone-bar .btn-primary {
@@ -3054,6 +3204,11 @@
     background: var(--surface);
     box-shadow: var(--shadow-float);
     animation: pop-in var(--duration-3) var(--ease-pop) backwards;
+  }
+
+  /* A popup takes focus itself when it opens (lib/useDialog.ts), so the ring would go round the whole popup */
+  .modal:focus {
+    outline: none;
   }
 
   .modal-head {
@@ -3610,6 +3765,10 @@
     background: var(--brand);
     box-shadow: inset 0 -3px 0 var(--brand-lip);
     animation: blob 1.6s ease-in-out infinite;
+  }
+
+  .busy-cancel {
+    margin-top: var(--space-3);
   }
 
   .add-page > .notice {
@@ -5148,9 +5307,12 @@
     }
   }
 
+  /* "Delete <title>? This can't be undone." A URL or snake_case title has no spaces to wrap at, so it breaks
+     mid-word rather than push the page wider than a phone (#188) */
   .ed-confirm-text {
     flex-basis: 100%;
     color: var(--ink-2);
+    overflow-wrap: anywhere;
   }
 
   /* Phones: bigger buttons in thumb reach. Save (or Add) takes the rest of its row, or a row of its own when
@@ -6148,7 +6310,16 @@ html:root {
   }
   .cal-panel > div > div:first-child {
     flex-wrap: nowrap;
+    gap: var(--space-2);
     padding: 0 var(--space-4) var(--space-2);
+  }
+  /* On a 320px phone "September 2027", Today and the arrows were 343px wide, so the page scrolled sideways
+     (#197). The empty middle of the toolbar gives up its gap and the controls sit closer: 291px. */
+  .cal-panel > div > div:first-child > div:empty {
+    display: none;
+  }
+  .cal-panel > div > div:first-child > div:last-child {
+    gap: var(--space-2);
   }
   .cal-panel [role="heading"] {
     font-size: 20px;

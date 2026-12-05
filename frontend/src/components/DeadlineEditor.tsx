@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CATEGORIES, type Category, type Deadline } from "../types";
-import { isPersonal, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
+import { isPersonal, itemName, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
 import { afterMorph, morph, morphName } from "../lib/morph";
 import { reveal } from "../lib/reveal";
 import ValueRow from "./ValueRow";
@@ -449,6 +449,8 @@ function DeadlineEditor({
               disabled={busy}
               // Stays open, so edits made before ticking aren't lost
               onClick={() => run(onDone).then((ok) => ok && setDoneHere(!done))}
+              // With its course, so a screen reader says which "Quiz 1" (#207)
+              aria-label={`${done ? "Mark not done" : "Mark done"}: ${itemName(deadline)}`}
             >
               {done ? "Mark not done" : "Mark done"}
             </Button>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import { loadCourseColors, PALETTE, type ColorChoices } from "../lib/courseColors";
 import { loadBuddyBio } from "../lib/profile";
 import { loadMutualCourses } from "../lib/studyBuddy";
@@ -9,18 +10,20 @@ type Props = {
   name: string;
   // Their user id, so their avatar is the same color as in the chat (components/ui/Avatar.tsx)
   seed?: string;
+  // Their picture, if they've picked one (lib/avatar.ts)
+  look: AvatarLook | undefined;
   course: string;
   onClose: () => void;
   onBlock?: () => void;
   onReport?: () => void;
 };
 
-// A study buddy's profile, opened by clicking their avatar or the chat's header: their initial, first name,
+// A study buddy's profile, opened by clicking their avatar or the chat's header: their picture, first name,
 // the course you matched in, their bio and the classes you share. Only ever the first name (#67); the bio and
 // shared classes are only readable while the match is active (study_buddy_bio in 20261201120000_profiles_bio.sql,
 // mutual_courses in 20261205130000_mutual_courses.sql). A study group member you aren't matched with (no matchId)
 // shows just their name and the group's course.
-function BuddyProfile({ matchId, name, seed, course, onClose, onBlock, onReport }: Props) {
+function BuddyProfile({ matchId, name, seed, look, course, onClose, onBlock, onReport }: Props) {
   // undefined while loading, null if the chat has ended, "" if they haven't written a bio
   const [bio, setBio] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState("");
@@ -50,7 +53,7 @@ function BuddyProfile({ matchId, name, seed, course, onClose, onBlock, onReport 
   return (
     <Sheet title={`${name}'s profile`} showTitle={false} onClose={onClose}>
       <div className="buddy-card">
-        <Avatar name={name} seed={seed} size="xl" />
+        <Avatar name={name} seed={seed} look={look} size="xl" />
         <div>
           <p className="modal-title">{name}</p>
           <p className="muted text-sm">{matchId === undefined ? `In your study group for ${course}` : `Your study buddy in ${course}`}</p>

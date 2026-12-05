@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
 import { IconEye, IconEyeOff } from "../components/Icons";
 import { Button, Field, IconButton, Input } from "../components/ui";
-import { supabase } from "../lib/supabase";
+import { rememberResetting } from "../lib/recovery";
+import { authErrorText, supabase } from "../lib/supabase";
 
 const MIN_LENGTH = 6;
 
@@ -35,9 +36,11 @@ function ResetPassword({ email, onDone }: Props) {
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) {
-        setMessage({ text: error.message, kind: "error" });
+        setMessage({ text: authErrorText(error), kind: "error" });
       } else {
         setSaved(true);
+        // Done: a refresh from here goes into the app
+        rememberResetting(false);
         setMessage({ text: "Password updated. Use it next time you sign in.", kind: "info" });
       }
     } catch {
@@ -98,6 +101,13 @@ function ResetPassword({ email, onDone }: Props) {
         <Button type="submit" variant="primary" block loading={busy}>
           Save password
         </Button>
+
+        {/* A way out for someone who remembered their password. The link already logged them in (bug 68). */}
+        <p className="muted text-center text-xs">
+          <button type="button" onClick={onDone} className="link">
+            Not now
+          </button>
+        </p>
       </form>
     </AuthCard>
   );

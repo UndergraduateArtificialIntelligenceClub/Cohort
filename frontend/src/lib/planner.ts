@@ -8,7 +8,7 @@ import { isPersonal } from "./courses";
 // or the forecast: those are about schoolwork.
 
 // ---------- Dates ----------
-// Deadlines are "YYYY-MM-DD" in the student's own time zone. Day maths runs on whole UTC days,
+// Deadlines are "YYYY-MM-DD" days in Edmonton, where the classes are. Day maths runs on whole UTC days,
 // so daylight saving can never shift a deadline by a day.
 
 function dayNumber(iso: string): number {
@@ -20,14 +20,59 @@ function fromDayNumber(n: number): string {
   return new Date(n * 86_400_000).toISOString().slice(0, 10);
 }
 
-// A local Date (like the ones FullCalendar hands out) as "YYYY-MM-DD"
+// A day on FullCalendar's grid (a Date at local midnight) as "YYYY-MM-DD". Not for moments like now or a tick's
+// time: those go through inEdmonton, or they follow the phone's time zone.
 export function toISO(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+// "Today", "on time" and when an exam has started all follow Edmonton's clock, not the phone's. A student home in
+// Toronto or Shanghai for the break still has things due at 11:59 PM Edmonton time, and shouldn't see them as
+// overdue an hour early, or lose their streak for ticking them before then. The browser's own time zone data
+// knows Edmonton's offset (UTC-6 all year since 2026, earlier years had daylight saving), so none is hardcoded.
+export const CAMPUS_TIME_ZONE = "America/Edmonton";
+const edmontonClock = new Intl.DateTimeFormat("en-CA", {
+  timeZone: CAMPUS_TIME_ZONE,
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+// A moment (a Date, or a timestamp like done_at) as the day and time it was in Edmonton
+export function inEdmonton(at: Date | string): { date: string; hour: number; minute: number } {
+  const part = Object.fromEntries(edmontonClock.formatToParts(new Date(at)).map((p) => [p.type, p.value]));
+  return { date: `${part.year}-${part.month}-${part.day}`, hour: Number(part.hour), minute: Number(part.minute) };
+}
+
+// The moment it's this time of day in Edmonton on this day. Hours past 23 run into the next day.
+export function edmontonMoment(iso: string, hour: number, minute: number): Date {
+  // Read the time as if Edmonton were UTC, then move it by the gap between that and Edmonton's clock at that
+  // moment. A second pass covers a guess that landed on the other side of a daylight saving change.
+  const wanted = (dayNumber(iso) * 24 + hour) * 3_600_000 + minute * 60_000;
+  let at = wanted;
+  for (let pass = 0; pass < 2; pass++) {
+    const shown = inEdmonton(new Date(at));
+    at += wanted - ((dayNumber(shown.date) * 24 + shown.hour) * 3_600_000 + shown.minute * 60_000);
+  }
+  return new Date(at);
+}
+
 export function todayISO(): string {
-  return toISO(new Date());
+  return inEdmonton(new Date()).date;
+}
+
+// Edmonton's clock right now as "YYYY-MM-DDTHH:MM:SS", for FullCalendar's `now`. It needs the time of day too:
+// it waits from that time until the next day starts to move its Today highlight, so a bare date would leave the
+// highlight on yesterday for up to a day.
+export function edmontonNowISO(): string {
+  const now = new Date();
+  const { date, hour, minute } = inEdmonton(now);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date}T${pad(hour)}:${pad(minute)}:${pad(now.getUTCSeconds())}`;
 }
 
 export function addDays(iso: string, days: number): string {

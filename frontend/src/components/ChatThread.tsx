@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import {
   DEFAULT_REACTIONS,
   loadQuickReactions,
@@ -17,7 +18,7 @@ import ChatMessage from "./ChatMessage";
 import EmojiPicker, { CustomizeReactions } from "./EmojiPicker";
 import ForwardSheet, { type ForwardTarget } from "./ForwardSheet";
 import { IconCopy, IconFlag, IconForward, IconPlus, IconReply } from "./Icons";
-import { FieldError, MenuItem, MenuList, Sheet } from "./ui";
+import { Button, FieldError, MenuItem, MenuList, Sheet } from "./ui";
 
 // The messages and composer of one study buddy chat, pair or group: laying out the messages, the line between days
 // and join notices, replies, reactions, forwarding, and the phone menu. StudyChatThread around it owns loading the messages, their live
@@ -78,6 +79,9 @@ type Props = {
   joinMarkers: StudyGroupJoinMarker[];
   // Older messages weren't loaded
   truncated: boolean;
+  // Loads the page of messages before the oldest one shown, and whether that's running
+  onShowOlder: () => void;
+  loadingOlder: boolean;
   // Access is checked and the messages are loaded
   ready: boolean;
   // Still loading, with nothing gone wrong
@@ -88,6 +92,8 @@ type Props = {
   nameOf: (userId: string) => string;
   // Their avatar's color seed (their user id), so they look the same everywhere
   seedOf: (userId: string) => string | undefined;
+  // Someone's picture (lib/avatar.ts), or undefined for their letter
+  lookOf?: (userId: string) => AvatarLook | undefined;
   // Opens a sender's profile, or undefined when it can't be opened (someone who left the group)
   avatarAction: (message: Message) => (() => void) | undefined;
   // Group chats: report someone else's message
@@ -114,12 +120,15 @@ export default function ChatThread({
   messages,
   joinMarkers,
   truncated,
+  onShowOlder,
+  loadingOlder,
   ready,
   loading,
   listRef,
   onScroll,
   nameOf,
   seedOf,
+  lookOf,
   avatarAction,
   onReport,
   canSend,
@@ -249,6 +258,12 @@ export default function ChatThread({
           </p>
         )}
         {failed}
+        {/* Only the newest messages load when a chat opens (#216) */}
+        {ready && truncated && (
+          <Button variant="quiet" size="sm" className="shrink-0 self-center" loading={loadingOlder} onClick={onShowOlder}>
+            {loadingOlder ? "Loading older messages…" : "Show older messages"}
+          </Button>
+        )}
         {ready && rows.length === 0 && empty}
         {ready &&
           rows.map((row, i) => {
@@ -273,6 +288,7 @@ export default function ChatThread({
                   me={me}
                   nameOf={nameOf}
                   seed={seedOf(m.sender)}
+                  look={lookOf?.(m.sender)}
                   original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
                   reactions={reactions.get(m.id) ?? []}
                   quick={quick}

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { logOut } from "../lib/logout";
+import { useMe } from "../lib/avatar";
+import { useLogOut } from "../lib/logout";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
 import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
-import { MenuItem, MenuList, Segmented, Sheet } from "./ui";
+import { Avatar, MenuItem, MenuList, Segmented, Sheet, Spinner } from "./ui";
 
 const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
   { value: "system", icon: <IconMonitor />, title: "Match system" },
@@ -12,15 +13,18 @@ const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
   { value: "dark", icon: <IconMoon />, title: "Dark" },
 ];
 
-// The account button at the right of the top bar: your first letter in a circle (your email is in the menu).
+// The account button at the right of the top bar: your picture, as your study buddies see it (your email is in the
+// menu).
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
 // then Log out, and under them light or dark mode (System follows the device, and is the default). The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
 function AccountMenu({ email }: { email: string | undefined }) {
   const [open, setOpen] = useState(false);
+  const me = useMe();
   const isPhone = useIsPhone();
   const navigate = useNavigate();
   const theme = useTheme();
+  const { loggingOut, logOut } = useLogOut();
   const close = () => setOpen(false);
 
   const items = (
@@ -34,8 +38,17 @@ function AccountMenu({ email }: { email: string | undefined }) {
       >
         Manage account
       </MenuItem>
-      <MenuItem icon={<IconLogout size={20} />} onClick={logOut}>
-        Log out
+      {/* Busy while it runs, so a double tap doesn't log out twice (#222) */}
+      <MenuItem icon={
+          loggingOut ? (
+            <span className="sheet-item-spinner">
+              <Spinner />
+            </span>
+          ) : (
+            <IconLogout size={20} />
+          )
+        } disabled={loggingOut} onClick={logOut}>
+        {loggingOut ? "Logging out…" : "Log out"}
       </MenuItem>
     </MenuList>
   );
@@ -69,10 +82,14 @@ function AccountMenu({ email }: { email: string | undefined }) {
         title={email}
         onClick={() => setOpen(!open)}
       >
-        {/* Your first letter in a circle, like a study buddy's (the email is in the menu) */}
-        <span className="avatar avatar-lg" aria-hidden="true">
-          {email ? email[0].toUpperCase() : <IconUserCircle size={20} />}
-        </span>
+        {/* Your picture, as your study buddies see it (#142). Until it loads, or with no login, your email's first letter. */}
+        {me ? (
+          <Avatar name={me.name} seed={me.id} look={me.look} size="lg" />
+        ) : (
+          <span className="avatar avatar-lg" aria-hidden="true">
+            {email ? email[0].toUpperCase() : <IconUserCircle size={20} />}
+          </span>
+        )}
       </button>
 
       {open &&

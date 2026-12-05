@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Deadline } from "../types";
-import { courseLabel, isPersonal } from "../lib/courses";
+import { courseLabel, isPersonal, itemName } from "../lib/courses";
 import { loadDismissed, saveDismissed } from "../lib/finishAsk";
 import { morphName } from "../lib/morph";
 import { bySchedule, courseCount, daysUntil, isSatExam, longDate, makeForecast, makePlan, timeLabel, weekLabel } from "../lib/planner";
@@ -134,7 +134,7 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, fresh = fa
         className="ag-tick"
         onClick={() => onToggleDone(d)}
         aria-pressed={!!ticked}
-        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${courseLabel(d)} ${d.title}`}
+        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${itemName(d)}`}
       >
         <span>{ticked && <IconCheck size={14} />}</span>
       </button>
@@ -320,6 +320,7 @@ function AgendaList({
                   className="flex-1"
                   icon={<IconCheck />}
                   onClick={() => onToggleDone(hero)}
+                  aria-label={`Mark done: ${itemName(hero)}`}
                 >
                   Mark done
                 </Button>
@@ -370,25 +371,45 @@ function AgendaList({
             Did you finish?
           </h2>
           <ul className="ag-list">
-            {askFinished.map((d) =>
-              isOpen(d) ? (
-                <li key={d.id} className="ag-edit">
-                  {editor}
+            {askFinished.map((d) => {
+              if (isOpen(d)) {
+                return (
+                  <li key={d.id} className="ag-edit">
+                    {editor}
+                  </li>
+                );
+              }
+              // Just answered "Yes": the row says "Done" with a pop until it goes (POP_MS in Calendar.tsx), like
+              // Next up, and takes no taps (#203). It used to look unanswered for 2.2 seconds, so people tapped "Yes"
+              // again, which counted as undo and saved it not done. "Done" is narrower than "Yes" and "No", so the
+              // title is off too, or that second tap could open the deadline instead.
+              const answered = !!d.id && !!popping?.has(d.id);
+              return (
+                <li key={d.id} className="ag-ask" style={courseVar(courseColors[courseLabel(d)], d)}>
+                  <button type="button" className="ag-main" data-opens={d.id} onClick={() => onOpen(d)} disabled={answered}>
+                    <span className="ag-title">{d.title}</span>
+                    <span className="ag-meta">
+                      <Owner d={d} />
+                      <span>{longDate(d.date)}</span>
+                    </span>
+                  </button>
+                  {answered ? (
+                    <Button className="is-popping" icon={<IconCheck size={16} className="text-accent" />} disabled>
+                      Done
+                    </Button>
+                  ) : (
+                    <>
+                      <Button onClick={() => onToggleDone(d)} aria-label={`Yes, I finished ${itemName(d)}`}>
+                        Yes
+                      </Button>
+                      <Button variant="quiet" onClick={() => dismiss(d)} aria-label={`No, I didn't finish ${itemName(d)}`}>
+                        No
+                      </Button>
+                    </>
+                  )}
                 </li>
-              ) : (
-              <li key={d.id} className="ag-ask" style={courseVar(courseColors[courseLabel(d)], d)}>
-                <button type="button" className="ag-main" data-opens={d.id} onClick={() => onOpen(d)}>
-                  <span className="ag-title">{d.title}</span>
-                  <span className="ag-meta">
-                    <Owner d={d} />
-                    <span>{longDate(d.date)}</span>
-                  </span>
-                </button>
-                <Button onClick={() => onToggleDone(d)}>Yes</Button>
-                <Button variant="quiet" onClick={() => dismiss(d)}>No</Button>
-              </li>
-              )
-            )}
+              );
+            })}
           </ul>
         </section>
       )}

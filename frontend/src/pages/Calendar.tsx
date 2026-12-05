@@ -46,6 +46,7 @@ import {
   addDays,
   bySchedule,
   courseCount,
+  edmontonNowISO,
   fullDate,
   longDate,
   makeForecast,
@@ -221,8 +222,11 @@ function Calendar() {
   function openDraft(d: Deadline) {
     morph(() => startDraft(d));
   }
+  // With its real copy (#218): the lists hand over a row that's still popping as not done (see settle), so opening one
+  // just after ticking it offered "Mark done", which unticked it, and saving an edit showed it not done again though
+  // the database still said done
   function openDeadline(d: Deadline) {
-    morph(() => setSelectedDeadline(d));
+    morph(() => setSelectedDeadline(deadlines?.find((real) => real.id !== undefined && real.id === d.id) ?? d));
   }
   // Opening a deadline waits until they've loaded
   if (addRequest && handledAdd !== location.key && (!openRequest || deadlines)) {
@@ -445,15 +449,16 @@ function Calendar() {
   }
 
   // Tick or untick from the list. Shown at once, put back if saving fails.
-  // When Next up is ticked the next one slides up under the pointer, so the second click of a double-click used to
-  // tick that one too, silently ending its reminders. Clicks that close together are one.
   // Clicking a row while it's still popping unticks it: the lists hand it over as not done, so it's told apart by
-  // poppingNow.
+  // poppingNow. So a double-click's second click would untick what the first just ticked; two clicks on the same row
+  // that close together are one. Only the same row: a ticked row (and Next up, whose Done button stays while it
+  // pops) stays put, so a quick click on the next row down is meant for that row and ticks it (#183).
   // 300ms: long enough to swallow a double-click's second click, short enough that a quick undo isn't ignored.
-  const lastToggle = useRef(0);
+  const lastToggle = useRef({ id: "", at: 0 });
   async function toggleDone(deadline: Deadline) {
-    if (Date.now() - lastToggle.current < 300) return;
-    lastToggle.current = Date.now();
+    const id = deadline.id ?? "";
+    if (id === lastToggle.current.id && Date.now() - lastToggle.current.at < 300) return;
+    lastToggle.current = { id, at: Date.now() };
     setError("");
     const undoing = !!deadline.id && poppingNow.current.has(deadline.id);
     if (undoing) stopPop(deadline.id!);
@@ -477,6 +482,8 @@ function Calendar() {
       await setDone(deadline.id!, done);
     } catch (e) {
       apply(!done, deadline.done_at ?? null);
+      // Not done after all: stop the cross-off now, or the row stays crossed out (and Next up's button stays
+      // on "Done") for the rest of the pop, under the error saying it didn't save (#209)
       if (deadline.id) stopPop(deadline.id);
       dismissToast(key);
       setConfetti(null);
@@ -538,10 +545,11 @@ function Calendar() {
     return place === undefined ? undefined : { animationDelay: `${place * DROP_STEP_MS}ms` };
   };
   // The heaviest week coming up (hell week, lib/planner.ts), if there is one: its row on the grid is tinted
-  // and labeled. Counted like the sidebar: only what's still to do (not done, today or later) in the courses
-  // being shown, so the label and the sidebar never disagree. The forecast starts at this week.
-  // Done items still count toward the term's usual week.
-  const hell = makeForecast(applyFilters(deadlines ?? [], { ...filters, hideDone: false }), today, { openOnly: true }).hell;
+  // and labeled. Only what's still to do (not done, today or later) counts. The forecast starts at this week.
+  // It counts every course, even ones hidden under Courses, because the Sunday notification (hell_week_for() in SQL)
+  // and the List view can't see that choice: hiding a course used to move the label to a different week than the
+  // notification named (bug 55a, #215). Hiding a course still hides its items from the grid.
+  const hell = makeForecast(deadlines ?? [], today, { openOnly: true }).hell;
   const inHellWeek = (date: string) => !!hell && date >= hell.start && date <= addDays(hell.start, 6);
   const hellCourses = hell ? courseCount(hell.items) : 0;
   const hellLabel = hell && `Big week ahead · ${hell.items.length} due across ${hellCourses} course${hellCourses === 1 ? "" : "s"}`;
@@ -566,14 +574,13 @@ function Calendar() {
     const deadline = (deadlines ?? []).find((d) => d.id === suggestion.deadline_id);
     return deadline && deadline.date === suggestion.from_date && !deadline.done ? [{ suggestion, deadline }] : [];
   });
-  // Only while I still have nothing called a final on that very day: I may have typed it in since the
-  // questions were loaded. (A final project doesn't hide it; which finals are exams is the database's call.)
-  const finalDates = finalSuggestions.filter(
-    (s) =>
-      !(deadlines ?? []).some(
-        (d) => d.category === "final" && d.date === s.to_date && d.course !== null && normalizeCourse(d.course) === s.course
-      )
-  );
+  // Only while I still take the course and have nothing called a final on that very day: I may have deleted the
+  // course or typed the final in since the questions were loaded. (A final project doesn't hide it; which
+  // finals are exams is the database's call.)
+  const finalDates = finalSuggestions.filter((s) => {
+    const inCourse = (deadlines ?? []).filter((d) => d.course !== null && normalizeCourse(d.course) === s.course);
+    return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
+  });
   // The U of A's own dates, unless their chip is switched off. Grey, and never counted in anything above.
   const campusDates = filters.hidden.includes(CAMPUS_LABEL) ? [] : CAMPUS_DATES;
   const showList = view === "list" && hasDeadlines;
@@ -995,6 +1002,9 @@ function Calendar() {
               plugins={[themePlugin, dayGridPlugin, interactionPlugin]}
               firstDay={WEEK_START}
               initialView="dayGridMonth"
+              // Today on the grid (its highlight, the Today button, the month it opens on) is Edmonton's, like
+              // everything else, not the phone's (lib/planner.ts)
+              now={edmontonNowISO}
               initialDate={gridDate}
               // The month is a calm overview: each deadline is a small bar in its course color, and tapping a
               // day lists that day's deadlines under the grid (with "Add a deadline").

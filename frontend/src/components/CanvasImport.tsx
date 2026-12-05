@@ -1,6 +1,7 @@
 // Import from Canvas panel on the Upload page (#62). Brings in every upcoming due date from all of a
 // student's courses at once, then hands them to the same review popup a syllabus upload uses.
 import { useId, useState, type FormEvent } from "react";
+import { failureMessage } from "../lib/apiErrors";
 import { importCanvas } from "../lib/canvas";
 import { logEvent } from "../lib/metrics";
 import type { Deadline } from "../types";
@@ -9,13 +10,19 @@ import { Button, Input, Notice } from "./ui";
 
 type Props = {
   disabled: boolean;
+  // Tells the Upload page an import is running, so it doesn't start a syllabus read alongside it
+  onLoadingChange: (loading: boolean) => void;
   onImported: (deadlines: Deadline[]) => void;
 };
 
-function CanvasImport({ disabled, onImported }: Props) {
+function CanvasImport({ disabled, onLoadingChange, onImported }: Props) {
   const id = useId();
   const [url, setUrl] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoadingState] = useState(false);
+  function setLoading(next: boolean) {
+    setLoadingState(next);
+    onLoadingChange(next);
+  }
   const [message, setMessage] = useState<{ text: string; kind: "error" | "info" } | null>(null);
   // Most people import from Canvas once a term, so it stays one tap away instead of always open
   const [open, setOpen] = useState(false);
@@ -37,18 +44,8 @@ function CanvasImport({ disabled, onImported }: Props) {
       onImported(deadlines);
     } catch (err) {
       logEvent("parse_failed", "canvas");
-      // The backend words its own refusals for people ("Couldn't read this calendar. Check your Canvas feed link."),
-      // so those show as they are. A request that never got there (fetch throws a TypeError) or a crash with no
-      // message (lib/canvas.ts says "Server error (500)") gets what happened and what to do instead.
       console.error(err);
-      const text = !navigator.onLine
-        ? "You're offline. Try again once you're back."
-        : err instanceof TypeError
-          ? "Couldn't reach Cohort. Check your connection and try again."
-          : err instanceof Error && !/^Server error/.test(err.message)
-            ? err.message
-            : "The import didn't finish. Try again in a moment.";
-      setMessage({ text, kind: "error" });
+      setMessage({ text: failureMessage(err), kind: "error" });
     } finally {
       setLoading(false);
     }

@@ -30,23 +30,27 @@ import {
   SkeletonRow,
   Spinner,
 } from "../components/ui";
+import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { failure, fixFor } from "../lib/errors";
-import { todayISO } from "../lib/library";
-import { markAsked, wasAsked } from "../lib/notifications";
+import { wasAsked } from "../lib/notifications";
+import { todayISO } from "../lib/planner";
 import {
   MAX_BUDDIES_PER_COURSE,
   REQUEST_DAYS,
   cancelRequest,
+  endedNotice,
   findBuddy,
   loadConversations,
+  loadEndedMatches,
   loadGroupInvites,
   loadPairMatches,
   loadRequests,
   resolveStudyConversation,
   subscribeStudyInbox,
+  takeVanishedPairs,
   type StudyConversation,
   type StudyGroupInvite,
   type StudyMatch,
@@ -121,6 +125,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [requests, setRequests] = useState<Awaited<ReturnType<typeof loadRequests>>>([]);
   const [invites, setInvites] = useState<StudyGroupInvite[]>([]);
   const [matches, setMatches] = useState<StudyMatch[]>([]);
+  // Each pair chat's buddy picture (lib/avatar.ts), by match id. Missing means their letter.
+  const [avatars, setAvatars] = useState<Record<number, AvatarLook>>({});
   const [inboxLoaded, setInboxLoaded] = useState(false);
   // Goes up when who I'm matched or grouped with may have changed, so an open chat checks it can still be read
   const [stateRevision, setStateRevision] = useState(0);
@@ -140,6 +146,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const refreshVersion = useRef(0);
   const conversationVersion = useRef(0);
   const stateVersion = useRef(0);
+  // Pair chats closed from their own thread (unmatch, block, report, or "has ended" already shown there)
+  const closedPairs = useRef(new Set<number>());
   // Phones: the course list fills the page, and an open chat covers the whole screen like a messaging app
   const isPhone = useIsPhone();
   const locationKey = useLocation().key;
@@ -152,8 +160,14 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const hasThreadLink = linkedConversation !== null || linkedMatch !== null;
   const selected = resolveStudyConversation(chats, linkedConversation, linkedMatch);
   const unavailable = hasThreadLink && !selected && checkedLocation === locationKey;
+  // The open invitation was accepted somewhere else (another device or tab): I'm in its group now, so the
+  // group opens (the effect below) instead of the invitation saying "no longer available"
+  const openedInvite = !hasThreadLink && openedPane?.kind === "invite" ? openedPane.invite : null;
+  const joinedGroup = openedInvite && chats.some((chat) => chat.conversation_id === openedInvite.conversation_id)
+    ? openedInvite.conversation_id
+    : null;
   // A chat link (a push, or the back button) wins over a form or invitation left open
-  const pane = hasThreadLink ? null : openedPane;
+  const pane = hasThreadLink || joinedGroup !== null ? null : openedPane;
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -162,13 +176,46 @@ function StudyBuddy({ userId }: { userId?: string }) {
     };
   }, []);
 
+  // A pair chat that left the inbox without the person closing it ended from the other side.
+  // Added to any notice already showing, which is true too: blocking someone ends every chat with them.
+  const announceEnded = useCallback((me: string, vanished: number[]) => {
+    const ids = vanished.filter((id) => !closedPairs.current.has(id));
+    if (!ids.length) return;
+    loadEndedMatches(ids)
+      .then((ended) => {
+        if (!mounted.current || !ended.length) return;
+        const text = endedNotice(ended, me);
+        setNotice((current) => (current && !current.includes(text) ? `${current} ${text}` : text));
+      })
+      .catch(console.error);
+  }, []);
+
   // Reload my chats, and with stateChanged also my requests, invitations and matches. Answers that come back out of
   // order never overwrite a newer one.
   const refresh = useCallback((stateChanged = false) => {
     if (!mounted.current) return Promise.resolve(null);
     const version = ++refreshVersion.current;
+    const conversations = loadConversations()
+      .then((newChats) => {
+        if (mounted.current && version >= conversationVersion.current) {
+          conversationVersion.current = version;
+          setChats(newChats);
+          setInboxLoaded(true);
+          setLoadError("");
+          if (userId) announceEnded(userId, takeVanishedPairs(userId, newChats));
+        }
+        return newChats;
+      })
+      .catch((e) => {
+        if (mounted.current && version >= conversationVersion.current) {
+          setLoadError(loadErrorText(e, "Couldn't load your study buddies."));
+        }
+        return null;
+      });
     if (stateChanged) {
-      void Promise.allSettled([loadRequests(), loadGroupInvites(), loadPairMatches()]).then(
+      // Waits for the chats too, so an invitation accepted on another device turns into its group before it
+      // leaves the invite list. Otherwise its open card would flash "no longer available" first.
+      void Promise.allSettled([loadRequests(), loadGroupInvites(), loadPairMatches(), conversations]).then(
         ([nextRequests, nextInvites, nextMatches]) => {
           if (!mounted.current || version < stateVersion.current) return;
           stateVersion.current = version;
@@ -180,26 +227,10 @@ function StudyBuddy({ userId }: { userId?: string }) {
         }
       );
     }
-    return loadConversations()
-      .then((newChats) => {
-        if (mounted.current && version >= conversationVersion.current) {
-          conversationVersion.current = version;
-          setChats(newChats);
-          setInboxLoaded(true);
-          setLoadError("");
-        }
-        return newChats;
-      })
-      .catch((e) => {
-        if (mounted.current && version >= conversationVersion.current) {
-          setLoadError(loadErrorText(e, "Couldn't load your study buddies."));
-        }
-        return null;
-      })
-      .finally(() => {
-        if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
-      });
-  }, []);
+    return conversations.finally(() => {
+      if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
+    });
+  }, [userId, announceEnded]);
 
   const refreshState = useCallback(async () => {
     await refresh(true);
@@ -232,18 +263,22 @@ function StudyBuddy({ userId }: { userId?: string }) {
     [refreshState, updateThreadLink]
   );
 
-  function openThread(conversationId: number) {
+  const openThread = useCallback((conversationId: number) => {
     if (!mounted.current) return;
     setNotice("");
     setPane(null);
     updateThreadLink(conversationId);
-  }
+  }, [updateThreadLink]);
 
   function openPane(next: Pane) {
     setNotice("");
     setPane(next);
     updateThreadLink(null);
   }
+
+  useEffect(() => {
+    if (joinedGroup !== null) openThread(joinedGroup);
+  }, [joinedGroup, openThread]);
 
   // Which courses I can look for a buddy in
   useEffect(() => {
@@ -322,6 +357,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return () => window.clearTimeout(timer);
   }, [invites, refreshState]);
 
+  // Buddies' pictures, loaded again only when the set of pair chats changes, not on every new message (a photo
+  // is about 15 KB)
+  const pairIds = chats.flatMap((chat) => (chat.kind === "pair" ? [chat.match_id] : [])).join(",");
+  useEffect(() => {
+    if (!supabaseConfigured || !pairIds) return;
+    let active = true;
+    loadBuddyAvatars().then((newAvatars) => active && setAvatars(newAvatars));
+    return () => {
+      active = false;
+    };
+  }, [pairIds]);
+
   // Bring the linked course into view once the list is drawn. It stays outlined until the page is left.
   const coursesLoaded = myCourses !== null;
   useEffect(() => {
@@ -369,11 +416,9 @@ function StudyBuddy({ userId }: { userId?: string }) {
       const chat = match && newChats?.find((candidate) => candidate.kind === "pair" && candidate.match_id === match.id);
       if (chat) openThread(chat.conversation_id);
       else if (match && mounted.current) setSearchParams({ chat: String(match.id) });
-      // Asked once, ever: the first search is when knowing about a match or a reply starts to matter
-      if (!wasAsked("study-buddy")) {
-        markAsked("study-buddy");
-        setAskNotify(true);
-      }
+      // NotificationPrompt marks it as asked once the card is on screen, so leaving mid-search or a browser
+      // where the card can't show doesn't use it up
+      if (!wasAsked("study-buddy")) setAskNotify(true);
     } catch (e) {
       setError(errorText(e, "Couldn't search for a buddy."));
     } finally {
@@ -437,9 +482,13 @@ function StudyBuddy({ userId }: { userId?: string }) {
       chat={selected}
       me={userId}
       matches={matches}
+      avatars={avatars}
       stateRevision={stateRevision}
       onChanged={refreshState}
-      onLeave={closeThread}
+      onLeave={(message) => {
+        if (selected.kind === "pair") closedPairs.current.add(selected.match_id);
+        closeThread(message);
+      }}
       onNotice={setNotice}
       forwardTargets={forwardTargets}
       onBack={isPhone ? () => updateThreadLink(null) : undefined}
@@ -484,6 +533,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       )}
       {askNotify && (
         <NotificationPrompt
+          place="study-buddy"
           title="Want to know when you're matched?"
           text="Cohort can tell you as soon as a classmate pairs with you, and when someone sends you a message."
           onClose={() => setAskNotify(false)}
@@ -621,7 +671,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                                 <IconUsers size={16} />
                               </span>
                             ) : (
-                              <Avatar name={chat.label} seed={partnerOf(chat, matches, userId)} size="lg" />
+                              <Avatar name={chat.label} seed={partnerOf(chat, matches, userId)} look={avatars[chat.match_id]} size="lg" />
                             )}
                             <span className="row-text">
                               <span className="chat-row-top">
@@ -722,6 +772,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                             key={chat.conversation_id}
                             name={chat.label}
                             seed={partnerOf(chat, matches, userId)}
+                            look={chat.kind === "pair" ? avatars[chat.match_id] : undefined}
                             size="xl"
                           />
                         ))}

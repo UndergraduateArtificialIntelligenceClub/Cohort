@@ -2,6 +2,7 @@
 // Your bio for study buddies, notifications, the people you've blocked, and deleting your account, in that order,
 // so the one you can't undo is last and set apart. Plain rows on the white page, no boxes, like the rest of the app.
 import { useEffect, useState, type FormEvent } from "react";
+import AvatarPicker from "../components/AvatarPicker";
 import ConfirmDialog from "../components/ConfirmDialog";
 import DeleteAccount from "../components/DeleteAccount";
 import { IconCheck, IconChevronRight, IconTrash } from "../components/Icons";
@@ -18,13 +19,9 @@ function Account({ email }: { email: string | undefined }) {
   return (
     <main className="page acct">
       <div className="acct-head">
-        {/* The same first-letter circle as the account button in the nav (AccountMenu.tsx), so not Avatar, which
-            would give it a study buddy's color */}
-        {email && (
-          <span className="avatar avatar-xl" aria-hidden="true">
-            {email[0].toUpperCase()}
-          </span>
-        )}
+        {/* Your picture, as your study buddies see it, like the account button in the nav. Pressing it opens the
+            picker (#142). */}
+        <AvatarPicker email={email} />
         <div className="min-w-0">
           <PageTitle>Manage account</PageTitle>
           {email && <p className="acct-email">{email}</p>}

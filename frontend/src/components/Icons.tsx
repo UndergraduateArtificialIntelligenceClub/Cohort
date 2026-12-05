@@ -139,6 +139,12 @@ export const IconChevronRight = (p: IconProps) => (
   </Icon>
 );
 
+export const IconPencil = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z" />
+  </Icon>
+);
+
 export const IconMore = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="12" cy="5" r="1" />
@@ -200,7 +206,7 @@ export const IconDownload = (p: IconProps) => (
   </Icon>
 );
 
-// iOS Safari's Share button (square with an arrow out the top)
+// Term wrapped's "change the look" button
 export const IconShuffle = (p: IconProps) => (
   <Icon {...p}>
     <path d="m18 14 4 4-4 4M18 2l4 4-4 4" />
@@ -209,6 +215,7 @@ export const IconShuffle = (p: IconProps) => (
   </Icon>
 );
 
+// iOS Safari's Share button (square with an arrow out the top)
 export const IconShare = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
