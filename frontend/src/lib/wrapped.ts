@@ -7,7 +7,7 @@ import { supabase } from "./supabase";
 
 // Term wrapped: an end-of-term summary of your own calendar ("you survived 41 deadlines"), with a picture to
 // share. pages/Wrapped.tsx draws it. Everything is worked out here, in the browser, from your own data; nothing
-// about anyone else is used, and no course names go on the shared picture.
+// about anyone else is used. The shared picture shows the person's own course codes, never anyone else's data.
 // "Your wrapped is ready" is also sent as a notification: pending_wrapped in
 // supabase/migrations/20261203150000_more_notifications.sql uses the same term rule. Keep the two the same.
 
@@ -91,6 +91,7 @@ export type Wrapped = {
   term: Term;
   survived: number; // school deadlines that have passed
   courses: number;
+  courseNames: string[]; // the school courses with deadlines this term, sorted (never personal items)
   exams: number; // midterms and finals you sat, not a "Final project" or a take-home (isSatExam in lib/planner.ts)
   heaviest: { start: string; due: number; courses: number } | null; // the week with the most weight due
   busiestDay: { date: string; due: number } | null; // only when 3 or more landed on one day
@@ -155,6 +156,7 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
     term,
     survived: mine.length,
     courses: courseCount(mine),
+    courseNames: [...new Set(mine.flatMap((d) => (d.course === null ? [] : [d.course])))].sort(),
     exams: mine.filter(isSatExam).length,
     heaviest:
       heavyStart && heavy && heavy.items.length >= 3

@@ -200,7 +200,7 @@ export const IconDownload = (p: IconProps) => (
   </Icon>
 );
 
-// iOS Safari's Share button (square with an arrow out the top)
+// Term wrapped's "change the look" button
 export const IconShuffle = (p: IconProps) => (
   <Icon {...p}>
     <path d="m18 14 4 4-4 4M18 2l4 4-4 4" />
@@ -209,6 +209,7 @@ export const IconShuffle = (p: IconProps) => (
   </Icon>
 );
 
+// iOS Safari's Share button (square with an arrow out the top)
 export const IconShare = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />

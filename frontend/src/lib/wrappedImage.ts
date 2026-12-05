@@ -1,17 +1,18 @@
 import type { Wrapped } from "./wrapped";
 
-// The picture people share from term wrapped is the card on the page itself (components/WrappedCard.tsx): its SVG
-// is copied, given the Baloo 2 font inside it, and drawn onto a canvas at Instagram story size. Everything happens
-// in the browser, so nothing is uploaded anywhere, and what you see is exactly what gets posted.
+// The picture people share from term wrapped is the card itself (components/WrappedCard.tsx) drawn at Instagram
+// story size: its SVG is copied, given the Baloo 2 font inside it, and drawn onto a canvas. Everything happens in
+// the browser, so nothing is uploaded anywhere. The page shows the same card stretched to fill the screen; the
+// picture is always the story-sized one.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-// Instagram story size; the card is drawn in these units
+// Instagram story size; the shared card is drawn in these units
 export const CARD_W = 1080;
 export const CARD_H = 1920;
 
-// The card's looks, which Shuffle steps through. Each is a background, the text on it, the big number's color,
-// and the black-and-white pattern behind the number. The colors are CSS variables (src/index.css, "Term wrapped's
-// card"), read when the card draws.
+// The card's looks, which the shuffle button steps through. Each is a background, the text on it, the big
+// number's color, and the black-and-white pattern behind the number. The colors are CSS variables (src/index.css,
+// "Term wrapped's card"), read when the card draws.
 export type Pattern = "rings" | "checks" | "rays" | "dots" | "stripes";
 export type Look = { bg: string; ink: string; pop: string; pattern: Pattern };
 export const LOOKS: Look[] = [
@@ -22,29 +23,47 @@ export const LOOKS: Look[] = [
   { bg: "--wrap-paper", ink: "--wrap-ink", pop: "--wrap-pink", pattern: "stripes" },
 ];
 
-// An SVG drawn as a picture can't load fonts from the page, so the font goes inside it. Google serves Baloo 2 in a
-// few files, one per alphabet; the latin one has every character the card uses.
-let fontRule: Promise<string> | null = null;
-function embeddedFont(): Promise<string> {
-  fontRule ??= (async () => {
-    const link = document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com/css2"]');
-    if (!link) throw new Error("no font link");
-    const css = await (await fetch(link.href)).text();
+// The card's font. Only wrapped uses it, so it's loaded when wrapped opens instead of with the rest of the app.
+// Google serves Baloo 2 in a few files, one per alphabet; the latin one has every character the card uses.
+export const CARD_FONT = "Baloo 2";
+const FONT_CSS = "https://fonts.googleapis.com/css2?family=Baloo+2:wght@400..800&display=swap";
+
+let fontFile: Promise<string> | null = null;
+function latinFontUrl(): Promise<string> {
+  fontFile ??= (async () => {
+    const css = await (await fetch(FONT_CSS)).text();
     const latin = css.split("@font-face").find((block) => block.includes("U+0000-00FF"));
     const url = latin?.match(/url\((https:[^)]+)\)/)?.[1];
     if (!url) throw new Error("no latin font");
-    const font = await (await fetch(url)).blob();
-    const data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(font);
-    });
-    return `@font-face{font-family:"Baloo 2";font-weight:400 800;src:url(${data}) format("woff2");}`;
+    return url;
   })();
-  // A failed try (offline) shouldn't stick: the next Share tries again
-  fontRule.catch(() => (fontRule = null));
-  return fontRule;
+  // A failed try (offline) shouldn't stick: the next one tries again
+  fontFile.catch(() => (fontFile = null));
+  return fontFile;
+}
+
+// Loads Baloo 2 into the page, so the card measures and draws its text in it. Wrapped waits for this before
+// showing the card; if it fails, the card falls back to the system font.
+let loaded: Promise<void> | null = null;
+export function loadCardFont(): Promise<void> {
+  loaded ??= (async () => {
+    const face = new FontFace(CARD_FONT, `url(${await latinFontUrl()})`, { weight: "400 800" });
+    document.fonts.add(await face.load());
+  })();
+  loaded.catch(() => (loaded = null));
+  return loaded;
+}
+
+// An SVG drawn as a picture can't load fonts from the page, so the font goes inside it
+async function embeddedFont(): Promise<string> {
+  const font = await (await fetch(await latinFontUrl())).blob();
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(font);
+  });
+  return `@font-face{font-family:"${CARD_FONT}";font-weight:400 800;src:url(${data}) format("woff2");}`;
 }
 
 export async function drawWrappedCard(card: SVGSVGElement): Promise<Blob> {
@@ -59,8 +78,6 @@ export async function drawWrappedCard(card: SVGSVGElement): Promise<Blob> {
   copy.setAttribute("width", String(CARD_W));
   copy.setAttribute("height", String(CARD_H));
   copy.removeAttribute("class");
-  // The page counts the big number up when it opens; the picture always has the final number
-  copy.querySelectorAll("[data-final]").forEach((el) => (el.textContent = el.getAttribute("data-final")));
   const style = document.createElementNS(SVG_NS, "style");
   style.textContent = font;
   copy.prepend(style);

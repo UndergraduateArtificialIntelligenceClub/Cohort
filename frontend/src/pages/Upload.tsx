@@ -207,6 +207,16 @@ function Upload() {
     );
   }
 
+  // Shown where the student is looking when it happens (#202): under the upload box on desktop, and in the pinned
+  // bar above the button on phones. It used to sit under the library, Canvas and calendar import, off screen, so
+  // pressing the button seemed to do nothing. role="alert" reads it out to screen readers.
+  const errorNotice = error && (
+    <Notice tone="error" role="alert">
+      <IconAlert />
+      <span>{error}</span>
+    </Notice>
+  );
+
   return (
     <main className="page add-page home-narrow">
       <PageHeader title="Upload" />
@@ -296,6 +306,9 @@ function Upload() {
         )}
       </div>
 
+      {/* Phones without the pinned bar (nothing chosen yet) show it here instead */}
+      {(!isPhone || !ready) && errorNotice}
+
       <SharedLibrary
         disabled={loading}
         onUse={(s: SharedSyllabus) => {
@@ -320,14 +333,12 @@ function Upload() {
 
       <CalendarFileImport disabled={loading || saving} />
 
-      {error && (
-        <Notice tone="error" role="alert">
-          <IconAlert />
-          <span>{error}</span>
-        </Notice>
+      {isPhone && ready && (
+        <div className="phone-bar">
+          {errorNotice}
+          {actions}
+        </div>
       )}
-
-      {isPhone && ready && <div className="phone-bar">{actions}</div>}
     </main>
   );
 }

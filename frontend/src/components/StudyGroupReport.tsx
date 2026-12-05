@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { MAX_REPORT, reportGroupMessage } from "../lib/studyBuddy";
+import { FORMER_MEMBER, MAX_REPORT, reportGroupMessage } from "../lib/studyBuddy";
 import { Avatar, Button, Field, FieldError, Sheet, Textarea } from "./ui";
 
 // Reporting one message in a study group (its flag in components/StudyChatThread.tsx). It goes to the Cohort team
@@ -8,7 +8,8 @@ import { Avatar, Button, Field, FieldError, Sheet, Textarea } from "./ui";
 type Props = {
   conversationId: number;
   messageId: number;
-  senderName: string;
+  // Null when the sender has left the group and their name isn't known (#60)
+  senderName: string | null;
   // Their user id, so their avatar is the same color as in the chat
   senderId?: string;
   messageBody?: string;
@@ -47,9 +48,9 @@ export function StudyGroupReport({ conversationId, messageId, senderName, sender
       <form onSubmit={submit} aria-busy={busy} className="flex flex-col gap-4">
         {messageBody && (
           <div className="report-quote">
-            <Avatar name={senderName} seed={senderId} />
+            <Avatar name={senderName ?? FORMER_MEMBER} seed={senderId} />
             <div className="min-w-0">
-              <p className="font-bold">{senderName}</p>
+              <p className="font-bold">{senderName ?? FORMER_MEMBER}</p>
               <blockquote>{messageBody}</blockquote>
             </div>
           </div>
@@ -71,9 +72,13 @@ export function StudyGroupReport({ conversationId, messageId, senderName, sender
         <label className="option">
           <input type="checkbox" checked={block} disabled={busy} onChange={(event) => setBlock(event.target.checked)} />
           <span>
-            <span className="option-label">Also block {senderName}</span>
+            <span className="option-label">
+              {senderName ? `Also block ${senderName}` : "Also block this former member"}
+            </span>
             <span className="muted">
-              Blocking removes you from every group you share with {senderName} and prevents future matches with them.
+              {senderName
+                ? `Blocking removes you from every group you share with ${senderName} and prevents future matches with them.`
+                : "Blocking removes you from any other group you share with them and prevents future matches with them."}
             </span>
           </span>
         </label>
