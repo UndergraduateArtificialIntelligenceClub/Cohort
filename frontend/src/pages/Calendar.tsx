@@ -40,7 +40,7 @@ import LastWeekCard from "../components/LastWeekCard";
 import DoneToast from "../components/DoneToast";
 import { rewardFor, type Reward } from "../lib/rewards";
 import { IconPlus, IconX } from "../components/Icons";
-import { addDays, bySchedule, courseCount, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
+import { addDays, bySchedule, courseCount, edmontonNowISO, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
 import { useIsPhone } from "../lib/useIsPhone";
 import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped";
 
@@ -677,6 +677,9 @@ function Calendar() {
               plugins={[themePlugin, dayGridPlugin, interactionPlugin]}
               firstDay={WEEK_START}
               initialView="dayGridMonth"
+              // Today on the grid (its highlight, the Today button, the month it opens on) is Edmonton's, like
+              // everything else, not the phone's (lib/planner.ts)
+              now={edmontonNowISO}
               initialDate={isPhone ? gridDate : undefined}
               // Phones: tapping a day lists its deadlines under the grid (the bars are too small to aim at).
               // Desktop: clicking a day (not one of its deadlines) adds something on that day.

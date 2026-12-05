@@ -8,7 +8,7 @@ import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
-import { todayISO } from "../lib/library";
+import { todayISO } from "../lib/planner";
 import { markAsked, wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,

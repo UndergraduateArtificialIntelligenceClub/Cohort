@@ -1,6 +1,6 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
-import { addDays, bySchedule, isSatExam, toISO, WEEK_START, daysUntil } from "./planner";
+import { addDays, bySchedule, inEdmonton, isSatExam, WEEK_START, daysUntil } from "./planner";
 import { termOf, WRAPPED_MIN, type Term } from "./wrapped";
 
 // What ticking a deadline done gives back: the on-time streak, the term bar and the line that pops up. No UI here;
@@ -9,13 +9,13 @@ import { termOf, WRAPPED_MIN, type Term } from "./wrapped";
 
 // ---------- On time ----------
 
-// Ticked on or before the day it was due. An exam you sit counts whenever it's ticked: "How cooked are you?"
+// Ticked on or before the day it was due, in Edmonton. An exam you sit counts whenever it's ticked: "How cooked are you?"
 // opens 3 hours after it starts, so it's often ticked the day after. A deadline ticked before done times were
 // recorded (done_at null) gets the benefit of the doubt.
 export function onTime(d: Deadline): boolean {
   if (!d.done) return false;
   if (!d.done_at || isSatExam(d)) return true;
-  return toISO(new Date(d.done_at)) <= d.date;
+  return inEdmonton(d.done_at).date <= d.date;
 }
 
 export type Streak = {
