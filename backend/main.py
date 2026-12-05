@@ -497,9 +497,13 @@ def expand_recurring(
     return deadlines, undated
 
 
-def extract_deadlines(text: str) -> SyllabusParse:
-    """The shared brain: syllabus text in, deadlines out."""
-    today = edmonton_today()
+def extract_deadlines(text: str, today: date | None = None) -> SyllabusParse:
+    """The shared brain: syllabus text in, deadlines out.
+
+    today decides the year used when a syllabus names none, and which wrong-year dates get fixed. The app always
+    uses the real day in Edmonton; the parser eval passes a fixed one, so its score doesn't drift with the date (#109).
+    """
+    today = today or edmonton_today()
     prompt = (
         "Extract every graded deadline from this syllabus text. "
         # Fields, in the same order as the Deadline model
