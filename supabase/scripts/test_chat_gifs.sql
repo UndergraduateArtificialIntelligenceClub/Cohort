@@ -65,6 +65,8 @@ BEGIN
     RAISE NOTICE 'ok: GIFs are a bare GIPHY id, on their own';
 
     -- ---------- Group chats (#137) ----------
+    -- The chat list names a GIF as "GIF" once 20261208144500_chat_previews.sql has run, and leaves its text empty
+    -- before then
     grp := public.create_study_group('TEST 994', NULL, ARRAY[b, c]::UUID[], gen_random_uuid());
     PERFORM set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
     PERFORM public.respond_to_study_group_invite(
@@ -74,12 +76,12 @@ BEGIN
     PERFORM set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
     IF NOT EXISTS (
         SELECT 1 FROM public.my_study_conversations()
-        WHERE conversation_id = grp AND last_body IS NULL AND last_at IS NOT NULL AND NOT last_from_me AND unread
+        WHERE conversation_id = grp AND coalesce(last_body, 'GIF') = 'GIF' AND last_at IS NOT NULL AND NOT last_from_me AND unread
     ) THEN
-        RAISE EXCEPTION 'FAIL: B''s chat list should show the group''s GIF as an unread message with no text';
+        RAISE EXCEPTION 'FAIL: B''s chat list should show the group''s GIF as an unread message';
     END IF;
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-    RAISE NOTICE 'ok: GIFs go into groups, and the chat list shows them as a message without text';
+    RAISE NOTICE 'ok: GIFs go into groups, and the chat list shows them';
 
     -- ---------- Ended chats ----------
     PERFORM set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
