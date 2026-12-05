@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PERSONAL_LABEL } from "../lib/courses";
 import { markAsked, turnOnNotifications, usePushStatus, wasAsked } from "../lib/notifications";
 import { IconBell, IconCheck, IconPlus } from "./Icons";
 import InstallSteps from "./InstallSteps";
@@ -17,7 +18,9 @@ type Props = {
   onClose: () => void;
 };
 
-function heading({ courses, added }: SavedSummary): string {
+function heading({ courses: all, added }: SavedSummary): string {
+  // Personal is only there so a hidden Personal filter is turned back on (the calendar import), not a course
+  const courses = all.filter((c) => c !== PERSONAL_LABEL);
   if (added === 0) return "Already on your calendar";
   if (courses.length === 1) return `${courses[0]} added`;
   if (courses.length > 1) return `${courses.length} courses added`;

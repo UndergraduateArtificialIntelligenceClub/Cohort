@@ -1,10 +1,11 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { messageSummary, type ChatMessage as Message } from "../lib/chatMessages";
 import Avatar from "./Avatar";
-import { IconForward, IconReply } from "./Icons";
+import { IconForward, IconMore, IconReply } from "./Icons";
 
 // One message in a study buddy chat (components/ChatThread.tsx lays them out).
-// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: reply, forward.
+// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: reply, forward, and in a group,
+// report.
 // Phones: press and hold opens the same actions in a sheet (onMenu), and swiping a message right replies, like
 // WhatsApp.
 
@@ -32,11 +33,18 @@ type Props = {
   original: Message | undefined;
   // Their first message after a pause gets their avatar, like Discord
   startsRun: boolean;
-  onReply: () => void;
+  // A group chat: their name shows on the first of a run, and their avatar is a button for screen readers too,
+  // since there's no single header that opens everyone's profile
+  group: boolean;
+  // Missing when the chat can't take messages
+  onReply?: () => void;
   onForward: () => void;
   onMenu: () => void;
   onJumpTo: (messageId: number) => void;
-  onAvatar: () => void;
+  // Missing when their profile can't be opened (someone who has left the group)
+  onAvatar?: () => void;
+  // Group chats, someone else's message
+  onReport?: () => void;
 };
 
 export default function ChatMessage({
@@ -45,11 +53,13 @@ export default function ChatMessage({
   nameOf,
   original,
   startsRun,
+  group,
   onReply,
   onForward,
   onMenu,
   onJumpTo,
   onAvatar,
+  onReport,
 }: Props) {
   const mine = message.sender === me;
   const [swipe, setSwipe] = useState(0);
@@ -79,14 +89,14 @@ export default function ChatMessage({
       setSwipe(0);
       return;
     }
-    setSwipe(Math.max(0, Math.min(dx, SWIPE_REPLY_PX + 16)));
+    if (onReply) setSwipe(Math.max(0, Math.min(dx, SWIPE_REPLY_PX + 16)));
   }
 
   function onPointerEnd() {
     const p = press.current;
     if (!p) return;
     window.clearTimeout(p.timer);
-    if (!p.held && swipe >= SWIPE_REPLY_PX) onReply();
+    if (!p.held && swipe >= SWIPE_REPLY_PX) onReply?.();
     press.current = null;
     setSwipe(0);
   }
@@ -94,7 +104,7 @@ export default function ChatMessage({
   return (
     <div
       id={`msg-${message.id}`}
-      className={`msg${mine ? " is-mine" : ""}${startsRun ? " starts-run" : ""}`}
+      className={`msg${mine ? " is-mine" : ""}${startsRun ? " starts-run" : ""}${group ? " group-msg-row" : ""}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -106,18 +116,22 @@ export default function ChatMessage({
       style={swipe ? { transform: `translateX(${swipe}px)` } : undefined}
     >
       {!mine &&
-        (startsRun ? (
-          // Out of the tab order and hidden from screen readers: the chat's header opens the same profile
+        (startsRun && onAvatar ? (
+          // In a pair chat, out of the tab order and hidden from screen readers: the chat's header opens the same
+          // profile
           <button
             type="button"
             className="msg-avatar"
-            tabIndex={-1}
-            aria-hidden="true"
+            tabIndex={group ? undefined : -1}
+            aria-hidden={group ? undefined : true}
+            aria-label={`View ${name}'s profile`}
             title={`${name}'s profile`}
             onClick={onAvatar}
           >
             <Avatar name={name} size="lg" />
           </button>
+        ) : startsRun ? (
+          <Avatar name={name} size="lg" />
         ) : (
           <span className="w-8 flex-none" />
         ))}
@@ -130,6 +144,7 @@ export default function ChatMessage({
         )}
         <div className="msg-line">
           <div className={`bubble${mine ? " mine" : ""}`}>
+            {group && !mine && startsRun && <span className="block text-xs font-semibold">{name}</span>}
             {message.forwarded && (
               <span className="msg-forwarded">
                 <IconForward size={12} />
@@ -158,12 +173,25 @@ export default function ChatMessage({
           </div>
 
           <div className="msg-tools" role="toolbar" aria-label="Message actions">
-            <button type="button" className="icon-btn" aria-label="Reply" title="Reply" onClick={onReply}>
-              <IconReply size={16} />
-            </button>
+            {onReply && (
+              <button type="button" className="icon-btn" aria-label="Reply" title="Reply" onClick={onReply}>
+                <IconReply size={16} />
+              </button>
+            )}
             <button type="button" className="icon-btn" aria-label="Forward" title="Forward" onClick={onForward}>
               <IconForward size={16} />
             </button>
+            {onReport && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Report message from ${name}`}
+                title="Report message"
+                onClick={onReport}
+              >
+                <IconMore size={16} />
+              </button>
+            )}
           </div>
         </div>
 

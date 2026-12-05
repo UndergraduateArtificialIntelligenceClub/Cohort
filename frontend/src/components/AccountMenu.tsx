@@ -1,18 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { logOut } from "../lib/logout";
+import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
-import { IconLogout, IconUserCircle } from "./Icons";
+import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
 import Sheet from "./Sheet";
+
+const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
+  { value: "system", icon: <IconMonitor />, title: "Match system" },
+  { value: "light", icon: <IconSun />, title: "Light" },
+  { value: "dark", icon: <IconMoon />, title: "Dark" },
+];
 
 // The account button at the right of the top bar: your email on desktop, a person icon on phones.
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
-// then Log out. The Terms and Privacy links are in the footer at the bottom of every page (#61).
+// then Log out, and under them light or dark mode (System follows the device, and is the default). The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
 function AccountMenu({ email }: { email: string | undefined }) {
   const [open, setOpen] = useState(false);
   const isPhone = useIsPhone();
   const navigate = useNavigate();
+  const theme = useTheme();
   const close = () => setOpen(false);
 
   const items = (
@@ -39,6 +47,23 @@ function AccountMenu({ email }: { email: string | undefined }) {
     </ul>
   );
 
+  const themes = (
+    <div className="seg account-theme" role="group" aria-label="Theme">
+      {THEMES.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          aria-pressed={theme === t.value}
+          aria-label={t.title}
+          title={t.title}
+          onClick={() => setTheme(t.value)}
+        >
+          {t.icon}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="account">
       <button
@@ -59,9 +84,13 @@ function AccountMenu({ email }: { email: string | undefined }) {
           <Sheet title="Account" showTitle={false} onClose={close}>
             {email && <p className="muted mb-2 truncate text-xs">Signed in as {email}</p>}
             {items}
+            {themes}
           </Sheet>
         ) : (
-          <Dropdown onClose={close}>{items}</Dropdown>
+          <Dropdown onClose={close}>
+            {items}
+            {themes}
+          </Dropdown>
         ))}
     </div>
   );
