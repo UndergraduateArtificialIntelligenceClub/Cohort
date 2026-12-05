@@ -11,9 +11,21 @@ const WIDTH = 1080;
 const HEIGHT = 1920;
 const MARGIN = 96;
 
-// Colors and fonts come from the same CSS variables as the rest of the app (src/index.css)
-function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+// Colors and fonts come from the same CSS variables as the rest of the app (src/index.css), always the light ones:
+// the picture is posted to stories and group chats, so it looks the same whatever mode the sharer uses. Read from
+// a hidden element marked light, which gets the light colors even when the page is dark.
+function lightTokens(): (name: string) => string {
+  const probe = document.createElement("div");
+  probe.dataset.theme = "light";
+  probe.hidden = true;
+  document.body.append(probe);
+  const style = getComputedStyle(probe);
+  const values = new Map<string, string>();
+  for (const name of ["--font-heading", "--font-body", "--bg", "--ink", "--ink-2", "--ink-3", "--accent", "--border-strong"]) {
+    values.set(name, style.getPropertyValue(name).trim());
+  }
+  probe.remove();
+  return (name) => values.get(name) ?? "";
 }
 
 // The few lines that go on the picture: a big number or name, and what it means
@@ -36,6 +48,8 @@ export async function drawWrappedImage(w: Wrapped): Promise<Blob> {
   canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can't make the picture.");
+
+  const token = lightTokens();
 
   const heading = token("--font-heading");
   const body = token("--font-body");
