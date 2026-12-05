@@ -1,6 +1,6 @@
 import { APP_NAME } from "./config";
 import { weekLabel } from "./planner";
-import type { Wrapped } from "./wrapped";
+import { STREAK_MIN, type Wrapped } from "./wrapped";
 
 // The picture people share from term wrapped: a tall card (Instagram story size) with a few of their numbers
 // and mycohort.ca on it, which is how classmates hear about Cohort. Drawn on a canvas in the browser, so
@@ -32,6 +32,7 @@ function lightTokens(): (name: string) => string {
 export function shareLines(w: Wrapped): { big: string; small: string }[] {
   const lines = [{ big: String(w.survived), small: `deadline${w.survived === 1 ? "" : "s"} survived` }];
   if (w.exams > 0) lines.push({ big: String(w.exams), small: `exam${w.exams === 1 ? "" : "s"} written` });
+  if (w.bestStreak >= STREAK_MIN) lines.push({ big: `${w.bestStreak} in a row`, small: "my longest on-time streak" });
   if (w.heaviest) lines.push({ big: weekLabel(w.heaviest.start), small: `my hell week: ${w.heaviest.due} things due` });
   if (w.cookedTimes > 0) {
     lines.push({ big: `${w.cookedTimes}×`, small: `said I was cooked. Survived ${w.cookedTimes === 1 ? "it" : "them all"}.` });

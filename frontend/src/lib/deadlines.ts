@@ -177,6 +177,13 @@ export async function deleteCourse(course: string): Promise<void> {
   }
 }
 
+// How many classmates have ticked the same deadline done (classmates_done in 20261207100000_rewards.sql), for the
+// line after ticking it. 0 under 5, and 0 if anything goes wrong: it's a nice extra, never worth an error.
+export async function classmatesDone(id: string): Promise<number> {
+  const { data, error } = await supabase.rpc("classmates_done", { p_deadline: id });
+  return error || typeof data !== "number" ? 0 : data;
+}
+
 // Mark a deadline as done or not done
 export async function setDone(
   id: string,

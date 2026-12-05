@@ -84,6 +84,8 @@
   --glass-blur: blur(18px) saturate(180%);
 
   --duration: 120ms;
+  /* Overshoots a little and settles: for things that should feel alive, like a tick popping */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -305,6 +307,59 @@
   to {
     opacity: 0;
     transform: scale(2.2);
+  }
+}
+
+@keyframes check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes sparkle {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+@keyframes strike {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes dim {
+  from {
+    color: var(--ink);
+  }
+}
+
+/* Out of the sidebar: a nudge right and a fade, then the gap closes so the rows below glide up. Its content
+   isn't clipped (the tick's sparks fly outside it), so once faded it stops taking clicks. */
+@keyframes row-leave {
+  0% {
+    max-height: 120px;
+    opacity: 1;
+    transform: none;
+  }
+  45% {
+    max-height: 120px;
+    opacity: 0;
+    transform: translateX(16px);
+    pointer-events: none;
+  }
+  100% {
+    max-height: 0;
+    pointer-events: none;
+    margin-block: 0;
+    padding-block: 0;
+    opacity: 0;
+    transform: translateX(16px);
   }
 }
 
@@ -2580,11 +2635,70 @@
   }
 
   /* ---------- Ticking something done (lib/rewards.ts, Calendar.tsx) ---------- */
-  /* The row stays put for a moment while its tick pops, then leaves the list */
+  /* In order: the box fills with a bounce, the check draws itself, a few sparks fly, a line sweeps through the
+     title, and it stays crossed out. In the sidebar it then slides away at 1.7s, gone by POP_MS (2.2s) in
+     Calendar.tsx. On phones the row stays, crossed out, like every done row there. */
   .side-row.is-popping .tick,
   .ag-row.is-popping .ag-tick > span {
     position: relative;
-    animation: tick-pop 420ms var(--ease);
+    animation: tick-pop 420ms var(--spring);
+  }
+
+  .side-row.is-popping .tick path,
+  .ag-row.is-popping .ag-tick path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: check-draw 260ms 90ms var(--ease) forwards;
+  }
+
+  /* Six sparks: one dot and its five copies (box-shadow), flung out as it grows */
+  .side-row.is-popping .tick::before,
+  .ag-row.is-popping .ag-tick > span::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    box-shadow:
+      0 -16px 0 0 var(--accent),
+      14px -8px 0 0 var(--accent),
+      14px 8px 0 0 var(--accent),
+      0 16px 0 0 var(--accent),
+      -14px 8px 0 0 var(--accent),
+      -14px -8px 0 0 var(--accent);
+    background: transparent;
+    pointer-events: none;
+    animation: sparkle 520ms 60ms var(--ease) both;
+  }
+
+  .side-row.is-popping .side-row-title,
+  .ag-row.is-popping .ag-title {
+    position: relative;
+    align-self: flex-start;
+    max-width: 100%;
+    text-decoration: none;
+    animation: dim 320ms 140ms var(--ease) both;
+  }
+
+  .side-row.is-popping .side-row-title::after,
+  .ag-row.is-popping .ag-title::after {
+    content: "";
+    position: absolute;
+    top: 55%;
+    right: 0;
+    left: 0;
+    height: 1.5px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: strike 320ms 140ms var(--ease) forwards;
+  }
+
+  .side-row.is-popping {
+    animation: row-leave 460ms 1700ms var(--ease) forwards;
   }
 
   .side-row.is-popping .tick::after,
@@ -2699,7 +2813,25 @@
     box-shadow: var(--shadow-float);
     color: var(--on-primary);
     font-weight: 600;
-    animation: toast-in 260ms var(--ease);
+    animation: toast-in 380ms var(--spring);
+  }
+
+  .done-toast-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  /* "14 classmates in CMPUT 274 finished it too": arrives a moment after the line */
+  .done-toast-detail {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    opacity: 0.8;
+    animation: rise-in 260ms var(--ease);
+  }
+
+  .done-toast.has-detail {
+    border-radius: 18px;
   }
 
   .done-toast.is-big {

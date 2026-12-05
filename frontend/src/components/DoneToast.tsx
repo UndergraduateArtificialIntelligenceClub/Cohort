@@ -6,7 +6,8 @@ import { IconBolt } from "./Icons";
 // colors passed in, usually the user's course colors. It goes by itself; a new tick replaces it.
 
 type Props = {
-  reward: Reward & { id: number }; // id: a new one restarts the animation and the timer
+  // id: a new one restarts the animation and the timer. detail: a second line that can arrive a moment later.
+  reward: Reward & { id: number; detail?: string };
   colors: string[];
   onGone: () => void;
 };
@@ -22,9 +23,12 @@ function DoneToast({ reward, colors, onGone }: Props) {
   }, [reward, onGone]);
 
   return (
-    <div key={reward.id} className={`done-toast${reward.big ? " is-big" : ""}`} role="status">
+    <div key={reward.id} className={`done-toast${reward.big ? " is-big" : ""}${reward.detail ? " has-detail" : ""}`} role="status">
       <IconBolt size={15} />
-      {reward.text}
+      <span className="done-toast-text">
+        {reward.text}
+        {reward.detail && <span className="done-toast-detail">{reward.detail}</span>}
+      </span>
       {reward.big && colors.length > 0 && (
         <span className="confetti" aria-hidden="true">
           {Array.from({ length: CONFETTI }, (_, i) => {

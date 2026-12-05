@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { addDeadline, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
+import { addDeadline, classmatesDone, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
 import { castExamVote, closePoll, examPolls, loadClosed, loadExamVotes, voteFor, type ExamPoll, type ExamVote } from "../lib/examPoll";
 import { CAMPUS_DATES, CAMPUS_LABEL, CAMPUS_SOURCE, campusDatesOn, campusDatesSoon, campusEnd, type CampusDate } from "../lib/campusDates";
 import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
@@ -50,8 +50,9 @@ import "@fullcalendar/react/themes/monarch/palettes/purple.css";
 // Lets a course color be passed to CSS as --c (used by .dot and .ev-pill in index.css)
 const courseVar = (color: string) => ({ "--c": color }) as CSSProperties;
 
-// How long a ticked row stays in place while its tick pops (index.css: .is-popping)
-const POP_MS = 600;
+// How long a ticked row stays in the sidebar, crossed out, before it's gone. index.css (.is-popping) times the
+// tick, the line through it and the slide out within this; change them together.
+const POP_MS = 2200;
 
 // A blank one for the Add popup. It starts as a school item; the popup can switch it to personal.
 function draft(date: string): Deadline {
@@ -62,11 +63,11 @@ function Calendar() {
   const [deadlines, setDeadlines] = useState<Deadline[] | null>(null);
   const [error, setError] = useState("");
   // Ticking something done: the line that pops up, the term bar's newest bar, and rows that are popping (see celebrate)
-  const [reward, setReward] = useState<(Reward & { id: number }) | null>(null);
+  const [reward, setReward] = useState<(Reward & { id: number; detail?: string }) | null>(null);
   const [justDone, setJustDone] = useState<string | null>(null);
   const clearReward = useCallback(() => setReward(null), []);
   const [popping, setPopping] = useState<ReadonlySet<string>>(new Set());
-  const poppingNow = useRef(new Set<string>());
+  const poppingNow = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // Sent by the Upload page right after a save: what was added, for the popup that offers the next course
   const saved = (useLocation().state as { saved?: SavedSummary } | null)?.saved;
   const navigate = useNavigate();
@@ -240,33 +241,59 @@ function Calendar() {
   function celebrate(ticked: Deadline) {
     // Read now, not from render: the page may have been open since yesterday
     const next = rewardFor(deadlines ?? [], ticked, todayISO());
-    setReward({ ...next, id: Date.now() });
+    const id = Date.now();
+    setReward({ ...next, id });
     setJustDone(ticked.id ?? null);
     navigator.vibrate?.(next.big ? [12, 60, 24] : 12);
+    // Then, if 5 or more classmates have ticked the same one, a second line joins it (classmates_done in
+    // 20261207100000_rewards.sql decides, and never says who)
+    if (ticked.id && ticked.course !== null) {
+      const course = courseLabel(ticked);
+      classmatesDone(ticked.id).then((count) => {
+        if (count === 0) return;
+        const detail = `${count} classmates in ${course} finished it too.`;
+        setReward((current) => (current?.id === id ? { ...current, detail } : current));
+      });
+    }
   }
 
-  // A ticked row stays where it is for a moment so its tick can pop, then leaves the list (the lists get it as
-  // not done until then). Everything else, the grid and the term bar, shows it done at once.
+  // A ticked row stays where it is, crossed out, then slides out of the list (the lists get it as not done until
+  // then). Everything else, the grid and the term bar, shows it done at once.
+  function syncPopping() {
+    setPopping(new Set(poppingNow.current.keys()));
+  }
   function startPop(id: string) {
-    poppingNow.current.add(id);
-    setPopping(new Set(poppingNow.current));
-    setTimeout(() => {
-      poppingNow.current.delete(id);
-      setPopping(new Set(poppingNow.current));
-    }, POP_MS);
+    poppingNow.current.set(
+      id,
+      setTimeout(() => {
+        poppingNow.current.delete(id);
+        syncPopping();
+      }, POP_MS)
+    );
+    syncPopping();
+  }
+  function stopPop(id: string) {
+    clearTimeout(poppingNow.current.get(id));
+    poppingNow.current.delete(id);
+    syncPopping();
   }
 
   // Tick or untick from the sidebar. Shown at once, put back if saving fails.
   // A ticked row leaves the list and the next one slides up under the pointer, so the second click of
-  // a double-click used to tick that one too, silently ending its reminders. Clicks that close together are one,
-  // and a row that's still popping can't be clicked again.
+  // a double-click used to tick that one too, silently ending its reminders. Clicks that close together are one.
+  // Clicking a row while it's still showing crossed out unticks it: the lists hand it over as not done, so it's
+  // told apart by poppingNow.
   const lastToggle = useRef(0);
   async function toggleDone(deadline: Deadline) {
     if (Date.now() - lastToggle.current < 500) return;
-    if (deadline.id && poppingNow.current.has(deadline.id)) return;
     lastToggle.current = Date.now();
     setError("");
-    const done = !deadline.done;
+    const undoing = !!deadline.id && poppingNow.current.has(deadline.id);
+    if (undoing) {
+      stopPop(deadline.id!);
+      setReward(null);
+    }
+    const done = undoing ? false : !deadline.done;
     // The database stamps the real time (done_at); this is the same moment, for the streak right away
     const doneAt = done ? new Date().toISOString() : null;
     const apply = (value: boolean, at: string | null) =>
