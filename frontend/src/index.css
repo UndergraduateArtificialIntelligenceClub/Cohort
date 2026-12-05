@@ -3696,6 +3696,26 @@
     color: var(--ink-3);
   }
 
+  .msg-code .hljs-meta .hljs-string {
+    color: var(--code-string);
+  }
+
+  .msg-code .hljs-addition {
+    background: var(--accent-subtle);
+  }
+
+  .msg-code .hljs-deletion {
+    background: var(--danger-subtle);
+  }
+
+  .msg-code .hljs-emphasis {
+    font-style: italic;
+  }
+
+  .msg-code .hljs-strong {
+    font-weight: 600;
+  }
+
   /* ||spoilers||: a solid block of the text's own colour until pressed, so it works in both bubbles and both themes */
   .msg-spoiler {
     padding: 0 2px;
@@ -3720,26 +3740,6 @@
   .msg-spoiler.is-shown {
     background: color-mix(in srgb, currentColor 10%, transparent);
     cursor: auto;
-  }
-
-  .msg-code .hljs-meta .hljs-string {
-    color: var(--code-string);
-  }
-
-  .msg-code .hljs-addition {
-    background: var(--accent-subtle);
-  }
-
-  .msg-code .hljs-deletion {
-    background: var(--danger-subtle);
-  }
-
-  .msg-code .hljs-emphasis {
-    font-style: italic;
-  }
-
-  .msg-code .hljs-strong {
-    font-weight: 600;
   }
 
   /* ---------- GIF picker (components/GifPicker.tsx) ---------- */
