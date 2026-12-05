@@ -55,14 +55,21 @@ const schoolIn = <T extends Deadline>(deadlines: T[], term: Term) =>
 //   - you have 5 or more school deadlines in it, and the last one has passed
 //   - one of them is a final exam, or it's the 25th of the term's last month or later
 export function wrappedTerm(deadlines: Deadline[], today: string): Term | null {
-  const term = termOf(addDays(today, -7));
-  if (today < `${term.end.slice(0, 8)}08`) return null;
+  const { term, earliest, withoutFinal } = wrappedOpening(today);
+  if (today < earliest) return null;
   const mine = schoolIn(deadlines, term);
   if (mine.length < WRAPPED_MIN || mine.some((d) => d.date >= today)) return null;
   // No final exam on the calendar usually means it just wasn't added (most syllabi say "TBA"), and "you
   // survived!" two weeks before finals is wrong. So without one, wait until exams are over: the 25th.
-  if (!mine.some(isFinalExam) && today < `${term.end.slice(0, 8)}25`) return null;
+  if (!mine.some(isFinalExam) && today < withoutFinal) return null;
   return term;
+}
+
+// The term wrappedTerm looks at today and its two dates, so the "isn't ready yet" page can say them (#55b)
+export function wrappedOpening(today: string) {
+  const term = termOf(addDays(today, -7));
+  const lastMonth = term.end.slice(0, 8);
+  return { term, earliest: `${lastMonth}08`, withoutFinal: `${lastMonth}25` };
 }
 
 // ---------- The numbers ----------
