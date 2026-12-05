@@ -304,15 +304,16 @@ function Calendar() {
   }
 
   // Tick or untick from the sidebar. Shown at once, put back if saving fails.
-  // A ticked row leaves the list and the next one slides up under the pointer, so the second click of
-  // a double-click used to tick that one too, silently ending its reminders. Clicks that close together are one.
   // Clicking a row while it's still showing crossed out unticks it: the lists hand it over as not done, so it's
-  // told apart by poppingNow.
+  // told apart by poppingNow. So a double-click's second click would untick what the first just ticked; two clicks
+  // on the same row that close together are one. Only the same row: a ticked row stays put while it pops, so a
+  // quick click on the next row down is meant for that row and ticks it.
   // 300ms: long enough to swallow a double-click's second click, short enough that a quick undo isn't ignored.
-  const lastToggle = useRef(0);
+  const lastToggle = useRef({ id: "", at: 0 });
   async function toggleDone(deadline: Deadline) {
-    if (Date.now() - lastToggle.current < 300) return;
-    lastToggle.current = Date.now();
+    const id = deadline.id ?? "";
+    if (id === lastToggle.current.id && Date.now() - lastToggle.current.at < 300) return;
+    lastToggle.current = { id, at: Date.now() };
     setError("");
     const undoing = !!deadline.id && poppingNow.current.has(deadline.id);
     if (undoing) {
@@ -420,14 +421,13 @@ function Calendar() {
     const deadline = (deadlines ?? []).find((d) => d.id === suggestion.deadline_id);
     return deadline && deadline.date === suggestion.from_date && !deadline.done ? [{ suggestion, deadline }] : [];
   });
-  // Only while I still have nothing called a final on that very day: I may have typed it in since the
-  // questions were loaded. (A final project doesn't hide it; which finals are exams is the database's call.)
-  const finalDates = finalSuggestions.filter(
-    (s) =>
-      !(deadlines ?? []).some(
-        (d) => d.category === "final" && d.date === s.to_date && d.course !== null && normalizeCourse(d.course) === s.course
-      )
-  );
+  // Only while I still take the course and have nothing called a final on that very day: I may have deleted the
+  // course or typed the final in since the questions were loaded. (A final project doesn't hide it; which
+  // finals are exams is the database's call.)
+  const finalDates = finalSuggestions.filter((s) => {
+    const inCourse = (deadlines ?? []).filter((d) => d.course !== null && normalizeCourse(d.course) === s.course);
+    return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
+  });
   const showList = isPhone && view === "list" && hasDeadlines;
   // Something was due today and it's all ticked (and done popping): the sidebar's Today says so
   const dueToday = (deadlines ?? []).filter((d) => d.date === today);
