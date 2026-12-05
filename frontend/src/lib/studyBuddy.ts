@@ -144,6 +144,14 @@ export async function unblock(userId: string): Promise<void> {
   if (error) throw new Error(`Couldn't unblock: ${error.message}`);
 }
 
+// Classes both of us have deadlines in this term, sorted, for their profile popup
+// (mutual_courses in 20261205130000_mutual_courses.sql). null when the chat has ended.
+export async function loadMutualCourses(matchId: number): Promise<string[] | null> {
+  const { data, error } = await supabase.rpc("mutual_courses", { p_match_id: matchId });
+  if (error) throw new Error(`Couldn't load your shared classes: ${error.message}`);
+  return data as string[] | null;
+}
+
 // I've seen this chat, so it stops counting toward the nav badge
 export async function markRead(matchId: number): Promise<void> {
   const { error } = await supabase.rpc("mark_study_match_read", { p_match_id: matchId });

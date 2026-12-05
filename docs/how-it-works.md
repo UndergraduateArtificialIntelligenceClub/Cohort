@@ -135,6 +135,11 @@ To set it up, run that migration **before** deploying the frontend. Until it run
 
 The Privacy Policy and Terms now mention bios.
 
+### Classes you share
+The profile popup also lists the classes you and your buddy both have this term ("3 classes together"), each with your own color for it. A class counts when you both have a deadline in it in the current term (Edmonton's today, same terms as `term_of`), so a course one of you took last year doesn't show. It's only course codes: never their deadlines, dates or the courses only they have, and only while the chat is active, like the bio. The rule is `mutual_courses` in [supabase/migrations/20261205130000_mutual_courses.sql](../supabase/migrations/20261205130000_mutual_courses.sql).
+
+To set it up, run that migration (after the notifications one that adds `term_of`). It can run before or after the frontend deploys: until it runs, the popup just leaves the section out. [supabase/scripts/test_mutual_courses.sql](../supabase/scripts/test_mutual_courses.sql) checks it.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 
