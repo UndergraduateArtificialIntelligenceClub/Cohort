@@ -86,17 +86,19 @@ async function readError(res: Response) {
   return `Server error (${res.status})`;
 }
 
-async function request(file: File | null, text: string, signal: AbortSignal): Promise<ParseResponse> {
-  const auth = await authHeaders(); // the backend only parses for logged in users
+async function request(file: File | null, text: string, uploadId: string, signal: AbortSignal): Promise<ParseResponse> {
+  // The backend only parses for logged in users. The upload id is the same on the resend below, so the backend
+  // counts the upload once toward the day's limit.
+  const headers = { ...(await authHeaders()), "X-Upload-Id": uploadId };
   let res: Response;
   if (file) {
     const form = new FormData();
     form.append("file", file); // matches the /parse-pdf endpoint (#25)
-    res = await fetch(`${API}/parse-pdf`, { method: "POST", headers: auth, body: form, signal });
+    res = await fetch(`${API}/parse-pdf`, { method: "POST", headers, body: form, signal });
   } else {
     res = await fetch(`${API}/parse`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...auth },
+      headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ text }),
       signal,
     });
@@ -122,6 +124,8 @@ function whenVisible(): Promise<void> {
 export async function startParse(file: File | null, text: string): Promise<void> {
   if (job.status === "reading") return;
   const mine = ++run;
+  // Not crypto.randomUUID(): that's missing on plain http, like a phone testing the dev server over Wi-Fi
+  const uploadId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   const controller = new AbortController();
   stop = controller;
   set({ status: "reading" });
@@ -134,7 +138,7 @@ export async function startParse(file: File | null, text: string): Promise<void>
       controller.abort();
     }, READ_TIMEOUT_MS);
     try {
-      return await request(file, text, controller.signal);
+      return await request(file, text, uploadId, controller.signal);
     } finally {
       clearTimeout(timer);
     }
