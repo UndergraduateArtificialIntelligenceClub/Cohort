@@ -24,6 +24,8 @@ Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.ap
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
 
+Continue with Google, the email confirmation link and the password reset link send people back to the page they were on, not the home page, so a study buddy link opened while logged out still opens after they sign in (#67, `returnUrl()` in [frontend/src/lib/supabase.ts](../frontend/src/lib/supabase.ts)). Supabase accepts any page on the Site URL's own address, so the live site needs no change. Any other address in Redirect URLs must end in `/**` (for example `http://localhost:5173/**`), or Supabase sends people from it to the Site URL's home page instead.
+
 ### Security headers
 [frontend/vercel.json](../frontend/vercel.json) sends security headers with every page. Nothing to set up: they ship with the deploy. The main one is the Content-Security-Policy, which lists the only places the app may load code from or send data to: our own site, Google Fonts, Supabase (`*.supabase.co`, including Realtime) and the backend on Render (`*.onrender.com`). The others stop other sites from showing Cohort inside a frame (so nobody can trick a click on a hidden "Delete account"), stop browsers guessing file types, and keep full page addresses out of the `Referer` sent to other sites.
 
@@ -133,7 +135,7 @@ To add a case, put a `<name>.txt` with the syllabus text next to a `<name>.expec
 ## Course library
 The library has one entry per course and prof, because everyone in the same prof's class gets the same syllabus. The first person to share a course and prof owns the entry. Anyone who uploads the same course and prof after them is counted as a classmate using it ("used by N") instead of adding a copy. Prof names are matched ignoring case, spacing, dots and "Dr."/"Prof.", using `public.normalize_instructor()`. Syllabi that name no prof can't be matched, so they stay one entry per uploader. Sharing goes through the `share_syllabus` function in [supabase/migrations/20261130120000_library_one_per_prof.sql](../supabase/migrations/20261130120000_library_one_per_prof.sql).
 
-The library only lists syllabi with a deadline today or later. "Use" brings in every deadline of the entry, past ones too, the same as uploading the syllabus yourself, and each entry says how many are left ("12 deadlines · 8 left"). Syllabi with no dates and Canvas imports aren't shared at all. When someone saves one of these with "Share with classmates" on, a note on the calendar says why it isn't in the library (`whyNotInLibrary()` in [frontend/src/lib/library.ts](../frontend/src/lib/library.ts)).
+The library only lists syllabi with a deadline today or later. "Use" brings in every deadline of the entry, past ones too, the same as uploading the syllabus yourself, and each entry says how many are left ("12 deadlines · 8 left"). Syllabi with no dates and Canvas imports aren't shared at all. Sharing is the "Share anonymously with classmates" tick in the review popup, next to "Add to calendar": on by default, and only offered for your own syllabus uploads, not Canvas imports or library entries. When someone saves a syllabus with no upcoming dates with it ticked, a note on the calendar says why it isn't in the library (`whyNotInLibrary()` in [frontend/src/lib/library.ts](../frontend/src/lib/library.ts)).
 
 To set it up, run that migration **before** deploying the frontend. It also merges entries already in the library that have the same course and prof. Until it runs, the new frontend can't share uploads to the library (the user's own deadlines still save). [supabase/scripts/test_library_one_per_prof.sql](../supabase/scripts/test_library_one_per_prof.sql) checks it.
 
@@ -304,7 +306,7 @@ There are three switches: "Deadline reminders" (everything in the table except t
 
 Cohort asks people to turn notifications on exactly twice, and only while they're off: once in the popup after their first upload is saved, and once after their first study buddy search. Whatever they answer, it never asks again in that place (`wasAsked()` in [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts)). Notifications on the Manage account page is where to change it later.
 
-The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other.
+The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other. Both count every course, even ones hidden with the calendar's course chips: those are saved only in the browser, so the notification can't see them.
 
 How it fits together:
 - [frontend/public/sw.js](../frontend/public/sw.js) shows the notifications. [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts) turns them on and off.
