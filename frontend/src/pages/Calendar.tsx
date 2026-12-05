@@ -333,6 +333,9 @@ function Calendar() {
     try {
       await setDone(deadline.id!, done);
     } catch (e) {
+      // Not done after all: stop the cross-off now, or the row stays crossed out (and Next up's button stays
+      // on "Done") for the rest of the pop, under the error saying it didn't save
+      if (done && deadline.id) stopPop(deadline.id);
       apply(!done, deadline.done_at ?? null);
       setReward(null);
       setError((e as Error).message);
@@ -390,11 +393,11 @@ function Calendar() {
   const shown = popping.size === 0 ? listed : listed.map((d) => (d.id && popping.has(d.id) ? (byId.get(d.id) ?? d) : d));
   const progress = <TermProgress deadlines={deadlines ?? []} courseColors={courseColors} today={today} justDone={justDone} />;
   // The heaviest week coming up (hell week, lib/planner.ts), if there is one: its row on the grid is tinted
-  // and labeled. Counted like the sidebar: only what's still to do (not done, today or later) in the courses
-  // being shown, so the label and the sidebar never disagree. The forecast starts at this week.
-  // Hide done only changes the look: the label already leaves done items out, and they still count toward
-  // the term's usual week.
-  const hell = makeForecast(applyFilters(deadlines ?? [], { ...filters, hideDone: false }), today, { openOnly: true }).hell;
+  // and labeled. Only what's still to do (not done, today or later) counts. The forecast starts at this week.
+  // It counts every course, even ones hidden with the chips, because the Sunday notification (hell_week_for()
+  // in SQL) and the phone's list can't see the chips: hiding a course used to move the label to a different
+  // week than the notification named (bug 55a). Hiding a course still hides its items from the grid.
+  const hell = makeForecast(deadlines ?? [], today, { openOnly: true }).hell;
   const inHellWeek = (date: string) => !!hell && date >= hell.start && date <= addDays(hell.start, 6);
   const hellCourses = hell ? courseCount(hell.items) : 0;
   const hellLabel = hell && `Heaviest week ahead · ${hell.items.length} due across ${hellCourses} course${hellCourses === 1 ? "" : "s"}`;
@@ -429,6 +432,10 @@ function Calendar() {
     return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
   });
   const showList = isPhone && view === "list" && hasDeadlines;
+  // Phones show the grid in Month view, and also while there's nothing to list yet. Either way the tapped day's
+  // section sits under it and "+" adds on that day, or an empty calendar's tapped day would do nothing.
+  // Not while loading: the section would say nothing is due.
+  const phoneGrid = isPhone && !showList && !!deadlines;
   // Something was due today and it's all ticked (and done popping): the sidebar's Today says so
   const dueToday = (deadlines ?? []).filter((d) => d.date === today);
   const clearedToday = dueToday.length > 0 && dueToday.every((d) => d.done && !(d.id && popping.has(d.id)));
@@ -506,7 +513,7 @@ function Calendar() {
             type="button"
             className={`btn${hasDeadlines ? " btn-primary" : ""}${isPhone ? " btn-icon" : ""}`}
             aria-label={isPhone ? "Add an event" : undefined}
-            onClick={() => setSelectedDeadline(draft(isPhone && view === "month" ? pickedDay : today))}
+            onClick={() => setSelectedDeadline(draft(phoneGrid ? pickedDay : today))}
           >
             <IconPlus />
             {!isPhone && "Add event"}
@@ -785,7 +792,7 @@ function Calendar() {
           )}
         </div>
       )}
-      {isPhone && view === "month" && hasDeadlines && (
+      {phoneGrid && (
         <section className="ag-sec mt-4" aria-labelledby="picked-day">
           <h2 id="picked-day" className="ag-h">
             {pickedDay === today ? `Today · ${longDate(pickedDay)}` : longDate(pickedDay)}
@@ -840,7 +847,7 @@ function Calendar() {
             showCourseOf(created);
             setSelectedDeadline(null);
             // Phones: show the day it went on
-            if (isPhone && view === "month") setPickedDay(created.date);
+            if (phoneGrid) setPickedDay(created.date);
           }}
         />
       )}
@@ -870,6 +877,8 @@ function Calendar() {
             try {
               await setDone(updated.id!, done);
             } catch (e) {
+              // Same as the sidebar's tick: a failed tick stops its cross-off at once
+              if (done) stopPop(updated.id!);
               replaceDeadline(current);
               setReward(null);
               throw e;

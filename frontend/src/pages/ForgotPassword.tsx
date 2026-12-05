@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import AuthCard, { AuthMessage, type Message } from "../components/AuthCard";
-import { supabase } from "../lib/supabase";
+import { returnUrl, supabase } from "../lib/supabase";
 
 type Props = {
   email: string;
@@ -25,9 +25,8 @@ function ForgotPassword({ email: typedEmail, onBack }: Props) {
 
     setBusy(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo: window.location.origin,
-      });
+      // The reset link opens the page they were on, after they set the new password (see returnUrl)
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo: returnUrl() });
       if (error) {
         setMessage({ text: error.message, kind: "error" });
       } else {

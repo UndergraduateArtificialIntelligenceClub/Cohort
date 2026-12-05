@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { CATEGORIES, type Category, type Deadline } from "../types";
-import { isPersonal, normalizeCourse } from "../lib/courses";
+import { isPersonal, itemName, normalizeCourse } from "../lib/courses";
 import { useDialog } from "../lib/useDialog";
 import { IconCheck, IconX } from "./Icons";
 
@@ -342,7 +342,13 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
               </button>
               <span className="flex-1" />
               {onDone && (
-                <button type="button" disabled={busy} className="btn" onClick={() => run(onDone)}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="btn"
+                  onClick={() => run(onDone)}
+                  aria-label={`${deadline.done ? "Mark undone" : "Mark done"}: ${itemName(deadline)}`}
+                >
                   <IconCheck />
                   {deadline.done ? "Mark undone" : "Mark done"}
                 </button>
