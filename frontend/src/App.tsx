@@ -245,8 +245,9 @@ function App() {
             {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
             <Route path="/admin" element={<Admin />} />
             {/* A logged-out visitor's address is kept so it opens after login, so typing /login and signing in
-                lands here. Send that, and addresses people guess for the calendar, to the calendar. */}
-            {["/login", "/signup", "/calendar", "/home"].map((path) => (
+                lands here. Send that, Forgot password's address (Login.tsx) and addresses people guess for the
+                calendar, to the calendar. */}
+            {["/login", "/signup", "/forgot-password", "/calendar", "/home"].map((path) => (
               <Route key={path} path={path} element={<Navigate to="/" replace />} />
             ))}
             <Route path="*" element={<NotFound />} />
