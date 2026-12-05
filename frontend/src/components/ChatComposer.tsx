@@ -1,4 +1,4 @@
-import { useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import {
   MAX_MESSAGE,
   fileSize,
@@ -44,13 +44,15 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
   const textRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Grows with what's typed, up to about eight lines, then scrolls
-  function resize() {
+  // Grows with what's typed, up to about eight lines, then scrolls. Sized after React has put the new text in the
+  // box, whatever changed it: typing, deleting, or clearing it after a send. Sizing it from the send handler on the
+  // next frame measured the old message whenever that frame came before React's update, so the empty box stayed tall.
+  useLayoutEffect(() => {
     const box = textRef.current;
     if (!box) return;
     box.style.height = "auto";
     box.style.height = `${Math.min(box.scrollHeight, 200)}px`;
-  }
+  }, [text]);
 
   async function attach(file: File) {
     setError("");
@@ -87,7 +89,6 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
     send({ body: text, file }, () => {
       setText("");
       setAttachment(null);
-      requestAnimationFrame(resize);
     });
   }
 
@@ -193,10 +194,7 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
           ref={textRef}
           value={text}
           rows={1}
-          onChange={(e) => {
-            setText(e.target.value);
-            resize();
-          }}
+          onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           maxLength={MAX_MESSAGE}
