@@ -325,6 +325,13 @@ Ticking a deadline done is meant to feel like a small win, so people come back t
 - **Classmates who finished it too:** "14 classmates in CMPUT 274 finished it too" joins the line when 5 or more people have ticked the same deadline (same course, day and title). `classmates_done()` decides and returns 0 under 5, so the app never sees a small number or anyone's name.
 - **The Sunday summary** starts with "Last week: all 6 on time." (or "4 of 6") when at least half of last week's school deadlines were on time, and says nothing otherwise.
 - **Term wrapped** shows your longest on-time streak (from 3).
+- **Reminders** (the night before, and the 9am "due today" list) end with "Keep your 9 in a row going." when the streak is 3 or more and what's due includes schoolwork. The Edge Function claims what's due as before, then asks `streaks_for()` for those people; if that fails, the pushes go out without the line.
+- **"You're clear today":** ticking the last thing due today (personal ones too) says so in the line, and the sidebar's Today (and the phone list's Today) changes to "You're clear today" with a check.
+- **Last week, in the app:** the first time someone opens Cohort in a week, a card says "Last week: all 6 on time" (or "5 of 6") with its bars filling, when at least half were on time. Most people never get the Sunday push, since an iPhone only shows pushes once Cohort is on the Home Screen. It's shown once a week per device (`cohort:last-week-seen` in localStorage).
+- **After an upload,** the new deadlines drop onto the calendar one at a time (earliest first, the first 20), then the "added" popup opens with the number counting up: "23 deadlines are on your calendar. That's 23 you won't miss."
+- **Exam polls:** after answering, a line above the bars says where you stand: "You're less cooked than 70% of your class" when at least half said worse, otherwise "You're not alone: 40% said the same or worse". It only uses the totals the card already shows, which exist from 5 answers.
+
+**Setup for the streak in reminders:** run [20261208100000_streak_reminders.sql](../supabase/migrations/20261208100000_streak_reminders.sql), then redeploy the function (`supabase functions deploy send-notifications --no-verify-jwt`).
 
 **Setup:** run [20261207100000_rewards.sql](../supabase/migrations/20261207100000_rewards.sql) in the SQL Editor, then redeploy the `send-notifications` function (`supabase functions deploy send-notifications --no-verify-jwt`) so the Sunday summary uses the new line. Until the migration runs, the classmates line just doesn't appear and the summary goes out as before.
 

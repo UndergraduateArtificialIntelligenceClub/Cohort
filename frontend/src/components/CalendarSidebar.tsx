@@ -19,6 +19,7 @@ type Props = {
   onHoverDate: (date: string | null) => void; // outline that day on the grid
   popping?: ReadonlySet<string>; // just ticked: shown ticked, with the pop, before leaving (Calendar.tsx)
   progress?: ReactNode; // the term bar (components/TermProgress.tsx), under the date
+  clearedToday?: boolean; // everything due today was ticked: Today says "You're clear today"
 };
 
 // How many rows show before "N more by ...". One extra row is shown instead of a "1 more" link.
@@ -42,7 +43,7 @@ function summary(leftToday: number, later: number): string {
   return `${leftToday} left today · ${later === 0 ? "nothing else" : `${later} more`} in the next 7 days`;
 }
 
-function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone, onHoverDate, popping, progress }: Props) {
+function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone, onHoverDate, popping, progress, clearedToday }: Props) {
   // "No" answers to "Did you finish?" on the phone list also hide those from Overdue here
   const [dismissed] = useState(loadDismissed);
   const [showAll, setShowAll] = useState(false);
@@ -136,8 +137,16 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
             aria-label={i === 0 ? `Today, ${longDate(day.date)}` : label}
           >
             <div className="side-day-head">
-              <h3 className={`side-day-label${i === 0 ? " is-today" : ""}`}>{label}</h3>
-              {empty && <span className="side-clear">Clear</span>}
+              {i === 0 && empty && clearedToday ? (
+                // Everything that was due today is ticked: a small win worth saying, not just "Clear"
+                <h3 className="side-day-label is-today is-cleared">
+                  <IconCheck size={14} />
+                  You're clear today
+                </h3>
+              ) : (
+                <h3 className={`side-day-label${i === 0 ? " is-today" : ""}`}>{label}</h3>
+              )}
+              {empty && !(i === 0 && clearedToday) && <span className="side-clear">Clear</span>}
             </div>
             {!empty && (
               <ul
