@@ -199,6 +199,20 @@ export async function turnOffNotifications(): Promise<void> {
   await refreshStatus();
 }
 
+// Nobody is logged in on this device any more (#66), so it must not keep getting the last account's pushes.
+// The Log out button already did this with turnOffNotifications, but a session can also end on its own: it ran
+// out or was revoked ("sign out everywhere", a password change), or the account was deleted on another device.
+// The login is gone, so the server can't be told; once this browser unsubscribes, the push service answers
+// "gone" and the sender deletes the row.
+export async function turnOffNotificationsAfterLogout(userId: string | undefined): Promise<void> {
+  // Still on means the Log out button didn't run (it remembers first, and its memory mustn't be wiped)
+  if (readStored(ON_KEY)) rememberNotificationsFor(userId);
+  store(ON_KEY, null);
+  await (await currentSubscription())?.unsubscribe();
+  setAppBadge(0);
+  await refreshStatus();
+}
+
 // On every app start while logged in: keep the server's copy of this device's subscription current.
 // Browsers sometimes replace a subscription, or someone else may have used this browser before.
 export async function syncNotifications(): Promise<void> {

@@ -3,6 +3,7 @@ import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
+import { afterLogout } from "./lib/logout";
 import { logEvent, logSignupSource, rememberSource } from "./lib/metrics";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { useUnreadCount } from "./lib/useUnreadCount";
@@ -62,10 +63,15 @@ function App() {
       setSession(data.session);
       setChecking(false);
     });
+    // Who was logged in, so a session that ends on its own can still remember their notifications
+    let lastUserId: string | undefined;
     const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession);
       if (event === "PASSWORD_RECOVERY") setRecovering(true);
       if (event === "SIGNED_OUT") setRecovering(false);
+      // Logged out by any route, including one that happened while Cohort was closed (#66)
+      if (!newSession && (event === "SIGNED_OUT" || event === "INITIAL_SESSION")) afterLogout(lastUserId);
+      lastUserId = newSession?.user.id;
     });
     return () => listener.subscription.unsubscribe();
   }, []);
