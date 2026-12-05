@@ -10,6 +10,7 @@ From backend/ with the venv active:
 Prints "ALL CHECKS PASSED", or stops at the first one that fails. CI runs it on every pull request.
 """
 
+import json
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -17,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import main as backend  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
 from models import GeminiParse  # noqa: E402
 
 
@@ -120,6 +122,31 @@ check("a weight that can't be a percent becomes unknown", weights([120, -5, 100.
 check("a weekly group's weight is split", weights([], [{**weekly, "end": "2027-04-09"}]), [0.83] * 12)
 check("a weekly group worth more than the course isn't split into believable ones",
       weights([], [{**weekly, "end": "2027-04-09", "weight": 150}]), [None] * 12)
+
+# ---------- Answers Gemini wrote wrong ----------
+# One bad item used to fail the whole syllabus with pydantic's error text. It's asked about instead, and a reply
+# cut off partway is refused with a plain message, since what's before the cut would look like the whole syllabus.
+good = {"course": "TEST 101", "title": "Item 1", "date": "2027-02-01", "category": "assignment", "source_text": "s", "weight": 10}
+bad = {**good, "title": "Item 2", "date": None, "category": "exam", "weight": "5%"}
+answer = backend.read_reply(json.dumps({
+    "deadlines": [good, bad, {"date": "2027-02-03"}, "Item 4"],
+    "undated": [{**good, "title": "Item 5", "category": None}],
+    "recurring": [{**weekly, "weekday": "someday"}],
+    "instructor": ["Dr. Smith"],
+}))
+check("good items are kept", [d.title for d in answer.deadlines], ["Item 1"])
+check("a bad item is asked about, without its date, and one with no name is dropped",
+      [(u.title, u.category, u.weight) for u in answer.undated],
+      [("Item 2", "other", None), ("Item 5", "other", 10), ("Weekly Quiz", "quiz", 10)])
+check("no repeating rule is made from a bad one", answer.recurring, [])
+check("an instructor that isn't text is left out", answer.instructor, None)
+for raw in [json.dumps({"deadlines": [good, bad]})[:60], "", "null", json.dumps([good]), json.dumps({"deadlines": "Item 1"})]:
+    try:
+        backend.read_reply(raw)
+        sys.exit(f"FAIL: an unreadable reply was accepted: {raw!r}")
+    except HTTPException as e:
+        check(f"an unreadable reply gets a plain message: {raw!r}", e.detail,
+              "Couldn't read the deadlines this time. Try again, or paste just the schedule.")
 
 # ---------- Canvas ----------
 for title, want in {
