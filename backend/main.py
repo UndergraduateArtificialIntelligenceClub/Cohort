@@ -1,4 +1,5 @@
 import io
+import json
 import logging
 import os
 import zipfile
@@ -7,6 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from typing import get_args
 from zoneinfo import ZoneInfo
 from threading import Lock
 from urllib.parse import urlsplit
@@ -18,6 +20,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 from google import genai
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -25,6 +28,7 @@ from pypdf import PageObject, PdfReader
 
 from models import (
     CalendarEvent,
+    Category,
     CalendarImportResponse,
     Deadline,
     GeminiParse,
@@ -139,14 +143,6 @@ origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
 if os.getenv("FRONTEND_URL"):
     origins.append(os.getenv("FRONTEND_URL"))
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
 class ParseRequest(BaseModel):
     text: str
 
@@ -194,8 +190,15 @@ def daily_read(user: dict, upload_id: str):
         raise
 
 
-def require_user(authorization: str | None = Header(default=None)) -> dict:
+def require_user(request: Request) -> dict:
     """Check the login token with Supabase, so only logged in users can spend our Gemini quota."""
+    # The upload routes were already checked by LoginBeforeBody, before their body was read
+    if hasattr(request.state, "user"):
+        return request.state.user
+    return check_login(request.headers.get("authorization"))
+
+
+def check_login(authorization: str | None) -> dict:
     if not SUPABASE_URL or not SUPABASE_KEY:
         # No Supabase keys in backend/.env: allow it locally so teammates can still work on parsing,
         # like the frontend does. FRONTEND_URL is only set on the deployed backend, so refuse there.
@@ -215,6 +218,68 @@ def require_user(authorization: str | None = Header(default=None)) -> dict:
     if res.status_code != 200:
         raise HTTPException(status_code=401, detail="Your login expired. Please log in again.")
     return res.json()
+
+
+# The upload routes, the most each request may be in bytes, and what to say when it's more. A little over each
+# file limit for the form around the file. Pasted text is sent as JSON, where one character can take up to
+# 12 bytes (an emoji escaped as \ud83d\ude00), so 100,000 characters always fit.
+UPLOAD_LIMITS = {
+    "/parse": (1_300_000, "That text is too long. Please shorten it to 100,000 characters or fewer."),
+    "/parse-pdf": (MAX_PDF_SIZE + 100_000, "That PDF is too big, try pasting the text."),
+    "/import-calendar": (MAX_CALENDAR_FILE_SIZE + 100_000, "That file is over 5 MB. Export just the calendar you need."),
+}
+
+
+class LoginBeforeBody:
+    """Checks an upload's login and size before any of it is read.
+
+    FastAPI reads the whole body before it runs require_user, so anyone could send 60 MB and the server held
+    it all (about 200 MB of memory for /parse) just to answer "Please log in first". A few at once would
+    restart the free Render server, which also wipes the day's upload counts.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        upload = UPLOAD_LIMITS.get(scope["path"]) if scope["type"] == "http" else None
+        if upload is None:
+            return await self.app(scope, receive, send)
+        limit, too_big = upload
+
+        request = Request(scope)
+        length = request.headers.get("content-length")
+        try:
+            if length and int(length) > limit:
+                raise HTTPException(status_code=413, detail=too_big)
+            # Kept on the request so require_user doesn't ask Supabase again
+            request.state.user = await run_in_threadpool(check_login, request.headers.get("authorization"))
+        except HTTPException as e:
+            return await JSONResponse({"detail": e.detail}, status_code=e.status_code)(scope, receive, send)
+
+        # A chunked upload has no Content-Length, so count what arrives as well and stop at the limit
+        received = 0
+
+        async def counted_receive():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(status_code=413, detail=too_big)
+            return message
+
+        await self.app(scope, counted_receive, send)
+
+
+app.add_middleware(LoginBeforeBody)
+# Added last so it's outermost: LoginBeforeBody's refusals need CORS headers too, or the browser shows a
+# network error instead of the message
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 def validate_canvas_url(url: str) -> None:
@@ -713,17 +778,7 @@ def extract_deadlines(text: str, today: date | None = None) -> SyllabusParse:
     except Exception as e:
         raise gemini_error(e)
 
-    # Check Gemini's answer has the right shape.
-    try:
-        result = GeminiParse.model_validate_json(raw)
-    except ValidationError as e:
-        first = e.errors()[0]
-        where = ".".join(str(part) for part in first["loc"])
-        raise HTTPException(
-            status_code=502,
-            detail=f"Gemini returned deadlines in an unexpected format ({where}: {first['msg']}). Try again.",
-        )
-
+    result = read_reply(raw)
     deadlines, undated = finish_parse(result, text, today)
 
     # Only the start is sent back: the course code is near the top, and a huge PDF shouldn't mean a huge reply
@@ -732,6 +787,64 @@ def extract_deadlines(text: str, today: date | None = None) -> SyllabusParse:
         undated=undated,
         instructor=result.instructor,
         text=text[:MAX_TEXT_LENGTH],
+    )
+
+
+def read_reply(raw: str | None) -> GeminiParse:
+    """Gemini's answer, keeping every item it wrote right.
+
+    One item Gemini wrote wrong (a null date, a category not in the list) used to fail the whole syllabus with
+    pydantic's error text. Now that item is asked about instead (see ask_about), and the rest are kept.
+
+    A reply that isn't readable JSON at all, usually one cut off partway, is refused: the items before the cut
+    would look like the whole syllabus while everything after it was missing.
+    """
+    try:
+        reply = json.loads(raw or "")
+    except ValueError:
+        reply = None
+    lists = ("deadlines", "undated", "recurring")
+    if not isinstance(reply, dict) or not all(isinstance(reply.get(key, []), list) for key in lists):
+        raise HTTPException(
+            status_code=502,
+            detail="Couldn't read the deadlines this time. Try again, or paste just the schedule.",
+        )
+
+    instructor = reply.get("instructor")
+    result = GeminiParse(deadlines=[], instructor=instructor if isinstance(instructor, str) else None)
+    for key, model, kept in (
+        ("deadlines", Deadline, result.deadlines),
+        ("undated", UndatedItem, result.undated),
+        ("recurring", Recurring, result.recurring),
+    ):
+        for item in reply.get(key, []):
+            try:
+                kept.append(model.model_validate(item))
+            except ValidationError:
+                asked = ask_about(item)
+                if asked:
+                    result.undated.append(asked)
+    return result
+
+
+def ask_about(item: object) -> UndatedItem | None:
+    """An item Gemini wrote wrong, as an undated item, so the review popup asks the student for its date.
+
+    Its date isn't kept even when it looks fine: Gemini got something about this item wrong, and a wrong date
+    that a student trusts is worse than asking. Without a course and a title there's nothing to ask about.
+    """
+    if not isinstance(item, dict):
+        return None
+    course, title = item.get("course"), item.get("title")
+    if not isinstance(course, str) or not course.strip() or not isinstance(title, str) or not title.strip():
+        return None
+    category, source_text, weight = item.get("category"), item.get("source_text"), item.get("weight")
+    return UndatedItem(
+        course=course,
+        title=title,
+        category=category if category in get_args(Category) else "other",
+        source_text=source_text if isinstance(source_text, str) else "",
+        weight=weight if isinstance(weight, (int, float)) and not isinstance(weight, bool) else None,
     )
 
 

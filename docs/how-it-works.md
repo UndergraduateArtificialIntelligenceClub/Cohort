@@ -4,6 +4,7 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 
 - [The live site](#the-live-site)
 - [Keeping the backend awake](#keeping-the-backend-awake)
+- [Upload size and login](#upload-size-and-login)
 - [Data shape](#data-shape)
 - [Parser eval](#parser-eval)
 - [Course library](#course-library)
@@ -33,6 +34,11 @@ select vault.create_secret('https://<service>.onrender.com', 'cohort_backend_url
 Until that secret exists the job does nothing. To check it's working, `select * from net._http_response order by created desc limit 5;` should show status 200 replies, and Render's logs show a `GET /` every 10 minutes.
 
 Render gives 750 free instance hours a month per workspace, and one service awake all month uses at most 744. If the workspace gets a second free service, turn the heartbeat off with `select cron.unschedule('cohort-backend-heartbeat');`.
+
+## Upload size and login
+FastAPI reads a request's whole body before it checks the login, so anyone could send 60 MB without logging in and the backend held it in memory (about 200 MB) just to say "Please log in first". A few at once would restart the free Render server, which also wipes the day's upload counts. `LoginBeforeBody` in [backend/main.py](../backend/main.py) now checks the login and the size of `/parse`, `/parse-pdf` and `/import-calendar` before reading any of the body. A new route that takes a file or long text needs a line in `UPLOAD_LIMITS` next to it.
+
+Setup: none beyond redeploying the backend on Render.
 
 ## Data shape
 Every deadline looks like this, in both the frontend ([frontend/src/types.ts](../frontend/src/types.ts)) and the backend ([backend/models.py](../backend/models.py)). If you change it, change both files in the same pull request.
@@ -440,6 +446,7 @@ Gemini reads the syllabus; everything after that is plain code in [backend/main.
 - **Wrong years.** A date outside the term is moved into it when only one year fits (#128), but never a date that's inside another term the syllabus names, and never into a term that ended more than a month ago.
 - **No term and no years.** Gemini is told to use this year. If every date then comes back more than half a year in the past and the text never writes that year, they're next year's (a Winter schedule pasted in December). A date written more than a month away from every deadline, like "Last updated Nov 30, 2026" in a footer, doesn't count as writing the year.
 - **Not a day.** "Nov 31" or "TBA" in a date goes to the undated list, where the review popup asks for it. It used to make the whole upload unsaveable.
+- **An item Gemini wrote wrong.** One item with a missing date, a category not in the list or a broken repeating rule goes to the undated list without its date, and the rest of the syllabus is kept (`read_reply`). It used to fail the whole upload with a technical error. A reply that isn't readable at all, usually one cut off partway, is refused with "Couldn't read the deadlines this time", because what's before the cut would look like the whole syllabus.
 - **Repeating rules.** With nothing to say where a rule stops, it's asked about instead of becoming one deadline with the whole weight. Dates in Reading Week are skipped unless the syllabus lists them (`NO_CLASSES`, updated each term next to `LAST_DAY_OF_CLASSES`).
 - **Edmonton time.** Alberta stopped changing its clocks in 2026. The backend always uses the `tzdata` package pinned in `requirements.txt`, never the server's own files, which can be older and an hour off all winter.
 
