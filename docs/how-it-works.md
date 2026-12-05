@@ -318,10 +318,10 @@ The numbers are worked out in the browser by [frontend/src/lib/wrapped.ts](../fr
 ## Ticking things done
 Ticking a deadline done is meant to feel like a small win, so people come back to tick the next one. The rules are in [frontend/src/lib/rewards.ts](../frontend/src/lib/rewards.ts); [Calendar.tsx](../frontend/src/pages/Calendar.tsx) decides when, and [index.css](../frontend/src/index.css) (`.is-popping`) draws it.
 
-- **The tick:** the box fills with a bounce, the check draws itself, a few sparks fly and a line sweeps through the title. In the sidebar the row stays crossed out for about a second, then slides away; clicking it before then unticks it. On phones done rows stay in the list, crossed out.
+- **The tick:** the box fills with a bounce, the check draws itself, a few sparks fly and a line sweeps through the title. In the sidebar the row stays crossed out for about a second, then slides away; clicking it before then unticks it. With Hide done on, it still gets that moment before it goes. On phones done rows stay in the list, crossed out.
 - **The term bar:** one bar per school deadline this term, filled in its course color once ticked. Hidden under 5 school deadlines this term.
 - **The on-time streak:** school deadlines in a row, in due order, ticked on or before their due day. Shown from 2. The same "on time" rule is in the database (`on_time()`), for the Sunday summary.
-- **The line that pops up:** the whole term done, week cleared, an exam done, a streak milestone or new best, or a plain count. Big ones get confetti.
+- **The line that pops up:** the whole term done, week cleared, an exam done, a streak milestone (5, 10, 25, 50, 100), a new best, or a plain count. Big ones get confetti. "New best" only comes after a comeback, when you pass a streak that ended; someone who never misses is always at their best, and hearing it on every tick would make it mean nothing.
 - **Classmates who finished it too:** "14 classmates in CMPUT 274 finished it too" joins the line when 5 or more people have ticked the same deadline (same course, day and title). `classmates_done()` decides and returns 0 under 5, so the app never sees a small number or anyone's name.
 - **The Sunday summary** starts with "Last week: all 6 on time." (or "4 of 6") when at least half of last week's school deadlines were on time, and says nothing otherwise.
 - **Term wrapped** shows your longest on-time streak (from 3).
