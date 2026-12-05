@@ -16,6 +16,17 @@ import { startParse, takeParseResult, useParseJob } from "../lib/parseJob";
 import type { Deadline, UndatedItem } from "../types";
 import { useIsPhone } from "../lib/useIsPhone";
 
+// The backend's MAX_PDF_SIZE (backend/main.py). Checked here too so a 30 MB PDF is refused before it's uploaded (#46)
+const MAX_PDF_BYTES = 10_000_000;
+
+// Where a review's deadlines came from. It's kept with the review and with a failed save, so retrying uses that
+// review's own source instead of whatever was opened since. sharedId is the classmate's shared syllabus for "library".
+type Origin = { kind: "syllabus" | "canvas" | "library"; sharedId: string | null; instructor: string | null };
+// What the review popup shows: undated items and the syllabus text only come from your own upload
+type Review = { deadlines: Deadline[]; undated: UndatedItem[]; text: string | null; origin: Origin };
+// What was confirmed in one review. share is the popup's "Share with classmates" tick (#66).
+type Batch = { parsed: Deadline[]; added: Deadline[]; fixes: EventCounts; origin: Origin; share: boolean };
+
 function Upload() {
   const [text, setText] = useState("");
   const [file, setFile] = useState<File|null>(null);
@@ -25,18 +36,14 @@ function Upload() {
   const job = useParseJob();
   const loading = job.status === "reading";
   const [error, setError] = useState("");
-  // What the review popup is showing: undated items and the syllabus text only come from your own upload
-  const [pending, setPending] = useState<{ deadlines: Deadline[]; undated: UndatedItem[]; text: string | null } | null>(null);
+  // The last review, kept after Cancel so "Back to review" can reopen it. Reading a syllabus again would cost
+  // another parse from the day's limit (#46). It goes once it's saved or a newer review replaces it.
+  const [review, setReview] = useState<Review | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  // Confirmed deadlines that failed to save, kept so the user can retry instead of losing them
-  const [unsaved, setUnsaved] = useState<{ parsed: Deadline[]; added: Deadline[]; fixes: EventCounts } | null>(null);
-  // Where the deadlines under review came from: a classmate's shared syllabus (its id), or null for your own upload
-  const [fromShared, setFromShared] = useState<string | null>(null);
-  // A Canvas import only has upcoming items and no weights, so sharing it would replace a fuller syllabus in the library (#62)
-  const [fromCanvas, setFromCanvas] = useState(false);
-  const [instructor, setInstructor] = useState<string | null>(null);
-  // Share your own uploads to the course library (#66)
-  const [share, setShare] = useState(true);
+  // Confirmed deadlines that failed to save. "Try saving again" retries them, and the next save takes them along,
+  // so a later upload that saves can't drop them without a word (#46).
+  const [unsaved, setUnsaved] = useState<Batch[]>([]);
   const navigate = useNavigate();
   // Phones: the paste box stays folded until asked for, and the main button is pinned above the tabs
   const isPhone = useIsPhone();
@@ -47,47 +54,62 @@ function Upload() {
   // added is undated items the user gave a date. Those dates are the user's guess, not the syllabus's,
   // so they stay out of the course library for now.
   // fixes is what the student changed in the review popup, counted once the save works (lib/metrics.ts)
-  async function save(parsed: Deadline[], added: Deadline[], fixes: EventCounts) {
-    if (parsed.length + added.length === 0) return;
+  async function save(batches: Batch[]) {
+    const all = batches.flatMap((b) => [...b.parsed, ...b.added]);
+    if (all.length === 0) return;
     setSaving(true);
     setError("");
     try {
-      const all = [...parsed, ...added];
       const newIds = await saveDeadlines(all);
-      setUnsaved(null);
-      logEvent("review_saved", fromShared ? "library" : fromCanvas ? "canvas" : "syllabus", fixes);
-      // Said on the calendar when the student asked to share but classmates won't see it
-      let note = share && !fromShared ? whyNotInLibrary(parsed, fromCanvas) : null;
-      // The library is a bonus: if it fails, the user's own deadlines are already saved, so carry on
-      try {
-        if (fromShared) {
-          await markUsed(fromShared);
-          // After markUsed: only people counted as using the entry are linked. This is what lets them hear
-          // when classmates move one of these dates (lib/dateChanges.ts).
-          await linkLibraryDeadlines(fromShared);
+      setUnsaved([]);
+      const notes = new Set<string>();
+      for (const { parsed, fixes, origin, share } of batches) {
+        logEvent("review_saved", origin.kind, fixes);
+        // share is only ever true for your own syllabus: the review popup doesn't offer it for Canvas (#62) or the
+        // library. Said on the calendar when the student asked to share but classmates won't see it.
+        const why = share ? whyNotInLibrary(parsed) : null;
+        if (why) notes.add(why);
+        // The library is a bonus: if it fails, the user's own deadlines are already saved, so carry on
+        try {
+          if (origin.sharedId) {
+            await markUsed(origin.sharedId);
+            // After markUsed: only people counted as using the entry are linked. This is what lets them hear
+            // when classmates move one of these dates (lib/dateChanges.ts).
+            await linkLibraryDeadlines(origin.sharedId);
+          }
+          // why is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
+          // hidden entry that owned this course and prof, so nobody else's upload could be listed.
+          else if (share && parsed.length > 0 && why === null) await shareDeadlines(parsed, origin.instructor);
+        } catch (e) {
+          console.error(e);
+          if (!origin.sharedId) notes.add("Couldn't add it to the course library.");
         }
-        // note is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
-        // hidden entry that owned this course and prof, so nobody else's upload could be listed.
-        else if (share && !fromCanvas && parsed.length > 0 && note === null) await shareDeadlines(parsed, instructor);
-      } catch (e) {
-        console.error(e);
-        if (!fromShared) note = "Couldn't add it to the course library.";
       }
       const courses = [...new Set(all.flatMap((d) => (d.course === null ? [] : [normalizeCourse(d.course)])))].filter(Boolean);
-      const saved: SavedSummary = { courses, added: newIds.length, newIds, note };
+      const saved: SavedSummary = { courses, added: newIds.length, newIds, note: [...notes].join(" ") || null };
       navigate("/", { state: { saved } });
     } catch (e) {
-      setUnsaved({ parsed, added, fixes });
+      setUnsaved(batches);
       setError(e instanceof Error ? e.message : "Couldn't save deadlines.");
     } finally {
       setSaving(false);
     }
   }
 
+  function openReview(next: Review) {
+    setError("");
+    setReview(next);
+    setReviewOpen(true);
+  }
+
   function pickFile(f: File | undefined){
     if (!f) return;
     if (f.type !== "application/pdf"){
       setError("That file isn't a PDF.");
+      return;
+    }
+    if (f.size > MAX_PDF_BYTES) {
+      setError("That PDF is over 10 MB. Try pasting the text instead.");
       return;
     }
     setError("");
@@ -110,10 +132,12 @@ function Upload() {
           setError(done.error);
           return;
         }
-        setFromShared(null);
-        setFromCanvas(false);
-        setInstructor(done.result.instructor);
-        setPending({ deadlines: done.result.deadlines, undated: done.result.undated ?? [], text: done.text });
+        openReview({
+          deadlines: done.result.deadlines,
+          undated: done.result.undated ?? [],
+          text: done.text,
+          origin: { kind: "syllabus", sharedId: null, instructor: done.result.instructor },
+        });
       }),
     [],
   );
@@ -126,9 +150,14 @@ function Upload() {
           <span className="spinner" /> Saving deadlines
         </span>
       )}
-      {unsaved && !saving && (
-        <button type="button" onClick={() => save(unsaved.parsed, unsaved.added, unsaved.fixes)} className="btn">
+      {unsaved.length > 0 && !saving && (
+        <button type="button" onClick={() => save(unsaved)} className="btn">
           Try saving again
+        </button>
+      )}
+      {review && !reviewOpen && !saving && (
+        <button type="button" onClick={() => setReviewOpen(true)} disabled={loading} className="btn">
+          Back to review
         </button>
       )}
       <button
@@ -164,13 +193,14 @@ function Upload() {
 
       <SharedLibrary
         disabled={loading || saving}
-        onUse={(s: SharedSyllabus) => {
-          setError("");
-          setFromShared(s.id);
-          setFromCanvas(false);
-          setInstructor(s.instructor);
-          setPending({ deadlines: s.deadlines, undated: [], text: null });
-        }}
+        onUse={(s: SharedSyllabus) =>
+          openReview({
+            deadlines: s.deadlines,
+            undated: [],
+            text: null,
+            origin: { kind: "library", sharedId: s.id, instructor: s.instructor },
+          })
+        }
       />
 
       <div className="add-grid">
@@ -253,19 +283,7 @@ function Upload() {
         )}
       </div>
 
-      <CanvasImport
-        disabled={loading || saving}
-        onImported={(deadlines) => {
-          setError("");
-          setFromShared(null);
-          setFromCanvas(true);
-          setInstructor(null);
-          setPending({ deadlines, undated: [], text: null });
-        }}
-      />
-
-      <CalendarFileImport disabled={loading || saving} />
-
+      {/* Right under the upload area, where the PDF was picked and the button pressed, not below the imports */}
       {error && (
         <div className="notice notice-error" role="alert">
           <IconAlert />
@@ -273,32 +291,33 @@ function Upload() {
         </div>
       )}
 
-      <fieldset className="options">
-        <legend className="section-title">Options</legend>
-        <label className="option">
-          <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-          <span>
-            <span className="option-label">Share with classmates</span>
-            <span className="muted">
-              Add the deadlines you confirm to the course library. Your name and email are never shown.
-            </span>
-          </span>
-        </label>
-      </fieldset>
+      <CanvasImport
+        disabled={loading || saving}
+        onImported={(deadlines) =>
+          openReview({ deadlines, undated: [], text: null, origin: { kind: "canvas", sharedId: null, instructor: null } })
+        }
+      />
+
+      <CalendarFileImport disabled={loading || saving} />
 
       {isPhone && <div className="phone-bar">{actions}</div>}
 
-      {pending && (
+      {review && reviewOpen && (
         <ReviewPopup
-          deadlines={pending.deadlines}
-          undated={pending.undated}
-          source={fromShared ? "library" : fromCanvas ? "canvas" : "syllabus"}
-          syllabusText={pending.text}
-          onDone={(parsed, added, fixes) => {
-            setPending(null);
-            save(parsed, added, fixes);
+          deadlines={review.deadlines}
+          undated={review.undated}
+          source={review.origin.kind}
+          syllabusText={review.text}
+          onDone={(parsed, added, fixes, share) => {
+            setReview(null);
+            setReviewOpen(false);
+            save([...unsaved, { parsed, added, fixes, origin: review.origin, share }]);
           }}
-          onCancel={() => setPending(null)}
+          onCancel={() => {
+            setReviewOpen(false);
+            // Nothing was found, so there's nothing to go back to
+            if (review.deadlines.length + review.undated.length === 0) setReview(null);
+          }}
         />
       )}
     </main>
