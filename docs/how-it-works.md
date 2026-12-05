@@ -135,6 +135,13 @@ To set it up, run that migration **before** deploying the frontend. Until it run
 
 The Privacy Policy and Terms now mention bios.
 
+### Chat: replies
+In a chat, hovering a message (or tabbing to it) shows a reply button, like Discord. On phones, pressing and holding a message opens Reply and Copy text, and swiping it right replies, like WhatsApp. The message being answered shows above the composer, then as a quote inside the sent message; tapping the quote jumps to the original.
+
+The chat is now split into [frontend/src/components/ChatThread.tsx](../frontend/src/components/ChatThread.tsx) (loading, live updates and the phone menu), `ChatMessage.tsx` (one message) and `ChatComposer.tsx` (the box at the bottom), and the data calls are in [frontend/src/lib/chatMessages.ts](../frontend/src/lib/chatMessages.ts). None of it knows which kind of chat it's in: a chat is named by `ChatKey` in `lib/chatMessages.ts`, and the database lets `study_messages`' own read policy decide what someone can see. So group chats (#137) only need to change that policy and that type, and should alter `study_messages` in place so the new columns stay. The chat features after this one follow the same rule.
+
+To set it up, run [supabase/migrations/20261205140000_chat_replies.sql](../supabase/migrations/20261205140000_chat_replies.sql) **before** deploying the frontend. Until it runs, chats can't load (the app asks for `reply_to`). [supabase/scripts/test_chat_replies.sql](../supabase/scripts/test_chat_replies.sql) checks it.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

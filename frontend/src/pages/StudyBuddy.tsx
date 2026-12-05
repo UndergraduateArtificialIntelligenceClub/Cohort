@@ -5,10 +5,11 @@
 // Up to 5 buddies per course at once and 3 new ones a day (20261129120000_multiple_study_buddies.sql).
 // The rules (who can match, what a match sees, block and report) live in
 // supabase/migrations/20261119120000_study_buddy.sql. Calls to Supabase are in lib/studyBuddy.ts.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import BuddyProfile from "../components/BuddyProfile";
+import ChatThread from "../components/ChatThread";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
@@ -16,7 +17,6 @@ import { todayISO } from "../lib/library";
 import { closeNotifications, markAsked, wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,
-  MAX_MESSAGE,
   MAX_NEW_PER_DAY,
   MAX_REPORT,
   REQUEST_DAYS,
@@ -24,29 +24,22 @@ import {
   cancelRequest,
   findBuddy,
   loadChats,
-  loadMessages,
   loadRequests,
   markRead,
   partnerName,
   report,
-  sendMessage,
   unmatch,
   type StudyChat,
   type StudyMatch,
-  type StudyMessage,
   type StudyRequest,
 } from "../lib/studyBuddy";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 import { useIsPhone } from "../lib/useIsPhone";
 import NotificationPrompt from "../components/NotificationPrompt";
 import Sheet from "../components/Sheet";
-import { IconChevronLeft, IconMore, IconPlus, IconSearch, IconSend, IconUsers, IconX } from "../components/Icons";
+import { IconChevronLeft, IconMore, IconPlus, IconSearch, IconUsers, IconX } from "../components/Icons";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
-
-// Their messages are grouped like Discord: the avatar shows on the first of a run, and a pause this long starts
-// a new run
-const RUN_GAP_MS = 10 * 60 * 1000;
 
 // "Nov 19"
 // The id of a course's heading in the list, also what a ?course= link scrolls to
@@ -68,13 +61,6 @@ function listTime(timestamp: string) {
 function previewText(chat: StudyChat) {
   if (chat.last_body === null) return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
   return chat.last_from_me ? `You: ${chat.last_body}` : chat.last_body;
-}
-
-// "3:05 PM" today, "Nov 19, 3:05 PM" on other days
-function messageTime(timestamp: string) {
-  const date = new Date(timestamp);
-  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return date.toDateString() === new Date().toDateString() ? time : `${shortDate(timestamp)}, ${time}`;
 }
 
 function StudyBuddy() {
@@ -432,7 +418,7 @@ function StudyBuddy() {
       {isPhone && openMatch && me && (
         <section aria-label="Chat" className="chat-screen">
           {openIsActive ? (
-            <Chat key={openMatch.id} match={openMatch} me={me} onLeave={leaveChat} onBack={() => setOpenMatch(null)} />
+<Chat key={openMatch.id} match={openMatch} me={me} onLeave={leaveChat} onBack={() => setOpenMatch(null)} />
           ) : (
             <>
               <div className="chat-top">
@@ -460,8 +446,6 @@ type ChatProps = {
 };
 
 function Chat({ match, me, onLeave, onBack }: ChatProps) {
-  const [messages, setMessages] = useState<StudyMessage[]>([]);
-  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reporting, setReporting] = useState(false);
@@ -471,70 +455,27 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   // Unmatch or Block was pressed: asks in ConfirmDialog first
   const [asking, setAsking] = useState<"unmatch" | "block" | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
   const name = partnerName(match, me);
+  const chatKey = { match_id: match.id };
 
-  // Add messages we don't have yet (my own send and the live echo both arrive)
-  const merge = useCallback((incoming: StudyMessage[]) => {
-    setMessages((current) => {
-      const seen = new Set(current.map((m) => m.id));
-      const added = incoming.filter((m) => !seen.has(m.id));
-      return added.length ? [...current, ...added].sort((a, b) => a.id - b.id) : current;
-    });
-  }, []);
-
-  // Load the chat, mark it read, and listen for new messages while it's open
+  // Mark it read while it's open. ChatThread loads and shows the messages.
   useEffect(() => {
-    loadMessages(match.id)
-      .then(merge)
-      .catch((e) => setError(errorText(e, "Couldn't load messages.")));
     markRead(match.id).catch(console.error);
     // Its notification is old news now
     closeNotifications(`chat-${match.id}`).catch(console.error);
-    const channel = supabase
-      .channel(`study-chat-${match.id}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "study_messages", filter: `match_id=eq.${match.id}` },
-        (payload) => {
-          const message = payload.new as StudyMessage;
-          merge([message]);
-          // I'm looking at it, so it's not unread. Only if I really am: a chat left open in a background tab
-          // used to mark every new message read, so no notification ever went out for it.
-          if (message.sender !== me && document.visibilityState === "visible") markRead(match.id).catch(console.error);
-        }
-      )
-      .subscribe();
     // Back on the tab: now it's been seen
     const onVisible = () => {
       if (document.visibilityState === "visible") markRead(match.id).catch(console.error);
     };
     document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      supabase.removeChannel(channel);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [match.id, me, merge]);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [match.id]);
 
-  // Keep the newest message in view
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages.length]);
-
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body) return;
-    setDraft("");
-    setError("");
-    try {
-      merge([await sendMessage(match.id, body)]);
-    } catch (err) {
-      // Put it back so it isn't lost
-      setDraft(body);
-      setError(errorText(err, "Couldn't send."));
-    }
-  }
+  // A message from them while I'm looking at it isn't unread. Only if I really am: a chat left open in a
+  // background tab used to mark every new message read, so no notification ever went out for it.
+  const onIncoming = useCallback(() => {
+    if (document.visibilityState === "visible") markRead(match.id).catch(console.error);
+  }, [match.id]);
 
   // Run unmatch, block or report, then close the chat with a message
   async function run(action: () => Promise<void>, notice: string) {
@@ -753,71 +694,17 @@ function Chat({ match, me, onLeave, onBack }: ChatProps) {
         Meet somewhere public on campus, and don't share personal details until you're comfortable.
       </p>
 
-      <div ref={listRef} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-        {messages.length === 0 && (
-          <p className="muted m-auto text-xs">No messages yet. Say hi and suggest a time and place to study.</p>
-        )}
-        {messages.map((m, i) => {
-          const bubble = (
-            <>
-              {m.body}
-              <time dateTime={m.created_at}>{messageTime(m.created_at)}</time>
-            </>
-          );
-          if (m.sender === me) {
-            return (
-              <div key={m.id} className="bubble mine">
-                {bubble}
-              </div>
-            );
-          }
-          const prev = messages[i - 1];
-          const startsRun =
-            !prev || prev.sender !== m.sender || Date.parse(m.created_at) - Date.parse(prev.created_at) > RUN_GAP_MS;
-          return (
-            <div key={m.id} className="msg-row">
-              {/* Out of the tab order and hidden from screen readers: the header button opens the same profile */}
-              {startsRun ? (
-                <button
-                  type="button"
-                  className="msg-avatar"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  title={`${name}'s profile`}
-                  onClick={() => setProfileOpen(true)}
-                >
-                  <Avatar name={name} size="lg" />
-                </button>
-              ) : (
-                <span className="w-8 flex-none" />
-              )}
-              <div className="bubble">{bubble}</div>
-            </div>
-          );
-        })}
-      </div>
+      {error && <p className="error-text px-4 pt-2">{error}</p>}
 
-      {error && <p className="error-text px-4 pb-2">{error}</p>}
-
-      <form onSubmit={send} className="flex gap-2 border-t border-border px-4 py-3">
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          maxLength={MAX_MESSAGE}
-          placeholder={`Message ${name}`}
-          aria-label="Message"
-          className="input min-w-0 flex-1"
-          autoFocus
-        />
-        <button
-          type="submit"
-          disabled={busy || !draft.trim()}
-          className="btn btn-primary"
-        >
-          <IconSend />
-          Send
-        </button>
-      </form>
+      <ChatThread
+        chat={chatKey}
+        me={me}
+        nameOf={() => name}
+        placeholder={`Message ${name}`}
+        emptyText="No messages yet. Say hi and suggest a time and place to study."
+        onIncoming={onIncoming}
+        onAvatar={() => setProfileOpen(true)}
+      />
     </>
   );
 }

@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import { normalizeCourse } from "./courses";
 
 // Study buddy (issue #67). No UI here; pages/StudyBuddy.tsx and components/StudyBuddyBadge.tsx call these.
+// The messages in a chat (sending, replies, reactions, files) are in lib/chatMessages.ts.
 // Tables, row-level security and functions come from supabase/migrations/20261119120000_study_buddy.sql.
 
 export type StudyMatch = {
@@ -24,14 +25,6 @@ export type StudyChat = StudyMatch & {
   unread: boolean;
 };
 
-export type StudyMessage = {
-  id: number;
-  match_id: number;
-  sender: string;
-  body: string;
-  created_at: string;
-};
-
 export type StudyRequest = {
   course: string;
   created_at: string;
@@ -44,12 +37,7 @@ export const REQUEST_DAYS = 14;
 // page's text.
 export const MAX_BUDDIES_PER_COURSE = 5;
 export const MAX_NEW_PER_DAY = 3;
-export const MAX_MESSAGE = 2000;
-// How much of a chat is loaded: the most recent messages
-const MAX_LOADED_MESSAGES = 500;
 export const MAX_REPORT = 1000;
-
-const MESSAGE_COLUMNS = "id, match_id, sender, body, created_at";
 
 // The other person's first name, from my side of the match
 // A link to the Study buddy page that scrolls to one course and outlines it, so "Find a study buddy in
@@ -155,30 +143,4 @@ export async function unreadCount(): Promise<number> {
   const { data, error } = await supabase.rpc("study_buddy_unread_count");
   if (error) throw new Error(error.message);
   return (data as number | null) ?? 0;
-}
-
-export async function loadMessages(matchId: number): Promise<StudyMessage[]> {
-  const { data, error } = await supabase
-    .from("study_messages")
-    .select(MESSAGE_COLUMNS)
-    .eq("match_id", matchId)
-    // Newest first with a limit, then turned around: Supabase returns at most 1,000 rows, and oldest-first
-    // would cut off the messages just sent in a very long chat
-    .order("created_at", { ascending: false })
-    .limit(MAX_LOADED_MESSAGES);
-  if (error) throw new Error(`Couldn't load messages: ${error.message}`);
-  return data.reverse();
-}
-
-// The sender is filled in by the database from the login, so it can't be faked
-export async function sendMessage(matchId: number, body: string): Promise<StudyMessage> {
-  const text = body.trim();
-  if (!text) throw new Error("Type a message first.");
-  const { data, error } = await supabase
-    .from("study_messages")
-    .insert({ match_id: matchId, body: text.slice(0, MAX_MESSAGE) })
-    .select(MESSAGE_COLUMNS)
-    .single();
-  if (error) throw new Error(`Couldn't send: ${error.message}`);
-  return data;
 }
