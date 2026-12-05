@@ -1,13 +1,13 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
-import { addDays, courseCount, daysUntil, isFinalExam, isSatExam, toISO, weekStart, weightOf } from "./planner";
+import { addDays, courseCount, daysUntil, inEdmonton, isFinalExam, isSatExam, weekStart, weightOf } from "./planner";
 import { streakOf } from "./rewards";
 import { loadChats } from "./studyBuddy";
 import { supabase } from "./supabase";
 
 // Term wrapped: an end-of-term summary of your own calendar ("you survived 41 deadlines"), with a picture to
 // share. pages/Wrapped.tsx draws it. Everything is worked out here, in the browser, from your own data; nothing
-// about anyone else is used, and no course names go on the shared picture.
+// about anyone else is used. The shared picture shows the person's own course codes, never anyone else's data.
 // "Your wrapped is ready" is also sent as a notification: pending_wrapped in
 // supabase/migrations/20261203150000_more_notifications.sql uses the same term rule. Keep the two the same.
 
@@ -43,6 +43,9 @@ export function termOf(iso: string): Term {
   };
 }
 
+// The 25th of the term's last month: exams are over by then, whether or not the finals made it onto the calendar
+export const examsOverOn = (term: Term) => `${term.end.slice(0, 8)}25`;
+
 // Under this many school deadlines there isn't a term to sum up
 export const WRAPPED_MIN = 5;
 
@@ -68,8 +71,7 @@ export function wrappedTerm(deadlines: Deadline[], today: string): Term | null {
 // The term wrappedTerm looks at today and its two dates, so the "isn't ready yet" page can say them (#55b)
 export function wrappedOpening(today: string) {
   const term = termOf(addDays(today, -7));
-  const lastMonth = term.end.slice(0, 8);
-  return { term, earliest: `${lastMonth}08`, withoutFinal: `${lastMonth}25` };
+  return { term, earliest: `${term.end.slice(0, 8)}08`, withoutFinal: examsOverOn(term) };
 }
 
 // ---------- The numbers ----------
@@ -89,6 +91,7 @@ export type Wrapped = {
   term: Term;
   survived: number; // school deadlines that have passed
   courses: number;
+  courseNames: string[]; // the school courses with deadlines this term, sorted (never personal items)
   exams: number; // midterms and finals you sat, not a "Final project" or a take-home (isSatExam in lib/planner.ts)
   heaviest: { start: string; due: number; courses: number } | null; // the week with the most weight due
   busiestDay: { date: string; due: number } | null; // only when 3 or more landed on one day
@@ -101,7 +104,7 @@ export type Wrapped = {
   style: string | null; // a name for how you work, once there's enough to go on
   bestStreak: number; // the most deadlines in a row ticked on time this term (lib/rewards.ts)
   cookedAnswers: number;
-  cookedTimes: number; // answered "Cooked" or "Burnt to a crisp"
+  cookedTimes: number; // answered "Cooked" or "IT'S GENUINELY WRAPS"
   buddies: number;
   helped: number;
 };
@@ -134,11 +137,11 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
   let early = 0;
   let nightOwl = 0;
   for (const d of timed) {
-    const when = new Date(d.done_at!);
-    const daysEarly = daysUntil(d.date, toISO(when));
+    const when = inEdmonton(d.done_at!);
+    const daysEarly = daysUntil(d.date, when.date);
     if (daysEarly <= 0) lastMinute++;
     if (daysEarly >= 2) early++;
-    if (when.getHours() < 5) nightOwl++;
+    if (when.hour < 5) nightOwl++;
   }
   const style =
     timed.length < STYLE_MIN
@@ -153,6 +156,7 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
     term,
     survived: mine.length,
     courses: courseCount(mine),
+    courseNames: [...new Set(mine.flatMap((d) => (d.course === null ? [] : [d.course])))].sort(),
     exams: mine.filter(isSatExam).length,
     heaviest:
       heavyStart && heavy && heavy.items.length >= 3
@@ -201,7 +205,7 @@ export async function loadWrappedExtras(term: Term): Promise<WrappedExtras> {
     .then(({ data }) => (data ?? []).map((row) => row.answer as number));
 
   const buddies = loadChats()
-    .then((chats) => chats.filter((chat) => inTerm(toISO(new Date(chat.created_at)))).length)
+    .then((chats) => chats.filter((chat) => inTerm(inEdmonton(chat.created_at).date)).length)
     .catch(() => 0);
 
   const helped = supabase.auth.getSession().then(async ({ data: session }) => {

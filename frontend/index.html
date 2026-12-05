@@ -9,7 +9,9 @@
     <meta name="theme-color" content="#faf9f7" />
     <!-- Light or dark before anything paints, so a reload in dark mode doesn't flash light first: the choice saved
          in the account menu, else the system's (src/lib/theme.ts keeps it up to date after this). The two colors are
-         --bg in src/index.css, and the key is KEY in lib/theme.ts; keep them the same. -->
+         --bg in src/index.css, and the key is KEY in lib/theme.ts; keep them the same. The security policy in
+         vercel.json only runs this script by its exact text's hash, so after editing it, run npm run build: it
+         fails and prints the new hash to put there. -->
     <meta name="color-scheme" content="light dark" />
     <script>
       (function () {
