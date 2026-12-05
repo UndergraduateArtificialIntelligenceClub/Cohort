@@ -1,4 +1,4 @@
-// Turns a row from claim_due_notifications (newest copy: supabase/migrations/20261204100000_review_fixes.sql)
+// Turns a row from claim_due_notifications
 // into the notification people see. No Deno or network here, so it's easy to test.
 // frontend/public/sw.js reads the same fields when the push arrives.
 
@@ -25,8 +25,12 @@ export type WeekData = {
 
 type Row<Kind extends string, Data> = { user_id: string; kind: Kind; data: Data; badge: number; subscriptions: PushTarget[] };
 
+type StudyBuddyAlert =
+  | { conversation_kind: "group"; conversation_id: string }
+  | { conversation_kind?: "pair"; conversation_id?: string; match_id: number; course: string; partner_name: string; new_match: boolean };
+
 export type DueRow =
-  | Row<"study_buddy", { match_id: number; course: string; partner_name: string; new_match: boolean }>
+  | Row<"study_buddy", StudyBuddyAlert>
   | Row<"deadlines", { tomorrow: DueDeadline[]; heads_up: DueDeadline[] }>
   // The 9am list of what's due today (20261203170000_due_today.sql). It has its own switch.
   | Row<"today", { today: DueDeadline[] }>
@@ -216,13 +220,22 @@ function deadlinesTag(tomorrow: DueDeadline[], headsUp: DueDeadline[]): string {
 export function composeNotification(row: DueRow): PushPayload {
   switch (row.kind) {
     case "study_buddy": {
-      const { match_id, course, partner_name, new_match } = row.data;
-      // Who and which course only. The message text never leaves the app, since it would show on a lock screen.
+      const data = row.data;
+      if (data.conversation_kind === "group") {
+        return {
+          title: "Study Buddy",
+          body: "New message in your study group.",
+          url: `/study-buddy?conversation=${data.conversation_id}`,
+          tag: `conv-${data.conversation_id}`,
+          badge: row.badge,
+        };
+      }
+      const { match_id, conversation_id, course, partner_name, new_match } = data;
       return {
         title: new_match ? "You have a study buddy" : `New message from ${partner_name}`,
         body: new_match ? `You're matched with ${partner_name} in ${course}. Say hi!` : `Your ${course} study buddy chat`,
-        url: `/study-buddy?chat=${match_id}`,
-        tag: `chat-${match_id}`,
+        url: conversation_id ? `/study-buddy?conversation=${conversation_id}&chat=${match_id}` : `/study-buddy?chat=${match_id}`,
+        tag: conversation_id ? `conv-${conversation_id}` : `chat-${match_id}`,
         badge: row.badge,
       };
     }
