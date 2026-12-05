@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { failureMessage, responseError } from "../lib/apiErrors";
 import { deleteMyChatFiles } from "../lib/chatMessages";
 import { API } from "../lib/config";
 import { logOut } from "../lib/logout";
@@ -27,21 +28,10 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
     try {
       await deleteMyChatFiles();
       const res = await fetch(`${API}/account`, { method: "DELETE", headers: await authHeaders() });
-      if (!res.ok) {
-        let message = `Server error (${res.status})`;
-        try {
-          const body = await res.json();
-          if (body.detail) message = body.detail;
-        } catch {
-          // the body wasn't JSON, so keep the generic message
-        }
-        throw new Error(message);
-      }
+      if (!res.ok) throw new Error(await responseError(res));
       await logOut();
     } catch (e) {
-      // fetch throws a TypeError ("Failed to fetch") when the server can't be reached at all
-      if (e instanceof TypeError) setError("Couldn't reach the server. Check your connection and try again.");
-      else setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      setError(failureMessage(e));
       setDeleting(false);
     }
   }
