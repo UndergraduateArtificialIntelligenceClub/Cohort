@@ -1,3 +1,4 @@
+import { oneLine } from "./messageText";
 import { supabase } from "./supabase";
 import type { ChatKey } from "./studyBuddy";
 
@@ -230,12 +231,6 @@ export async function deleteMyChatFiles(): Promise<void> {
     const { error: removeError } = await supabase.storage.from(FILE_BUCKET).remove(paths.slice(i, i + 100));
     if (removeError) throw new Error(`Couldn't delete your chat files: ${removeError.message}`);
   }
-}
-
-// A message's text on one line, for a reply's quote and the chat list. Code fences are dropped, since those only
-// show a line or two and the ``` marks would take up most of them.
-export function oneLine(body: string): string {
-  return body.replace(/```[^\n`]*\n?/g, " ").replace(/\s+/g, " ").trim();
 }
 
 // What a message is, in a few words, for a reply's quote

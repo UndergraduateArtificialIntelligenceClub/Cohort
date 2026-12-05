@@ -3455,6 +3455,54 @@
     resize: none;
   }
 
+  /* The formatting toolbar while text is selected in the box: one small floating strip resting on the box's top edge.
+     On phones the browser's own Copy/Paste menu sits just above the selection, so there the icons go under the box. */
+  .composer-format {
+    position: absolute;
+    bottom: calc(100% - var(--space-2));
+    left: calc(var(--space-4) + var(--control) + var(--space-2));
+    z-index: 5;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    animation: fade-in var(--duration) var(--ease);
+  }
+
+  .composer-format .icon-btn[aria-pressed="true"] {
+    color: var(--ink);
+  }
+
+  .composer-format .icon-btn[aria-pressed="true"] svg {
+    stroke-width: 2.75;
+  }
+
+  @media (pointer: coarse) {
+    .composer-row {
+      flex-wrap: wrap;
+    }
+
+    .composer-format {
+      position: static;
+      order: 1;
+      width: 100%;
+      padding: 0 0 0 calc(var(--control) + var(--space-2));
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+  }
+
+  /* A tap leaves :hover stuck on a touch screen, which would look like that format is on */
+  @media (hover: none) {
+    .composer-format .icon-btn:hover {
+      background: none;
+    }
+  }
+
   .composer-gif {
     flex: none;
     height: var(--control);
@@ -3537,6 +3585,32 @@
     background: color-mix(in srgb, currentColor 12%, transparent);
     font-family: var(--font-mono);
     font-size: 0.9em;
+  }
+
+  /* ||spoilers||: a solid block of the text's own colour until pressed, so it works in both bubbles and both themes */
+  .msg-spoiler {
+    padding: 0 2px;
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 32%, transparent);
+    cursor: pointer;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .msg-spoiler:not(.is-shown) > span {
+    color: transparent;
+    user-select: none;
+  }
+
+  @media (hover: hover) {
+    .msg-spoiler:not(.is-shown):hover {
+      background: color-mix(in srgb, currentColor 44%, transparent);
+    }
+  }
+
+  .msg-spoiler.is-shown {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    cursor: auto;
   }
 
   /* ``` blocks: their own surface (light, or dark in dark mode), so code looks the same in your bubble and theirs */
