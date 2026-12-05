@@ -64,6 +64,13 @@ export type StudyGroupMember = StudyGroupBuddy & {
   joined_at: string;
 };
 
+export type StudyGroupJoinMarker = {
+  membership_id: number;
+  first_name: string;
+  is_me: boolean;
+  after_position: number;
+};
+
 export type StudyGroupInvite = {
   invite_id: number;
   conversation_id: ChatKey;
@@ -93,6 +100,7 @@ export type StudyGroupDetails = {
   can_manage: boolean;
   can_send: boolean;
   members: StudyGroupMember[];
+  join_markers?: StudyGroupJoinMarker[];
   invites: StudyGroupReservation[];
   available_seats: number;
 };
@@ -113,7 +121,7 @@ export const MAX_MESSAGE = 2000;
 export const MAX_GROUP_MEMBERS = 5;
 export const MAX_GROUP_TITLE = 80;
 // How much of a chat is loaded: the most recent messages
-const MAX_LOADED_MESSAGES = 500;
+export const MAX_LOADED_MESSAGES = 500;
 export const MAX_REPORT = 1000;
 
 const MATCH_COLUMNS = "id, course, user_a, user_b, user_a_name, user_b_name, ended_at, created_at";
@@ -356,7 +364,10 @@ export async function unreadCount(): Promise<number> {
   return (data as number | null) ?? 0;
 }
 
-export async function loadMessages(conversationId: ChatKey, afterPosition?: number): Promise<StudyMessage[]> {
+export async function loadMessages(
+  conversationId: ChatKey,
+  afterPosition?: number,
+): Promise<{ messages: StudyMessage[]; truncated: boolean }> {
   const history = supabase
     .from("study_messages")
     .select(MESSAGE_COLUMNS)
@@ -364,9 +375,12 @@ export async function loadMessages(conversationId: ChatKey, afterPosition?: numb
   if (afterPosition !== undefined) history.gt("position", afterPosition);
   const { data, error } = await history
     .order("position", { ascending: false })
-    .limit(MAX_LOADED_MESSAGES);
+    .limit(MAX_LOADED_MESSAGES + 1);
   if (error) throw new Error(`Couldn't load messages: ${error.message}`);
-  return data.reverse();
+  return {
+    messages: data.slice(0, MAX_LOADED_MESSAGES).reverse(),
+    truncated: data.length > MAX_LOADED_MESSAGES,
+  };
 }
 
 // The sender is filled in by the database from the login, so it can't be faked

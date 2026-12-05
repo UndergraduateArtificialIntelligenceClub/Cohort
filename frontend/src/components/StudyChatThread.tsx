@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { closeNotifications } from "../lib/notifications";
 import {
+  MAX_LOADED_MESSAGES,
   MAX_MESSAGE,
   blockGroupMember,
   loadConversations,
@@ -11,6 +12,7 @@ import {
   subscribeStudyMessages,
   type StudyConversation,
   type StudyGroupDetails as GroupDetails,
+  type StudyGroupJoinMarker,
   type StudyGroupMember,
   type StudyMatch,
   type StudyMessage,
@@ -25,6 +27,10 @@ import { StudyGroupReport } from "./StudyGroupReport";
 
 const RUN_GAP_MS = 10 * 60 * 1000;
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+const EMPTY_JOIN_MARKERS: StudyGroupJoinMarker[] = [];
+const EMPTY_HISTORY: { messages: StudyMessage[]; truncated: boolean } = { messages: [], truncated: false };
+
+type TimelineRow = { type: "message"; message: StudyMessage } | { type: "join"; marker: StudyGroupJoinMarker };
 
 type Props = {
   chat: StudyConversation;
@@ -45,9 +51,24 @@ function messageTime(timestamp: string) {
     : `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
 }
 
+function timelineRows(messages: StudyMessage[], markers: StudyGroupJoinMarker[], truncated: boolean): TimelineRow[] {
+  const oldest = messages[0];
+  const visibleMarkers = truncated && oldest ? markers.filter((marker) => marker.after_position >= oldest.position - 1) : markers;
+  const rows: TimelineRow[] = [];
+  let nextMarker = 0;
+  for (const message of messages) {
+    while (nextMarker < visibleMarkers.length && visibleMarkers[nextMarker].after_position < message.position) {
+      rows.push({ type: "join", marker: visibleMarkers[nextMarker++] });
+    }
+    rows.push({ type: "message", message });
+  }
+  for (const marker of visibleMarkers.slice(nextMarker)) rows.push({ type: "join", marker });
+  return rows;
+}
+
 function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave, onNotice, onBack }: Props) {
   const { conversation_id: conversationId, kind, match_id: matchId } = chat;
-  const [messages, setMessages] = useState<StudyMessage[]>([]);
+  const [{ messages, truncated }, setHistory] = useState(EMPTY_HISTORY);
   const [details, setDetails] = useState<GroupDetails | null>(null);
   const [historyReady, setHistoryReady] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -63,6 +84,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   const [blocking, setBlocking] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
+  const scrollTopBeforeVerification = useRef<number | null>(null);
   const acknowledged = useRef<number | null | undefined>(undefined);
   const scheduleHistory = useRef<(checkAccess?: boolean, hideHistory?: boolean) => void>(() => {});
   const checkedRevision = useRef(stateRevision);
@@ -96,7 +118,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
     function endAccess() {
       active = false;
       setHistoryReady(false);
-      setMessages([]);
+      setHistory(EMPTY_HISTORY);
       setDetails(null);
       accessLost();
     }
@@ -108,11 +130,13 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
       try {
         while (active && pending) {
           pending = false;
+          let nextDetails: GroupDetails | undefined;
           if (verify || !authorized) {
             verify = false;
             if (kind === "group") {
               const group = await loadGroupDetails(conversationId);
               if (!active) return;
+              if (verify) continue;
               const membership = group?.members.find((member) => member.user_id === me);
               if (!group || !membership) {
                 endAccess();
@@ -123,8 +147,10 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
                 authorized = false;
                 acknowledged.current = undefined;
                 stickToBottom.current = true;
+                scrollTopBeforeVerification.current = null;
                 setHistoryReady(false);
-                setMessages([]);
+                setHistory(EMPTY_HISTORY);
+                setDetails(null);
                 setDraft("");
                 setProfile(null);
                 setReportMessage(null);
@@ -133,7 +159,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
               }
               joinTime = membership.joined_at;
               accessLostNotice.current = "";
-              setDetails(group);
+              nextDetails = group;
             } else {
               const conversations = await loadConversations();
               if (!active) return;
@@ -144,12 +170,19 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
             }
           }
 
-          const newMessages = await loadMessages(conversationId, lastPosition);
+          const page = await loadMessages(conversationId, lastPosition);
           if (!active) return;
           if (verify) continue; // Membership may have changed while the history query was running.
-          if (!authorized) setMessages(newMessages);
-          else if (newMessages.length) setMessages((current) => [...current, ...newMessages].slice(-500));
-          lastPosition = newMessages.at(-1)?.position ?? lastPosition;
+          if (!authorized) setHistory(page);
+          else if (page.messages.length) setHistory((current) => {
+            const combined = [...current.messages, ...page.messages];
+            return {
+              messages: combined.slice(-MAX_LOADED_MESSAGES),
+              truncated: current.truncated || page.truncated || combined.length > MAX_LOADED_MESSAGES,
+            };
+          });
+          if (nextDetails) setDetails(nextDetails);
+          lastPosition = page.messages.at(-1)?.position ?? lastPosition;
           authorized = true;
           setHistoryReady(true);
           setLoadError("");
@@ -166,7 +199,12 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
       if (!active) return;
       pending = true;
       verify ||= checkAccess;
-      if (hideHistory) setHistoryReady(false);
+      if (hideHistory) {
+        if (kind === "group" && !stickToBottom.current && scrollTopBeforeVerification.current === null) {
+          scrollTopBeforeVerification.current = listRef.current?.scrollTop ?? null;
+        }
+        setHistoryReady(false);
+      }
       if (!running) void synchronize();
     }
 
@@ -193,6 +231,8 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
     }
   }, [stateRevision]);
 
+  const joinMarkers = details?.join_markers ?? EMPTY_JOIN_MARKERS;
+  const rows = timelineRows(messages, joinMarkers, truncated);
   const latestMessageId = messages.at(-1)?.id ?? null;
   const acknowledgeLatest = useCallback(() => {
     const list = listRef.current;
@@ -212,9 +252,16 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
       });
   }, [conversationId, historyReady, kind, latestMessageId, matchId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const list = listRef.current;
-    if (stickToBottom.current && list) list.scrollTop = list.scrollHeight;
+    if (!historyReady || !list) return;
+    if (scrollTopBeforeVerification.current !== null) {
+      list.scrollTop = scrollTopBeforeVerification.current;
+      scrollTopBeforeVerification.current = null;
+    } else if (stickToBottom.current) list.scrollTop = list.scrollHeight;
+  }, [historyReady, joinMarkers, messages]);
+
+  useEffect(() => {
     acknowledgeLatest();
   }, [acknowledgeLatest, messages]);
 
@@ -224,6 +271,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   }, [acknowledgeLatest]);
 
   function scrollMessages() {
+    if (!historyReady) return;
     const list = listRef.current;
     if (list) stickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 24;
     acknowledgeLatest();
@@ -327,20 +375,29 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
 
       <div ref={listRef} onScroll={scrollMessages} role="log" aria-label="Messages" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
         {!historyReady && !loadError && <p className="muted m-auto text-xs">Loading messages.</p>}
-        {historyReady && messages.length === 0 && (
+        {historyReady && rows.length === 0 && (
           <p className="muted m-auto text-center text-xs">
             {canSend ? "No messages yet. Say hi and suggest a time and place to study." : "No messages yet."}
           </p>
         )}
-        {historyReady && messages.map((message, index) => {
+        {historyReady && rows.map((row, index) => {
+          if (row.type === "join") return (
+            <p key={`join-${row.marker.membership_id}`} className="muted shrink-0 py-0.5 text-center text-xs">
+              {row.marker.is_me ? "You" : row.marker.first_name} joined the group
+            </p>
+          );
+
+          const { message } = row;
+          const key = `message-${message.id}`;
           const sender = senderName(message.sender);
-          const previous = messages[index - 1];
+          const previousRow = rows[index - 1];
+          const previous = previousRow?.type === "message" ? previousRow.message : undefined;
           const startsRun = !previous || previous.sender !== message.sender
             || Date.parse(message.created_at) - Date.parse(previous.created_at) > RUN_GAP_MS;
           const mine = message.sender === me;
           const activePeer = details?.members.some((member) => member.user_id === message.sender);
           const bubble = (
-            <div key={message.id} className={mine ? "bubble mine" : "bubble"}>
+            <div key={key} className={mine ? "bubble mine" : "bubble"}>
               {chat.kind === "group" && !mine && startsRun && <span className="block text-xs font-semibold">{sender}</span>}
               {message.body}
               <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
@@ -349,7 +406,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
           if (mine) return bubble;
 
           return (
-            <div key={message.id} className={`msg-row${chat.kind === "group" ? " group-msg-row" : ""}`}>
+            <div key={key} className={`msg-row${chat.kind === "group" ? " group-msg-row" : ""}`}>
               {startsRun && (chat.kind === "pair" || activePeer) ? (
                 <button
                   type="button"
