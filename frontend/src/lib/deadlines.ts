@@ -10,7 +10,7 @@ const DUPLICATE = "23505";
 // The deadlines table and its row-level security come from supabase/migrations (#30).
 
 // Only the columns that make up a Deadline, so loaded rows match the type
-const COLUMNS = "id, done, course, title, date, time, category, source_text, weight";
+const COLUMNS = "id, done, course, title, date, time, category, source_text, weight, done_at";
 
 // Postgres sends a TIME back as "23:59:00"; the app uses "23:59" everywhere (types.ts)
 function fromRow(row: Deadline): Deadline {

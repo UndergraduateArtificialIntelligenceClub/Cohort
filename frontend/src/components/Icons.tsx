@@ -30,6 +30,13 @@ export const IconCheck = (p: IconProps) => (
   </Icon>
 );
 
+// The on-time streak (components/TermProgress.tsx) and the line after ticking something done
+export const IconBolt = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+  </Icon>
+);
+
 export const IconEye = (p: IconProps) => (
   <Icon {...p}>
     <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />

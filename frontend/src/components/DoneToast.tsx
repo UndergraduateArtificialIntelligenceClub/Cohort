@@ -1,0 +1,49 @@
+import { useEffect, type CSSProperties } from "react";
+import type { Reward } from "../lib/rewards";
+import { IconBolt } from "./Icons";
+
+// The line that pops up after ticking something done (lib/rewards.ts picks it). Big moments get confetti in the
+// colors passed in, usually the user's course colors. It goes by itself; a new tick replaces it.
+
+type Props = {
+  reward: Reward & { id: number }; // id: a new one restarts the animation and the timer
+  colors: string[];
+  onGone: () => void;
+};
+
+// Long enough to read a sentence, short enough not to sit over the calendar
+const SHOW_MS = 2800;
+const CONFETTI = 18;
+
+function DoneToast({ reward, colors, onGone }: Props) {
+  useEffect(() => {
+    const timer = setTimeout(onGone, reward.big ? SHOW_MS + 800 : SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [reward, onGone]);
+
+  return (
+    <div key={reward.id} className={`done-toast${reward.big ? " is-big" : ""}`} role="status">
+      <IconBolt size={15} />
+      {reward.text}
+      {reward.big && colors.length > 0 && (
+        <span className="confetti" aria-hidden="true">
+          {Array.from({ length: CONFETTI }, (_, i) => {
+            // Spread evenly around a half circle above the line, each a little different
+            const angle = Math.PI * (0.08 + (0.84 * i) / (CONFETTI - 1));
+            const reach = 70 + ((i * 37) % 50);
+            const style = {
+              "--c": colors[i % colors.length],
+              "--x": `${Math.round(Math.cos(angle) * reach * 1.6)}px`,
+              "--y": `${Math.round(-Math.sin(angle) * reach)}px`,
+              "--r": `${(i * 47) % 360}deg`,
+              animationDelay: `${(i % 4) * 25}ms`,
+            } as CSSProperties;
+            return <i key={i} style={style} />;
+          })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export default DoneToast;

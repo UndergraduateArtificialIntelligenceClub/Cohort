@@ -286,6 +286,62 @@
   }
 }
 
+/* Ticking something done (lib/rewards.ts): the tick squashes and springs back with a ring, the term bar's new bar
+   grows in, numbers bump, and big moments throw confetti */
+@keyframes tick-pop {
+  35% {
+    transform: scale(0.8);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes tick-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes tick-grow {
+  from {
+    transform: scaleY(0.2);
+  }
+}
+
+@keyframes bump {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 60px)) rotate(calc(var(--r) * 2));
+  }
+}
+
 /* Login demo (components/LoginDemo.tsx): a deadline mark pops onto the calendar */
 @keyframes login-pop {
   0% {
@@ -2483,6 +2539,156 @@
   .side-row.is-done .tick {
     border-color: var(--accent);
     background: var(--accent);
+  }
+
+  /* ---------- Ticking something done (lib/rewards.ts, Calendar.tsx) ---------- */
+  /* The row stays put for a moment while its tick pops, then leaves the list */
+  .side-row.is-popping .tick,
+  .ag-row.is-popping .ag-tick > span {
+    position: relative;
+    animation: tick-pop 420ms var(--ease);
+  }
+
+  .side-row.is-popping .tick::after,
+  .ag-row.is-popping .ag-tick > span::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border: 2px solid var(--accent);
+    border-radius: inherit;
+    pointer-events: none;
+    animation: tick-ring 520ms var(--ease) forwards;
+  }
+
+  /* The phone's Next up button says "Done" while it pops: not faded like a real disabled button */
+  .btn.is-popping:disabled {
+    opacity: 1;
+    cursor: default;
+    animation: tick-pop 420ms var(--ease);
+  }
+
+  /* The term bar (components/TermProgress.tsx): one bar per school deadline this term */
+  .term {
+    margin-top: var(--space-4);
+  }
+
+  .agenda > .term {
+    margin: 0 0 var(--space-5);
+  }
+
+  .term-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .term-count {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+  }
+
+  .term-num {
+    display: inline-block;
+    color: var(--ink);
+    font: 600 var(--text-lg) / 1 var(--font-heading);
+    font-variant-numeric: tabular-nums;
+    animation: bump 360ms var(--ease);
+  }
+
+  .term-streak {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    background: var(--warn-subtle);
+    color: var(--warn);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    animation: bump 360ms var(--ease);
+  }
+
+  .term-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 20px;
+    margin-top: var(--space-2);
+  }
+
+  .term-bar.is-dense {
+    gap: 1px;
+  }
+
+  .term-tick {
+    flex: 1;
+    min-width: 1px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+
+  .term-tick.is-done {
+    height: 100%;
+    background: color-mix(in srgb, var(--c, var(--ink-3)), white var(--course-lift));
+  }
+
+  .term-tick.is-new {
+    transform-origin: bottom;
+    animation: tick-grow 520ms var(--ease);
+  }
+
+  /* The line after a tick (components/DoneToast.tsx), above the bottom tabs on phones. Over popups too, since
+     "Mark done" in the deadline popup shows it. Black in light mode, green in dark, like the main button. */
+  .done-toast {
+    position: fixed;
+    bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + var(--space-5));
+    left: 50%;
+    z-index: 60;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    padding: 10px var(--space-4);
+    border-radius: 999px;
+    background: var(--primary);
+    box-shadow: var(--shadow-float);
+    color: var(--on-primary);
+    font-weight: 600;
+    animation: toast-in 260ms var(--ease);
+  }
+
+  .done-toast.is-big {
+    animation: toast-in 260ms var(--ease), bump 420ms 220ms var(--ease);
+  }
+
+  .confetti {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    pointer-events: none;
+  }
+
+  .confetti i {
+    position: absolute;
+    width: 7px;
+    height: 10px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--c), white var(--course-lift));
+    opacity: 0;
+    animation: confetti 1000ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .confetti {
+      display: none;
+    }
   }
 
   .side-row-text {
