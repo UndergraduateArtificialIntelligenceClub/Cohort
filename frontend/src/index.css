@@ -985,29 +985,6 @@
     background: var(--subtle);
   }
 
-  /* One of the buddy's messages, with their avatar on the first of a run and a same-width gap on the rest */
-  .msg-row {
-    display: flex;
-    align-items: flex-start;
-    align-self: flex-start;
-    gap: var(--space-2);
-    max-width: 80%;
-  }
-
-  .msg-row .bubble {
-    min-width: 0;
-    max-width: none;
-  }
-
-  .group-msg-row {
-    max-width: 92%;
-  }
-
-  .group-message-action {
-    flex: none;
-    align-self: center;
-  }
-
   .msg-avatar {
     flex: none;
     width: 32px;
@@ -2558,9 +2535,21 @@
     color: var(--ink-2);
   }
 
-  /* ---------- Study buddy chat ---------- */
+  /* ---------- Study buddy chat (components/ChatThread.tsx, ChatMessage.tsx, ChatComposer.tsx) ---------- */
+  .chat-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 0;
+    padding: var(--space-4);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
   .bubble {
     align-self: flex-start;
+    min-width: 0;
     max-width: 75%;
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius);
@@ -2580,6 +2569,206 @@
     margin-top: 2px;
     font-size: var(--text-sm);
     opacity: 0.6;
+  }
+
+  /* Buttons inside my dark bubble take its text colour */
+  .bubble.mine .icon-btn {
+    color: inherit;
+  }
+
+  .bubble.mine .icon-btn:hover {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+    color: inherit;
+  }
+
+  /* Phones: press and hold opens the message menu, so the browser's own text selection stays out of the way.
+     Copy text is in that menu, and code blocks have their own Copy. */
+  @media (pointer: coarse) {
+    .bubble {
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+  }
+
+  /* One message: their avatar and the bubble with its toolbar. Theirs on the left, mine on the right. */
+  .msg {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    align-self: flex-start;
+    gap: var(--space-2);
+    max-width: 80%;
+    transition: transform var(--duration) var(--ease);
+  }
+
+  .msg.is-mine {
+    align-self: flex-end;
+  }
+
+  /* Group chats name the sender, so their messages get a little more room */
+  .msg.group-msg-row {
+    max-width: 92%;
+  }
+
+  .msg-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .msg.is-mine .msg-main {
+    align-items: flex-end;
+  }
+
+  .msg-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .msg.is-mine .msg-line {
+    flex-direction: row-reverse;
+  }
+
+  .msg-line .bubble {
+    max-width: none;
+  }
+
+  /* Swiping right to reply shows the reply arrow in the space the message leaves */
+  .msg-swipe-hint {
+    position: absolute;
+    top: 50%;
+    left: -28px;
+    color: var(--ink-3);
+    transform: translateY(-50%);
+  }
+
+  /* The message a reply jumped to */
+  .msg.is-flashing .bubble {
+    animation: msg-flash 1.2s var(--ease);
+  }
+
+  @keyframes msg-flash {
+    0%,
+    40% {
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+  }
+
+  /* Reply: shown while the message is hovered or has focus. Touch screens use press and hold. */
+  .msg-tools {
+    position: relative;
+    display: flex;
+    flex: none;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity var(--duration) var(--ease);
+  }
+
+  .msg:hover .msg-tools,
+  .msg:focus-within .msg-tools {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .msg-tools {
+      display: none;
+    }
+  }
+
+  .msg-tools .icon-btn {
+    width: 26px;
+    height: 26px;
+    color: var(--ink-3);
+  }
+
+  /* The quoted message in a reply, and in the composer while replying: an accent bar, who, and two lines */
+  .msg-quote {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  .msg-quote:disabled {
+    cursor: default;
+  }
+
+  .bubble.mine .msg-quote {
+    border-left-color: var(--accent-subtle);
+  }
+
+  .msg-quote-name {
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .msg-quote-text {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--text-sm);
+    opacity: 0.8;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  /* The composer: message and Send in one row, with the reply above it */
+  .composer {
+    position: relative;
+    flex: none;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+
+  .composer-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+
+  .composer-row .icon-btn {
+    width: var(--control);
+    height: var(--control);
+  }
+
+  textarea.composer-input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--control);
+    max-height: 200px;
+    padding-block: 5px;
+    resize: none;
+  }
+
+  .composer-reply {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+  }
+
+  .composer-reply .msg-quote {
+    flex: 1;
+    margin: 0;
+    cursor: default;
+  }
+
+  .composer .error-text {
+    margin-bottom: var(--space-2);
   }
 
   /* ---------- Calendar page: grid + sidebar (components/CalendarSidebar.tsx) ---------- */
