@@ -160,6 +160,13 @@ BEGIN
     RAISE NOTICE 'ok: week summary is sent once and respects the switch';
 
     -- ---------- How cooked are you? ----------
+    -- Only courses in cooked_poll_courses are asked about (20261210100000_cooked_poll_courses.sql), and the list
+    -- starts empty
+    DELETE FROM public.cooked_poll_courses WHERE course = 'MATH 125';
+    IF EXISTS (SELECT 1 FROM public.pending_cooked_asks('2030-03-14 17:00 America/Edmonton') WHERE user_id = t) THEN
+        RAISE EXCEPTION 'FAIL: cooked nudge for a course that isn''t in cooked_poll_courses';
+    END IF;
+    INSERT INTO public.cooked_poll_courses (course) VALUES ('MATH 125');
     -- T's midterm starts Thursday 9:30 AM: asked from 5 PM, until noon on Friday
     IF EXISTS (SELECT 1 FROM public.pending_cooked_asks('2030-03-14 16:59 America/Edmonton') WHERE user_id = t) THEN
         RAISE EXCEPTION 'FAIL: cooked nudge before 5 PM';

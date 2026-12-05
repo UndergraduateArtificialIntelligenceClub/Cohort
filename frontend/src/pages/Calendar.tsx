@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { addDeadline, classmatesDone, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
-import { castExamVote, closePoll, examPolls, loadClosed, loadExamVotes, voteFor, type ExamPoll, type ExamVote } from "../lib/examPoll";
+import {
+  castExamVote,
+  closePoll,
+  examPolls,
+  loadClosed,
+  loadCookedCourses,
+  loadExamVotes,
+  voteFor,
+  type ExamPoll,
+  type ExamVote,
+} from "../lib/examPoll";
 import { CAMPUS_DATES, CAMPUS_LABEL, CAMPUS_SOURCE, campusDatesOn, campusDatesSoon, campusEnd, type CampusDate } from "../lib/campusDates";
 import { courseLabel, normalizeCourse, PERSONAL_LABEL } from "../lib/courses";
 import {
@@ -65,6 +75,10 @@ function dropOrder(ids: string[], deadlines: Deadline[], today: string): Map<str
   const order = deadlines.filter((d) => d.id && fresh.has(d.id) && d.date >= monthStart).sort(bySchedule);
   return new Map(order.map((d, i) => [d.id!, Math.min(i, DROP_MAX)]));
 }
+
+// A day on the month grid shows this many items, then "+2 more", which opens the whole day in a popup. Done ones
+// count like any other, unless Hide done is on: then they aren't on the grid at all, so they don't count.
+const DAY_MAX_ITEMS = 4;
 
 // How long a ticked row stays in the sidebar, crossed out, before it's gone. index.css (.is-popping) times the
 // tick, the line through it and the slide out within this; change them together.
@@ -160,6 +174,14 @@ function Calendar() {
     loadExamVotes()
       .then(setExamVotes)
       .catch(() => setExamVotes(null));
+  }, [fresh]);
+  // The courses "How cooked are you?" is switched on for, while the team tries it on one course first. None until
+  // they load, and none if they can't: then nobody is asked, which is the same as off.
+  const [cookedCourses, setCookedCourses] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    loadCookedCourses()
+      .then(setCookedCourses)
+      .catch(() => setCookedCourses(new Set()));
   }, [fresh]);
 
   // Dates that classmates moved and I haven't (lib/dateChanges.ts). Empty if they can't be loaded, e.g. before
@@ -416,7 +438,7 @@ function Calendar() {
   const wrapped = deadlines && !wrappedClosed ? wrappedTerm(deadlines, today) : null;
   const showWrapped = wrapped !== null && !wrappedCardClosed(wrapped);
   // Exams with a question to ask or results to show right now
-  const polls = examVotes === null ? [] : examPolls(deadlines ?? [], examVotes, closedPolls);
+  const polls = examVotes === null ? [] : examPolls(deadlines ?? [], examVotes, closedPolls, cookedCourses);
   // The "cooked" ones not answered yet. The phone list leaves these out of "Did you finish?": answering ticks
   // them done.
   const pollsOpen = new Set(polls.flatMap((p) => (p.kind === "cooked" && !p.vote && p.exam.id ? [p.exam.id] : [])));
@@ -491,6 +513,27 @@ function Calendar() {
       onChange={setFilters}
       onPickColor={pickColor}
     />
+  );
+
+  // An empty calendar: what to do first. Computers show it where the sidebar goes, so the month is the same size
+  // as on a full calendar; it used to sit above a grid stretched across the whole page. Phones show it above.
+  const emptyCard = deadlines?.length === 0 && (
+    <div className={`empty${isPhone ? " mb-4" : " cal-empty"}`}>
+      <h2 className="modal-title">No deadlines yet</h2>
+      <p className="muted">
+        Upload a syllabus and its deadlines show up here after you check them. You can also add events yourself, for
+        school or anything else{isPhone ? "." : ": click any day."}
+      </p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Link to="/upload" className="btn btn-primary">
+          Upload a syllabus
+        </Link>
+        <button type="button" className="btn" onClick={() => setSelectedDeadline(draft(today))}>
+          <IconPlus />
+          Add an event
+        </button>
+      </div>
+    </div>
   );
 
   return (
@@ -638,24 +681,7 @@ function Calendar() {
           onClose={() => setClosedPolls((closed) => closePoll(closed, poll))}
         />
       ))}
-      {deadlines?.length === 0 && (
-        <div className="empty mb-4">
-          <h2 className="modal-title">No deadlines yet</h2>
-          <p className="muted">
-            Upload a syllabus and its deadlines show up here after you check them. You can also add events yourself,
-            for school or anything else{isPhone ? "." : ": click any day."}
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Link to="/upload" className="btn btn-primary">
-              Upload a syllabus
-            </Link>
-            <button type="button" className="btn" onClick={() => setSelectedDeadline(draft(today))}>
-              <IconPlus />
-              Add an event
-            </button>
-          </div>
-        </div>
-      )}
+      {isPhone && emptyCard}
       {/* The phone's list has no grid to show these on, so it names what's coming in the next two weeks */}
       {showList && campusDatesSoon(today, campusDates).length > 0 && (
         <ul className="campus-soon" aria-label={CAMPUS_LABEL}>
@@ -684,7 +710,7 @@ function Calendar() {
           polled={pollsOpen}
         />
       ) : (
-        <div className={hasDeadlines && !isPhone ? "cal-layout" : undefined}>
+        <div className={isPhone ? undefined : "cal-layout"}>
           <section className="panel cal-panel" aria-label="Month">
             {/* The label on the grid is hidden from screen readers (FullCalendar's week labels are), so say it here */}
             {hell && <p className="sr-only">{`${hellLabel}: ${weekLabel(hell.start)}`}</p>}
@@ -703,6 +729,10 @@ function Calendar() {
               }
               events={events}
               fixedWeekCount={false}
+              // Computers only. Phones draw each item as a thin bar with no words and list the tapped day under
+              // the grid, so a "+2 more" there would be the only text in the cell and show nothing new.
+              dayMaxEvents={isPhone ? false : DAY_MAX_ITEMS}
+              moreLinkClick="popover"
               height="auto"
               borderless
               eventClick={(info) => {
@@ -785,6 +815,7 @@ function Calendar() {
               headerToolbar={{ start: "title", center: "", end: "hideDone today prev,next" }}
             />
           </section>
+          {!isPhone && emptyCard}
           {hasDeadlines && !isPhone && (
             <CalendarSidebar
               deadlines={listed}

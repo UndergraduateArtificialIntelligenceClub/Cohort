@@ -4,7 +4,7 @@ import type { Deadline } from "../types";
 import { courseLabel, itemName } from "../lib/courses";
 import { buddyLink } from "../lib/studyBuddy";
 import { dayLabel, fullDate, isSatExam, longDate, makeAgenda, timeLabel } from "../lib/planner";
-import { loadDismissed } from "../lib/finishAsk";
+import { lateThisTerm, loadDismissed } from "../lib/finishAsk";
 import { IconCheck } from "./Icons";
 
 // The panel next to the calendar: one 7-day agenda, grouped by day. The rules live in
@@ -48,8 +48,12 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
   const [dismissed] = useState(loadDismissed);
   const [showAll, setShowAll] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [showLate, setShowLate] = useState(false);
 
   const agenda = makeAgenda(deadlines, today, dismissed);
+  // Everything late this term (lib/finishAsk.ts), apart from the Overdue rows already at the top of Today
+  const overdueNow = new Set(agenda.days[0].overdue);
+  const late = lateThisTerm(deadlines, today).filter((d) => !overdueNow.has(d));
 
   // Cap the rows across all days, keeping their order
   const all = agenda.days.flatMap((day) => [...day.overdue, ...day.items]);
@@ -161,7 +165,7 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
         );
       })}
 
-      {(expandable || agenda.done.length > 0) && (
+      {(expandable || agenda.done.length > 0 || late.length > 0) && (
         <footer className="side-foot">
           {expandable ? (
             <button type="button" className="side-link" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
@@ -169,6 +173,17 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
             </button>
           ) : (
             <span />
+          )}
+          {late.length > 0 && (
+            <button
+              type="button"
+              className="side-done-toggle"
+              aria-expanded={showLate}
+              aria-controls="side-late"
+              onClick={() => setShowLate((v) => !v)}
+            >
+              {late.length} late <span className="side-chev" aria-hidden="true">›</span>
+            </button>
           )}
           {agenda.done.length > 0 && (
             <button
@@ -182,6 +197,11 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
             </button>
           )}
         </footer>
+      )}
+      {showLate && late.length > 0 && (
+        <ul id="side-late" className="rows side-done" aria-label="Late this term">
+          {late.map((d) => row(d, { withDay: true }))}
+        </ul>
       )}
       {showDone && agenda.done.length > 0 && (
         <ul id="side-done" className="rows side-done" aria-label="Done in the next 7 days">

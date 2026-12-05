@@ -4381,6 +4381,11 @@
     color: var(--ink);
   }
 
+  /* "3 late" and "2 done" side by side on the right */
+  .side-done-toggle + .side-done-toggle {
+    margin-left: 0;
+  }
+
   .side-chev {
     display: inline-block;
     margin-left: 2px;
@@ -4409,6 +4414,11 @@
 
     .side {
       position: static;
+    }
+
+    /* An empty calendar's "No deadlines yet" goes above the month once the sidebar column drops below it */
+    .cal-empty {
+      order: -1;
     }
   }
 }
