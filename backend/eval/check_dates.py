@@ -51,6 +51,10 @@ check("two-term course, short year", backend.terms_in("Fall/Winter 2026-27"), [(
 check("school year on a winter course", backend.terms_in("Winter 2026/27"), [("winter", 2027)])
 check("both terms written out", backend.terms_in("Fall Term 2026 / Winter Term 2027"), [("fall", 2026), ("winter", 2027)])
 check("no term", backend.terms_in("Assignment 1 due Jan 22"), [])
+check("Spring/Summer is one term, not Summer", backend.terms_in("MATH 125 Spring/Summer 2027"), [("spring/summer", 2027)])
+check("Spring & Summer written out", backend.terms_in("Spring & Summer Term 2027"), [("spring/summer", 2027)])
+check("Spring/Summer, year first", backend.terms_in("2027 Spring/Summer"), [("spring/summer", 2027)])
+check("Spring alone is still Spring", backend.terms_in("Spring 2027"), [("spring", 2027)])
 
 # ---------- Correct dates are never moved ----------
 winter = ["2027-01-15", "2027-02-10", "2027-03-20", "2027-04-09"]
@@ -70,6 +74,9 @@ check("every date came back a year early",
       parse("STAT 151 Fall 2026", ["2025-10-01", "2025-11-05"], "2026-09-05")[0], ["2026-10-01", "2026-11-05"])
 check("a Fall course's January date given the Fall's year",
       parse("STAT 151 Fall 2026", ["2026-10-20", "2026-01-09"], "2026-09-05")[0], ["2026-10-20", "2027-01-09"])
+check("a Spring/Summer course's May and June dates both move to its year",
+      parse("MATH 125 Spring/Summer 2027", ["2026-05-10", "2026-06-15", "2026-08-12"], "2027-04-20")[0],
+      ["2027-05-10", "2027-06-15", "2027-08-12"])
 check("nothing is moved into a term that's over",
       parse("STAT 151 Fall 2025", ["2026-10-01"], "2026-09-05")[0], ["2026-10-01"])
 

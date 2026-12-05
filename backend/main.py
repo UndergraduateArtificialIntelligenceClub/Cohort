@@ -387,13 +387,18 @@ def gemini_error(e: Exception) -> HTTPException:
     return HTTPException(status_code=502, detail="Something went wrong talking to Gemini.")
 
 
+# "Spring/Summer 2027" is one term, May to August, not Summer alone: read as Summer, its May dates were left in
+# the wrong year while June's were moved, splitting one course across two years
+SPRING_SUMMER = r"spring[ \t]*(?:/|&|and|-|–)[ \t]*summer"
 # "Fall 2026", "Winter Term 2027", and "Fall/Winter 2026-2027" or "Winter 2026/27" for a school year
 SEASON_YEAR = re.compile(
-    r"\b(fall|winter|spring|summer)\s*(?:term|session)?\s*[,-]?\s*(20\d\d)(?:\s*[-–/]\s*(20\d\d|\d\d)\b)?",
+    rf"\b({SPRING_SUMMER}|fall|winter|spring|summer)\s*(?:term|session)?\s*[,-]?\s*(20\d\d)(?:\s*[-–/]\s*(20\d\d|\d\d)\b)?",
     re.IGNORECASE,
 )
 # "2026-Fall", "2026 Fall": on one line, and the year mustn't be the end of something else (see terms_in)
-YEAR_SEASON = re.compile(r"(?<![\w/.-])(20\d\d)[ \t]*[-–]?[ \t]*(fall|winter|spring|summer)\b", re.IGNORECASE)
+YEAR_SEASON = re.compile(
+    rf"(?<![\w/.-])(20\d\d)[ \t]*[-–]?[ \t]*({SPRING_SUMMER}|fall|winter|spring|summer)\b", re.IGNORECASE
+)
 # "December 15, " or "15 Dec " right before a year: that year belongs to a date, not to a term
 DATE_BEFORE = re.compile(
     r"(?:\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(?:\d{1,2}(?:st|nd|rd|th)?)?,?|\d{1,2}(?:st|nd|rd|th)?,?)\s*$",
@@ -411,7 +416,14 @@ TERM_MONTHS = {
     "winter": ((-1, 12), (0, 5)), # Dec to May
     "spring": ((0, 4), (0, 7)),   # Apr to Jul
     "summer": ((0, 6), (0, 9)),   # Jun to Sep
+    "spring/summer": ((0, 4), (0, 9)),  # Apr to Sep
 }
+
+
+def season_of(name: str) -> str:
+    """Lowercase, and every way of writing Spring/Summer ("Spring & Summer", "Spring-Summer") as "spring/summer"."""
+    name = name.lower()
+    return "spring/summer" if "summer" in name and "spring" in name else name
 
 
 # The last day of classes, for a weekly deadline whose syllabus never says when it stops (#103). From the
@@ -437,7 +449,7 @@ def terms_in(text: str) -> list[Term]:
     """
     found: list[tuple[int, Term]] = []
     for match in SEASON_YEAR.finditer(text):
-        season, year = match.group(1).lower(), int(match.group(2))
+        season, year = season_of(match.group(1)), int(match.group(2))
         second = match.group(3)
         if second is not None:
             second_year = int(second) if len(second) == 4 else 2000 + int(second)
@@ -454,7 +466,7 @@ def terms_in(text: str) -> list[Term]:
         # "posted December 15, 2026\nWinter 2027" is not Winter 2026
         if DATE_BEFORE.search(text[: match.start()]):
             continue
-        found.append((match.start(), (match.group(2).lower(), int(match.group(1)))))
+        found.append((match.start(), (season_of(match.group(2)), int(match.group(1)))))
     terms: list[Term] = []
     for _, term in sorted(found, key=lambda item: item[0]):
         if term not in terms:
