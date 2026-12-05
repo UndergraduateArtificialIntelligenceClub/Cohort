@@ -429,6 +429,10 @@ function Calendar() {
       )
   );
   const showList = isPhone && view === "list" && hasDeadlines;
+  // Phones show the grid in Month view, and also while there's nothing to list yet. Either way the tapped day's
+  // section sits under it and "+" adds on that day, or an empty calendar's tapped day would do nothing.
+  // Not while loading: the section would say nothing is due.
+  const phoneGrid = isPhone && !showList && !!deadlines;
   // Something was due today and it's all ticked (and done popping): the sidebar's Today says so
   const dueToday = (deadlines ?? []).filter((d) => d.date === today);
   const clearedToday = dueToday.length > 0 && dueToday.every((d) => d.done && !(d.id && popping.has(d.id)));
@@ -506,7 +510,7 @@ function Calendar() {
             type="button"
             className={`btn${hasDeadlines ? " btn-primary" : ""}${isPhone ? " btn-icon" : ""}`}
             aria-label={isPhone ? "Add an event" : undefined}
-            onClick={() => setSelectedDeadline(draft(isPhone && view === "month" ? pickedDay : today))}
+            onClick={() => setSelectedDeadline(draft(phoneGrid ? pickedDay : today))}
           >
             <IconPlus />
             {!isPhone && "Add event"}
@@ -782,7 +786,7 @@ function Calendar() {
           )}
         </div>
       )}
-      {isPhone && view === "month" && hasDeadlines && (
+      {phoneGrid && (
         <section className="ag-sec mt-4" aria-labelledby="picked-day">
           <h2 id="picked-day" className="ag-h">
             {pickedDay === today ? `Today · ${longDate(pickedDay)}` : longDate(pickedDay)}
@@ -837,7 +841,7 @@ function Calendar() {
             showCourseOf(created);
             setSelectedDeadline(null);
             // Phones: show the day it went on
-            if (isPhone && view === "month") setPickedDay(created.date);
+            if (phoneGrid) setPickedDay(created.date);
           }}
         />
       )}
