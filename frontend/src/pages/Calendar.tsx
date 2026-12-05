@@ -332,6 +332,9 @@ function Calendar() {
     try {
       await setDone(deadline.id!, done);
     } catch (e) {
+      // Not done after all: stop the cross-off now, or the row stays crossed out (and Next up's button stays
+      // on "Done") for the rest of the pop, under the error saying it didn't save
+      if (done && deadline.id) stopPop(deadline.id);
       apply(!done, deadline.done_at ?? null);
       setReward(null);
       setError((e as Error).message);
@@ -867,6 +870,8 @@ function Calendar() {
             try {
               await setDone(updated.id!, done);
             } catch (e) {
+              // Same as the sidebar's tick: a failed tick stops its cross-off at once
+              if (done) stopPop(updated.id!);
               replaceDeadline(current);
               setReward(null);
               throw e;
