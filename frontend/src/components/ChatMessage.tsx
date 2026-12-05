@@ -5,6 +5,7 @@ import {
   type MessageReaction,
   type Reaction,
 } from "../lib/chatMessages";
+import { gifUrl } from "../lib/giphy";
 import Avatar from "./Avatar";
 import { IconForward, IconPlus, IconReply, IconSmile } from "./Icons";
 
@@ -137,6 +138,8 @@ export default function ChatMessage({
     setSwipe(0);
   }
 
+  const media = message.gif_id !== null;
+
   return (
     <div
       id={`msg-${message.id}`}
@@ -175,7 +178,7 @@ export default function ChatMessage({
           </span>
         )}
         <div className="msg-line">
-          <div className={`bubble${mine ? " mine" : ""}`}>
+          <div className={`bubble${mine ? " mine" : ""}${media ? " is-media" : ""}`}>
             {message.forwarded && (
               <span className="msg-forwarded">
                 <IconForward size={12} />
@@ -199,7 +202,10 @@ export default function ChatMessage({
                 )}
               </button>
             )}
-            {message.body}
+            {message.gif_id && (
+              <img className="msg-gif" src={gifUrl(message.gif_id)} alt="GIF" loading="lazy" draggable={false} />
+            )}
+            {message.body && <span>{message.body}</span>}
             <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
           </div>
 

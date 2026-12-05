@@ -2217,6 +2217,15 @@
     opacity: 0.6;
   }
 
+  /* A GIF on its own: a thin frame instead of the bubble's padding */
+  .bubble.is-media {
+    padding: 3px;
+  }
+
+  .bubble.is-media time {
+    padding: 0 var(--space-1) 2px;
+  }
+
   /* Buttons inside my dark bubble take its text colour */
   .bubble.mine .icon-btn {
     color: inherit;
@@ -2600,7 +2609,16 @@
     -webkit-line-clamp: 2;
   }
 
-  /* The composer: message and Send in one row, with the reply above it */
+  /* A fixed height, so a GIF loading doesn't push the chat around */
+  .msg-gif {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: 160px;
+    border-radius: 4px;
+  }
+
+  /* The composer: message, GIF and Send in one row, with the reply above it */
   .composer {
     position: relative;
     flex: none;
@@ -2626,6 +2644,27 @@
     max-height: 200px;
     padding-block: 5px;
     resize: none;
+  }
+
+  .composer-gif {
+    flex: none;
+    height: var(--control);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+  }
+
+  .composer-gif:hover,
+  .composer-gif.is-open {
+    border-color: var(--border-strong);
+    background: var(--subtle);
+    color: var(--ink);
   }
 
   .composer-reply {
@@ -2672,6 +2711,109 @@
   .forward-check.is-on {
     border-color: var(--accent);
     background: var(--accent);
+  }
+
+  /* ---------- GIF picker (components/GifPicker.tsx) ---------- */
+  /* Floats above the chat composer, anchored to its right edge. The composer's wrapper is position: relative. */
+  .gif-picker {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--space-2));
+    z-index: 30;
+    display: flex;
+    width: 360px;
+    max-width: 100%;
+    height: 420px;
+    max-height: 70vh;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .gif-picker-search {
+    flex: none;
+    padding: var(--space-2);
+  }
+
+  /* .input-wrap places its icon at left: 10px; the extra padding here moves it in line with the input */
+  .gif-picker-search > svg {
+    left: calc(var(--space-2) + 10px);
+  }
+
+  .gif-picker-body {
+    flex: 1;
+    min-height: 0;
+    padding: 0 var(--space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Two columns that GIFs of different heights pack into, top to bottom */
+  .gif-picker-grid {
+    columns: 2;
+    column-gap: var(--space-1);
+    transition: opacity var(--duration) var(--ease);
+  }
+
+  /* The last results, while a new search loads */
+  .gif-picker-grid.is-stale {
+    opacity: 0.5;
+  }
+
+  .gif-picker-item {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--space-1);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--subtle);
+    cursor: pointer;
+    overflow: hidden;
+    break-inside: avoid;
+  }
+
+  .gif-picker-item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .gif-picker-item img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity var(--duration) var(--ease);
+  }
+
+  .gif-picker-item:hover img {
+    opacity: 0.85;
+  }
+
+  .gif-picker-note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-6) var(--space-4);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+
+  /* Phones: the full width of the composer and half the screen tall, where the keyboard was */
+  @media (max-width: 640px) {
+    .gif-picker {
+      left: 0;
+      width: auto;
+      max-width: none;
+      height: 50vh;
+      height: 50dvh;
+      max-height: none;
+    }
   }
 
   /* ---------- Calendar page: grid + sidebar (components/CalendarSidebar.tsx) ---------- */

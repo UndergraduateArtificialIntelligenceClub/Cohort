@@ -152,6 +152,15 @@ Reactions are one per person per message and can be any emoji, like Instagram. S
 
 To set it up, run [supabase/migrations/20261205142000_chat_reactions.sql](../supabase/migrations/20261205142000_chat_reactions.sql) **before** deploying the frontend. Until it runs, the chat shows an error instead of reactions. [supabase/scripts/test_chat_reactions.sql](../supabase/scripts/test_chat_reactions.sql) checks it.
 
+### Chat: GIFs
+The GIF button in the composer searches GIPHY. Before anything is typed, it shows the GIFs you sent most recently (read from your own messages), then trending ones. Only a GIF's GIPHY id is stored, and the app builds the address, so a message can't point at any other site.
+
+To set it up:
+1. Run [supabase/migrations/20261205143000_chat_gifs.sql](../supabase/migrations/20261205143000_chat_gifs.sql) **before** deploying the frontend. [supabase/scripts/test_chat_gifs.sql](../supabase/scripts/test_chat_gifs.sql) checks it.
+2. Make a GIPHY key at developers.giphy.com (an "API" or "SDK" app both work, since the browser calls the same endpoints) and add it in Vercel as `VITE_GIPHY_API_KEY`, then redeploy. Without it the GIF button is hidden and everything else works. The only GIPHY credit is the "Search GIPHY" placeholder; check that GIPHY accepts it before applying for a production key.
+
+A GIF has no text, so it shows as "Sent a GIF" in the chat list.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

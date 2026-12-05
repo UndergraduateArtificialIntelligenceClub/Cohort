@@ -249,19 +249,21 @@ export default function ChatThread({ chat, me, nameOf, placeholder, emptyText, f
                 Forward
               </button>
             </li>
-            <li>
-              <button
-                type="button"
-                className="sheet-item"
-                onClick={() => {
-                  navigator.clipboard.writeText(menuFor.body).catch(console.error);
-                  setMenuFor(null);
-                }}
-              >
-                <IconCopy size={18} />
-                Copy text
-              </button>
-            </li>
+            {menuFor.body && (
+              <li>
+                <button
+                  type="button"
+                  className="sheet-item"
+                  onClick={() => {
+                    navigator.clipboard.writeText(menuFor.body ?? "").catch(console.error);
+                    setMenuFor(null);
+                  }}
+                >
+                  <IconCopy size={18} />
+                  Copy text
+                </button>
+              </li>
+            )}
           </ul>
         </Sheet>
       )}

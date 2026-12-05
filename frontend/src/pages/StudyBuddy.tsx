@@ -58,10 +58,12 @@ function listTime(timestamp: string) {
     : shortDate(timestamp);
 }
 
-// A chat row's second line: the last message, or a nudge if nobody has written yet
+// A chat row's second line: the last message, or a nudge if nobody has written yet.
+// A GIF has no text, so its last_body is null too.
 function previewText(chat: StudyChat) {
-  if (chat.last_body === null) return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
-  return chat.last_from_me ? `You: ${chat.last_body}` : chat.last_body;
+  if (chat.last_at === null) return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
+  const text = chat.last_body ?? "Sent a GIF";
+  return chat.last_from_me ? `You: ${text}` : text;
 }
 
 function StudyBuddy() {
