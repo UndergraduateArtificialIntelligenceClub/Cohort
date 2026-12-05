@@ -1189,6 +1189,9 @@
     background: var(--subtle);
     color: var(--ink-2);
     font-size: var(--text-md);
+    /* Notices quote titles and error messages. A URL or snake_case title has no spaces to wrap at, so it
+       breaks mid-word rather than push the page wider than a phone. Every card that shows a title does this. */
+    overflow-wrap: anywhere;
   }
 
   .notice > svg {
@@ -1621,6 +1624,7 @@
     gap: var(--space-2);
     color: var(--ink-2);
     font-size: var(--text-sm);
+    overflow-wrap: anywhere;
   }
 
   .cooked-title {
@@ -1712,6 +1716,11 @@
     gap: var(--space-2);
     color: var(--ink-2);
     font-size: var(--text-sm);
+  }
+
+  /* Only the title breaks mid-word, so the course code beside it stays whole */
+  .date-change-what strong {
+    overflow-wrap: anywhere;
   }
 
   .date-change-actions {
@@ -1902,6 +1911,7 @@
     color: var(--ink);
     font: 600 24px / 1.2 var(--font-heading);
     text-align: left;
+    overflow-wrap: anywhere;
     cursor: pointer;
   }
 
@@ -1996,6 +2006,7 @@
     gap: 2px;
     min-width: 0;
     font-size: var(--text-md);
+    overflow-wrap: anywhere;
   }
 
   .ag-hell-head {
@@ -2161,6 +2172,11 @@
     background: var(--bg);
   }
 
+  /* "Delete <title>? This can't be undone." */
+  .modal-actions > p {
+    overflow-wrap: anywhere;
+  }
+
   /* The exact sentence from the syllabus */
   .quote figcaption {
     margin-bottom: var(--space-1);
@@ -2280,6 +2296,7 @@
 
   .review-row-title {
     font-weight: 500;
+    overflow-wrap: anywhere;
   }
 
   .review-row-meta {
@@ -2957,6 +2974,7 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
+    overflow-wrap: anywhere;
   }
 
   /* "14 classmates in CMPUT 274 finished it too": arrives a moment after the line */
