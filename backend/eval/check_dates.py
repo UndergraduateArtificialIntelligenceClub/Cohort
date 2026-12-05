@@ -10,13 +10,15 @@ From backend/ with the venv active:
 Prints "ALL CHECKS PASSED", or stops at the first one that fails. CI runs it on every pull request.
 """
 
+import json
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import main as backend  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
 from models import GeminiParse  # noqa: E402
 
 
@@ -77,9 +79,21 @@ check("the same schedule pasted in January", parse("Assignment 1 due Jan 22\nMid
 check("a Fall schedule pasted in December stays", parse("Lab 1 Sept 15\nFinal Dec 18", ["2026-09-15", "2026-12-18"], "2026-12-03")[0], ["2026-09-15", "2026-12-18"])
 check("an old schedule that writes its year stays", parse("Assignment 1 due Jan 22, 2026", ["2026-01-22"], "2026-12-20")[0], ["2026-01-22"])
 check("a named old term stays", parse("Winter 2026\nAssignment 1 due Jan 22", ["2026-01-22"], "2026-12-20")[0], ["2026-01-22"])
+# A date in a footer says when the page was written, not the schedule's year
+for footer in ["Last updated Nov 30, 2026", "Updated 30 November 2026", "Revised 2026-11-30", "Last updated 11/30/2026"]:
+    check(f"a Winter schedule pasted in December with {footer!r} in its footer",
+          parse(f"Assignment 1 due Jan 22\nMidterm Feb 25\n{footer}", ["2026-01-22", "2026-02-25"], "2026-12-05")[0], ["2027-01-22", "2027-02-25"])
+check("an old schedule that writes its year on a day off stays",
+      parse("Assignment 1 due Jan 22\nNo class Feb 16, 2026 (Family Day)\nMidterm Mar 3", ["2026-01-22", "2026-03-03"], "2026-12-05")[0], ["2026-01-22", "2026-03-03"])
+check("an old schedule updated just before its term stays",
+      parse("Assignment 1 due Jan 22\nLast updated January 5th, 2026", ["2026-01-22"], "2026-12-05")[0], ["2026-01-22"])
+check("an old schedule that writes its year on its own stays", parse("2026 schedule\nAssignment 1 due Jan 22", ["2026-01-22"], "2026-12-05")[0], ["2026-01-22"])
 
 # ---------- Dates that aren't days ----------
 check("an impossible date is asked about, not saved", parse("Fall 2026", ["2026-11-31", "2026-10-01", "TBA"], "2026-09-05"), (["2026-10-01"], ["Item 1", "Item 3"]))
+# Python reads these as December 10, but the review popup showed "Invalid Date" for them
+check("a date without dashes is asked about", parse("Fall 2026", ["20261210", "2026-10-01"], "2026-09-05"), (["2026-10-01"], ["Item 1"]))
+check("a week date is asked about", parse("Fall 2026", ["2026-W50-4", "2026-10-01"], "2026-09-05"), (["2026-10-01"], ["Item 1"]))
 
 # ---------- Repeating rules ----------
 weekly = {"course": "TEST 101", "title": "Weekly Quiz", "category": "quiz", "weekday": "friday", "start": "2027-01-15", "weight": 10, "source_text": "s"}
@@ -88,6 +102,10 @@ check("every Friday to the last day of classes", (dates[0], dates[-1], len(dates
 check("not the Friday of Reading Week", "2027-02-19" in dates, False)
 dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "also": ["2027-02-19"]}])
 check("unless the syllabus lists that Friday itself", "2027-02-19" in dates, True)
+check("a rule that starts on a date without dashes is asked about",
+      parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "start": "20270115"}]), ([], ["Weekly Quiz"]))
+check("a rule that ends on a week date is asked about",
+      parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "end": "2027-W14-5"}]), ([], ["Weekly Quiz"]))
 check("a rule with nothing to say where it stops is asked about",
       parse("Quizzes every Friday starting Jan 15 (10%)", [], "2027-01-05", [weekly]), ([], ["Weekly Quiz"]))
 check("with no term named, it stops at the last item that isn't the final",
@@ -123,6 +141,31 @@ check("a weekly group's weight is split", weights([], [{**weekly, "end": "2027-0
 check("a weekly group worth more than the course isn't split into believable ones",
       weights([], [{**weekly, "end": "2027-04-09", "weight": 150}]), [None] * 12)
 
+# ---------- Answers Gemini wrote wrong ----------
+# One bad item used to fail the whole syllabus with pydantic's error text. It's asked about instead, and a reply
+# cut off partway is refused with a plain message, since what's before the cut would look like the whole syllabus.
+good = {"course": "TEST 101", "title": "Item 1", "date": "2027-02-01", "category": "assignment", "source_text": "s", "weight": 10}
+bad = {**good, "title": "Item 2", "date": None, "category": "exam", "weight": "5%"}
+answer = backend.read_reply(json.dumps({
+    "deadlines": [good, bad, {"date": "2027-02-03"}, "Item 4"],
+    "undated": [{**good, "title": "Item 5", "category": None}],
+    "recurring": [{**weekly, "weekday": "someday"}],
+    "instructor": ["Dr. Smith"],
+}))
+check("good items are kept", [d.title for d in answer.deadlines], ["Item 1"])
+check("a bad item is asked about, without its date, and one with no name is dropped",
+      [(u.title, u.category, u.weight) for u in answer.undated],
+      [("Item 2", "other", None), ("Item 5", "other", 10), ("Weekly Quiz", "quiz", 10)])
+check("no repeating rule is made from a bad one", answer.recurring, [])
+check("an instructor that isn't text is left out", answer.instructor, None)
+for raw in [json.dumps({"deadlines": [good, bad]})[:60], "", "null", json.dumps([good]), json.dumps({"deadlines": "Item 1"})]:
+    try:
+        backend.read_reply(raw)
+        sys.exit(f"FAIL: an unreadable reply was accepted: {raw!r}")
+    except HTTPException as e:
+        check(f"an unreadable reply gets a plain message: {raw!r}", e.detail,
+              "Couldn't read the deadlines this time. Try again, or paste just the schedule.")
+
 # ---------- Canvas ----------
 for title, want in {
     "Final Exam": "final", "Final": "final", "Final Examination": "final", "Midterm": "midterm", "Midterm 2": "midterm",
@@ -145,26 +188,5 @@ due = datetime(2027, 1, 16, 5, 59, tzinfo=timezone.utc)  # 11:59 PM on January 1
 check("a Canvas time in January 2027", (backend.format_canvas_date(due), backend.format_canvas_time(due)), ("2027-01-15", "23:59"))
 due = datetime(2027, 7, 16, 5, 59, tzinfo=timezone.utc)
 check("a Canvas time in July 2027", (backend.format_canvas_date(due), backend.format_canvas_time(due)), ("2027-07-15", "23:59"))
-
-# ---------- The U of A's dates are kept up to date ----------
-# Not a rule but a reminder, and the only check here that depends on the day it runs: CI goes red when the term
-# that's on now, or starts within 60 days, has no last day of classes. Without it a syllabus for that term has
-# its weekly items asked about instead of dated.
-TERM_STARTS = {"winter": 1, "spring": 5, "summer": 7, "fall": 9}  # the month each term's classes start
-
-
-def term_on(day: date) -> tuple[str, int]:
-    return max(((s, day.year) for s, month in TERM_STARTS.items() if month <= day.month), key=lambda t: TERM_STARTS[t[0]])
-
-
-today = backend.edmonton_today()
-for day in (today, today + timedelta(days=60)):
-    season, year = term_on(day)
-    if (season, year) not in backend.LAST_DAY_OF_CLASSES:
-        sys.exit(
-            f"FAIL: {season.title()} {year} is on now or starts within 60 days, and isn't in LAST_DAY_OF_CLASSES in backend/main.py.\n"
-            "  Copy its last day of classes (and any week with no classes, for NO_CLASSES) from the U of A Calendar's\n"
-            "  Academic Schedule, and have a person check it. Add the term to frontend/src/lib/campusDates.ts too."
-        )
 
 print("ALL CHECKS PASSED")

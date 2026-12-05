@@ -134,4 +134,4 @@ class CalendarEvent(BaseModel):
 
 class CalendarImportResponse(BaseModel):
     events: list[CalendarEvent]
-    left_out: int = 0            # events past MAX_CALENDAR_EVENTS, so the page can say some weren't brought in
+    left_out: int = 0            # events past MAX_CALENDAR_EVENTS, so the page can say they can't be brought in
