@@ -27,6 +27,9 @@ VALUES
     ('TEST 994', '00000000-0000-4000-8000-0000000000f0', '00000000-0000-4000-8000-0000000000f3', 'Ada', 'Dee', now(), now());
 
 SET LOCAL ROLE authenticated;
+-- Supabase refuses a DELETE on storage tables unless this is on, which is what the Storage API does when it
+-- deletes a file. The storage policies still decide which rows can go.
+SET LOCAL storage.allow_delete_query = 'true';
 
 DO $$
 DECLARE
