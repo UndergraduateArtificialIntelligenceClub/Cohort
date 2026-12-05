@@ -3,7 +3,7 @@ import { CONTACT_EMAIL } from "../lib/legal";
 
 // Privacy Policy: issue #61. Opens logged in and logged out (see App.tsx).
 // Every promise here should match the code: what's stored (supabase/migrations/), what other students see
-// (study buddy first name only, library never shows the uploader, exam poll totals only from 5 answers), what's
+// (study buddy first name and chosen picture only, library never shows the uploader, exam poll totals only from 5 answers), what's
 // kept after an account is deleted
 // (study buddy reports), and the usage counts (usage_events, which must never hold syllabus text, deadlines or
 // messages). If a change makes any of it untrue, update this page in the same PR and change
@@ -31,8 +31,8 @@ function Privacy() {
           you've marked done and when, and your settings.
         </li>
         <li>
-          <strong>Study buddy:</strong> your courses, bio, matches, study groups and chats, and anyone you block or
-          report.
+          <strong>Study buddy:</strong> your courses, bio, picture, matches, study groups and chats, and anyone you
+          block or report.
         </li>
         <li>
           <strong>Course library:</strong> syllabi you share and mistakes you report.
@@ -86,15 +86,19 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), your bio if you've written one, the course you matched in, and the messages you
-          send them. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
-          study buddy ever sees your email address, CCID or photo, and nobody is told if you block or report them.
+          you signed up with email), your bio and picture if you've added them, the course you matched in, and the
+          messages, reactions, GIFs and files you send them. Your picture is whatever you pick on Manage account: a
+          photo you upload (we keep a small square copy), an emoji or a color. They can forward a message you sent to
+          their other chats; the copy says "Forwarded" and never who wrote it. Nobody else sees your bio or picture,
+          not even in a study group, and someone stops seeing them once your chat with them ends. Nobody in study
+          buddy ever sees your email address, CCID or Google photo, and nobody is told if you block or report them.
         </li>
         <li>
           <strong>Study groups:</strong> if you're invited to one, you see who invited you, the course and the
           group's name. Members see the group's name, the course, each other's first names and when each person
           joined, and the person who started it sees who they invited and whether they've answered. You only see
-          messages sent after you joined, and once you leave, you can't open the group anymore.
+          messages sent after you joined, and once you leave, you can't open the group anymore. Members see your
+          reactions, and can forward a message you sent in the group to their other chats, the same way.
         </li>
         <li>
           <strong>Exam poll:</strong> other students only ever see totals, like "62% said cooked", and only once
@@ -112,10 +116,10 @@ function Privacy() {
         A few members of the Cohort team can reach the database to run and fix the app. They only look at someone's
         data when they need to, for example to answer your request or to deal with a report. When you report a
         study buddy, we save your note, the course, both of your email addresses, the reported person's first name
-        and bio, and part of the chat: the last 100 messages of a one-on-one chat, or in a group, the message you
-        reported and up to two messages either side of it that you could see. That's so the team can decide whether
-        to suspend that account. To see what's working, the team looks at the usage counts added up across
-        everyone, not person by person.
+        and bio, their photo if you report a one-on-one chat, and part of the chat: the last 100 messages of a
+        one-on-one chat, or in a group, the message you reported and up to two messages either side of it that you
+        could see. That's so the team can decide whether to suspend that account. To see what's working, the team
+        looks at the usage counts added up across everyone, not person by person.
       </p>
 
       <h2>Services we use</h2>
@@ -127,6 +131,10 @@ function Privacy() {
         </li>
         <li>
           <strong>Google Gemini:</strong> reads deadlines from syllabus text.
+        </li>
+        <li>
+          <strong>GIPHY:</strong> when you search for a GIF in a chat, your search and your device's address go to
+          GIPHY to find GIFs, and GIFs in chats load from GIPHY. GIPHY never gets your name, email or messages.
         </li>
         <li>
           <strong>Google sign-in:</strong> if you choose to log in with Google.
@@ -178,11 +186,12 @@ function Privacy() {
       <h2>How to delete your account</h2>
       <p>
         Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
-        and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests,
-        matches and chats (for both of you), the messages you sent in study groups, the syllabi you shared to the
-        course library, your exam poll answers, your usage counts and your agreement record. It can't be undone.
-        You leave any study groups you're in, and if you started one, whoever joined it first takes it over. The
-        only thing kept is any study buddy report made by you or about you, as explained above.
+        and everything linked to it: your deadlines, settings, bio, picture, notification sign-ups, study buddy
+        requests, matches and chats (for both of you), the messages you sent in study groups, the files you sent in chats,
+        the syllabi you shared to the course library, your exam poll answers, your usage counts and your agreement
+        record. It can't be undone. You leave any study groups you're in, and if you started one, whoever joined it
+        first takes it over. The only thing kept is any study buddy report made by you or about you, as explained
+        above.
       </p>
 
       <h2>Your rights</h2>

@@ -1,5 +1,6 @@
-import { useEffect, useId, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useDialog } from "../lib/useDialog";
 
 // A small popup for menus and short questions. On phones every popup (this one, DeadlineModal, ReviewPopup)
 // slides up from the bottom as a sheet; that's all CSS (.overlay and .modal in index.css).
@@ -13,21 +14,16 @@ type Props = {
 
 function Sheet({ title, showTitle = true, onClose, children }: Props) {
   const id = useId();
-
   // Escape closes it, like tapping outside
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  const { ref, backdrop } = useDialog({ onEscape: onClose, onBackdrop: onClose });
 
   // Rendered at the end of <body>: inside the frosted top bar (backdrop-filter), "position: fixed" would be
   // measured from the bar instead of the screen, and the sheet would be squashed into it
   return createPortal(
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay" {...backdrop}>
       <div
+        ref={ref}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}

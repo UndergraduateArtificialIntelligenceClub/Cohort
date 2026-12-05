@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Deadline } from "../types";
-import { courseLabel } from "../lib/courses";
+import { courseLabel, itemName } from "../lib/courses";
 import { buddyLink } from "../lib/studyBuddy";
 import { dayLabel, fullDate, isSatExam, longDate, makeAgenda, timeLabel } from "../lib/planner";
 import { loadDismissed } from "../lib/finishAsk";
@@ -74,7 +74,7 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
       <button
         type="button"
         className="tick"
-        aria-label={`Mark ${d.title} ${ticked ? "not done" : "done"}`}
+        aria-label={`${ticked ? "Mark not done" : "Mark done"}: ${itemName(d)}`}
         onClick={() => onToggleDone(d)}
       >
         {ticked && <IconCheck size={14} />}
