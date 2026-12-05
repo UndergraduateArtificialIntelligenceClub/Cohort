@@ -21,8 +21,7 @@ type Props = {
   // undated: every undated item of the courses being saved, dated or not, renamed the same way, so the course
   // library can ask classmates about them too (bug 44).
   // fixes: how much the student changed before saving, for the parse quality numbers on /admin (lib/metrics.ts)
-  // share: add the parsed deadlines to the course library (#66). Always false for Canvas and the library.
-  onDone: (parsed: Deadline[], added: Deadline[], undated: UndatedItem[], fixes: EventCounts, share: boolean) => void;
+  onDone: (parsed: Deadline[], added: Deadline[], undated: UndatedItem[], fixes: EventCounts) => void;
   onCancel: () => void;
 };
 
@@ -90,10 +89,6 @@ function ReviewPopup({ deadlines, undated, source, syllabusText, onDone, onCance
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [error, setError] = useState("");
-  // On by default, and asked here, next to Add, where the student sees what would be shared. It used to sit at the
-  // bottom of the Upload page, below the imports, where few saw it (#46). Only your own syllabus is offered:
-  // Canvas imports aren't shared (#62) and a library entry is already there.
-  const [share, setShare] = useState(true);
   const today = todayISO();
 
   // Course name suggestions are a bonus: if the library can't be reached, the box just has none
@@ -190,7 +185,6 @@ function ReviewPopup({ deadlines, undated, source, syllabusText, onDone, onCance
         renamed,
         added: added.length,
       },
-      source === "syllabus" && share,
     );
   }
 
@@ -376,12 +370,6 @@ function ReviewPopup({ deadlines, undated, source, syllabusText, onDone, onCance
         {error && <p className="notice notice-error mt-4">{error}</p>}
 
         <div className="modal-actions">
-          {source === "syllabus" && (
-            <label className="review-share">
-              <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-              Share anonymously with classmates
-            </label>
-          )}
           <span className="flex-1" />
           <button type="button" className="btn" onClick={onCancel}>
             Cancel
