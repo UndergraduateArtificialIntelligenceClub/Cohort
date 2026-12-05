@@ -46,6 +46,16 @@
   --bubble-mine: var(--ink);
   --on-bubble-mine: var(--surface);
 
+  /* Buttons and chips: outlined on white here. Dark mode fills them instead, since outlines everywhere read as a
+     wireframe on black. --grid-line is the calendar's day lines. */
+  --btn-bg: var(--surface);
+  --btn-bg-hover: var(--subtle);
+  --btn-border: var(--border-strong);
+  --btn-border-hover: var(--border-hover);
+  --chip-border: var(--border);
+  --chip-bg-hover: var(--surface);
+  --grid-line: var(--border);
+
   --text-sm: 12px;
   --text-md: 14px;
   --text-lg: 18px;
@@ -78,23 +88,25 @@
 }
 
 /* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
-   muddy), lighter surfaces for what sits on top, and borders doing the work shadows do in light mode. Secondary text
-   is brighter than the bare minimum, since grey reads dimmer on black: --ink-3 is 6.7:1 on --surface and 6.1:1
-   on --subtle. The main button and your own messages are green instead of a
-   pale slab, and tints stay faint so course colors and warnings don't turn brown. */
+   muddy). Depth comes from fill, not lines, the way macOS and Discord do it: the page is darkest, panels a clear
+   step lighter, and buttons and chips are filled with a faint top highlight instead of outlined, since an outline
+   around everything looks like a wireframe on black. Borders and the calendar's day lines are kept faint.
+   Secondary text is brighter than the bare minimum, since grey reads dimmer on black: --ink-3 is 6.0:1 on
+   --surface and 4.7:1 on a hovered button. The main button and your own messages are green instead of a pale
+   slab. */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #141414;
-  --surface: #1b1b1a;
-  --subtle: #242423;
-  --border: #2b2b29;
-  --border-strong: #393936;
-  --border-hover: #4f4f4b;
-  --ink: #ecebe7;
+  --bg: #131313;
+  --surface: #1e1e1d;
+  --subtle: #282827;
+  --border: #2a2a29;
+  --border-strong: #363634;
+  --border-hover: #4a4a47;
+  --ink: #edece8;
   --ink-hover: #ffffff;
-  --ink-2: #c4c3be;
-  --ink-3: #a3a29d;
+  --ink-2: #b9b8b2;
+  --ink-3: #9c9b96;
 
   --accent: #63b892;
   --accent-subtle: #1c2a23;
@@ -110,12 +122,22 @@
   --bubble-mine: #1f3d30;
   --on-bubble-mine: var(--ink);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #31312f;
+  --btn-border: rgba(255, 255, 255, 0.03);
+  --btn-border-hover: rgba(255, 255, 255, 0.06);
+  --chip-border: transparent;
+  --chip-bg-hover: #31312f;
+  --grid-line: #252524;
+
+  /* The faint top highlight is what makes a filled control look raised instead of flat */
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 12px 32px rgba(0, 0, 0, 0.55);
   --scrim: rgba(0, 0, 0, 0.6);
-  /* Mixing a course color into a dark surface browns it, so the tint stays light and the color shows in the edge */
-  --tint: 13%;
-  --tint-hover: 20%;
+  /* Mixing a course color into a dark surface browns it, so in dark mode the event's title takes the color too
+     (see .ev-pill below), and that carries the hue */
+  --tint: 18%;
+  --tint-hover: 26%;
   /* Indigo, Wine and Brown are nearly as dark as the page: lightened, every course color is at least 3:1 against
      --surface, so dots and bars stay visible. The saved color (a position in PALETTE) doesn't change. */
   --course-lift: 28%;
@@ -136,6 +158,27 @@
 :root[data-theme="dark"] .ag-hell .hell-tag {
   background: color-mix(in srgb, var(--warn) 18%, var(--surface));
   color: var(--warn);
+}
+
+/* Events: the title in a light version of the course color, like Apple Calendar's dark mode, so a gold or orange
+   course reads as gold, not as the brown its tint makes on black. The time stays quieter. Done and U of A dates
+   keep their own grey. */
+:root[data-theme="dark"] .ev-pill:not(.is-done, .ev-campus) {
+  color: color-mix(in srgb, color-mix(in srgb, var(--c), white var(--course-lift)), white 55%);
+}
+:root[data-theme="dark"] .ev-pill:not(.is-done, .ev-campus) .ev-time {
+  color: inherit;
+  opacity: 0.75;
+}
+
+/* Today: the green date is enough. A green-tinted cell turns murky on black. */
+:root[data-theme="dark"] .cal-today {
+  background: none;
+}
+
+/* Hovering an empty day: a faint lift instead of an outline. An overlay, so hell week's tint still shows. */
+:root[data-theme="dark"] .cal-addable:hover {
+  box-shadow: inset 0 0 0 100vmax rgba(255, 255, 255, 0.025);
 }
 
 /* While light and dark swap (lib/theme.ts), nothing fades, so every color changes in the same frame */
@@ -343,9 +386,9 @@
     gap: 6px;
     height: var(--control);
     padding: 0 var(--space-3);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--btn-border);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--btn-bg);
     color: var(--ink);
     font-size: var(--text-md);
     font-weight: 500;
@@ -357,8 +400,8 @@
   }
 
   .btn:hover:not(:disabled) {
-    border-color: var(--border-hover);
-    background: var(--subtle);
+    border-color: var(--btn-border-hover);
+    background: var(--btn-bg-hover);
   }
 
   .btn:active:not(:disabled) {
@@ -557,9 +600,9 @@
     gap: 6px;
     height: var(--control-sm);
     padding: 0 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--chip-border);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--btn-bg);
     color: var(--ink-2);
     font-size: var(--text-sm);
     font-weight: 500;
@@ -571,7 +614,8 @@
   }
 
   button.chip:hover {
-    border-color: var(--border-hover);
+    border-color: var(--btn-border-hover);
+    background: var(--chip-bg-hover);
   }
 
   .chip[aria-pressed="true"] {
@@ -631,11 +675,13 @@
   }
 
   .chip.cal-course:has(.cal-course-name:hover) {
-    border-color: var(--border-hover);
+    border-color: var(--btn-border-hover);
+    background: var(--chip-bg-hover);
   }
 
-  /* Hidden course: grey dot, faded name */
+  /* Hidden course: grey dot, faded name, an outline instead of a fill (dark mode's shown chips have no border) */
   .chip.cal-course.is-hidden {
+    border-color: var(--border);
     background: transparent;
     color: var(--ink-3);
   }
@@ -2820,7 +2866,7 @@ html:root {
   --fc-monarch-faint-foreground: var(--ink-3);
   --fc-monarch-muted-foreground: var(--ink-2);
 
-  --fc-monarch-border: var(--border);
+  --fc-monarch-border: var(--grid-line);
   --fc-monarch-strong-border: var(--border-strong);
 }
 
@@ -2852,7 +2898,13 @@ html:root {
   padding: 0 0 var(--space-3);
 }
 .cal-panel button:not(:disabled):hover {
-  background: var(--subtle);
+  background: var(--btn-bg-hover);
+}
+/* Today (the toolbar's one button with text, not an icon) matches the app's own buttons: filled in dark mode */
+.cal-panel button:not(.cal-switch, :has(svg)) {
+  border-color: var(--btn-border);
+  background: var(--btn-bg);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Weekday headers and day numbers sit top-left, like a paper planner.
