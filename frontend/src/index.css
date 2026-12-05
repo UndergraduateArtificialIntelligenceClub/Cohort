@@ -2493,6 +2493,10 @@
     color: var(--accent);
   }
 
+  .busy-cancel {
+    margin-top: var(--space-3);
+  }
+
   .add-page > .notice {
     margin-top: var(--space-4);
   }

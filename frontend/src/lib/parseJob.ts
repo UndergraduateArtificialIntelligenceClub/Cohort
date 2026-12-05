@@ -19,6 +19,14 @@ export type ParseJob =
 let job: ParseJob = { status: "idle" };
 // Bumped by clearParseJob, so an answer that arrives after a logout or a cancel is dropped
 let run = 0;
+// Stops the request being sent right now, so Cancel frees the page at once instead of waiting for an answer
+let stop: AbortController | null = null;
+
+// A read that takes this long has hung somewhere, so it's stopped with a message instead of spinning until a reload.
+// The backend gives up on Gemini after 90 seconds (GEMINI_TIMEOUT_SECONDS in backend/main.py) and says so; this is
+// later, so its message arrives first, and it still ends a request that never got an answer at all.
+const READ_TIMEOUT_MS = 120_000;
+const TOO_LONG = "Reading your syllabus took too long, so it was stopped. Try again, or paste just the schedule.";
 const listeners = new Set<() => void>();
 
 function set(next: ParseJob) {
@@ -58,9 +66,12 @@ export function takeParseResult(handler: (done: Finished) => void): () => void {
   };
 }
 
-// Forget the job, on logout, so the next person to log in on this browser doesn't see it
+// Forget the job: when the student presses Cancel, and on logout, so the next person to log in on this browser
+// doesn't see it
 export function clearParseJob() {
   run++;
+  stop?.abort();
+  stop = null;
   set({ status: "idle" });
 }
 
@@ -75,18 +86,19 @@ async function readError(res: Response) {
   return `Server error (${res.status})`;
 }
 
-async function request(file: File | null, text: string): Promise<ParseResponse> {
+async function request(file: File | null, text: string, signal: AbortSignal): Promise<ParseResponse> {
   const auth = await authHeaders(); // the backend only parses for logged in users
   let res: Response;
   if (file) {
     const form = new FormData();
     form.append("file", file); // matches the /parse-pdf endpoint (#25)
-    res = await fetch(`${API}/parse-pdf`, { method: "POST", headers: auth, body: form });
+    res = await fetch(`${API}/parse-pdf`, { method: "POST", headers: auth, body: form, signal });
   } else {
     res = await fetch(`${API}/parse`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...auth },
       body: JSON.stringify({ text }),
+      signal,
     });
   }
   if (!res.ok) throw new Error(await readError(res));
@@ -105,11 +117,28 @@ function whenVisible(): Promise<void> {
   });
 }
 
-// Send a PDF, or pasted text when file is null. Only one runs at a time; the Upload page's button is off meanwhile.
+// Send a PDF, or pasted text when file is null. Only one runs at a time; the Upload page's button is off meanwhile,
+// and Cancel (clearParseJob) ends it.
 export async function startParse(file: File | null, text: string): Promise<void> {
   if (job.status === "reading") return;
   const mine = ++run;
+  const controller = new AbortController();
+  stop = controller;
   set({ status: "reading" });
+
+  // Each send gets the full time: the second one below starts once the student is back, after the first was cut off
+  let timedOut = false;
+  async function send() {
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, READ_TIMEOUT_MS);
+    try {
+      return await request(file, text, controller.signal);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   // Phones can cut the connection when the student switches to another app while it reads, so the request
   // fails with a network error that isn't the server's fault. Then it's sent once more, when they're back.
@@ -122,12 +151,12 @@ export async function startParse(file: File | null, text: string): Promise<void>
   try {
     let data: ParseResponse;
     try {
-      data = await request(file, text);
+      data = await send();
     } catch (e) {
       if (!(e instanceof TypeError) || !leftApp || mine !== run) throw e;
       await whenVisible();
       if (mine !== run) return;
-      data = await request(file, text);
+      data = await send();
     }
     if (mine !== run) return;
     logEvent("parsed", "syllabus", { found: data.deadlines.length, undated: data.undated?.length ?? 0 });
@@ -138,11 +167,13 @@ export async function startParse(file: File | null, text: string): Promise<void>
     if (mine !== run) return;
     logEvent("parse_failed", "syllabus");
     let error = "Something went wrong.";
-    if (e instanceof TypeError) error = "Couldn't reach the server. Is the backend running?";
+    if (timedOut) error = TOO_LONG;
+    else if (e instanceof TypeError) error = "Couldn't reach the server. Is the backend running?";
     else if (e instanceof Error) error = e.message;
     set({ status: "failed", error });
     deliver();
   } finally {
     document.removeEventListener("visibilitychange", onHide);
+    if (stop === controller) stop = null;
   }
 }

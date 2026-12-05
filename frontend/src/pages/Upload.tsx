@@ -12,7 +12,7 @@ import { saveDeadlines } from "../lib/deadlines";
 import { linkLibraryDeadlines } from "../lib/dateChanges";
 import { markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
 import { logEvent, type EventCounts } from "../lib/metrics";
-import { startParse, takeParseResult, useParseJob } from "../lib/parseJob";
+import { clearParseJob, startParse, takeParseResult, useParseJob } from "../lib/parseJob";
 import type { Deadline, UndatedItem } from "../types";
 import { useIsPhone } from "../lib/useIsPhone";
 
@@ -248,6 +248,10 @@ function Upload() {
             <div>
               <p className="section-title">Reading your syllabus</p>
               <p className="muted">Finding assignments, labs, quizzes and exams. Long syllabi take longer.</p>
+              {/* A read that hangs used to leave no way out but a reload; this stops it so another can start */}
+              <button type="button" className="btn busy-cancel" onClick={clearParseJob}>
+                Cancel
+              </button>
             </div>
           </div>
         )}
