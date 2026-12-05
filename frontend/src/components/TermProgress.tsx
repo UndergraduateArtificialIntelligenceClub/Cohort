@@ -4,8 +4,9 @@ import { courseLabel } from "../lib/courses";
 import { streakOf, termProgress } from "../lib/rewards";
 import { IconBolt } from "./Icons";
 
-// The term bar: one bar per school deadline this term, filled in its course color once ticked, with the on-time
-// streak next to it. At the top of the calendar sidebar, and of the list on phones. The rules are in lib/rewards.ts.
+// The term bar: one bar per school deadline this term (personal items aren't counted), filled in its course color
+// once ticked, with the on-time streak next to it. At the top of the calendar sidebar, and of the list on phones.
+// The rules are in lib/rewards.ts.
 
 type Props = {
   deadlines: Deadline[];
@@ -15,6 +16,16 @@ type Props = {
 };
 
 const courseVar = (color: string | undefined) => ({ "--c": color }) as CSSProperties;
+
+// The bar fills from the left like a progress bar: done ones first, in the order they were ticked (so the one
+// just ticked lands next to the last filled bar, not in a gap between unfinished ones), then the rest by due
+// date. Ticks from before done times were recorded (done_at null) go first, by due date.
+function barOrder(items: Deadline[]): Deadline[] {
+  const done = items
+    .filter((d) => d.done)
+    .sort((a, b) => (a.done_at ?? "").localeCompare(b.done_at ?? ""));
+  return [...done, ...items.filter((d) => !d.done)];
+}
 
 function TermProgress({ deadlines, courseColors, today, justDone }: Props) {
   const progress = termProgress(deadlines, today);
@@ -41,7 +52,7 @@ function TermProgress({ deadlines, courseColors, today, justDone }: Props) {
       </div>
       {/* Lots of deadlines (30 weekly quizzes) need thinner gaps to fit */}
       <div className={`term-bar${items.length > 50 ? " is-dense" : ""}`} aria-hidden="true">
-        {items.map((d, i) => (
+        {barOrder(items).map((d, i) => (
           <span
             key={d.id ?? i}
             className={`term-tick${d.done ? " is-done" : ""}${d.id && d.id === justDone ? " is-new" : ""}`}
