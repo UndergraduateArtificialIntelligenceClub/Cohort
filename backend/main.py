@@ -93,7 +93,9 @@ def clean_upload_id(upload_id: str | None) -> str:
 MAX_CALENDAR_FILE_SIZE = 5_000_000      # the upload, zipped or not
 MAX_CALENDAR_UNZIPPED = 25_000_000      # every .ics in a zip together, so a small zip can't unpack into gigabytes
 CALENDAR_IMPORT_DAYS = 183              # bring in about the next six months: this term and the next
-MAX_CALENDAR_EVENTS = 300               # the soonest ones; nobody ticks through more in the picker
+# The soonest ones, as a bound on the reply. The page shows 300 at a time after leaving out what's already saved,
+# so importing the file again brings in the next ones; this only stops a huge file. See calendarImport.ts.
+MAX_CALENDAR_EVENTS = 2000
 MAX_CALENDAR_TITLE = 200
 # Calendars Google adds to everyone's export: public holidays and contacts' birthdays. They're not the
 # student's own dates, and a holiday calendar alone would fill the picker.
