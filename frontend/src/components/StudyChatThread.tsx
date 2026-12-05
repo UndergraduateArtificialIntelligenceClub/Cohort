@@ -10,6 +10,7 @@ import {
 } from "../lib/chatMessages";
 import { closeNotifications } from "../lib/notifications";
 import {
+  FORMER_MEMBER,
   blockGroupMember,
   loadConversations,
   loadGroupDetails,
@@ -279,12 +280,14 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
     return peers.find((match) => match.course === chat.course) ?? peers[0];
   }
 
-  function senderName(userId: string) {
+  // Null for someone who has left the group and isn't my buddy: the group only lists current members,
+  // so their name isn't known here (#60).
+  function senderName(userId: string): string | null {
     if (chat.kind === "pair") return chat.label;
     const member = details?.members.find((candidate) => candidate.user_id === userId);
     if (member) return member.first_name;
     const match = peerMatch(userId);
-    if (!match) return "Classmate";
+    if (!match) return null;
     return match.user_a === userId ? match.user_a_name : match.user_b_name;
   }
 
@@ -371,7 +374,7 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
         loading={!historyReady && !loadError}
         listRef={listRef}
         onScroll={scrollMessages}
-        nameOf={senderName}
+        nameOf={(userId) => senderName(userId) ?? FORMER_MEMBER}
         lookOf={lookOf}
         avatarAction={(message) => {
           if (chat.kind === "pair") return () => setPairProfileOpen(true);
