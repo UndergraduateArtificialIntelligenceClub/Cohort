@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { clearFilters } from "./filters";
 import { clearParseJob } from "./parseJob";
-import { rememberNotificationsFor, turnOffNotifications } from "./notifications";
+import { rememberNotificationsFor, turnOffNotifications, turnOffNotificationsAfterLogout } from "./notifications";
 import { supabase } from "./supabase";
 
 // The logout in progress. A second tap joins it instead of starting another: by then the first has turned this
@@ -24,8 +24,16 @@ async function run(): Promise<void> {
   rememberNotificationsFor(data.session?.user.id);
   const giveUp = new Promise<void>((resolve) => setTimeout(resolve, 3000));
   await Promise.race([turnOffNotifications().catch(console.error), giveUp]);
-  // "local" logs out this browser even if the network request fails
+  // "local" logs out this browser even if the network request fails. App.tsx then calls afterLogout.
   await supabase.auth.signOut({ scope: "local" });
+}
+
+// Whenever nobody is logged in on this browser, however that happened (#66): the Log out button, a session that
+// ran out or was revoked, an account deleted on another device, another tab logging out, or any of those while
+// Cohort was closed. App.tsx calls it from Supabase's auth events with the account that was logged in, if it knew.
+// It can't call Supabase: the login is already gone, and calling it from inside an auth event would hang.
+export function afterLogout(userId: string | undefined): void {
+  turnOffNotificationsAfterLogout(userId).catch(console.error);
   // A syllabus read for this account shouldn't pop up for whoever logs in next
   clearParseJob();
   // Nor should the calendar filters, which name this person's courses
