@@ -4,13 +4,12 @@ import Avatar from "./Avatar";
 import Sheet from "./Sheet";
 
 type Props = {
-  matchId: number;
+  matchId?: number;
   name: string;
   course: string;
   onClose: () => void;
-  // The chat's own Block and Report (pages/StudyBuddy.tsx), so they work the same from here
-  onBlock: () => void;
-  onReport: () => void;
+  onBlock?: () => void;
+  onReport?: () => void;
 };
 
 // A study buddy's profile, opened by clicking their avatar or the chat's header: their initial, first name,
@@ -22,9 +21,12 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (matchId === undefined) return;
+    let active = true;
     loadBuddyBio(matchId)
-      .then(setBio)
-      .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load their profile."));
+      .then((value) => { if (active) setBio(value); })
+      .catch((e) => { if (active) setError(e instanceof Error ? e.message : "Couldn't load their profile."); });
+    return () => { active = false; };
   }, [matchId]);
 
   return (
@@ -33,11 +35,11 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
         <Avatar name={name} size="xl" />
         <div>
           <p className="modal-title">{name}</p>
-          <p className="muted text-sm">Your study buddy in {course}</p>
+          <p className="muted text-sm">{matchId === undefined ? `In your study group for ${course}` : `Your study buddy in ${course}`}</p>
         </div>
       </div>
 
-      <div className="mt-4 border-t border-border pt-4">
+      {matchId !== undefined && <div className="mt-4 border-t border-border pt-4">
         <h3 className="field-label mb-1">About</h3>
         {error ? (
           <p className="error-text">{error}</p>
@@ -50,15 +52,15 @@ function BuddyProfile({ matchId, name, course, onClose, onBlock, onReport }: Pro
         ) : (
           <p className="muted">{name} hasn't written anything about themselves yet.</p>
         )}
-      </div>
+      </div>}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onBlock}>
+        {onBlock && <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onBlock}>
           Block
-        </button>
-        <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onReport}>
+        </button>}
+        {onReport && <button type="button" className="btn btn-quiet btn-sm btn-danger-text" onClick={onReport}>
           Report
-        </button>
+        </button>}
         <button type="button" className="btn btn-sm" onClick={onClose}>
           Close
         </button>

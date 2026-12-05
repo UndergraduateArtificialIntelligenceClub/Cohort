@@ -7,6 +7,24 @@
     <!-- Installable as a home screen app. The service worker (public/sw.js) only handles notifications, no offline caching -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#faf9f7" />
+    <!-- Light or dark before anything paints, so a reload in dark mode doesn't flash light first: the choice saved
+         in the account menu, else the system's (src/lib/theme.ts keeps it up to date after this). The two colors are
+         --bg in src/index.css, and the key is KEY in lib/theme.ts; keep them the same. -->
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem("cohort:theme");
+        } catch (e) {}
+        var dark = saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
+    <style>
+      html { background: #faf9f7; color-scheme: light; }
+      html[data-theme="dark"] { background: #131313; color-scheme: dark; }
+    </style>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

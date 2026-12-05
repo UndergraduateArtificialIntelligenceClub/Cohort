@@ -132,7 +132,7 @@ function LoginDemo() {
 
       {/* Frosted "done" toast that floats over the calendar once every line is placed */}
       <div
-        className={`absolute bottom-0 -right-3 inline-flex items-center gap-1.5 rounded-md border border-black/10 bg-white/65 px-3 py-2 text-xs font-medium shadow-[0_1px_2px_rgba(28,26,23,0.06),0_8px_24px_rgba(28,26,23,0.1)] backdrop-blur-lg backdrop-saturate-150 transition-all duration-300 max-md:right-3 ${ease} ${
+        className={`absolute bottom-0 -right-3 inline-flex items-center gap-1.5 rounded-md border border-(--border) bg-(--surface)/65 px-3 py-2 text-xs font-medium shadow-[0_1px_2px_rgba(28,26,23,0.06),0_8px_24px_rgba(28,26,23,0.1)] backdrop-blur-lg backdrop-saturate-150 transition-all duration-300 max-md:right-3 ${ease} ${
           step >= ITEMS.length ? "translate-y-0 opacity-100" : "translate-y-1.5 opacity-0"
         }`}
       >
