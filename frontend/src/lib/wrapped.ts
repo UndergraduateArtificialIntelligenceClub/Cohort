@@ -94,7 +94,7 @@ export type Wrapped = {
   style: string | null; // a name for how you work, once there's enough to go on
   bestStreak: number; // the most deadlines in a row ticked on time this term (lib/rewards.ts)
   cookedAnswers: number;
-  cookedTimes: number; // answered "Cooked" or "Burnt to a crisp"
+  cookedTimes: number; // answered "Cooked" or "IT'S GENUINELY WRAPS"
   buddies: number;
   helped: number;
 };

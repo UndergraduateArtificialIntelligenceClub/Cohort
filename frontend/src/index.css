@@ -1619,10 +1619,148 @@
     font-weight: 600;
   }
 
-  .cooked-options {
+  /* The answer under the slider's thumb and, once something is picked, Confirm beside it */
+  .cooked-readout {
+    container-type: inline-size;
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--control);
+  }
+
+  /* A one-line window onto a strip of all five answers. Moving the slider slides the strip to the new one. */
+  .cooked-reel {
+    --line: 1.3em;
+    display: block;
+    min-width: 0;
+    height: var(--line);
+    overflow: hidden;
+    color: var(--ink);
+    /* Sized to the card, so the longest answer ("IT'S GENUINELY WRAPS", about 11 times as wide as the font size)
+       still fits beside Confirm on a small phone */
+    font: 600 clamp(14px, calc((100cqi - 104px) / 11.5), 22px) / 1 var(--font-heading);
+    white-space: nowrap;
+    transition: color var(--duration) var(--ease);
+  }
+
+  /* Untouched, the middle answer is only a hint */
+  .cooked-reel[data-picked="false"] {
+    color: var(--ink-3);
+  }
+
+  .cooked-reel-strip {
+    display: flex;
+    flex-direction: column;
+    transform: translateY(calc(var(--i) * -1 * var(--line)));
+    transition: transform 200ms var(--ease);
+  }
+
+  .cooked-reel-strip > span {
+    display: block;
+    height: var(--line);
+    line-height: var(--line);
+  }
+
+  .cooked-confirm {
+    flex: none;
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  /* The slider. A native range input, so keyboard, touch and screen readers just work; what you see is drawn on
+     its track and thumb. React sets --p (0 to 1, where the thumb is). The track fills with the accent up to the
+     thumb once an answer is picked, and a small dot marks each of the five answers. */
+  .cooked-range {
+    --thumb: 22px;
+    --track: 6px;
+    --step: calc((100% - var(--thumb)) / 4);
+    --fill: calc(var(--thumb) / 2 + var(--p) * (100% - var(--thumb)));
+    /* Each tile is one step wide and draws half a dot at either edge, so neighbouring tiles make whole dots */
+    --tick-dot: var(--border-hover) 1.5px, transparent 2px;
+    --ticks: radial-gradient(circle at 0 50%, var(--tick-dot)) calc(var(--thumb) / 2) 0 / var(--step) 100% repeat-x,
+      radial-gradient(circle at 100% 50%, var(--tick-dot)) calc(var(--thumb) / 2) 0 / var(--step) 100% repeat-x;
+    --track-bg: var(--ticks), var(--subtle);
+    --ring: var(--border-strong);
+
+    display: block;
+    width: 100%;
+    /* Tall enough to grab with a thumb on a phone */
+    height: 40px;
+    margin: var(--space-1) 0 0;
+    background: transparent;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .cooked-range[data-picked="true"] {
+    --track-bg: var(--ticks), linear-gradient(var(--accent), var(--accent)) 0 0 / var(--fill) 100% no-repeat,
+      var(--subtle);
+    --ring: var(--accent);
+  }
+
+  .cooked-range:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  /* The thumb carries the focus ring instead of the whole input */
+  .cooked-range:focus-visible {
+    outline: none;
+  }
+
+  .cooked-range::-webkit-slider-runnable-track {
+    height: var(--track);
+    border-radius: var(--track);
+    background: var(--track-bg);
+  }
+
+  .cooked-range::-moz-range-track {
+    height: var(--track);
+    border-radius: var(--track);
+    background: var(--track-bg);
+  }
+
+  .cooked-range::-webkit-slider-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((var(--track) - var(--thumb)) / 2);
+    border: 2px solid var(--ring);
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease),
+      transform var(--duration) var(--ease);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .cooked-range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 2px solid var(--ring);
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease),
+      transform var(--duration) var(--ease);
+  }
+
+  .cooked-range:active:not(:disabled)::-webkit-slider-thumb {
+    transform: scale(1.1);
+  }
+
+  .cooked-range:active:not(:disabled)::-moz-range-thumb {
+    transform: scale(1.1);
+  }
+
+  .cooked-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--accent-subtle), 0 0 0 4px var(--accent);
+  }
+
+  .cooked-range:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px var(--accent-subtle), 0 0 0 4px var(--accent);
   }
 
   /* One row per answer: its words, a bar, the percent. Yours is in the accent color. */
@@ -1638,7 +1776,8 @@
 
   .cooked-bars li {
     display: grid;
-    grid-template-columns: 9.5em 1fr 3em;
+    /* A long answer ("IT'S GENUINELY WRAPS") wraps on a small phone rather than squeezing its bar away */
+    grid-template-columns: minmax(6em, 12em) minmax(64px, 1fr) 3em;
     align-items: center;
     gap: var(--space-2);
     color: var(--ink-2);

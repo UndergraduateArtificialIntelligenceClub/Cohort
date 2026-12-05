@@ -1,13 +1,13 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Link } from "react-router";
-import { NOT_READY, POLL_MIN, POLLS, share, type ExamPoll, type ExamVote } from "../lib/examPoll";
+import { NOT_READY, POLL_MIN, POLLS, share, type ExamPoll, type ExamVote, type PollKind } from "../lib/examPoll";
 import { courseLabel } from "../lib/courses";
 import { buddyLink } from "../lib/studyBuddy";
 import { IconX } from "./Icons";
 
 // One exam's card on the calendar: "How ready are you?" the day before, "How cooked are you?" once it's over.
-// Five answers, then how everyone else feels. The rules (which exams, when, who sees totals) are in
-// lib/examPoll.ts and the two poll migrations.
+// The student drags a slider through the five answers and confirms, then sees how everyone else feels. The rules
+// (which exams, when, who sees totals) are in lib/examPoll.ts and the two poll migrations.
 type Props = {
   poll: ExamPoll;
   color: string | undefined;
@@ -16,6 +16,13 @@ type Props = {
 };
 
 const courseVar = (color: string | undefined) => ({ "--c": color }) as CSSProperties;
+
+// Which answer sits at each spot on the slider (1 is the left end). "Cooked" gets worse to the right, from
+// "LOCKED IN" to "IT'S GENUINELY WRAPS". "Ready" runs the other way, from "NOT AT ALL" to "READY", so dragging
+// right feels like getting ready.
+function answerAt(kind: PollKind, spot: number, count: number): number {
+  return kind === "ready" ? count + 1 - spot : spot;
+}
 
 // What everyone said, or why there's nothing to show yet. Also used inside an exam's own popup
 // (pages/Calendar.tsx passes it to DeadlineModal), which is where to find the results after closing the card.
@@ -69,20 +76,36 @@ export function PollSummary({ vote }: { vote: ExamVote }) {
 function ExamPollCard({ poll, color, onAnswer, onClose }: Props) {
   const { exam, kind, vote } = poll;
   const { question, answers } = POLLS[kind];
-  // The answer being saved, so its button can show it
-  const [sending, setSending] = useState<number | null>(null);
+  const count = answers.length;
+  // The slider starts in the middle, which isn't an answer until the student moves it or taps it
+  const [spot, setSpot] = useState(Math.ceil(count / 2));
+  const [picked, setPicked] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  async function answer(n: number) {
-    setSending(n);
+  const answer = answerAt(kind, spot, count);
+
+  function move(next: number) {
+    if (next !== spot && "vibrate" in navigator) navigator.vibrate(4); // A tiny tick per step on Android
+    setSpot(next);
+    setPicked(true);
+  }
+
+  async function confirm() {
+    if (!picked || sending) return;
+    setSending(true);
     setError("");
     try {
-      await onAnswer(n);
+      await onAnswer(answer);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save your answer.");
     } finally {
-      setSending(null);
+      setSending(false);
     }
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") confirm();
   }
 
   const name = `${courseLabel(exam)} ${exam.title}`;
@@ -103,14 +126,40 @@ function ExamPollCard({ poll, color, onAnswer, onClose }: Props) {
 
       {!vote ? (
         <>
-          <div className="cooked-options" role="group" aria-label="Your answer">
-            {answers.map((label, i) => (
-              <button key={label} type="button" className="btn" disabled={sending !== null} onClick={() => answer(i + 1)}>
-                {sending === i + 1 && <span className="spinner" />}
-                {label}
+          <div className="cooked-readout">
+            {/* The answer under the thumb, on a strip that slides to it. The slider tells screen readers the same
+                words (aria-valuetext). */}
+            <span className="cooked-reel" data-picked={picked} aria-hidden="true">
+              <span className="cooked-reel-strip" style={{ "--i": spot - 1 } as CSSProperties}>
+                {Array.from({ length: count }, (_, i) => (
+                  <span key={i}>{answers[answerAt(kind, i + 1, count) - 1]}</span>
+                ))}
+              </span>
+            </span>
+            {picked && (
+              <button type="button" className="btn btn-primary cooked-confirm" disabled={sending} onClick={confirm}>
+                {sending && <span className="spinner" />}
+                Confirm
               </button>
-            ))}
+            )}
           </div>
+          <input
+            type="range"
+            className="cooked-range"
+            min={1}
+            max={count}
+            step={1}
+            value={spot}
+            disabled={sending}
+            aria-label={question}
+            aria-valuetext={answers[answer - 1]}
+            data-picked={picked}
+            style={{ "--p": (spot - 1) / (count - 1) } as CSSProperties}
+            onChange={(e) => move(Number(e.target.value))}
+            // Tapping the thumb without moving it picks the middle answer
+            onPointerUp={() => setPicked(true)}
+            onKeyDown={onKeyDown}
+          />
           <p className="muted mt-2 text-xs">
             Answer to see how {kind === "ready" ? "the rest of your class feels" : "everyone else who wrote it feels"}.
             Nobody sees what you picked.

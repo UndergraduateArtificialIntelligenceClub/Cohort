@@ -270,9 +270,9 @@ Saving an upload goes to the calendar and opens a popup ([frontend/src/component
 On phones the login page shows "Get Cohort as an app first" above the sign-in card ([frontend/src/components/InstallCard.tsx](../frontend/src/components/InstallCard.tsx)). It's asked before signing in on purpose: an iPhone's Home Screen app has its own login, so installing first means signing in once. On iPhone, notifications only work from the Home Screen app, so this matters. Android gets the browser's own install dialog. iPhone gets steps written for the browser in use (Safari before and after version 26, Chrome, or an app's built-in browser like Instagram's, which can't install at all), from `installGuide()` in [frontend/src/lib/install.ts](../frontend/src/lib/install.ts). **Check the steps on a real iPhone when Apple moves the Share button again.**
 
 ## How cooked are you?
-Two one-tap questions around an exam, each a card at the top of the calendar:
-- **How ready are you?** The day before, and on the day until the exam starts: "Ready" to "Not at all". Someone who answers "Not really" or worse gets a link to study buddy.
-- **How cooked are you?** Once it's over: "Aced it" to "Burnt to a crisp". Answering ticks the exam done.
+Two questions around an exam, each a card at the top of the calendar. You drag a slider through the five answers and press Confirm:
+- **How ready are you?** The day before, and on the day until the exam starts: "NOT AT ALL" to "READY" (dragging right means more ready). Someone who answers "Not really" or worse gets a link to study buddy.
+- **How cooked are you?** Once it's over: "LOCKED IN" to "IT'S GENUINELY WRAPS". Answering ticks the exam done.
 
 After answering you see how everyone else feels. It gives people a reason to open Cohort around an exam, not only when a reminder arrives.
 
