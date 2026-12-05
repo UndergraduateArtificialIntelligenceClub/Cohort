@@ -1,6 +1,6 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
-import { addDays, courseCount, daysUntil, isFinalExam, isSatExam, toISO, weekStart, weightOf } from "./planner";
+import { addDays, courseCount, daysUntil, inEdmonton, isFinalExam, isSatExam, weekStart, weightOf } from "./planner";
 import { streakOf } from "./rewards";
 import { loadChats } from "./studyBuddy";
 import { supabase } from "./supabase";
@@ -136,11 +136,11 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
   let early = 0;
   let nightOwl = 0;
   for (const d of timed) {
-    const when = new Date(d.done_at!);
-    const daysEarly = daysUntil(d.date, toISO(when));
+    const when = inEdmonton(d.done_at!);
+    const daysEarly = daysUntil(d.date, when.date);
     if (daysEarly <= 0) lastMinute++;
     if (daysEarly >= 2) early++;
-    if (when.getHours() < 5) nightOwl++;
+    if (when.hour < 5) nightOwl++;
   }
   const style =
     timed.length < STYLE_MIN
@@ -203,7 +203,7 @@ export async function loadWrappedExtras(term: Term): Promise<WrappedExtras> {
     .then(({ data }) => (data ?? []).map((row) => row.answer as number));
 
   const buddies = loadChats()
-    .then((chats) => chats.filter((chat) => inTerm(toISO(new Date(chat.created_at)))).length)
+    .then((chats) => chats.filter((chat) => inTerm(inEdmonton(chat.created_at).date)).length)
     .catch(() => 0);
 
   const helped = supabase.auth.getSession().then(async ({ data: session }) => {

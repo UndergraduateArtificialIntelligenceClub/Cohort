@@ -10,7 +10,7 @@ import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
 import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
-import { todayISO } from "../lib/library";
+import { todayISO } from "../lib/planner";
 import { wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,
