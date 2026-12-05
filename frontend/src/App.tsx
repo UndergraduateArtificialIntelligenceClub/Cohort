@@ -5,6 +5,7 @@ import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
 import { afterLogout, logOut } from "./lib/logout";
 import { logEvent, logSignupSource, rememberSource } from "./lib/metrics";
+import { rememberResetting, resettingPassword } from "./lib/recovery";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { useUnreadCount } from "./lib/useUnreadCount";
 import AccountMenu from "./components/AccountMenu";
@@ -29,8 +30,6 @@ import Terms from "./pages/Terms";
 import Upload from "./pages/Upload";
 import Wrapped from "./pages/Wrapped";
 
-const openedFromResetLink = new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
-
 // Which link brought this visitor (?utm_source=...), saved before they log in. See lib/metrics.ts.
 rememberSource();
 
@@ -51,7 +50,8 @@ function App() {
 
   // Desktop: the Notifications sheet, opened from the bell in the nav (phones find it on the Manage account page)
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [recovering, setRecovering] = useState(openedFromResetLink);
+  // Opened from a reset-password email, so "Set a new password" shows first, even after a refresh (bug 68)
+  const [recovering, setRecovering] = useState(resettingPassword);
   // Has this account agreed to the Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
   // so logging in as someone else counts as not checked yet. "error": the check itself failed (#69).
   const [terms, setTerms] = useState<{ userId: string; status: TermsStatus | "error" } | null>(null);
@@ -67,6 +67,8 @@ function App() {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setChecking(false);
+      // Not logged in (the link expired, or they logged out in another tab): a later login is a normal one
+      if (!data.session) setRecovering(false);
     });
     // Who was logged in, so a session that ends on its own can still remember their notifications
     let lastUserId: string | undefined;
@@ -80,6 +82,8 @@ function App() {
     });
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => rememberResetting(recovering), [recovering]);
 
   // Once someone is logged in, check their Terms agreement. Keyed on the user id, not the session, so the
   // hourly token refresh doesn't check again.
