@@ -43,6 +43,9 @@ export function termOf(iso: string): Term {
   };
 }
 
+// The 25th of the term's last month: exams are over by then, whether or not the finals made it onto the calendar
+export const examsOverOn = (term: Term) => `${term.end.slice(0, 8)}25`;
+
 // Under this many school deadlines there isn't a term to sum up
 export const WRAPPED_MIN = 5;
 
@@ -61,7 +64,7 @@ export function wrappedTerm(deadlines: Deadline[], today: string): Term | null {
   if (mine.length < WRAPPED_MIN || mine.some((d) => d.date >= today)) return null;
   // No final exam on the calendar usually means it just wasn't added (most syllabi say "TBA"), and "you
   // survived!" two weeks before finals is wrong. So without one, wait until exams are over: the 25th.
-  if (!mine.some(isFinalExam) && today < `${term.end.slice(0, 8)}25`) return null;
+  if (!mine.some(isFinalExam) && today < examsOverOn(term)) return null;
   return term;
 }
 
