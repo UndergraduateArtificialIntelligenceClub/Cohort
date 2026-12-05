@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router";
+import { lazy, useEffect, useState, type ReactNode } from "react";
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
@@ -13,17 +13,23 @@ import UploadBadge from "./components/UploadBadge";
 import { IconBell, IconCalendar, IconUpload, IconUsers, Logo } from "./components/Icons";
 import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
-import AcceptTerms from "./pages/AcceptTerms";
-import Account from "./pages/Account";
-import Admin from "./pages/Admin";
-import Calendar from "./pages/Calendar";
+import PageLoader from "./components/PageLoader";
 import Login from "./pages/Login";
-import Privacy from "./pages/Privacy";
-import ResetPassword from "./pages/ResetPassword";
-import StudyBuddy from "./pages/StudyBuddy";
-import Terms from "./pages/Terms";
-import Upload from "./pages/Upload";
-import Wrapped from "./pages/Wrapped";
+
+// Every other page downloads only when it's opened, so the login page doesn't wait for the calendar library,
+// study buddy, Admin and Wrapped (#24). Login stays in the first download because logged out visitors see it first.
+const AcceptTerms = lazy(() => import("./pages/AcceptTerms"));
+const Account = lazy(() => import("./pages/Account"));
+const Admin = lazy(() => import("./pages/Admin"));
+const Calendar = lazy(() => import("./pages/Calendar"));
+const Privacy = lazy(() => import("./pages/Privacy"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const loadStudyBuddy = () => import("./pages/StudyBuddy");
+const StudyBuddy = lazy(loadStudyBuddy);
+const Terms = lazy(() => import("./pages/Terms"));
+const loadUpload = () => import("./pages/Upload");
+const Upload = lazy(loadUpload);
+const Wrapped = lazy(() => import("./pages/Wrapped"));
 
 const openedFromResetLink = new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
 
@@ -115,7 +121,11 @@ function App() {
     );
   }
   if (recovering && session) {
-    return <ResetPassword email={session.user.email} onDone={() => setRecovering(false)} />;
+    return (
+      <PageLoader>
+        <ResetPassword email={session.user.email} onDone={() => setRecovering(false)} />
+      </PageLoader>
+    );
   }
   // Logged in but never agreed to the Terms (issue #61): ask once before showing the app
   if (session && userId) {
@@ -125,10 +135,12 @@ function App() {
         <OutsideApp
           homeLabel="Back"
           home={
-            <AcceptTerms
-              email={session.user.email}
-              onAccepted={() => setTerms({ userId, status: "agreed" })}
-            />
+            <PageLoader>
+              <AcceptTerms
+                email={session.user.email}
+                onAccepted={() => setTerms({ userId, status: "agreed" })}
+              />
+            </PageLoader>
           }
         />
       );
@@ -190,23 +202,41 @@ function App() {
           </NavLink>
         ))}
       </nav>
-      <Routes>
-        <Route path="/" element={<Calendar />} />
-        <Route path="/upload" element={<Upload />} />
-        <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
-        {/* Not a tab: opened from the account menu */}
-        <Route path="/account" element={<Account email={session?.user.email} />} />
-        {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
-        <Route path="/wrapped" element={<Wrapped />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/privacy" element={<Privacy />} />
-        {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
-        <Route path="/admin" element={<Admin />} />
-      </Routes>
+      {/* Only the page waits for its code; the nav and tabs stay put */}
+      <AppPages>
+        <Routes>
+          <Route path="/" element={<Calendar />} />
+          <Route path="/upload" element={<Upload />} />
+          <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
+          {/* Not a tab: opened from the account menu */}
+          <Route path="/account" element={<Account email={session?.user.email} />} />
+          {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
+          <Route path="/wrapped" element={<Wrapped />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
+          {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
+          <Route path="/admin" element={<Admin />} />
+        </Routes>
+      </AppPages>
       {/* Small Terms and Privacy links at the bottom of every page, so they're always reachable (#61) */}
       <Footer inApp />
     </BrowserRouter>
   );
+}
+
+// The app's pages, reset on each new address so a page that couldn't download doesn't block the other tabs
+function AppPages({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  // Once the first page has had a moment, fetch the other two tabs in the background so switching to them doesn't
+  // wait on campus data. A failure is ignored here; opening the tab shows it with a way to try again.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadUpload().catch(() => {});
+      loadStudyBuddy().catch(() => {});
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, []);
+  return <PageLoader resetKey={pathname}>{children}</PageLoader>;
 }
 
 // Before the app opens (logged out, or not agreed to the Terms yet): no app nav, just `home` and the Terms and
@@ -244,7 +274,7 @@ function LegalShell({ homeLabel, children }: { homeLabel: string; children: Reac
           </div>
         </nav>
       </header>
-      {children}
+      <PageLoader>{children}</PageLoader>
       <Footer />
     </>
   );
