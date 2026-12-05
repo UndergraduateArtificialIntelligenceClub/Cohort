@@ -43,7 +43,8 @@ export function StudyGroupInvitePane({ invite, open, showBack, onBack, onChanged
     const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, Date.parse(invite.expires_at) - Date.now()) + 500);
     return () => window.clearTimeout(timer);
   }, [invite.expires_at]);
-  // It left the list without being answered here: it expired, or the owner withdrew it or left
+  // It left the list without being answered here: it expired, or the owner withdrew it or left. (Accepted on
+  // another device never shows here: the Study buddy page opens the group as soon as it's in my chats.)
   const gone: Ended | null = ended ?? (open ? null : Date.parse(invite.expires_at) <= now ? "expired" : "ineligible");
 
   async function respond(accept: boolean) {
