@@ -11,7 +11,7 @@ import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
 import { todayISO } from "../lib/library";
-import { markAsked, wasAsked } from "../lib/notifications";
+import { wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,
   MAX_NEW_PER_DAY,
@@ -260,10 +260,9 @@ function StudyBuddy({ userId }: { userId?: string }) {
       const chat = match && newChats?.find((candidate) => candidate.kind === "pair" && candidate.match_id === match.id);
       if (chat) openThread(chat.conversation_id);
       else if (match && mounted.current) setSearchParams({ chat: String(match.id) });
-      if (!wasAsked("study-buddy")) {
-        markAsked("study-buddy");
-        setAskNotify(true);
-      }
+      // NotificationPrompt marks it as asked once the card is on screen, so leaving mid-search or a browser
+      // where the card can't show doesn't use it up
+      if (!wasAsked("study-buddy")) setAskNotify(true);
     } catch (e) {
       setError(errorText(e, "Couldn't search for a buddy."));
     } finally {
@@ -350,6 +349,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       )}
       {askNotify && (
         <NotificationPrompt
+          place="study-buddy"
           title="Want to know when you're matched?"
           text="Cohort can tell you as soon as a classmate pairs with you, and when someone sends you a message."
           onClose={() => setAskNotify(false)}
