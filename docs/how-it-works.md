@@ -3,6 +3,7 @@
 How each feature works, and what has to be set up by hand on Supabase, Vercel or Render for it. To run the app on your computer, see [setup.md](setup.md).
 
 - [The live site](#the-live-site)
+- [Keeping the backend awake](#keeping-the-backend-awake)
 - [Data shape](#data-shape)
 - [Parser eval](#parser-eval)
 - [Course library](#course-library)
@@ -21,6 +22,17 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.app, redirects there and keeps the path and `?utm_source=`, so old links and QR codes still work ([frontend/vercel.json](../frontend/vercel.json)). Don't remove the old address in Vercel, or they stop. The redirect is temporary (307) for now so it's easy to undo. Once the new address has run fine for a while, set `permanent` to `true`.
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
+
+## Keeping the backend awake
+The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
+
+Setup (project lead, once): run the migration, then give the database the backend's address in the Supabase SQL editor:
+```sql
+select vault.create_secret('https://<service>.onrender.com', 'cohort_backend_url');
+```
+Until that secret exists the job does nothing. To check it's working, `select * from net._http_response order by created desc limit 5;` should show status 200 replies, and Render's logs show a `GET /` every 10 minutes.
+
+Render gives 750 free instance hours a month per workspace, and one service awake all month uses at most 744. If the workspace gets a second free service, turn the heartbeat off with `select cron.unschedule('cohort-backend-heartbeat');`.
 
 ## Data shape
 Every deadline looks like this, in both the frontend ([frontend/src/types.ts](../frontend/src/types.ts)) and the backend ([backend/models.py](../backend/models.py)). If you change it, change both files in the same pull request.
