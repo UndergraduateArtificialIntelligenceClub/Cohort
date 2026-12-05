@@ -3,11 +3,14 @@ import logging
 import os
 import zipfile
 import zoneinfo
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 from threading import Lock
 from urllib.parse import urlsplit
+from uuid import uuid4
 from icalendar import Calendar
 import re
 
@@ -39,16 +42,62 @@ MAX_PDF_SIZE = 10_000_000   # 10 MB limit
 MAX_PDF_TEXT_LENGTH = 400_000
 MAX_PDF_PAGES = 150
 MAX_DAILY_PARSES = 20
-daily_parse_counts = dict()
+# Reads that fail don't use up one of the 20, so a bad day of Gemini errors could otherwise be retried
+# without end. Every call that reaches Gemini counts toward this, failed, resent or not. Twice the limit leaves
+# room for all 20 uploads to be resent once by a phone.
+MAX_DAILY_GEMINI_CALLS = 2 * MAX_DAILY_PARSES
+MAX_UPLOAD_ID_LENGTH = 64
 
-parse_counts_lock = Lock()
+
+@dataclass
+class DayOfReads:
+    """One student's syllabus reads on one Edmonton day. Kept in memory only, like the count before it."""
+
+    # Upload id -> its sends that are reading or have read it. An upload uses one of the day's reads while
+    # this is above 0, so a failed read gives it back, and a phone's resend of it doesn't take another.
+    reading: dict[str, int] = field(default_factory=dict)
+    sends: dict[str, int] = field(default_factory=dict)  # upload id -> times it was sent
+    gemini_calls: int = 0
+
+    def used(self) -> int:
+        return sum(1 for n in self.reading.values() if n)
+
+    def free_resend(self, upload_id: str) -> bool:
+        """The phone's automatic resend of an upload already counted (startParse in frontend/src/lib/parseJob.ts).
+
+        Only one per upload, so reusing an id isn't a way around the limit."""
+        return self.reading.get(upload_id, 0) > 0 and self.sends.get(upload_id, 0) < 2
+
+    def refuse_if_over(self, upload_id: str) -> None:
+        if self.gemini_calls >= MAX_DAILY_GEMINI_CALLS or (
+            self.used() >= MAX_DAILY_PARSES and not self.free_resend(upload_id)
+        ):
+            raise HTTPException(status_code=429, detail="You've hit today's upload limit, try again tomorrow")
+
+
+daily_reads: dict[tuple[str, date], DayOfReads] = {}
+daily_reads_lock = Lock()
+
+
+def day_of_reads(user_id: str) -> DayOfReads:
+    """Call with daily_reads_lock held."""
+    return daily_reads.setdefault((user_id, edmonton_today()), DayOfReads())
+
+
+def clean_upload_id(upload_id: str | None) -> str:
+    """The id the frontend gives each upload, the same on its resend. Without one, every send is its own upload."""
+    if not upload_id or len(upload_id) > MAX_UPLOAD_ID_LENGTH:
+        return uuid4().hex
+    return upload_id
 
 
 # Calendar file import (Google Calendar's export, or any .ics). Google exports a .zip with one .ics per calendar.
 MAX_CALENDAR_FILE_SIZE = 5_000_000      # the upload, zipped or not
 MAX_CALENDAR_UNZIPPED = 25_000_000      # every .ics in a zip together, so a small zip can't unpack into gigabytes
 CALENDAR_IMPORT_DAYS = 183              # bring in about the next six months: this term and the next
-MAX_CALENDAR_EVENTS = 300               # the soonest ones; nobody ticks through more in the picker
+# The soonest ones, as a bound on the reply. The page shows 300 at a time after leaving out what's already saved,
+# so importing the file again brings in the next ones; this only stops a huge file. See calendarImport.ts.
+MAX_CALENDAR_EVENTS = 2000
 MAX_CALENDAR_TITLE = 200
 # Calendars Google adds to everyone's export: public holidays and contacts' birthdays. They're not the
 # student's own dates, and a holiday calendar alone would fill the picker.
@@ -110,18 +159,39 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
 
-def check_parse_allowance(user_id: str) -> None:
-    # Track each user's usage separately for each calendar day in Edmonton.
-    key = (user_id, edmonton_today())
+def refuse_if_over_limit(user: dict, upload_id: str) -> None:
+    """Refuse early, before a PDF is read: reading a big one is the slow part. Uses up nothing."""
+    if not user:
+        return
+    with daily_reads_lock:
+        day_of_reads(user["id"]).refuse_if_over(upload_id)
 
-    # Keep checking and incrementing together so concurrent requests cannot claim the same remaining allowance.
-    with parse_counts_lock:
-        count = daily_parse_counts.get(key, 0)
 
-        if count >= MAX_DAILY_PARSES:
-            raise HTTPException(status_code=429, detail="You've hit today's upload limit, try again tomorrow")
+@contextmanager
+def daily_read(user: dict, upload_id: str):
+    """Wrap the Gemini call: it takes one of the day's reads, and gives it back if the read fails.
 
-        daily_parse_counts[key] = count + 1
+    Only reads that reach Gemini and come back with deadlines use one up. Whatever is refused before Gemini
+    (not a PDF, a scanned PDF, too long) never gets here, and a Gemini error isn't the student's doing.
+    """
+    if not user:  # running locally without Supabase keys
+        yield
+        return
+    # Check and take together, so concurrent requests can't claim the same remaining read.
+    with daily_reads_lock:
+        day = day_of_reads(user["id"])
+        day.refuse_if_over(upload_id)
+        if day.reading.get(upload_id) and not day.free_resend(upload_id):
+            upload_id = uuid4().hex  # already resent once: count this one as a new upload
+        day.reading[upload_id] = day.reading.get(upload_id, 0) + 1
+        day.sends[upload_id] = day.sends.get(upload_id, 0) + 1
+        day.gemini_calls += 1
+    try:
+        yield
+    except Exception:
+        with daily_reads_lock:
+            day.reading[upload_id] -= 1
+        raise
 
 
 def require_user(authorization: str | None = Header(default=None)) -> dict:
@@ -712,17 +782,15 @@ def home():
 
 
 @app.post("/parse", response_model=SyllabusParse)
-def parse(req: ParseRequest, user: dict = Depends(require_user)):
+def parse(req: ParseRequest, user: dict = Depends(require_user), x_upload_id: str | None = Header(default=None)):
     if req.text.strip() == "":
         raise HTTPException(status_code=400, detail="No syllabus text provided.")
 
     if len(req.text) > MAX_TEXT_LENGTH:
         raise HTTPException(status_code=413, detail="That text is too long. Please shorten it to 100,000 characters or fewer.")
 
-    if user:
-        check_parse_allowance(user["id"])
-
-    return extract_deadlines(req.text)
+    with daily_read(user, clean_upload_id(x_upload_id)):
+        return extract_deadlines(req.text)
 
 
 def read_page(page: PageObject) -> str:
@@ -739,7 +807,7 @@ def read_page(page: PageObject) -> str:
 
 
 @app.post("/parse-pdf", response_model=SyllabusParse)
-def parse_pdf(file: UploadFile, user: dict = Depends(require_user)):
+def parse_pdf(file: UploadFile, user: dict = Depends(require_user), x_upload_id: str | None = Header(default=None)):
     file_size = file.size
 
     # If upload metadata has no size, measure the underlying binary file.
@@ -756,9 +824,8 @@ def parse_pdf(file: UploadFile, user: dict = Depends(require_user)):
     if file_size > MAX_PDF_SIZE:
         raise HTTPException(status_code=413, detail="That PDF is too big, try pasting the text.")
 
-    # Before the PDF is read: reading a big one is the slow part, so it counts toward the day's limit too
-    if user:
-        check_parse_allowance(user["id"])
+    upload_id = clean_upload_id(x_upload_id)
+    refuse_if_over_limit(user, upload_id)
 
     try:
         reader = PdfReader(file.file)
@@ -787,7 +854,8 @@ def parse_pdf(file: UploadFile, user: dict = Depends(require_user)):
     if len(text) > MAX_PDF_TEXT_LENGTH:
         raise HTTPException(status_code=413, detail="That PDF has too much text for a syllabus. Try pasting just the schedule.")
 
-    return extract_deadlines(text)
+    with daily_read(user, upload_id):
+        return extract_deadlines(text)
 
 @app.delete("/account", status_code=204)
 def delete_account(user: dict = Depends(require_user)):
