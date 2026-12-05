@@ -24,14 +24,14 @@ CREATE TABLE IF NOT EXISTS public.google_calendar_connections (
     connected_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Only #168's two-way version had this: the calendar it made in the student's Google account
+ALTER TABLE public.google_calendar_connections DROP COLUMN IF EXISTS cohort_calendar_id;
+
 -- Google events that came into Cohort, and the personal date each became. "synced" is the event's title, day
 -- and time as last brought in, so a sync can tell whether it changed in Google (copy the change over) or only
 -- in Cohort (leave the student's edit alone).
 -- When the student deletes that date in Cohort, deadline_id becomes null and the row stays, so the event
 -- isn't brought back on the next sync. It's removed once the event is gone from Google too.
--- Only #168's two-way version had this: the calendar it made in the student's Google account
-ALTER TABLE public.google_calendar_connections DROP COLUMN IF EXISTS cohort_calendar_id;
-
 CREATE TABLE IF NOT EXISTS public.google_calendar_links (
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     calendar_id TEXT NOT NULL,
