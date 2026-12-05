@@ -86,7 +86,7 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), your bio if you've written one, the course you matched in, and the messages, reactions and GIFs you
+          you signed up with email), your bio if you've written one, the course you matched in, and the messages, reactions, GIFs and files you
           send them. They can forward a message you sent to their other chats; the copy says "Forwarded" and never
           who wrote it. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
           study buddy ever sees your email address, CCID or photo, and nobody is told if you block or report them.
@@ -185,10 +185,11 @@ function Privacy() {
       <p>
         Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
         and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests,
-        matches and chats (for both of you), the messages you sent in study groups, the syllabi you shared to the
-        course library, your exam poll answers, your usage counts and your agreement record. It can't be undone.
-        You leave any study groups you're in, and if you started one, whoever joined it first takes it over. The
-        only thing kept is any study buddy report made by you or about you, as explained above.
+        matches and chats (for both of you), the messages you sent in study groups, the files you sent in chats,
+        the syllabi you shared to the course library, your exam poll answers, your usage counts and your agreement
+        record. It can't be undone. You leave any study groups you're in, and if you started one, whoever joined it
+        first takes it over. The only thing kept is any study buddy report made by you or about you, as explained
+        above.
       </p>
 
       <h2>Your rights</h2>

@@ -46,10 +46,11 @@ function listTime(timestamp: string) {
     : shortDate(timestamp);
 }
 
-// A GIF has no text, so its last_body is null, but it still has a last_at
+// last_body names a GIF or a file ("GIF", "📎 notes.pdf"; study_message_preview in
+// 20261208144500_chat_previews.sql). It's only null for one before that migration has run.
 function previewText(chat: StudyConversation) {
   if (chat.last_at !== null) {
-    const text = chat.last_body ?? "Sent a GIF";
+    const text = chat.last_body ?? "Sent a GIF or file";
     return chat.last_from_me ? `You: ${text}` : text;
   }
   if (chat.kind === "pair") return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";

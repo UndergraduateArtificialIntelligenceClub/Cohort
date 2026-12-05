@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
+  fileLink,
+  fileSize,
+  isImage,
   messageSummary,
   type ChatMessage as Message,
   type MessageReaction,
@@ -7,7 +10,7 @@ import {
 } from "../lib/chatMessages";
 import { gifUrl } from "../lib/giphy";
 import Avatar from "./Avatar";
-import { IconForward, IconMore, IconPlus, IconReply, IconSmile } from "./Icons";
+import { IconDownload, IconFile, IconForward, IconMore, IconPlus, IconReply, IconSmile } from "./Icons";
 
 // One message in a study buddy chat (components/ChatThread.tsx lays them out).
 // Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: react, reply, forward, and in a
@@ -148,7 +151,7 @@ export default function ChatMessage({
     setSwipe(0);
   }
 
-  const media = message.gif_id !== null;
+  const media = message.gif_id !== null || (isImage(message.file_type) && !message.body);
 
   return (
     <div
@@ -220,6 +223,7 @@ export default function ChatMessage({
             {message.gif_id && (
               <img className="msg-gif" src={gifUrl(message.gif_id)} alt="GIF" loading="lazy" draggable={false} />
             )}
+            {message.file_path && message.file_name && <FileContent message={message} />}
             {message.body && <span>{message.body}</span>}
             <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
           </div>
@@ -318,3 +322,59 @@ export default function ChatMessage({
   );
 }
 
+// A file in a message. Pictures show in the chat (a fixed box, so loading one doesn't push the chat around) and
+// open full size when tapped; anything else is a row with its name, size and a download button.
+function FileContent({ message }: { message: Message }) {
+  const path = message.file_path ?? "";
+  const name = message.file_name ?? "File";
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const picture = isImage(message.file_type);
+
+  useEffect(() => {
+    if (!picture) return;
+    let active = true;
+    fileLink(path, name, false)
+      .then((url) => active && setPreview(url))
+      .catch((e: unknown) => active && setError(e instanceof Error ? e.message : "Couldn't load it."));
+    return () => {
+      active = false;
+    };
+  }, [picture, path, name]);
+
+  async function download() {
+    setError("");
+    try {
+      const link = document.createElement("a");
+      link.href = await fileLink(path, name, true);
+      link.rel = "noopener";
+      link.click();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't download it.");
+    }
+  }
+
+  if (picture && !error) {
+    return (
+      <a className="msg-image" href={preview ?? undefined} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name}`}>
+        {preview ? <img src={preview} alt={name} draggable={false} /> : <span className="spinner" />}
+      </a>
+    );
+  }
+
+  const ext = /\.([A-Za-z0-9]{1,12})$/.exec(name)?.[1]?.toUpperCase();
+  return (
+    <span className="msg-file">
+      <span className="msg-file-icon">
+        <IconFile size={18} />
+      </span>
+      <span className="msg-file-text">
+        <span className="msg-file-name">{name}</span>
+        <span className="msg-file-meta">{error || [fileSize(message.file_size), ext].filter(Boolean).join(" · ")}</span>
+      </span>
+      <button type="button" className="icon-btn" aria-label={`Download ${name}`} title="Download" onClick={download}>
+        <IconDownload size={16} />
+      </button>
+    </span>
+  );
+}
