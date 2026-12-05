@@ -1,8 +1,9 @@
-// Google Calendar sync's controls: Connect, then which account it's synced with, Sync now and Disconnect.
+// Google Calendar import's controls: Connect, then which account it's connected to, Sync now and Disconnect.
 // On the Manage account page (pages/Account.tsx). The Upload page's Google Calendar box (CalendarFileImport.tsx)
 // has only the Connect button, through GoogleConnectButton. The rules are in lib/googleCalendar.ts.
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
+import { failureMessage } from "../lib/apiErrors";
 import {
   disconnectGoogle,
   loadGoogleStatus,
@@ -13,9 +14,6 @@ import {
 } from "../lib/googleCalendar";
 import ConfirmDialog from "./ConfirmDialog";
 import { IconAlert, IconCalendar, IconCheck } from "./Icons";
-
-const errorText = (e: unknown, fallback: string) =>
-  e instanceof TypeError ? "Couldn't reach the server. Is the backend running?" : e instanceof Error ? e.message : fallback;
 
 // "just now", "5 min ago", "3 hours ago", "Dec 4"
 function since(timestamp: string): string {
@@ -50,7 +48,7 @@ export function GoogleConnectButton({
         setLeaving(true);
         startGoogleConnect(returnTo).catch((e) => {
           setLeaving(false);
-          onError(errorText(e, "Couldn't connect Google Calendar."));
+          onError(failureMessage(e));
         });
       }}
     >
@@ -92,7 +90,7 @@ function GoogleCalendarSync() {
     try {
       await syncGoogleCalendar(true);
     } catch (e) {
-      setError(errorText(e, "Couldn't sync."));
+      setError(failureMessage(e));
     } finally {
       setStatus(await loadGoogleStatus());
       setSyncing(false);
@@ -107,7 +105,7 @@ function GoogleCalendarSync() {
       setStatus(null);
       setAsking(false);
     } catch (e) {
-      setError(errorText(e, "Couldn't disconnect."));
+      setError(failureMessage(e));
       setAsking(false);
     } finally {
       setBusy(false);
@@ -121,7 +119,8 @@ function GoogleCalendarSync() {
       {status === null ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="muted max-w-[46ch] text-sm">
-            Your Cohort dates show up in Google Calendar, and your Google events show up here as personal dates.
+            Your Google events show up here as personal dates, and stay up to date when they change. Cohort only
+            reads your calendar.
           </p>
           <GoogleConnectButton returnTo="/account" className="btn btn-primary" onError={setError} />
         </div>
@@ -130,8 +129,8 @@ function GoogleCalendarSync() {
           <p className="notice notice-warn" role="status">
             <IconAlert />
             <span>
-              Google stopped letting Cohort in{status.email && ` to ${status.email}`}, so nothing is syncing. Connect
-              again to pick up where it left off.
+              Google stopped letting Cohort in{status.email && ` to ${status.email}`}, so changes there aren't coming
+              in. Connect again to pick up where it left off.
             </span>
           </p>
           <div className="flex flex-wrap justify-end gap-2">
@@ -146,7 +145,7 @@ function GoogleCalendarSync() {
           <p className="text-sm">
             <span className="flex items-center gap-1.5 font-semibold">
               <IconCheck size={16} className="text-accent" />
-              Synced with {status.email ?? "Google Calendar"}
+              Connected to {status.email ?? "Google Calendar"}
             </span>
             <span className="muted block" aria-live="polite">
               {syncing || (justConnected && !status.lastSynced)
@@ -183,8 +182,8 @@ function GoogleCalendarSync() {
           onConfirm={disconnect}
           onCancel={() => setAsking(false)}
         >
-          The Cohort calendar is removed from your Google account. Events that came in from Google stay on your Cohort
-          calendar as personal dates.
+          Cohort stops reading your Google Calendar. Events that already came in stay on your Cohort calendar as
+          personal dates.
         </ConfirmDialog>
       )}
     </div>

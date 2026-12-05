@@ -114,6 +114,8 @@ export const MAX_NEW_PER_DAY = 3;
 export const MAX_GROUP_MEMBERS = 6;
 export const MAX_GROUP_TITLE = 80;
 export const MAX_REPORT = 1000;
+// Shown for messages from someone who has left a group, since a group only lists its current members (#60)
+export const FORMER_MEMBER = "Former member";
 
 const MATCH_COLUMNS = "id, course, user_a, user_b, user_a_name, user_b_name, ended_at, created_at";
 
@@ -170,6 +172,50 @@ export async function loadPairMatches(): Promise<StudyMatch[]> {
     .is("ended_at", null);
   if (error) throw new Error(`Couldn't load your study buddies: ${error.message}`);
   return data;
+}
+
+// An ended pair chat drops out of my_study_conversations, so the inbox remembers which pair chats this
+// browser last showed. One that's gone the next time is announced, even if it ended while that chat
+// wasn't open or the app was closed. Only match ids are kept, never names or messages.
+const SEEN_PAIRS_KEY = "cohort:study-buddy:pairs:";
+// Used when storage is blocked: the inbox still notices a chat ending while the app stays open
+const seenPairsInMemory = new Map<string, number[]>();
+
+// Remembers the pair chats in this inbox and returns the match ids of ones that were there last time
+// and aren't now. Nothing comes back the first time a browser shows the inbox.
+export function takeVanishedPairs(userId: string, chats: StudyConversation[]): number[] {
+  const key = SEEN_PAIRS_KEY + userId;
+  const current = chats.flatMap((chat) => (chat.kind === "pair" ? [chat.match_id] : []));
+  let before = seenPairsInMemory.get(key);
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (Array.isArray(saved)) before = saved.filter((id): id is number => typeof id === "number");
+    localStorage.setItem(key, JSON.stringify(current));
+  } catch {
+    // Storage blocked: this visit's memory is enough
+  }
+  seenPairsInMemory.set(key, current);
+  return (before ?? []).filter((id) => !current.includes(id));
+}
+
+// Of these matches, the ones that really ended. A chat that left the inbox for any other reason
+// (the classmate deleted their account) returns nothing, so the page doesn't claim it ended.
+export async function loadEndedMatches(ids: number[]): Promise<StudyMatch[]> {
+  const { data, error } = await supabase
+    .from("study_matches")
+    .select(MATCH_COLUMNS)
+    .in("id", ids)
+    .not("ended_at", "is", null);
+  if (error) throw new Error(`Couldn't load your study buddies: ${error.message}`);
+  return data;
+}
+
+// The same words an open chat shows when it ends (StudyChatThread), for one or several chats.
+// It never says who ended it or whether it was an unmatch, a block or a report.
+export function endedNotice(ended: StudyMatch[], me: string): string {
+  const chats = new Intl.ListFormat("en", { type: "conjunction" })
+    .format(ended.map((match) => `${partnerName(match, me)} in ${match.course}`));
+  return ended.length === 1 ? `Your chat with ${chats} has ended.` : `Your chats with ${chats} have ended.`;
 }
 
 export async function loadEligibleGroupBuddies(course: string, conversationId?: ChatKey): Promise<StudyGroupBuddy[]> {

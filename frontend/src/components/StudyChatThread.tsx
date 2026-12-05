@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import {
-  MAX_LOADED_MESSAGES,
   loadMessages,
   messageSummary,
   sendMessage,
@@ -9,6 +9,7 @@ import {
 } from "../lib/chatMessages";
 import { closeNotifications } from "../lib/notifications";
 import {
+  FORMER_MEMBER,
   blockGroupMember,
   loadConversations,
   loadGroupDetails,
@@ -37,6 +38,8 @@ type Props = {
   chat: StudyConversation;
   me: string;
   matches: StudyMatch[];
+  // Buddies' pictures by match id, from study_buddy_avatars() (lib/avatar.ts)
+  avatars: Record<number, AvatarLook>;
   stateRevision: number;
   onChanged: () => Promise<void>;
   onLeave: (notice: string) => void;
@@ -46,7 +49,7 @@ type Props = {
   onBack?: () => void;
 };
 
-function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave, onNotice, forwardTargets, onBack }: Props) {
+function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged, onLeave, onNotice, forwardTargets, onBack }: Props) {
   const { conversation_id: conversationId, kind, match_id: matchId } = chat;
   const [{ messages, truncated }, setHistory] = useState(EMPTY_HISTORY);
   const [details, setDetails] = useState<GroupDetails | null>(null);
@@ -62,9 +65,14 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   const [reportMessage, setReportMessage] = useState<StudyMessage | null>(null);
   const [blockTarget, setBlockTarget] = useState<StudyGroupMember | null>(null);
   const [blocking, setBlocking] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const scrollTopBeforeVerification = useRef<number | null>(null);
+  // Distance from the list's bottom to keep when older messages are added above, so the view doesn't jump
+  const scrollFromBottomBeforeOlder = useRef<number | null>(null);
+  // Changes whenever the loaded history is replaced, so an older page fetched for the previous history is dropped
+  const historyVersion = useRef(0);
   const acknowledged = useRef<number | null | undefined>(undefined);
   const scheduleHistory = useRef<(checkAccess?: boolean, hideHistory?: boolean) => void>(() => {});
   const checkedRevision = useRef(stateRevision);
@@ -97,6 +105,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
 
     function endAccess() {
       active = false;
+      historyVersion.current++;
       setHistoryReady(false);
       setHistory(EMPTY_HISTORY);
       setDetails(null);
@@ -125,6 +134,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
               if (joinTime !== undefined && joinTime !== membership.joined_at) {
                 lastPosition = undefined;
                 authorized = false;
+                historyVersion.current++;
                 acknowledged.current = undefined;
                 stickToBottom.current = true;
                 scrollTopBeforeVerification.current = null;
@@ -150,17 +160,18 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
             }
           }
 
-          const page = await loadMessages(conversationId, lastPosition);
+          const page = await loadMessages(conversationId, { after: lastPosition });
           if (!active) return;
           if (verify) continue; // Membership may have changed while the history query was running.
-          if (!authorized) setHistory(page);
-          else if (page.messages.length) setHistory((current) => {
-            const combined = [...current.messages, ...page.messages];
-            return {
-              messages: combined.slice(-MAX_LOADED_MESSAGES),
-              truncated: current.truncated || page.truncated || combined.length > MAX_LOADED_MESSAGES,
-            };
-          });
+          // A full page of new messages may have left a gap after what was loaded (say, after a long time
+          // offline), so start again from the newest ones; "Show older messages" fills in the rest.
+          if (!authorized || page.truncated) {
+            historyVersion.current++;
+            setHistory(page);
+          } else if (page.messages.length) setHistory((current) => ({
+            messages: [...current.messages, ...page.messages],
+            truncated: current.truncated,
+          }));
           if (nextDetails) setDetails(nextDetails);
           lastPosition = page.messages.at(-1)?.position ?? lastPosition;
           authorized = true;
@@ -234,7 +245,10 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!historyReady || !list) return;
-    if (scrollTopBeforeVerification.current !== null) {
+    if (scrollFromBottomBeforeOlder.current !== null) {
+      list.scrollTop = list.scrollHeight - scrollFromBottomBeforeOlder.current;
+      scrollFromBottomBeforeOlder.current = null;
+    } else if (scrollTopBeforeVerification.current !== null) {
       list.scrollTop = scrollTopBeforeVerification.current;
       scrollTopBeforeVerification.current = null;
     } else if (stickToBottom.current) list.scrollTop = list.scrollHeight;
@@ -254,6 +268,26 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
     const list = listRef.current;
     if (list) stickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 24;
     acknowledgeLatest();
+  }
+
+  // Only the newest messages load when a chat opens; this adds the page before the oldest one shown
+  async function showOlder() {
+    const oldest = messages[0];
+    if (!oldest || loadingOlder) return;
+    const version = historyVersion.current;
+    setLoadingOlder(true);
+    setActionError("");
+    try {
+      const page = await loadMessages(conversationId, { before: oldest.position });
+      if (!mounted.current || version !== historyVersion.current) return;
+      const list = listRef.current;
+      if (list) scrollFromBottomBeforeOlder.current = list.scrollHeight - list.scrollTop;
+      setHistory((current) => ({ messages: [...page.messages, ...current.messages], truncated: page.truncated }));
+    } catch (e) {
+      if (mounted.current) setActionError(errorText(e, "Couldn't load older messages."));
+    } finally {
+      if (mounted.current) setLoadingOlder(false);
+    }
   }
 
   const canSend = chat.kind === "pair" ? chat.can_send : Boolean(details?.can_send);
@@ -276,13 +310,25 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
     return peers.find((match) => match.course === chat.course) ?? peers[0];
   }
 
-  function senderName(userId: string) {
+  // Null for someone who has left the group and isn't my buddy: the group only lists current members,
+  // so their name isn't known here (#60).
+  function senderName(userId: string): string | null {
     if (chat.kind === "pair") return chat.label;
     const member = details?.members.find((candidate) => candidate.user_id === userId);
     if (member) return member.first_name;
     const match = peerMatch(userId);
-    if (!match) return "Classmate";
+    if (!match) return null;
     return match.user_a === userId ? match.user_a_name : match.user_b_name;
+  }
+
+  // Someone's picture. In a group, only a member you also have an active pair match with, since only they can be
+  // in study_buddy_avatars(); everyone else is their grey letter.
+  function lookOf(userId: string): AvatarLook | undefined {
+    if (chat.kind === "pair") return avatars[chat.match_id];
+    return matches
+      .filter((match) => match.user_a === userId || match.user_b === userId)
+      .map((match) => avatars[match.id])
+      .find(Boolean);
   }
 
   async function blockPeer(target: StudyGroupMember) {
@@ -310,6 +356,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
         <PairStudyChatHeader
           matchId={chat.match_id}
           name={chat.label}
+          look={avatars[chat.match_id]}
           course={chat.course}
           onBack={onBack}
           onLeave={leave}
@@ -353,11 +400,14 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
         messages={messages}
         joinMarkers={joinMarkers}
         truncated={truncated}
+        onShowOlder={() => void showOlder()}
+        loadingOlder={loadingOlder}
         ready={historyReady}
         loading={!historyReady && !loadError}
         listRef={listRef}
         onScroll={scrollMessages}
-        nameOf={senderName}
+        nameOf={(userId) => senderName(userId) ?? FORMER_MEMBER}
+        lookOf={lookOf}
         avatarAction={(message) => {
           if (chat.kind === "pair") return () => setPairProfileOpen(true);
           if (!details?.members.some((member) => member.user_id === message.sender)) return undefined;
@@ -405,6 +455,7 @@ function StudyChatThread({ chat, me, matches, stateRevision, onChanged, onLeave,
           key={`${profileMember.user_id}:${profileMatch?.id ?? ""}`}
           matchId={profileMatch?.id}
           name={profileMember.first_name}
+          look={lookOf(profileMember.user_id)}
           course={profileMatch?.course ?? chat.course}
           onClose={() => setProfile(null)}
           onBlock={() => {

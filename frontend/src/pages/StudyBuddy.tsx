@@ -7,23 +7,27 @@ import type { ForwardTarget } from "../components/ForwardSheet";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
+import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/chatMessages";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
-import { todayISO } from "../lib/library";
+import { todayISO } from "../lib/planner";
 import { wasAsked } from "../lib/notifications";
 import {
   MAX_BUDDIES_PER_COURSE,
   MAX_NEW_PER_DAY,
   REQUEST_DAYS,
   cancelRequest,
+  endedNotice,
   findBuddy,
   loadConversations,
+  loadEndedMatches,
   loadGroupInvites,
   loadPairMatches,
   loadRequests,
   resolveStudyConversation,
   subscribeStudyInbox,
+  takeVanishedPairs,
   type StudyConversation,
   type StudyGroupInvite,
 } from "../lib/studyBuddy";
@@ -70,6 +74,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [requests, setRequests] = useState<Awaited<ReturnType<typeof loadRequests>>>([]);
   const [invites, setInvites] = useState<Awaited<ReturnType<typeof loadGroupInvites>>>([]);
   const [matches, setMatches] = useState<Awaited<ReturnType<typeof loadPairMatches>>>([]);
+  // Each pair chat's buddy picture (lib/avatar.ts), by match id. Missing means their grey letter.
+  const [avatars, setAvatars] = useState<Record<number, AvatarLook>>({});
   const [inboxLoaded, setInboxLoaded] = useState(false);
   const [stateRevision, setStateRevision] = useState(0);
   const [checkedLocation, setCheckedLocation] = useState<string>();
@@ -84,6 +90,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const refreshVersion = useRef(0);
   const conversationVersion = useRef(0);
   const stateVersion = useRef(0);
+  // Pair chats closed from their own thread (unmatch, block, report, or "has ended" already shown there)
+  const closedPairs = useRef(new Set<number>());
   const isPhone = useIsPhone();
   const locationKey = useLocation().key;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -107,6 +115,20 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return () => { mounted.current = false; };
   }, []);
 
+  // A pair chat that left the inbox without the person closing it ended from the other side.
+  // Added to any notice already showing, which is true too: blocking someone ends every chat with them.
+  const announceEnded = useCallback((me: string, vanished: number[]) => {
+    const ids = vanished.filter((id) => !closedPairs.current.has(id));
+    if (!ids.length) return;
+    loadEndedMatches(ids)
+      .then((ended) => {
+        if (!mounted.current || !ended.length) return;
+        const text = endedNotice(ended, me);
+        setNotice((current) => (current && !current.includes(text) ? `${current} ${text}` : text));
+      })
+      .catch(console.error);
+  }, []);
+
   const refresh = useCallback((stateChanged = false) => {
     if (!mounted.current) return Promise.resolve(null);
     const version = ++refreshVersion.current;
@@ -117,6 +139,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
           setChats(newChats);
           setInboxLoaded(true);
           setLoadError("");
+          if (userId) announceEnded(userId, takeVanishedPairs(userId, newChats));
         }
         return newChats;
       })
@@ -140,7 +163,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return conversations.finally(() => {
       if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
     });
-  }, []);
+  }, [userId, announceEnded]);
 
   const refreshState = useCallback(async () => { await refresh(true); }, [refresh]);
 
@@ -233,6 +256,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
     const timer = window.setTimeout(refreshState, Math.max(1000, expiry - Date.now()));
     return () => window.clearTimeout(timer);
   }, [invites, refreshState]);
+
+  // Buddies' pictures, loaded again only when the set of pair chats changes, not on every new message (a photo
+  // is about 15 KB)
+  const pairIds = chats.flatMap((chat) => (chat.kind === "pair" ? [chat.match_id] : [])).join(",");
+  useEffect(() => {
+    if (!supabaseConfigured || !pairIds) return;
+    let active = true;
+    loadBuddyAvatars().then((newAvatars) => active && setAvatars(newAvatars));
+    return () => {
+      active = false;
+    };
+  }, [pairIds]);
 
   const coursesLoaded = myCourses !== null;
   useEffect(() => {
@@ -335,9 +370,13 @@ function StudyBuddy({ userId }: { userId?: string }) {
       chat={selected}
       me={userId}
       matches={matches}
+      avatars={avatars}
       stateRevision={stateRevision}
       onChanged={refreshState}
-      onLeave={closeThread}
+      onLeave={(message) => {
+        if (selected.kind === "pair") closedPairs.current.add(selected.match_id);
+        closeThread(message);
+      }}
       onNotice={setNotice}
       forwardTargets={forwardTargets}
       onBack={isPhone ? () => updateThreadLink(null) : undefined}
@@ -455,7 +494,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                           {chat.kind === "group" ? (
                             <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
                           ) : (
-                            <Avatar name={chat.label} size="lg" />
+                            <Avatar name={chat.label} look={avatars[chat.match_id]} size="lg" />
                           )}
                           <span className="row-text">
                             <span className="chat-row-top">

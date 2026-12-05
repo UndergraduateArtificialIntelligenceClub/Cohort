@@ -1,13 +1,17 @@
 // Import from Google Calendar on the Upload page: a small box for students who already keep their dates in
-// another calendar. Google Calendar users can connect it, which keeps both calendars in sync from then on
-// (components/GoogleCalendarSync.tsx, lib/googleCalendar.ts). Anyone can instead upload a calendar's export
-// once, tick the events they want, and those are saved as personal items. Both bring in the same events
-// (backend/calendar_rules.py). The file's rules (no duplicates) are in lib/calendarImport.ts and POST /import-calendar.
-import { useEffect, useId, useRef, useState } from "react";
+// another calendar. They upload its export, tick the events they want, and those are saved as personal items.
+// The rules (which events, no duplicates) are in lib/calendarImport.ts and POST /import-calendar.
+// A calendar file dropped on the main upload area is handed here too, through ref (see Upload.tsx).
+// While GOOGLE_CALENDAR is on, Google Calendar users can also connect it instead, which keeps bringing in their
+// events as they change (components/GoogleCalendarSync.tsx, lib/googleCalendar.ts). Both bring in the same
+// events (backend/calendar_rules.py).
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
-import { PICKER_LIMIT, readCalendarFile, isCalendarFile, toPersonal, type CalendarImport } from "../lib/calendarImport";
+import { failureMessage } from "../lib/apiErrors";
+import { GOOGLE_CALENDAR } from "../lib/config";
 import { loadGoogleStatus, type GoogleStatus } from "../lib/googleCalendar";
+import { PICKER_LIMIT, readCalendarFile, isCalendarFile, toPersonal, type CalendarImport } from "../lib/calendarImport";
 import { PERSONAL_LABEL } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
 import { logEvent } from "../lib/metrics";
@@ -16,8 +20,13 @@ import { GoogleConnectButton } from "./GoogleCalendarSync";
 import type { SavedSummary } from "./SavedPopup";
 import { IconAlert, IconCalendar, IconCheck, IconInfo, IconUpload } from "./Icons";
 
+export type CalendarFileImportHandle = {
+  pick: (file: File) => void;
+};
+
 type Props = {
   disabled: boolean;
+  ref?: Ref<CalendarFileImportHandle>;
 };
 
 // Only for a file with more than the backend's 2,000 upcoming events, which nothing can bring in
@@ -27,9 +36,10 @@ function tooManyNote(tooMany: number): string {
     : "";
 }
 
-function CalendarFileImport({ disabled }: Props) {
+function CalendarFileImport({ disabled, ref }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const section = useRef<HTMLElement>(null);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{
@@ -41,13 +51,13 @@ function CalendarFileImport({ disabled }: Props) {
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
-  // Google Calendar sync: undefined while loading, null when not connected
-  const [google, setGoogle] = useState<GoogleStatus | null | undefined>(undefined);
+  // Google Calendar import: undefined while loading, null when not connected (or switched off)
+  const [google, setGoogle] = useState<GoogleStatus | null | undefined>(GOOGLE_CALENDAR ? undefined : null);
 
   useEffect(() => {
-    loadGoogleStatus().then(setGoogle, () => setGoogle(null));
+    if (GOOGLE_CALENDAR) loadGoogleStatus().then(setGoogle, () => setGoogle(null));
   }, []);
-  const synced = Boolean(google && !google.needsReconnect);
+  const connected = Boolean(google && !google.needsReconnect);
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -78,13 +88,7 @@ function CalendarFileImport({ disabled }: Props) {
       setFound(result);
     } catch (e) {
       logEvent("parse_failed", "calendar");
-      const text =
-        e instanceof TypeError
-          ? "Couldn't reach the server. Is the backend running?"
-          : e instanceof Error
-            ? e.message
-            : "Something went wrong.";
-      setMessage({ text, kind: "error" });
+      setMessage({ text: failureMessage(e), kind: "error" });
     } finally {
       setLoading(false);
     }
@@ -116,10 +120,18 @@ function CalendarFileImport({ disabled }: Props) {
     }
   }
 
+  // Dropped on the upload area above: bring this box into view so its spinner and any message can be seen
+  useImperativeHandle(ref, () => ({
+    pick(file: File) {
+      section.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      pick(file);
+    },
+  }));
+
   const count = found ? found.events.length - skipped.size : 0;
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="panel canvas">
+    <section ref={section} aria-labelledby={`${id}-heading`} className="panel canvas">
       <div className="calendar-import">
         <div className="calendar-import-text">
           <h2 id={`${id}-heading`} className="section-title canvas-title">
@@ -127,15 +139,17 @@ function CalendarFileImport({ disabled }: Props) {
             Import from Google Calendar
           </h2>
           <p className="muted canvas-sub">
-            {synced ? (
+            {connected ? (
               <>
-                Synced with {google?.email ?? "Google Calendar"}.{" "}
+                Connected to {google?.email ?? "Google Calendar"}: new events come in on their own.{" "}
                 <Link to="/account" className="text-accent">
                   Manage
                 </Link>
               </>
+            ) : GOOGLE_CALENDAR ? (
+              "Already keep your dates there? Connect it to bring in what's coming up, or upload its export once."
             ) : (
-              "Already keep your dates there? Connect it to keep both in sync, or upload its export once."
+              "Already keep your dates there? Upload your calendar's export to bring in what's coming up."
             )}
           </p>
         </div>
@@ -153,7 +167,7 @@ function CalendarFileImport({ disabled }: Props) {
           }}
         />
         <div className="calendar-import-actions">
-          {!synced && (
+          {GOOGLE_CALENDAR && !connected && (
             <GoogleConnectButton
               returnTo="/upload"
               label={google?.needsReconnect ? "Connect again" : "Connect"}
@@ -169,7 +183,7 @@ function CalendarFileImport({ disabled }: Props) {
               </>
             ) : (
               <>
-                <IconUpload size={16} /> {synced ? "Upload another calendar" : "Choose file"}
+                <IconUpload size={16} /> {connected ? "Upload another calendar" : "Choose file"}
               </>
             )}
           </button>

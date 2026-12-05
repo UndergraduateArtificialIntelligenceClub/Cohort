@@ -1,11 +1,12 @@
-// Google Calendar sync: once connected, Cohort's dates are copied into a "Cohort" calendar in the student's
-// Google account, and the one-time events in their own Google calendars come in as personal dates. The backend
-// does the syncing and keeps Google's key (backend/google_calendar.py has every rule); the app only says when.
-// It syncs when the calendar opens and a few seconds after a date is changed here. With no backend running or
-// nothing connected, all of this quietly does nothing.
+// Google Calendar import: once connected, the one-time events in the student's own Google calendars come in as
+// personal dates, and follow when they change in Google. It only reads: nothing from Cohort goes to Google (#168
+// was turned down for that). The backend does the syncing and keeps Google's key (backend/google_calendar.py has
+// every rule); the app only says when, which is each time the calendar opens. With the switch off
+// (GOOGLE_CALENDAR in lib/config.ts), no backend running or nothing connected, all of this quietly does nothing.
 // For calendars that aren't Google, or for anyone who'd rather not connect, the upload-a-file import
 // (lib/calendarImport.ts, #160) is still there.
-import { API } from "./config";
+import { responseError } from "./apiErrors";
+import { API, GOOGLE_CALENDAR } from "./config";
 import { authHeaders, supabase } from "./supabase";
 
 export type GoogleStatus = {
@@ -22,6 +23,7 @@ let status: Promise<GoogleStatus | null> | null = null;
 
 // null when not connected. Also null when the migration hasn't been run yet, so the app works without it.
 export function loadGoogleStatus(fresh = false): Promise<GoogleStatus | null> {
+  if (!GOOGLE_CALENDAR) return Promise.resolve(null);
   if (!status || fresh) {
     status = Promise.resolve(supabase.rpc("google_calendar_status")).then(({ data, error }) => {
       // A failed lookup (offline for a moment) isn't kept, so the next one asks again
@@ -41,7 +43,7 @@ async function post(path: string, body?: unknown, method = "POST"): Promise<Resp
     headers: { ...(await authHeaders()), ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error(await errorMessage(res));
+  if (!res.ok) throw new Error(await responseError(res));
   return res;
 }
 
@@ -86,17 +88,13 @@ export function onGoogleChanges(listener: () => void): () => void {
 
 let lastSync = 0;
 let running: Promise<number> | null = null;
-// A change was made while a sync was running, which may have read the dates before it: sync once more after
-let again = false;
 let busyTries = 0;
+let retry: ReturnType<typeof setTimeout> | undefined;
 
-// Sync both ways. Resolves to how many dates changed here (0 when not connected or synced a moment ago).
-// Opening the calendar asks at most once a minute; `now` is for Sync now and right after a change.
+// Bring in what changed in Google. Resolves to how many dates changed here (0 when not connected or synced a
+// moment ago). Opening the calendar asks at most once a minute; `now` is for Sync now and just after connecting.
 export function syncGoogleCalendar(now = false): Promise<number> {
-  if (running) {
-    if (now) again = true;
-    return running;
-  }
+  if (running) return running;
   if (!now && Date.now() - lastSync < 60_000) return Promise.resolve(0);
   running = (async () => {
     try {
@@ -105,11 +103,18 @@ export function syncGoogleCalendar(now = false): Promise<number> {
       lastSync = Date.now();
       try {
         const res = await post("/google-calendar/sync");
-        const { changed_here, busy } = (await res.json()) as { changed_here: number; sent: number; busy?: boolean };
-        // Another tab or device was syncing: this change still needs copying, so try again shortly, a few
+        const { changed_here, busy } = (await res.json()) as { changed_here: number; busy?: boolean };
+        // Another tab or device was syncing, maybe from before a change in Google: try again shortly, a few
         // times at most (a sync that crashed holds on for ten minutes; the next calendar open picks it up)
         busyTries = busy ? busyTries + 1 : 0;
-        if (busy && busyTries <= 3) queueGoogleSync();
+        if (busy && busyTries <= 3) {
+          clearTimeout(retry);
+          retry = setTimeout(() => {
+            syncGoogleCalendar(true).catch(() => {
+              // Tried again the next time the calendar opens
+            });
+          }, 4000);
+        }
         if (changed_here > 0) listeners.forEach((listener) => listener());
         return changed_here;
       } finally {
@@ -118,34 +123,7 @@ export function syncGoogleCalendar(now = false): Promise<number> {
       }
     } finally {
       running = null;
-      if (again) {
-        again = false;
-        queueGoogleSync();
-      }
     }
   })();
   return running;
-}
-
-// After the student changes a date: copy it to Google a few seconds later, once for a burst of changes
-// (ticking off several in a row, dragging one around)
-let queued: ReturnType<typeof setTimeout> | undefined;
-export function queueGoogleSync(): void {
-  clearTimeout(queued);
-  queued = setTimeout(() => {
-    syncGoogleCalendar(true).catch(() => {
-      // Tried again the next time the calendar opens
-    });
-  }, 4000);
-}
-
-// FastAPI sends errors as { "detail": "..." }
-async function errorMessage(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    // the body wasn't JSON, so fall through to the generic message
-  }
-  return `Server error (${res.status})`;
 }

@@ -1,21 +1,21 @@
--- Google Calendar sync: a student connects their Google account once, and from then on
---   * their Cohort dates are copied into a calendar called "Cohort" that Cohort makes in their Google account, and
---   * the one-time events in the Google calendars they own come into Cohort as personal dates.
--- The backend does the syncing (backend/google_calendar.py). The upload-a-file import from #160 stays for
--- Apple Calendar, Outlook and anyone who doesn't want to connect.
+-- Google Calendar import: a student connects their Google account once, and from then on the one-time events in
+-- the Google calendars they own come into Cohort as personal dates, and follow when they change in Google.
+-- It only reads: nothing is written to Google, so students keep checking their deadlines in Cohort (the
+-- two-way version, #168, was turned down for that). The backend does the syncing (backend/google_calendar.py).
+-- The upload-a-file import from #160 stays for Apple Calendar, Outlook and anyone who doesn't want to connect.
 --
 -- Google's refresh token is a key to the student's calendar, so neither table can be read or written by the
 -- app at all: only the backend, with the service role. The app learns whether it's connected from
 -- google_calendar_status(), which never returns the token.
 --
--- Safe to run twice.
+-- Safe to run twice, and safe after #168's 20261208150000_google_calendar_sync.sql, which was shared for testing
+-- before it was turned down: the same tables, without that version's "Cohort" calendar column.
 
 -- One row per connected student
 CREATE TABLE IF NOT EXISTS public.google_calendar_connections (
     user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     google_email TEXT,                     -- which Google account, shown on Manage account
     refresh_token TEXT NOT NULL,
-    cohort_calendar_id TEXT,               -- the "Cohort" calendar in their Google account, made on the first sync
     syncing_since TIMESTAMPTZ,             -- set while a sync runs, so two tabs don't copy everything twice
     last_synced_at TIMESTAMPTZ,
     -- Google stopped accepting the token: they removed Cohort in their Google account settings, or changed
@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS public.google_calendar_connections (
 -- in Cohort (leave the student's edit alone).
 -- When the student deletes that date in Cohort, deadline_id becomes null and the row stays, so the event
 -- isn't brought back on the next sync. It's removed once the event is gone from Google too.
+-- Only #168's two-way version had this: the calendar it made in the student's Google account
+ALTER TABLE public.google_calendar_connections DROP COLUMN IF EXISTS cohort_calendar_id;
+
 CREATE TABLE IF NOT EXISTS public.google_calendar_links (
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     calendar_id TEXT NOT NULL,
@@ -64,8 +67,8 @@ REVOKE EXECUTE ON FUNCTION public.google_calendar_status() FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.google_calendar_status() TO authenticated;
 
 -- The backend calls this before a sync. It returns the connection only when no other sync for this student
--- started in the last ten minutes, and marks this one as running. A first sync copies every date one at a time,
--- so it can take a few minutes. A sync that crashed is retried after ten minutes, and syncing again is harmless.
+-- started in the last ten minutes, and marks this one as running. A sync that crashed is retried after ten
+-- minutes, and syncing again is harmless.
 CREATE OR REPLACE FUNCTION public.claim_google_calendar_sync(p_user UUID)
 RETURNS SETOF public.google_calendar_connections
 LANGUAGE sql

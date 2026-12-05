@@ -49,7 +49,8 @@ export type MessageReaction = { message_id: number; user_id: string; emoji: Reac
 export const MAX_MESSAGE = 4000;
 // The chat-files bucket's limit
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
-// How much of a chat is loaded: the most recent messages
+// How many messages one load fetches: the most recent ones when a chat opens, then this many more each time
+// "Show older messages" is pressed
 export const MAX_LOADED_MESSAGES = 500;
 const FILE_BUCKET = "chat-files";
 // Long enough to read or download a file after opening the chat; signed again after that
@@ -67,15 +68,18 @@ export type Draft = {
   forwarded?: boolean;
 };
 
+// The newest messages after `after` (or in the whole chat), or with `before`, the ones just older than it.
+// truncated: there are older messages than the ones returned.
 export async function loadMessages(
   chat: ChatKey,
-  afterPosition?: number,
+  { after, before }: { after?: number; before?: number } = {},
 ): Promise<{ messages: ChatMessage[]; truncated: boolean }> {
   const history = supabase
     .from("study_messages")
     .select(MESSAGE_COLUMNS)
     .eq("conversation_id", chat);
-  if (afterPosition !== undefined) history.gt("position", afterPosition);
+  if (after !== undefined) history.gt("position", after);
+  if (before !== undefined) history.lt("position", before);
   const { data, error } = await history
     .order("position", { ascending: false })
     .limit(MAX_LOADED_MESSAGES + 1);

@@ -1,9 +1,10 @@
 // Where Google's consent screen sends the student back, as /google-calendar?code=...&state=... (or ?error=...
-// when they pressed Cancel). It hands the code to the backend, runs the first sync, and goes back to the page
+// when they pressed Cancel). It hands the code to the backend, starts the first sync, and goes back to the page
 // they pressed Connect on. Not a tab, and only reached from Google.
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { IconAlert } from "../components/Icons";
+import { failureMessage } from "../lib/apiErrors";
 import { finishGoogleConnect, syncGoogleCalendar } from "../lib/googleCalendar";
 
 function GoogleCalendarReturn() {
@@ -25,14 +26,14 @@ function GoogleCalendarReturn() {
     }
     finishGoogleConnect(code, state)
       .then((returnTo) => {
-        // The first sync can take a little while (it copies every date over), so it runs while the next page
-        // loads. The calendar reloads itself when it brings dates in.
+        // The first sync reads every calendar they own, so it runs while the next page loads. The calendar
+        // reloads itself when it brings dates in.
         syncGoogleCalendar(true).catch(() => {
           // Tried again the next time the calendar opens
         });
         navigate(returnTo, { replace: true, state: { googleConnected: true } });
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Couldn't connect Google Calendar."));
+      .catch((e) => setError(failureMessage(e)));
   }, [navigate]);
 
   return (

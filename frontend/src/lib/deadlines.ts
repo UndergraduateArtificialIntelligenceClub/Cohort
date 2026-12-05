@@ -1,6 +1,5 @@
 import { supabase } from "./supabase";
 import { normalizeCourse } from "./courses";
-import { queueGoogleSync } from "./googleCalendar";
 import { cancelRequest } from "./studyBuddy";
 import type { Deadline } from "../types";
 
@@ -9,8 +8,6 @@ const DUPLICATE = "23505";
 
 // Save and load the logged in user's deadlines (issue #51). No UI here; pages call these.
 // The deadlines table and its row-level security come from supabase/migrations (#30).
-// Every change here is copied to Google Calendar a few seconds later, if the student connected it
-// (queueGoogleSync in lib/googleCalendar.ts).
 
 // Only the columns that make up a Deadline, so loaded rows match the type
 const COLUMNS = "id, done, course, title, date, time, category, source_text, weight, done_at";
@@ -77,7 +74,6 @@ export async function saveDeadlines(deadlines: Deadline[]): Promise<string[]> {
   for (const { error: fillError } of await Promise.all(fills)) {
     if (fillError) throw new Error(`Couldn't save deadline times: ${fillError.message}`);
   }
-  queueGoogleSync();
   return data.map((row) => row.id as string);
 }
 
@@ -101,7 +97,6 @@ export async function addDeadline(deadline: Deadline): Promise<Deadline> {
     .single();
   if (error?.code === DUPLICATE) throw new Error("That's already on your calendar for that day.");
   if (error) throw new Error(`Couldn't add it: ${error.message}`);
-  queueGoogleSync();
   return fromRow(data as Deadline);
 }
 
@@ -152,7 +147,6 @@ export async function updateDeadline(
   if (error) {
     throw new Error(`Couldn't update deadline: ${error.message}`);
   }
-  queueGoogleSync();
 }
 
 // Delete a deadline
@@ -165,7 +159,6 @@ export async function deleteDeadline(id: string): Promise<void> {
   if (error) {
     throw new Error(`Couldn't delete deadline: ${error.message}`);
   }
-  queueGoogleSync();
 }
 
 // Delete every date in one course, so dropping a course doesn't mean deleting its dates one by one.
@@ -187,7 +180,6 @@ export async function deleteCourse(course: string): Promise<void> {
   if (error) {
     throw new Error(`Couldn't delete ${course}: ${error.message}`);
   }
-  queueGoogleSync();
 }
 
 // How many classmates have ticked the same deadline done (classmates_done in 20261207100000_rewards.sql), for the
@@ -210,5 +202,4 @@ export async function setDone(
   if (error) {
     throw new Error(`Couldn't update deadline status: ${error.message}`);
   }
-  queueGoogleSync();
 }

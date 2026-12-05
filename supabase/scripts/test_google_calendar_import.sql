@@ -1,7 +1,7 @@
--- Tests for Google Calendar sync's tables: supabase/migrations/20261208150000_google_calendar_sync.sql.
+-- Tests for Google Calendar import's tables: supabase/migrations/20261209120000_google_calendar_import.sql.
 --
 -- How to run: after running that migration, paste the whole file into Supabase → SQL Editor and run it,
--- or `psql "$DATABASE_URL" -f supabase/scripts/test_google_calendar_sync.sql`.
+-- or `psql "$DATABASE_URL" -f supabase/scripts/test_google_calendar_import.sql`.
 --
 -- It adds two test users, A and B, both connected. Everything is in one transaction that is rolled back at the
 -- end, so nothing is kept. Run the whole file at once; running only part of it may skip the ROLLBACK.

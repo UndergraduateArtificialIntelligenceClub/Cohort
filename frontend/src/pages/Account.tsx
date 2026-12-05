@@ -1,14 +1,16 @@
 // Manage account: opened from the account menu (components/AccountMenu.tsx).
-// Your bio for study buddies, notifications, Google Calendar sync, the people you've blocked, and deleting your
-// account, in that order,
+// Your bio for study buddies, notifications, Google Calendar import (while GOOGLE_CALENDAR is on), the people
+// you've blocked, and deleting your account, in that order,
 // so the one you can't undo is last and set apart.
 import { useEffect, useState, type FormEvent } from "react";
 import Avatar from "../components/Avatar";
+import AvatarPicker from "../components/AvatarPicker";
 import ConfirmDialog from "../components/ConfirmDialog";
 import DeleteAccount from "../components/DeleteAccount";
 import GoogleCalendarSync from "../components/GoogleCalendarSync";
 import { IconChevronRight } from "../components/Icons";
 import { NotificationOptions } from "../components/NotificationSettings";
+import { GOOGLE_CALENDAR } from "../lib/config";
 import { MAX_BIO_CHARS, MAX_BIO_WORDS, countWords, loadMyBio, saveBio } from "../lib/profile";
 import { loadBlocked, unblock, type BlockedPerson } from "../lib/studyBuddy";
 import { supabaseConfigured } from "../lib/supabase";
@@ -18,8 +20,10 @@ function Account({ email }: { email: string | undefined }) {
 
   return (
     <main className="page flex max-w-2xl flex-col gap-4">
-      <div className="page-head mb-0">
-        <div>
+      <div className="page-head mb-0 justify-start">
+        {/* Your picture, as your study buddies see it. Pressing it opens the picker. */}
+        <AvatarPicker email={email} />
+        <div className="min-w-0 flex-1">
           <h1 className="page-title">Manage account</h1>
           {email && <p className="page-sub">Signed in as {email}</p>}
         </div>
@@ -43,12 +47,14 @@ function Account({ email }: { email: string | undefined }) {
         <NotificationOptions />
       </section>
 
-      <section className="panel p-5" aria-labelledby="google-title">
-        <h2 id="google-title" className="section-title">
-          Google Calendar
-        </h2>
-        <GoogleCalendarSync />
-      </section>
+      {GOOGLE_CALENDAR && (
+        <section className="panel p-5" aria-labelledby="google-title">
+          <h2 id="google-title" className="section-title">
+            Google Calendar
+          </h2>
+          <GoogleCalendarSync />
+        </section>
+      )}
 
       {supabaseConfigured && (
         <section className="panel p-5">

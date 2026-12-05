@@ -22,7 +22,7 @@ Every term starts with a stack of syllabi. The dates are buried in PDFs, every c
 Cohort reads the syllabus for you, warns you about the rough weeks, and connects you with people taking the same course. It's live for University of Alberta students.
 
 ## What it does
-- **Reads your syllabus.** Drop in a PDF or paste the text. Cohort finds assignments, labs, quizzes and exams, with their weights and times. You can also import due dates from Canvas.
+- **Reads your syllabus.** Drop in a PDF, a Word document or any text file, or paste the text. Cohort finds assignments, labs, quizzes and exams, with their weights and times. You can also import due dates from Canvas.
 - **You have the last word.** Nothing is saved until you've reviewed it. Graded items with no date are flagged so you can add one, and each saved deadline shows the syllabus sentence it came from.
 - **Spots hell week early.** Cohort looks at what's due and how much it's worth, and points out your heaviest week ahead.
 - **Shares the work.** Someone in your class already uploaded the syllabus? Use theirs from the course library. Nobody sees who shared it.
@@ -72,7 +72,7 @@ A few decisions we're proud of:
 | **Hosting** | Vercel and Render |
 
 ## Run it locally
-The app starts without any keys, so you can look around right away. You need Node 22+ and Python 3.10+.
+The app starts without any keys, so you can look around right away. You need Node 22.22+ and Python 3.10+.
 
 ```bash
 git clone https://github.com/UndergraduateArtificialIntelligenceClub/Cohort
@@ -93,7 +93,7 @@ That's the frontend only. For the backend, env files and keys, follow **[docs/se
 ## Team
 Made by students at **UAIS**, a student club at the University of Alberta.
 
-**Matthew Wang** (project lead) · Wasi Abbas · Mark Liu · Omer Abdelwahab · Kyle · Ruba Abbasi · Alice Yin · Namish Moduga
+**Matthew Wang** (project lead) · Wasi Abbas · Mark Liu · Omer Abdelwahab · Kyle · Ruba Abbasi · Alice Yin · Namish Moduga · Aryan Patel · Abdel Abdelwaly
 
 Questions or feedback? Email [hello@mycohort.ca](mailto:hello@mycohort.ca).
 

@@ -3,7 +3,7 @@ import { CONTACT_EMAIL } from "../lib/legal";
 
 // Privacy Policy: issue #61. Opens logged in and logged out (see App.tsx).
 // Every promise here should match the code: what's stored (supabase/migrations/), what other students see
-// (study buddy first name only, library never shows the uploader, exam poll totals only from 5 answers), what's
+// (study buddy first name and chosen picture only, library never shows the uploader, exam poll totals only from 5 answers), what's
 // kept after an account is deleted
 // (study buddy reports), and the usage counts (usage_events, which must never hold syllabus text, deadlines or
 // messages). If a change makes any of it untrue, update this page in the same PR and change
@@ -31,8 +31,8 @@ function Privacy() {
           you've marked done and when, and your settings.
         </li>
         <li>
-          <strong>Study buddy:</strong> your courses, bio, matches, study groups and chats, and anyone you block or
-          report.
+          <strong>Study buddy:</strong> your courses, bio, picture, matches, study groups and chats, and anyone you
+          block or report.
         </li>
         <li>
           <strong>Course library:</strong> syllabi you share and mistakes you report.
@@ -45,8 +45,8 @@ function Privacy() {
           <strong>Notifications:</strong> if you turn them on, what we need to send them without repeats.
         </li>
         <li>
-          <strong>Google Calendar:</strong> if you connect it, a key from Google that lets Cohort keep your calendars
-          in sync, which Google account it is, and which of your Google events became dates in Cohort.
+          <strong>Google Calendar:</strong> if you connect it, a key from Google that lets Cohort read your calendar,
+          which Google account it is, and which of your Google events became dates in Cohort.
         </li>
         <li>
           <strong>Basic usage counts:</strong> like app opens, whether uploads worked, and which link brought you
@@ -90,10 +90,12 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), your bio if you've written one, the course you matched in, and the messages, reactions, GIFs and files you
-          send them. They can forward a message you sent to their other chats; the copy says "Forwarded" and never
-          who wrote it. Nobody else sees your bio, and someone stops seeing it once your chat with them ends. Nobody in
-          study buddy ever sees your email address, CCID or photo, and nobody is told if you block or report them.
+          you signed up with email), your bio and picture if you've added them, the course you matched in, and the
+          messages, reactions, GIFs and files you send them. Your picture is whatever you pick on Manage account: a
+          photo you upload (we keep a small square copy), an emoji or a color. They can forward a message you sent to
+          their other chats; the copy says "Forwarded" and never who wrote it. Nobody else sees your bio or picture,
+          not even in a study group, and someone stops seeing them once your chat with them ends. Nobody in study
+          buddy ever sees your email address, CCID or Google photo, and nobody is told if you block or report them.
         </li>
         <li>
           <strong>Study groups:</strong> if you're invited to one, you see who invited you, the course and the
@@ -118,10 +120,10 @@ function Privacy() {
         A few members of the Cohort team can reach the database to run and fix the app. They only look at someone's
         data when they need to, for example to answer your request or to deal with a report. When you report a
         study buddy, we save your note, the course, both of your email addresses, the reported person's first name
-        and bio, and part of the chat: the last 100 messages of a one-on-one chat, or in a group, the message you
-        reported and up to two messages either side of it that you could see. That's so the team can decide whether
-        to suspend that account. To see what's working, the team looks at the usage counts added up across
-        everyone, not person by person.
+        and bio, their photo if you report a one-on-one chat, and part of the chat: the last 100 messages of a
+        one-on-one chat, or in a group, the message you reported and up to two messages either side of it that you
+        could see. That's so the team can decide whether to suspend that account. To see what's working, the team
+        looks at the usage counts added up across everyone, not person by person.
       </p>
 
       <h2>Services we use</h2>
@@ -142,7 +144,7 @@ function Privacy() {
           <strong>Google sign-in:</strong> if you choose to log in with Google.
         </li>
         <li>
-          <strong>Google Calendar:</strong> if you choose to connect it, to keep your calendars in sync.
+          <strong>Google Calendar:</strong> if you choose to connect it, to bring your events into Cohort.
         </li>
         <li>
           <strong>Resend:</strong> sends our signup and password reset emails, so it gets your email address.
@@ -163,16 +165,23 @@ function Privacy() {
       <h2>Google Calendar</h2>
       <p>
         Connecting Google Calendar is up to you, from Manage account or the Upload page. While it's connected, Cohort
-        copies your Cohort dates into a calendar called "Cohort" in your Google account, and brings the one-time events
-        from the Google calendars you own (not repeating ones like classes, and not holidays or birthdays) into Cohort
-        as personal dates. Cohort can't change or delete anything in your other Google calendars, and Google's key is
-        kept on our server, where the app can't read it. We only use what we get from Google to keep your calendars in
-        sync, never to train AI or for ads, and we don't share it.
+        reads the one-time events in the Google calendars you own (not repeating ones like classes, and not holidays
+        or birthdays) and brings them into Cohort as personal dates, and updates them when they change in Google.
+        Cohort only reads: it can't add, change or delete anything in your Google Calendar. Google's key is kept on
+        our server, where the app can't read it. We only use what we get from Google to show your events in Cohort,
+        never to train AI or for ads, and we don't share it or sell it.
       </p>
       <p>
-        Disconnecting, from Manage account, removes the Cohort calendar from Google, takes back Cohort's access and
-        deletes the key. Events that already came in stay in Cohort until you delete them. You can also remove Cohort
-        from your Google account's settings at any time.
+        Cohort's use and transfer of information received from Google APIs follows the{" "}
+        <a href="https://developers.google.com/terms/api-services-user-data-policy" className="link" target="_blank" rel="noreferrer">
+          Google API Services User Data Policy
+        </a>
+        , including the Limited Use requirements.
+      </p>
+      <p>
+        Disconnecting, from Manage account, takes back Cohort's access and deletes the key. Events that already came
+        in stay in Cohort until you delete them. You can also remove Cohort from your Google account's settings at
+        any time.
       </p>
 
       <h2>Notifications</h2>
@@ -206,8 +215,8 @@ function Privacy() {
       <h2>How to delete your account</h2>
       <p>
         Open the account menu, choose Manage account, then Delete account. That permanently deletes your account
-        and everything linked to it: your deadlines, settings, bio, notification sign-ups, study buddy requests,
-        matches and chats (for both of you), the messages you sent in study groups, the files you sent in chats,
+        and everything linked to it: your deadlines, settings, bio, picture, notification sign-ups, study buddy
+        requests, matches and chats (for both of you), the messages you sent in study groups, the files you sent in chats,
         the syllabi you shared to the course library, your exam poll answers, your usage counts and your agreement
         record. It can't be undone. You leave any study groups you're in, and if you started one, whoever joined it
         first takes it over. The only thing kept is any study buddy report made by you or about you, as explained

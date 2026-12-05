@@ -4,11 +4,12 @@ How each feature works, and what has to be set up by hand on Supabase, Vercel or
 
 - [The live site](#the-live-site)
 - [Keeping the backend awake](#keeping-the-backend-awake)
+- [Upload size and login](#upload-size-and-login)
 - [Data shape](#data-shape)
 - [Parser eval](#parser-eval)
 - [Course library](#course-library)
 - [Import from Google Calendar](#import-from-google-calendar)
-- [Google Calendar sync](#google-calendar-sync)
+- [Google Calendar import (connected)](#google-calendar-import)
 - [Study buddy](#study-buddy)
 - [Terms and Privacy](#terms-and-privacy)
 - [Launch metrics](#launch-metrics)
@@ -24,8 +25,17 @@ Cohort is at https://mycohort.ca. The old address, https://cohort-uais.vercel.ap
 
 The address is also set by hand in three places: Supabase (Authentication → URL Configuration: Site URL and Redirect URLs), Render (`FRONTEND_URL`, no trailing slash) and the Google OAuth client (JavaScript origins).
 
+Continue with Google, the email confirmation link and the password reset link send people back to the page they were on, not the home page, so a study buddy link opened while logged out still opens after they sign in (#67, `returnUrl()` in [frontend/src/lib/supabase.ts](../frontend/src/lib/supabase.ts)). Supabase accepts any page on the Site URL's own address, so the live site needs no change. Any other address in Redirect URLs must end in `/**` (for example `http://localhost:5173/**`), or Supabase sends people from it to the Site URL's home page instead.
+
+### Security headers
+[frontend/vercel.json](../frontend/vercel.json) sends security headers with every page. Nothing to set up: they ship with the deploy. The main one is the Content-Security-Policy, which lists the only places the app may load code from or send data to: our own site, Google Fonts (also downloaded directly, to draw the term wrapped picture), Supabase (`*.supabase.co`, including Realtime and chat pictures), the backend on Render (`*.onrender.com`) and GIPHY (`api.giphy.com` for GIF searches, `*.giphy.com` for the GIFs themselves). The others stop other sites from showing Cohort inside a frame (so nobody can trick a click on a hidden "Delete account"), stop browsers guessing file types, and keep full page addresses out of the `Referer` sent to other sites.
+
+- **Adding an outside service** (analytics, a Supabase custom domain, moving the backend off Render): add its address to `connect-src` (or `script-src`, `img-src`...) in vercel.json in the same PR, or the browser blocks it in production. Local `npm run dev` doesn't use vercel.json, so it won't show up there; check the browser console on the Vercel preview.
+- **The theme script in index.html** is allowed by its exact text's hash. After editing it, `npm run build` fails and prints the new hash to put in `script-src`.
+- **Vercel's preview toolbar** (comments on preview deployments) is blocked by the policy. The app itself works on previews.
+
 ## Keeping the backend awake
-The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207100000_backend_heartbeat.sql](../supabase/migrations/20261207100000_backend_heartbeat.sql)). That request never calls Gemini.
+The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207090000_backend_heartbeat.sql](../supabase/migrations/20261207090000_backend_heartbeat.sql)). That request never calls Gemini.
 
 Setup (project lead, once): run the migration, then give the database the backend's address in the Supabase SQL editor:
 ```sql
@@ -34,6 +44,11 @@ select vault.create_secret('https://<service>.onrender.com', 'cohort_backend_url
 Until that secret exists the job does nothing. To check it's working, `select * from net._http_response order by created desc limit 5;` should show status 200 replies, and Render's logs show a `GET /` every 10 minutes.
 
 Render gives 750 free instance hours a month per workspace, and one service awake all month uses at most 744. If the workspace gets a second free service, turn the heartbeat off with `select cron.unschedule('cohort-backend-heartbeat');`.
+
+## Upload size and login
+FastAPI reads a request's whole body before it checks the login, so anyone could send 60 MB without logging in and the backend held it in memory (about 200 MB) just to say "Please log in first". A few at once would restart the free Render server, which also wipes the day's upload counts. `LoginBeforeBody` in [backend/main.py](../backend/main.py) now checks the login and the size of `/parse`, `/parse-pdf` and `/import-calendar` before reading any of the body. A new route that takes a file or long text needs a line in `UPLOAD_LIMITS` next to it.
+
+Setup: none beyond redeploying the backend on Render.
 
 ## Data shape
 Every deadline looks like this, in both the frontend ([frontend/src/types.ts](../frontend/src/types.ts)) and the backend ([backend/models.py](../backend/models.py)). If you change it, change both files in the same pull request.
@@ -89,9 +104,11 @@ Each person's course colors are saved in `course_colors`, so adding or removing 
 
 Gemini gets `GeminiParse`'s schema: `ParseResponse` (`deadlines`, `undated`, `instructor`) plus `recurring`, so it's never asked to copy the text back. `POST /import-canvas` returns a `ParseResponse` with `undated` always empty.
 
+A read can't run forever. The backend stops waiting for Gemini after 90 seconds (`GEMINI_TIMEOUT_SECONDS` in [backend/main.py](../backend/main.py)) and answers 504 with "took too long, try again, or paste just the schedule", which frees its worker thread. The browser gives up after 120 seconds (`READ_TIMEOUT_MS` in [frontend/src/lib/parseJob.ts](../frontend/src/lib/parseJob.ts)), later than the backend so the backend's message normally arrives first. While it reads, Cancel on the Upload page stops the request so the student can start another. The backend keeps going until Gemini answers or times out, and the read still counts toward the day's 20. Nothing to set up: the backend change ships with the usual Render redeploy.
+
 Two things are worked out in Python after Gemini answers, because Gemini gets arithmetic wrong on long syllabi:
 - **The year.** A date outside the term the syllabus names ("Fall 2026") is moved into it when only one year fits (`fit_to_term()` in [backend/main.py](../backend/main.py)).
-- **Weekly deadlines (#103).** For "due every Thursday, starting Sept. 17, except Nov. 12", Gemini returns one `recurring` rule (weekday, start, end, skipped dates, extra dates, the group's weight), and `expand_recurring()` makes one deadline per date with the weight split evenly. `recurring` never reaches the frontend. When the syllabus doesn't say when the series stops, it stops on the term's last day of classes from `LAST_DAY_OF_CLASSES` in `main.py`. **Add each new term's last day of classes there** from the U of A academic schedule. A term that isn't listed falls back to the syllabus's last dated item.
+- **Weekly deadlines (#103).** For "due every Thursday, starting Sept. 17, except Nov. 12", Gemini returns one `recurring` rule (weekday, start, end, skipped dates, extra dates, the group's weight), and `expand_recurring()` makes one deadline per date with the weight split evenly. `recurring` never reaches the frontend. When the syllabus doesn't say when the series stops, it stops on the term's last day of classes from `LAST_DAY_OF_CLASSES` in `main.py`. **Add each new term's last day of classes there before it starts**, copied from the U of A Calendar's Academic Schedule and checked by a person (and its week with no classes in `NO_CLASSES`). If a syllabus names a term that isn't listed, its open-ended weekly items are asked about in the review popup, and the backend logs "Fall 2027 isn't in LAST_DAY_OF_CLASSES" on Render. They used to stop at the syllabus's last dated item, which can be weeks before classes end while the weights still add up to 100%. A syllabus that names no term still stops at its last dated item that isn't the final.
 
 Course names are stored normalized: trimmed, upper case, single spaces, and a space where the subject's letters first meet the number (`"cmput174"` → `"CMPUT 174"`, while `"INT D 137B"` stays as it is). The rule is `normalizeCourse()` in [frontend/src/lib/courses.ts](../frontend/src/lib/courses.ts) and `public.normalize_course()` in [supabase/migrations/20261127120000_course_code_spacing.sql](../supabase/migrations/20261127120000_course_code_spacing.sql), which every table's CHECK uses. To set it up, deploy the frontend first, then run that migration (an older page saving `"cmput174"` would be refused). [supabase/scripts/test_course_code_spacing.sql](../supabase/scripts/test_course_code_spacing.sql) checks it.
 
@@ -121,9 +138,13 @@ To add a case, put a `<name>.txt` with the syllabus text next to a `<name>.expec
 ## Course library
 The library has one entry per course and prof, because everyone in the same prof's class gets the same syllabus. The first person to share a course and prof owns the entry. Anyone who uploads the same course and prof after them is counted as a classmate using it ("used by N") instead of adding a copy. Prof names are matched ignoring case, spacing, dots and "Dr."/"Prof.", using `public.normalize_instructor()`. Syllabi that name no prof can't be matched, so they stay one entry per uploader. Sharing goes through the `share_syllabus` function in [supabase/migrations/20261130120000_library_one_per_prof.sql](../supabase/migrations/20261130120000_library_one_per_prof.sql).
 
-The library only lists syllabi with a deadline today or later. "Use" brings in every deadline of the entry, past ones too, the same as uploading the syllabus yourself, and each entry says how many are left ("12 deadlines · 8 left"). Syllabi with no dates and Canvas imports aren't shared at all. When someone saves one of these with "Share with classmates" on, a note on the calendar says why it isn't in the library (`whyNotInLibrary()` in [frontend/src/lib/library.ts](../frontend/src/lib/library.ts)).
+The library only lists syllabi with a deadline today or later. "Use" brings in every deadline of the entry, past ones too, the same as uploading the syllabus yourself, and each entry says how many are left ("12 deadlines · 8 left"). Syllabi with no dates and Canvas imports aren't shared at all. Sharing is the "Share anonymously with classmates" tick in the review popup, next to "Add to calendar": on by default, and only offered for your own syllabus uploads, not Canvas imports or library entries. When someone saves a syllabus with no upcoming dates with it ticked, a note on the calendar says why it isn't in the library (`whyNotInLibrary()` in [frontend/src/lib/library.ts](../frontend/src/lib/library.ts)).
 
 To set it up, run that migration **before** deploying the frontend. It also merges entries already in the library that have the same course and prof. Until it runs, the new frontend can't share uploads to the library (the user's own deadlines still save). [supabase/scripts/test_library_one_per_prof.sql](../supabase/scripts/test_library_one_per_prof.sql) checks it.
+
+Entries also keep the graded items the syllabus gave no date for, like "Final exam (40%)" when the final isn't scheduled yet (bug 44). They're in their own `undated` list, apart from `deadlines`, so nothing that works on library dates sees them (hiding last term's entries, classmate date changes). "Use" shows them in the review popup with "Add a date", the same as an upload. A date someone types in for one is their guess, so it's never shared: the item goes to the library still undated. Entries shared before this have none until someone shares the course again.
+
+**Setup for undated items:** run [20261209110000_library_undated.sql](../supabase/migrations/20261209110000_library_undated.sql) **before** the frontend that goes with it is deployed. That frontend reads the new column, and its library search fails until the column exists. The older frontend keeps working after the migration runs. [supabase/scripts/test_library_undated.sql](../supabase/scripts/test_library_undated.sql) checks it.
 
 ## Import from Google Calendar
 A small box on the Upload page, for students who already keep their dates in another calendar. They upload Google Calendar's export (Settings → Import & export → Export gives a .zip with one .ics per calendar), or an .ics from Apple Calendar or Outlook. `POST /import-calendar` in [backend/main.py](../backend/main.py) reads it and sends back one-time events from today through about six months, soonest first (at most 2,000, so a huge file can't make a huge reply). The page leaves out what's already on the student's calendar, then shows the soonest 300 to pick from; importing the same file again brings in the next 300. Repeating events (classes, shifts), cancelled ones, and Google's holiday and birthday calendars are left out. The file is never stored, and nothing goes to Gemini.
@@ -132,33 +153,44 @@ The student ticks which to keep, and they're saved as personal items ([frontend/
 
 Setup: none beyond redeploying the backend on Render.
 
-Which events come in is decided in one place, [backend/calendar_rules.py](../backend/calendar_rules.py), shared with Google Calendar sync below, so the file and the sync always agree.
+Which events come in is decided in one place, [backend/calendar_rules.py](../backend/calendar_rules.py), shared with Google Calendar import below, so the file and the connected import always agree.
 
-## Google Calendar sync
-The live version of the import above, for Google Calendar. A student presses **Connect** (in the Upload page's Google Calendar box, or under Google Calendar on Manage account), says yes on Google's screen, and from then on:
+## Google Calendar import
+The live version of the file import above, for Google Calendar. **Hidden until Google verifies the app:** it only shows when the frontend has `VITE_GOOGLE_CALENDAR=on`, or in a browser where someone ran `localStorage.setItem("cohort-google-calendar", "on")` in the console and reloaded (for the team, to test it on the live site). A student presses **Connect** (in the Upload page's Google Calendar box, or under Google Calendar on Manage account), says yes on Google's screen, and from then on the one-time events in the Google calendars they own come in as personal dates, by the same rules as the file import (no repeating events, cancelled ones, holidays or birthdays; today through about six months; at most 300).
 
-- **Cohort → Google:** every Cohort date from the last month on is copied into a calendar called "Cohort" that Cohort makes in their Google account. School dates are titled "CMPUT 174 · Assignment 3", done ones get a ✓, and a date with no time is an all-day event. That calendar is Cohort's copy: each sync makes it match Cohort again, so edits made to it in Google are replaced. Events the student adds to it themselves are left alone.
-- **Google → Cohort:** the one-time events in the Google calendars they own come in as personal dates, by the same rules as the file import (no repeating events, cancelled ones, holidays or birthdays; today through about six months; at most 300). If an event moves or is renamed in Google, the Cohort copy follows. If it's deleted in Google, it's deleted in Cohort too, unless it was ticked done; an event that only moved out of range (into the past, past six months, or into a repeating series) keeps its date in Cohort. Cohort's own copies are never read back in, even from an old Cohort calendar or after being moved to another calendar. Connecting a different Google account first disconnects the old one. If the student deletes or edits one in Cohort, that stays: it's not brought back or changed until the event changes in Google again. Dates already brought in from an export file are linked, not added twice.
-- Nothing goes round in a loop: dates that came from Google are never copied back to Google, and the Cohort calendar is never read as one of theirs.
+- If an event moves or is renamed in Google, the Cohort copy follows. If it's deleted in Google, it's deleted in Cohort too, unless it was ticked done. An event that only moved out of range (into the past, past six months, or into a repeating series) keeps its date in Cohort.
+- If the student deletes or edits one in Cohort, that stays: it's not brought back or changed until the event changes in Google again. Dates already brought in from an export file are linked, not added twice.
+- Connecting a different Google account first disconnects the old one.
+- **It only reads.** Nothing from Cohort is written to Google. The two-way version (#168) was turned down so students keep checking their deadlines in Cohort. Don't add it back.
 
-**When it syncs:** each time the calendar opens or refreshes (at most once a minute), and 4 seconds after any date is changed in the app ([frontend/src/lib/googleCalendar.ts](../frontend/src/lib/googleCalendar.ts)). There's also **Sync now** on Manage account. A change made in Google shows up the next time the student opens Cohort; nothing syncs while the app is closed.
+**When it syncs:** each time the calendar opens or refreshes (at most once a minute), and from **Sync now** on Manage account. A change made in Google shows up the next time the student opens Cohort; nothing syncs while the app is closed.
 
-**How:** the backend does all of it ([backend/google_calendar.py](../backend/google_calendar.py)): `POST /google-calendar/start` gives the consent screen's address, Google sends the student back to the app's `/google-calendar` page, which hands the code to `POST /google-calendar/connect`, and `POST /google-calendar/sync` syncs. `DELETE /google-calendar` disconnects: it removes the Cohort calendar from Google and takes back Cohort's access, and dates that came from Google stay as personal dates. Deleting an account does the same first. The connection is tied to the Cohort account that pressed Connect, so a link to Google's screen sent by someone else can't connect your Google Calendar to their account.
+**How:** the backend does all of it ([backend/google_calendar.py](../backend/google_calendar.py)): `POST /google-calendar/start` gives the consent screen's address, Google sends the student back to the app's `/google-calendar` page, which hands the code to `POST /google-calendar/connect`, and `POST /google-calendar/sync` brings in changes. `DELETE /google-calendar` disconnects: it takes back Cohort's access, and dates that came from Google stay as personal dates. Deleting an account does the same first. The connection is tied to the Cohort account that pressed Connect, so a link to Google's screen sent by someone else can't connect your Google Calendar to their account.
 
-Google's permissions are as narrow as this allows: make and fill calendars of its own (`calendar.app.created`), see the list of calendars (`calendar.calendarlist.readonly`) and read events in calendars they own (`calendar.events.owned.readonly`). It can't change or delete anything else in their Google Calendar.
+Google's permissions are both read-only: see the list of calendars (`calendar.calendarlist.readonly`) and read events in calendars they own (`calendar.events.owned.readonly`).
 
-**Data:** [20261208150000_google_calendar_sync.sql](../supabase/migrations/20261208150000_google_calendar_sync.sql). `google_calendar_connections` holds Google's refresh token, and `google_calendar_links` remembers which Google event became which Cohort date. The app can't read either table at all; only the backend can, with the service role key. The app asks `google_calendar_status()`, which says which Google account is connected and when it last synced, never the token. `python eval/check_google_calendar.py` (from backend/, in CI) runs the sync both ways against made-up Google calendars; [test_google_calendar_sync.sql](../supabase/scripts/test_google_calendar_sync.sql) checks the tables.
+**Data:** [20261209120000_google_calendar_import.sql](../supabase/migrations/20261209120000_google_calendar_import.sql). `google_calendar_connections` holds Google's refresh token, and `google_calendar_links` remembers which Google event became which Cohort date. The app can't read either table at all; only the backend can, with the service role key. The app asks `google_calendar_status()`, which says which Google account is connected and when it last synced, never the token. `python eval/check_google_calendar.py` (from backend/, in CI) runs the import against made-up Google calendars and fails if anything could write to Google; [test_google_calendar_import.sql](../supabase/scripts/test_google_calendar_import.sql) checks the tables.
 
 ### Setting it up (project lead, once)
-1. **Supabase:** run the migration in the SQL Editor, then `supabase/scripts/test_google_calendar_sync.sql` to check it.
-2. **Google Cloud console**, project `cohort-516816`:
+1. **Supabase:** run the migration in the SQL Editor, then `supabase/scripts/test_google_calendar_import.sql` to check it. If #168's `20261208150000_google_calendar_sync.sql` was run for testing, this one still works: it drops the column only that version used.
+2. **Google Cloud console**, in the project that owns Cohort's Google sign-in (the one whose branding is verified):
    - APIs & Services → Library: enable the **Google Calendar API**.
-   - Google Auth Platform → Data access: add the three scopes above.
+   - Google Auth Platform → Data access: add the two scopes above, and nothing else for calendars.
    - Google Auth Platform → Clients → the web client: under **Authorized redirect URIs** add `https://mycohort.ca/google-calendar`, `http://localhost:5173/google-calendar` and `http://127.0.0.1:5173/google-calendar`. Download its JSON if you need the secret; never commit it.
-   - Google Auth Platform → Audience: while the app is in **Testing**, only the test users listed there (100 at most) can connect, and Google asks them to reconnect every 7 days. For everyone, publish it and pass Google's verification for these "sensitive" scopes: it asks for the privacy policy link (https://mycohort.ca/privacy), a video of connecting, and proof you own mycohort.ca. Until then, a U of A Google account may also be blocked by the university's settings for unverified apps.
 3. **Render:** add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (from that client), check `FRONTEND_URL` is `https://mycohort.ca` (Google only sends students back to that address or localhost), and redeploy.
+4. **Vercel:** leave `VITE_GOOGLE_CALENDAR` unset until Google's verification passes, then set it to `on` and redeploy.
 
-Locally, put the same two values in `backend/.env`. Without them the app works as before, and Connect says Google Calendar isn't set up on the server.
+Locally, put the same two values in `backend/.env` and `VITE_GOOGLE_CALENDAR=on` in `frontend/.env`. Without the Google values the app works as before, and Connect says Google Calendar isn't set up on the server.
+
+### Getting verified by Google
+Both scopes are "sensitive", so before anyone outside the test users can connect without a warning (and before more than 100 people can), Google has to review the app. Branding verification, which the project already has, isn't enough. Under Google Auth Platform → Verification center, submit for data access verification. Google asks for:
+
+- **The live privacy policy**, https://mycohort.ca/privacy. It must say what Cohort does with Google data and include the Limited Use sentence; the Google Calendar section in [Privacy.tsx](../frontend/src/pages/Privacy.tsx) does both. The home page must link to it.
+- **Proof you own mycohort.ca**, through Google Search Console, by a Google account that's an owner of the Cloud project.
+- **Why each scope is needed:** "calendarlist.readonly to find which calendars the student owns; events.owned.readonly to read their one-time events and bring them into Cohort as personal dates. Cohort never writes to Google Calendar."
+- **A demo video** (unlisted on YouTube): on mycohort.ca, turn it on for your browser with the `localStorage` line above, press Connect, show Google's consent screen with the address bar showing the client id, then the events appearing in Cohort and one changing after an edit in Google. (A Vercel preview won't work: the backend only accepts Google sending students back to `FRONTEND_URL`.)
+
+Reviews often take a few weeks, and Google may ask for changes, which restarts the wait. Release doesn't depend on it: the switch stays off until it passes. While waiting, test users added under Audience can connect, after turning it on in their browser the same way (they see an "unverified app" warning, and Google asks them to reconnect every 7 days). U of A may still block outside apps on `@ualberta.ca` Google accounts no matter what Google decides; personal Gmail accounts aren't affected. Try connecting a ualberta.ca account during testing to find out.
 
 ## Study buddy
 You can have up to 5 buddies per course at once, and find up to 3 new ones per course per day (Edmonton time). Unmatching frees a place but doesn't give back one of the day's 3, so nobody can work through a whole class in one evening. Being paired with someone while you wait in the queue doesn't count toward your 3. Both limits are in `find_study_buddy_in_course` (called `find_study_buddy` until study groups, when `find_study_buddy` became a wrapper that takes the study group lock first). They were added in [supabase/migrations/20261129120000_multiple_study_buddies.sql](../supabase/migrations/20261129120000_multiple_study_buddies.sql), and the newest copy of the function is in [supabase/migrations/20261203120000_rematch_after_unmatch.sql](../supabase/migrations/20261203120000_rematch_after_unmatch.sql), renamed in [20261206130000_study_conversation_moderation.sql](../supabase/migrations/20261206130000_study_conversation_moderation.sql). Change them in a new migration that replaces the function, and in `MAX_BUDDIES_PER_COURSE` and `MAX_NEW_PER_DAY` in [frontend/src/lib/studyBuddy.ts](../frontend/src/lib/studyBuddy.ts) together.
@@ -257,6 +289,13 @@ In pair chats and study groups, text between ``` fences becomes a code block wit
 
 To set it up, run [supabase/migrations/20261208145000_chat_code_blocks.sql](../supabase/migrations/20261208145000_chat_code_blocks.sql) **before** deploying the frontend. Until it runs, messages over 2000 characters are refused. [supabase/scripts/test_chat_code_blocks.sql](../supabase/scripts/test_chat_code_blocks.sql) checks it.
 
+### Profile pictures
+Pressing your picture at the top of Manage account opens a picker: your first letter on grey or one of the 12 course colors, an emoji on a color, or a photo. Your study buddies see it in the inbox, the chat and the profile popup, and you see it on your account button. Only people you have an active pair match with see your picture, through `study_buddy_avatars`, and it's saved only through `save_avatar`. In a study group, members see your picture only if they also have an active match with you; everyone else sees your grey letter. Reporting a pair chat saves a copy of the reported person's photo; reporting a group message doesn't. A photo is cut to a 192px square in the browser (`photoFromFile` in [frontend/src/lib/avatar.ts](../frontend/src/lib/avatar.ts)), about 15 KB, and stored in the `profiles` row rather than Supabase Storage, so it's deleted with the account and there's no bucket to set up. All of this is in [supabase/migrations/20261208146000_profile_avatars.sql](../supabase/migrations/20261208146000_profile_avatars.sql). The color CHECK (0 to 11) must match `PALETTE`'s length, like `course_colors`. The database only takes the 40 emoji the picker offers (`is_avatar_emoji`), so a new one goes in both `AVATAR_EMOJIS` and that function.
+
+To set it up, run that migration after the chat migrations above, since it replaces `report_study_buddy` from `20261208144500_chat_previews.sql` (keeping its GIFs and files) and adds the photo. It can run before or after the frontend deploys: until it runs, everyone shows as their grey letter and Save on the picker shows an error. [supabase/scripts/test_profile_avatars.sql](../supabase/scripts/test_profile_avatars.sql) checks it.
+
+The Privacy Policy and Terms now mention pictures.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 
@@ -309,7 +348,7 @@ There are three switches: "Deadline reminders" (everything in the table except t
 
 Cohort asks people to turn notifications on exactly twice, and only while they're off: once in the popup after their first upload is saved, and once after their first study buddy search. Whatever they answer, it never asks again in that place (`wasAsked()` in [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts)). Notifications on the Manage account page is where to change it later.
 
-The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other.
+The hell week rule lives in two places that must agree: `makeForecast()` in [frontend/src/lib/planner.ts](../frontend/src/lib/planner.ts) draws the calendar's label, and `hell_week_for()` in the migration below decides the notification. Change one, change the other. Both count every course, even ones hidden with the calendar's course chips: those are saved only in the browser, so the notification can't see them.
 
 How it fits together:
 - [frontend/public/sw.js](../frontend/public/sw.js) shows the notifications. [frontend/src/lib/notifications.ts](../frontend/src/lib/notifications.ts) turns them on and off.
@@ -368,9 +407,9 @@ Saving an upload goes to the calendar and opens a popup ([frontend/src/component
 On phones the login page shows "Get Cohort as an app first" above the sign-in card ([frontend/src/components/InstallCard.tsx](../frontend/src/components/InstallCard.tsx)). It's asked before signing in on purpose: an iPhone's Home Screen app has its own login, so installing first means signing in once. On iPhone, notifications only work from the Home Screen app, so this matters. Android gets the browser's own install dialog. iPhone gets steps written for the browser in use (Safari before and after version 26, Chrome, or an app's built-in browser like Instagram's, which can't install at all), from `installGuide()` in [frontend/src/lib/install.ts](../frontend/src/lib/install.ts). **Check the steps on a real iPhone when Apple moves the Share button again.**
 
 ## How cooked are you?
-Two one-tap questions around an exam, each a card at the top of the calendar:
-- **How ready are you?** The day before, and on the day until the exam starts: "Ready" to "Not at all". Someone who answers "Not really" or worse gets a link to study buddy.
-- **How cooked are you?** Once it's over: "Aced it" to "Burnt to a crisp". Answering ticks the exam done.
+Two questions around an exam, each a card at the top of the calendar. You drag a slider through the five answers and press Confirm:
+- **How ready are you?** The day before, and on the day until the exam starts: "NOT AT ALL" to "READY" (dragging right means more ready). Someone who answers "Not really" or worse gets a link to study buddy.
+- **How cooked are you?** Once it's over: "LOCKED IN" to "IT'S GENUINELY WRAPS". Answering ticks the exam done.
 
 After answering you see how everyone else feels. It gives people a reason to open Cohort around an exam, not only when a reminder arrives.
 
@@ -383,7 +422,7 @@ After answering you see how everyone else feels. It gives people a reason to ope
 The rules are in [20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql), [20261203160000_ready_poll.sql](../supabase/migrations/20261203160000_ready_poll.sql) and [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts).
 
 ## Term wrapped
-Near the end of term, the day after the last deadline on your calendar, `/wrapped` opens: deadlines survived, exams written, your hell week, your busiest day, how many times you said you were cooked, and how you get things done (last minute or early). A card on the calendar and a notification say it's ready. "Share a picture" makes a story-sized image with a few numbers and mycohort.ca on it, on the person's device. It has no course names, and nothing is posted for them.
+Near the end of term, the day after the last deadline on your calendar, `/wrapped` opens: deadlines survived, exams written, your hell week, your busiest day, how many times you said you were cooked, and how you get things done (last minute or early). A card on the calendar and a notification say it's ready. It's one loud poster covering the whole screen ([frontend/src/components/WrappedCard.tsx](../frontend/src/components/WrappedCard.tsx)): the story layout on phones, the pattern on the left and the numbers on the right on computers. The shuffle button changes its colors and pattern. "Share" makes the same card at Instagram story size into a picture, on the person's device. It lists the person's own course codes (up to 5, then "+2"), nothing about anyone else, and nothing is posted for them. The card's font (Baloo 2) is loaded only when wrapped opens.
 
 - It needs 5 school deadlines in the term, and stays open through the first week of the next term.
 - Terms are Winter (January to April), Spring/Summer (May to August) and Fall (September to December).
@@ -418,7 +457,7 @@ Ticking a deadline done is meant to feel like a small win, so people come back t
 
 They aren't deadlines: they can't be ticked, moved or deleted, and nothing counts them (the sidebar, hell week, reminders, term wrapped). They're a list in [frontend/src/lib/campusDates.ts](../frontend/src/lib/campusDates.ts), so there's nothing to set up.
 
-**Every term, before it starts:** add the new term's dates to that file, copied from the U of A Calendar's Academic Schedule and the Registrar's Registration Dates and Deadlines page, for standard 13-week classes. Have a person check each one against those pages. A wrong withdrawal deadline costs a student a W or a term's fees, so never guess one. Winter 2027 is in. Good Friday and Easter Monday aren't, because nobody has confirmed them yet.
+**Every term, before it starts:** add the new term's dates to that file, copied from the U of A Calendar's Academic Schedule and the Registrar's Registration Dates and Deadlines page, for standard 13-week classes. Have a person check each one against those pages. A wrong withdrawal deadline costs a student a W or a term's fees, so never guess one. Winter 2027 is in. Add the term to `LAST_DAY_OF_CLASSES` and `NO_CLASSES` in `backend/main.py` at the same time. Good Friday and Easter Monday aren't, because nobody has confirmed them yet.
 
 **Moving a deadline.** On a computer, a deadline can be dragged to another day on the month grid. Only the day changes; its time stays. A line above the calendar says what moved and from where, with Undo, because a drag can be a slip. If saving fails (the same thing is already on that day), it goes back and the error shows above the calendar. Phones change the date in the deadline's popup: the bars are too small to grab there.
 
@@ -469,6 +508,7 @@ Gemini reads the syllabus; everything after that is plain code in [backend/main.
 - **Wrong years.** A date outside the term is moved into it when only one year fits (#128), but never a date that's inside another term the syllabus names, and never into a term that ended more than a month ago.
 - **No term and no years.** Gemini is told to use this year. If every date then comes back more than half a year in the past and the text never writes that year, they're next year's (a Winter schedule pasted in December). A date written more than a month away from every deadline, like "Last updated Nov 30, 2026" in a footer, doesn't count as writing the year.
 - **Not a day.** "Nov 31" or "TBA" in a date goes to the undated list, where the review popup asks for it. It used to make the whole upload unsaveable.
+- **An item Gemini wrote wrong.** One item with a missing date, a category not in the list or a broken repeating rule goes to the undated list without its date, and the rest of the syllabus is kept (`read_reply`). It used to fail the whole upload with a technical error. A reply that isn't readable at all, usually one cut off partway, is refused with "Couldn't read the deadlines this time", because what's before the cut would look like the whole syllabus.
 - **Repeating rules.** With nothing to say where a rule stops, it's asked about instead of becoming one deadline with the whole weight. Dates in Reading Week are skipped unless the syllabus lists them (`NO_CLASSES`, updated each term next to `LAST_DAY_OF_CLASSES`).
 - **Edmonton time.** Alberta stopped changing its clocks in 2026. The backend always uses the `tzdata` package pinned in `requirements.txt`, never the server's own files, which can be older and an hour off all winter.
 

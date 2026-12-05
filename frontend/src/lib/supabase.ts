@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js";
 
 // The one Supabase client the whole app uses. Import it from here instead of creating another.
 // The URL and public key come from frontend/.env (see the README's env setup step).
@@ -12,10 +12,27 @@ export const supabaseConfigured = supabaseUrl !== "" && supabaseKey !== "";
 // createClient crashes on an empty URL, so without keys it gets a placeholder that is never called.
 export const supabase = createClient(supabaseUrl || "http://localhost", supabaseKey || "missing-key");
 
+// Where Google, the email confirmation link and the password reset link send someone back to (#67): the page they
+// were on, so a link they opened logged out (a study buddy invite, a chat from a push) still opens once they're in.
+// The hash is left off because Supabase puts the login tokens there. Supabase accepts any page on the Site URL's
+// address; any other address (localhost, a preview) needs a `/**` entry in its Redirect URLs, or it goes to the Site URL.
+export function returnUrl(): string {
+  return window.location.origin + window.location.pathname + window.location.search;
+}
+
 // The logged in user's token for backend requests, so the backend knows who's asking.
 // Empty when no one is logged in (e.g. Supabase isn't set up locally).
 export async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export const NETWORK_ERROR = "Couldn't reach the server. Check your connection and try again.";
+
+// What to show for a failed login, sign-up, reset email or password change. When the request never got an answer, Supabase
+// returns an error whose message is the browser's own ("Failed to fetch" in Chrome, "Load failed" in Safari),
+// so say what happened instead (#70).
+export function authErrorText(error: AuthError): string {
+  return isAuthRetryableFetchError(error) ? NETWORK_ERROR : error.message;
 }
