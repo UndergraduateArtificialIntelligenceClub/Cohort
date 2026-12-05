@@ -72,7 +72,7 @@ A few decisions we're proud of:
 | **Hosting** | Vercel and Render |
 
 ## Run it locally
-The app starts without any keys, so you can look around right away. You need Node 22+ and Python 3.10+.
+The app starts without any keys, so you can look around right away. You need Node 22.22+ and Python 3.10+.
 
 ```bash
 git clone https://github.com/UndergraduateArtificialIntelligenceClub/Cohort
