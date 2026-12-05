@@ -1,7 +1,7 @@
 -- Profile pictures: your study buddies see a photo, an emoji or your first letter on a color you pick, in place
 -- of the plain grey letter. Chosen on the Manage account page (frontend/src/components/AvatarPicker.tsx).
--- Run after the study group migrations (20261206130000_study_conversation_moderation.sql and the rest of
--- that day), since it replaces their report_study_buddy(). Safe to run twice.
+-- Run after 20261208144500_chat_previews.sql, since it replaces that file's report_study_buddy() (which keeps
+-- each reported message's GIF and file) and adds the photo to it. Safe to run twice.
 --
 -- Who sees it: the same people who see your bio, only those you have an active study buddy match with, through
 -- study_buddy_avatars() below. Users can read their own row directly and change it only through save_avatar().
@@ -162,11 +162,14 @@ BEGIN
     SELECT coalesce(jsonb_agg(jsonb_build_object(
                'from', CASE WHEN recent.sender = me THEN 'reporter' ELSE 'reported' END,
                'body', recent.body,
+               'gif_id', recent.gif_id,
+               'file_name', recent.file_name,
+               'file_path', recent.file_path,
                'at', recent.created_at
            ) ORDER BY recent.position), '[]'::jsonb)
     INTO chat
     FROM (
-        SELECT sender, body, created_at, position FROM public.study_messages
+        SELECT sender, body, gif_id, file_name, file_path, created_at, position FROM public.study_messages
         WHERE conversation_id = conversation
         ORDER BY position DESC
         LIMIT 100

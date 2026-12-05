@@ -4,7 +4,7 @@ import { supabase, supabaseConfigured } from "./supabase";
 
 // Profile pictures: a photo, an emoji, or your first letter, on a color you pick. Shown to your study buddies
 // (components/Avatar.tsx) and on your own account button. No UI here; components/AvatarPicker.tsx changes it.
-// Columns and functions: supabase/migrations/20261208110000_profile_avatars.sql. Only people you have an active
+// Columns and functions: supabase/migrations/20261208146000_profile_avatars.sql. Only people you have an active
 // match with can see your picture.
 
 // color is a position in PALETTE (lib/courseColors.ts), null for the default grey
@@ -16,7 +16,7 @@ export type AvatarLook =
 export const DEFAULT_LOOK: AvatarLook = { kind: "letter", color: null };
 
 // The emoji to pick from. The database accepts only these (public.is_avatar_emoji in
-// 20261208110000_profile_avatars.sql), so change both lists together.
+// 20261208146000_profile_avatars.sql), so change both lists together.
 export const AVATAR_EMOJIS = [
   "😀", "😎", "🤓", "🥳", "😴", "🤠", "👻", "🤖",
   "🐶", "🐱", "🦊", "🐻", "🐼", "🐸", "🐧", "🦉",
