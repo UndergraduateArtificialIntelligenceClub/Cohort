@@ -1,4 +1,4 @@
--- Tests for undated items in the course library (bug 44): supabase/migrations/20261209100000_library_undated.sql.
+-- Tests for undated items in the course library (bug 44): supabase/migrations/20261209110000_library_undated.sql.
 --
 -- How to run: after running that migration, paste the whole file into Supabase → SQL Editor and run it,
 -- or `psql "$DATABASE_URL" -f supabase/scripts/test_library_undated.sql`.
