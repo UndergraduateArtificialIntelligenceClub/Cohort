@@ -23,6 +23,10 @@ type Attachment =
 
 type Props = {
   placeholder: string;
+  // While the chat is still checking access and loading
+  disabled: boolean;
+  // Pair chats on a computer start in the box; on phones and in groups the keyboard stays down until tapped
+  autoFocus: boolean;
   replyTo: { message: ChatMessage; name: string } | null;
   onCancelReply: () => void;
   onSend: (draft: Draft) => Promise<void>;
@@ -31,7 +35,7 @@ type Props = {
 // Touch keyboards have no Shift+Enter, so Enter is a new line there and the Send button sends
 const coarsePointer = () => window.matchMedia("(pointer: coarse)").matches;
 
-export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSend }: Props) {
+export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo, onCancelReply, onSend }: Props) {
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
@@ -77,7 +81,7 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
-    if (sending || attachment?.state === "uploading") return;
+    if (sending || disabled || attachment?.state === "uploading") return;
     const file = attachment?.state === "ready" ? { path: attachment.path, name: attachment.name } : undefined;
     if (!text.trim() && !file) return;
     send({ body: text, file }, () => {
@@ -103,15 +107,16 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
   // Pasting a screenshot or a copied file attaches it
   function onPaste(e: ClipboardEvent) {
     const file = e.clipboardData.files[0];
-    if (!file || attachment) return;
+    if (!file || attachment || disabled) return;
     e.preventDefault();
     attach(file);
   }
 
-  const canSend = !sending && attachment?.state !== "uploading" && (text.trim() !== "" || attachment !== null);
+  const canSend =
+    !sending && !disabled && attachment?.state !== "uploading" && (text.trim() !== "" || attachment !== null);
 
   return (
-    <div className="composer">
+    <div className="composer chat-bottom">
       {gifOpen && (
         <GifPicker
           onClose={() => setGifOpen(false)}
@@ -179,7 +184,7 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
           className="icon-btn"
           aria-label="Attach a file"
           title="Attach a file"
-          disabled={attachment !== null}
+          disabled={disabled || attachment !== null}
           onClick={() => fileRef.current?.click()}
         >
           <IconPaperclip size={18} />
@@ -198,7 +203,8 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
           placeholder={placeholder}
           aria-label="Message"
           className="input composer-input"
-          autoFocus
+          disabled={disabled}
+          autoFocus={autoFocus}
         />
         {gifsEnabled && (
           <button
@@ -206,6 +212,7 @@ export default function ChatComposer({ placeholder, replyTo, onCancelReply, onSe
             className={`composer-gif${gifOpen ? " is-open" : ""}`}
             aria-label="Send a GIF"
             aria-expanded={gifOpen}
+            disabled={disabled}
             data-gif-toggle
             onClick={() => setGifOpen(!gifOpen)}
           >

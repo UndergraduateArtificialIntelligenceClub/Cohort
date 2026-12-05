@@ -1,9 +1,10 @@
--- Tests for longer messages for code blocks: supabase/migrations/20261205145000_chat_code_blocks.sql.
+-- Tests for longer messages for code blocks: supabase/migrations/20261208145000_chat_code_blocks.sql.
 --
 -- How to run: after running that migration and the chat migrations before it, paste the whole file into
 -- Supabase → SQL Editor and run it, or `psql "$DATABASE_URL" -f supabase/scripts/test_chat_code_blocks.sql`.
 --
--- Ada (A) has a chat with Bea (B) and one with Cy (C) in TEST 994. Eve (E) is in none of them. Everything is in
+-- Ada (A) has a chat with Bea (B) and one with Cy (C) in TEST 994, and a study group with both. Eve (E) is in none
+-- of them. Everything is in
 -- one transaction that is rolled back at the end, so nothing is kept. Run the whole file at once; running only
 -- part of it may skip the ROLLBACK.
 --
@@ -34,6 +35,7 @@ DECLARE
     ac BIGINT;
     msg BIGINT;
     other_msg BIGINT;
+    grp BIGINT;
 BEGIN
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
     SELECT id INTO ab FROM public.study_matches WHERE user_a = a AND user_b = b;
@@ -49,6 +51,19 @@ BEGIN
         RAISE EXCEPTION 'FAIL: a message over 4000 characters was saved';
     EXCEPTION WHEN check_violation THEN
         RAISE NOTICE 'ok: messages go up to 4000 characters, so pasted code fits';
+    END;
+
+    -- Group chats (#137) take the same messages
+    grp := public.create_study_group('TEST 994', NULL, ARRAY[b, c]::UUID[], gen_random_uuid());
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+    PERFORM public.respond_to_study_group_invite(
+        (SELECT invite_id FROM public.my_study_group_invites() WHERE conversation_id = grp), true);
+    INSERT INTO public.study_messages (conversation_id, body) VALUES (grp, '```py' || chr(10) || repeat('x', 3990) || chr(10) || '```');
+    BEGIN
+        INSERT INTO public.study_messages (conversation_id, body) VALUES (grp, repeat('x', 4001));
+        RAISE EXCEPTION 'FAIL: a group message over 4000 characters was saved';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE 'ok: and the same in a group';
     END;
 END;
 $$;

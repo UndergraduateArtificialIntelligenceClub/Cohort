@@ -1,14 +1,15 @@
 -- Study buddy chat: attach any file, up to 25 MB.
--- Run after 20261205143000_chat_gifs.sql. Safe to run twice.
+-- Run after 20261208143000_chat_gifs.sql. Safe to run twice.
 --
 -- One file per message, in the private chat-files storage bucket, with an optional caption in body. The database
 -- fills in the file's size and type from storage, and which stored file it is (file_object), so the uploader
 -- can't swap in different content later. The type is what the uploader's browser said; the app only uses it to
 -- decide whether to show a picture. Stored names are random and don't name the uploader, since a forwarded file
 -- keeps its name.
--- This never asks which chat a message is in: it lets study_messages' own read policy decide what the sender can
--- see. Group chats (#137) move messages from match_id to a conversation id; they should alter study_messages in
--- place, so the columns the chat features add stay.
+-- This never asks which chat a message is in: it lets study_messages' own read policy decide what someone can see
+-- (#137: an active member, and only messages sent after their latest join), so it's the same in pair chats and
+-- groups. A file sent in a group before someone joined is one they can't download, and leaving a group loses
+-- access to its files.
 
 ALTER TABLE public.study_messages
     ADD COLUMN IF NOT EXISTS file_path TEXT,
@@ -41,8 +42,8 @@ ALTER TABLE public.study_messages ADD CONSTRAINT study_messages_file_check
 
 CREATE INDEX IF NOT EXISTS study_messages_file_idx ON public.study_messages (file_path) WHERE file_path IS NOT NULL;
 
--- Same as 20261205140000_chat_replies.sql, plus files: the file exists and is one the sender can read (their own
--- upload, or one in a chat they're in, for Forward), and its real size and type are filled in
+-- Same as 20261208140000_chat_replies.sql, plus files: the file exists and is one the sender can read (their own
+-- upload, or one in a message they can read, for Forward), and its real size and type are filled in
 CREATE OR REPLACE FUNCTION public.study_messages_before_insert()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -51,7 +52,9 @@ AS $$
 DECLARE
     stored storage.objects;
 BEGIN
-    IF NEW.reply_to IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.study_messages WHERE id = NEW.reply_to) THEN
+    IF NEW.reply_to IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.study_messages WHERE id = NEW.reply_to AND conversation_id = NEW.conversation_id
+    ) THEN
         RAISE EXCEPTION 'That message was not found.';
     END IF;
 
@@ -81,8 +84,9 @@ FOR EACH ROW EXECUTE FUNCTION public.study_messages_before_insert();
 -- file_object, file_size and file_type come from storage
 GRANT INSERT (file_path, file_name) ON public.study_messages TO authenticated;
 
--- What a chat list shows for a message: its text, or "GIF", or the file's name. my_study_chats is left alone
--- here because group chats (#137) rewrite it; its new version should use this for last_body.
+-- What a chat list shows for a message: its text, or "GIF", or the file's name. my_study_conversations
+-- (20261206120000_study_conversation_access.sql) is left alone here, so the app shows "Sent a GIF or file" for now;
+-- its next rewrite should use this for last_body.
 CREATE OR REPLACE FUNCTION public.study_message_preview(p_body TEXT, p_gif TEXT, p_file TEXT)
 RETURNS TEXT
 LANGUAGE sql
