@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { todayISO } from "../lib/library";
+import { todayISO } from "../lib/planner";
 
 // Login page demo, ported from CalendarAI Mini's HeroDemo:
 // lines of a sample syllabus are read one at a time and land on this month's calendar.

@@ -35,3 +35,10 @@ export const PERSONAL_LABEL = "Personal";
 export function courseLabel(d: { course: string | null }): string {
   return d.course ?? PERSONAL_LABEL;
 }
+
+// A deadline's name with its course, for buttons a screen reader reads on their own, like the ticks: three
+// courses can each have a "Quiz 1", so the title alone doesn't say which one you're ticking.
+// "CMPUT 174 Quiz 1", or "Quiz 1 (personal)" for a personal item.
+export function itemName(d: { course: string | null; title: string }): string {
+  return d.course === null ? `${d.title} (personal)` : `${d.course} ${d.title}`;
+}

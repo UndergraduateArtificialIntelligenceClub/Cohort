@@ -3,7 +3,7 @@ import { GoogleIcon, IconAlert, IconCheck, IconExternal, IconEye, IconEyeOff, Ic
 import InstallCard from "../components/InstallCard";
 import LoginDemo from "../components/LoginDemo";
 import { APP_NAME } from "../lib/config";
-import { supabase } from "../lib/supabase";
+import { returnUrl, supabase } from "../lib/supabase";
 import ForgotPassword from "./ForgotPassword";
 
 // Login and signup with @ualberta.ca emails: issue #31. Continue with Google: issue #65.
@@ -44,7 +44,7 @@ const btn = `inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowr
 const btnSecondary = `${btn} border-(--border-strong) bg-(--surface) shadow-[0_1px_2px_rgba(28,26,23,0.05)] hover:enabled:border-(--border-hover) hover:enabled:bg-(--subtle)`;
 const btnPrimary = `${btn} border-(--primary) bg-(--primary) text-(--on-primary) shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(28,26,23,0.2)] hover:enabled:border-(--primary-hover) hover:enabled:bg-(--primary-hover)`;
 const input =
-  "h-8 w-full rounded-md border border-(--border-strong) bg-(--surface) px-2.5 shadow-[0_1px_2px_rgba(28,26,23,0.05)] transition-[border-color,box-shadow] placeholder:text-(--ink-3) hover:not-focus:border-(--border-hover) focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-subtle)] focus:outline-none";
+  "h-8 w-full rounded-md border border-(--input-border) bg-(--surface) px-2.5 shadow-[0_1px_2px_rgba(28,26,23,0.05)] transition-[border-color,box-shadow] placeholder:text-(--ink-3) hover:not-focus:border-(--input-border-hover) focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-subtle)] focus:outline-none";
 
 function Login() {
   const id = useId();
@@ -55,9 +55,14 @@ function Login() {
   const [busy, setBusy] = useState<Busy>(null);
   const [forgot, setForgot] = useState(false);
 
-  // Clear a Google error out of the address bar so a refresh doesn't show it again
+  // Clear a Google error out of the address bar so a refresh doesn't show it again. Only the error goes:
+  // the rest of the address is the page they were going to, which opens once they sign in (#67).
   useEffect(() => {
-    if (oauthError()) window.history.replaceState(null, "", window.location.pathname);
+    if (!oauthError()) return;
+    const url = new URL(window.location.href);
+    for (const key of ["error", "error_code", "error_description"]) url.searchParams.delete(key);
+    url.hash = "";
+    window.history.replaceState(null, "", url);
   }, []);
 
   async function signInWithGoogle() {
@@ -67,8 +72,8 @@ function Login() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         // hd tells Google to only offer UAlberta accounts in its account picker. It's only a hint, the signup hook enforces it.
-        // Google sends the user back to this site afterwards (must be in Supabase's Redirect URLs)
-        options: { redirectTo: window.location.origin, queryParams: { hd: SCHOOL_DOMAIN } },
+        // Google sends the user back to the page they were on (see returnUrl for Supabase's Redirect URLs)
+        options: { redirectTo: returnUrl(), queryParams: { hd: SCHOOL_DOMAIN } },
       });
       if (error) {
         setMessage({ text: error.message, kind: "error" });
@@ -108,11 +113,11 @@ function Login() {
           setMessage({ text, kind: "error" });
         }
       } else {
-        // The confirmation link brings the user back to this site (must be in Supabase's Redirect URLs)
+        // The confirmation link brings the user back to the page they were on (see returnUrl)
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: returnUrl() },
         });
         if (error) {
           setMessage({ text: error.message, kind: "error" });

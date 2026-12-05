@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import type { AvatarLook } from "../lib/avatar";
 import { MAX_REPORT, block, report, unmatch } from "../lib/studyBuddy";
 import Avatar from "./Avatar";
 import BuddyProfile from "./BuddyProfile";
@@ -9,6 +10,8 @@ import Sheet from "./Sheet";
 type Props = {
   matchId: number;
   name: string;
+  // Their picture, if they've picked one (lib/avatar.ts)
+  look: AvatarLook | undefined;
   course: string;
   onLeave: (notice: string) => void;
   onBack?: () => void;
@@ -16,7 +19,7 @@ type Props = {
   setProfileOpen: (open: boolean) => void;
 };
 
-function PairStudyChatHeader({ matchId, name, course, onLeave, onBack, profileOpen, setProfileOpen }: Props) {
+function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, profileOpen, setProfileOpen }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reporting, setReporting] = useState(false);
@@ -58,7 +61,7 @@ function PairStudyChatHeader({ matchId, name, course, onLeave, onBack, profileOp
             <IconChevronLeft size={22} />
           </button>
           <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
-            <Avatar name={name} size="lg" />
+            <Avatar name={name} look={look} size="lg" />
             <span className="row-text">
               <span className="row-title">{name}</span>
               <span className="row-meta">{course}</span>
@@ -72,7 +75,7 @@ function PairStudyChatHeader({ matchId, name, course, onLeave, onBack, profileOp
       ) : (
         <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-3">
           <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
-            <Avatar name={name} size="lg" />
+            <Avatar name={name} look={look} size="lg" />
             <span className="row-text">
               <span className="row-title">{name}</span>
               <span className="row-meta">{course}</span>
@@ -141,6 +144,7 @@ function PairStudyChatHeader({ matchId, name, course, onLeave, onBack, profileOp
         <BuddyProfile
           matchId={matchId}
           name={name}
+          look={look}
           course={course}
           onClose={() => setProfileOpen(false)}
           onBlock={() => {
