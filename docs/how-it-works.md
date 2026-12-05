@@ -373,10 +373,20 @@ Two questions around an exam, each a card at the top of the calendar. You drag a
 
 After answering you see how everyone else feels. It gives people a reason to open Cohort around an exam, not only when a reminder arrives.
 
+**"How cooked are you?" is off for now** (decided 2026-12-05), so the team can try it on one course first. Both the card and the 5pm push only happen for exams in a course listed in the `cooked_poll_courses` table, and the list starts empty. "How ready are you?" isn't affected. Set up: run [20261210100000_cooked_poll_courses.sql](../supabase/migrations/20261210100000_cooked_poll_courses.sql), then deploy the frontend that goes with it. Nothing to redeploy on Supabase. To try it on a course (the biggest ones are on `/admin` under "Biggest courses this term"), in the SQL Editor:
+
+```sql
+INSERT INTO public.cooked_poll_courses (course) VALUES (public.normalize_course('CMPUT 174')) ON CONFLICT DO NOTHING;
+-- and to turn it off again:
+DELETE FROM public.cooked_poll_courses WHERE course = 'CMPUT 174';
+```
+
+The card shows up the next time the calendar loads. Once it's ready for everyone, a migration should drop the check rather than list every course.
+
 - **Which exams:** midterms and finals, and quizzes only when they look like one you sit: in a course with 5 or fewer quizzes, not named like a routine one ("Pre-class quiz 7.5 due", "Weekly quiz", "Practice quiz") and not due at 10pm or later, which means it's handed in online. Weekly and pre-class quizzes are never asked about (`isSatQuiz()` and `QUIZ_POLL_MAX` in [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts)).
 - **"Your class"** is everyone who answered for the same course, kind of exam and date. The two questions are counted separately.
 - **At least 5.** Results only show from 5 answers. Under that, you see everyone at the U of A who wrote something that week, also only from 5. You only see results for exams you answered about, and nobody sees what you picked.
-- **When.** "Cooked" appears at 5pm on the exam's day (or 3 hours after it starts) and stays 3 days. Midterms and finals also get one notification then.
+- **When.** In a listed course (see above), "cooked" appears at 5pm on the exam's day (or 3 hours after it starts) and stays 3 days. Midterms and finals also get one notification then.
 - **Closing a card.** Skipped or closed cards stay closed, with one exception: answer, close it while it still says "results show once 5 have", and it comes back by itself when there are results. The results are also in the exam's own popup (click it on the calendar) for a week after the exam.
 
 The rules are in [20261203140000_cooked_poll.sql](../supabase/migrations/20261203140000_cooked_poll.sql), [20261203160000_ready_poll.sql](../supabase/migrations/20261203160000_ready_poll.sql) and [frontend/src/lib/examPoll.ts](../frontend/src/lib/examPoll.ts).

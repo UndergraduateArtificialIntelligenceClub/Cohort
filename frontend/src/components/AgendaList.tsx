@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Deadline } from "../types";
 import { courseLabel, itemName } from "../lib/courses";
-import { loadDismissed, saveDismissed } from "../lib/finishAsk";
+import { lateThisTerm, loadDismissed, saveDismissed } from "../lib/finishAsk";
 import { bySchedule, courseCount, daysUntil, longDate, makeForecast, makePlan, weekLabel, whenLabel } from "../lib/planner";
 import { IconCheck, IconChevronRight } from "./Icons";
 
@@ -54,10 +54,11 @@ type RowProps = {
   onToggleDone: (d: Deadline) => void;
   popping?: boolean; // just ticked: shown ticked, with the pop
   drop?: CSSProperties; // just uploaded: drops in, after this delay
+  withDate?: boolean; // name the day too, for lists that aren't grouped by day
 };
 
 // One deadline: a big tick circle on the left, the rest opens it. Also used under the month grid.
-export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = false, drop }: RowProps) {
+export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = false, drop, withDate = false }: RowProps) {
   const ticked = d.done || popping;
   return (
     <li
@@ -78,6 +79,7 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = 
         <span className="ag-meta">
           <i className="dot" />
           {courseLabel(d)}
+          {withDate && ` · ${longDate(d.date)}`}
           {d.time && ` · ${whenLabel(d)}`}
           {d.weight != null && ` · ${d.weight}%`}
         </span>
@@ -89,9 +91,13 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = 
 function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek, polled, popping, progress, dropStyle }: Props) {
   const [dismissed, setDismissed] = useState(loadDismissed);
   const [showLater, setShowLater] = useState(false);
+  const [showLate, setShowLate] = useState(false);
 
   const plan = makePlan(deadlines, today, dismissed);
   const askFinished = plan.askFinished.filter((d) => !(d.id && polled?.has(d.id)));
+  // Everything late this term (lib/finishAsk.ts), apart from what "Did you finish?" is already asking about
+  const asking = new Set(askFinished);
+  const late = lateThisTerm(deadlines, today).filter((d) => !asking.has(d));
   // openOnly, like the month grid's label and the Sunday notification: a week that's all ticked off isn't hell week
   const { hell, startEarly } = makeForecast(deadlines, today, { openOnly: true });
   const hero = plan.nextUp;
@@ -114,7 +120,7 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
     saveDismissed(next);
   }
 
-  const row = (d: Deadline) => (
+  const row = (d: Deadline, withDate = false) => (
     <AgendaRow
       key={d.id ?? `${courseLabel(d)}-${d.title}-${d.date}`}
       deadline={d}
@@ -123,6 +129,7 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
       onToggleDone={onToggleDone}
       popping={!!d.id && !!popping?.has(d.id)}
       drop={dropStyle?.(d)}
+      withDate={withDate}
     />
   );
 
@@ -259,7 +266,7 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
           ) : (
             <h2 className="ag-h">{dayHeading(g.date, today)}</h2>
           )}
-          <ul className="ag-list">{g.items.map(row)}</ul>
+          <ul className="ag-list">{g.items.map((d) => row(d))}</ul>
         </section>
       ))}
       {hero && upcoming.length === 0 && <p className="muted">Nothing else coming up.</p>}
@@ -268,6 +275,24 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
           Show later deadlines ({upcoming.length - soon.length})
         </button>
       )}
+
+      {/* ---------- Late this term, opened on purpose to tick off what got done ---------- */}
+      {late.length > 0 &&
+        (showLate ? (
+          <section className="ag-sec" aria-labelledby="ag-late">
+            <h2 id="ag-late" className="ag-h">
+              Late this term
+            </h2>
+            <ul className="ag-list">{late.map((d) => row(d, true))}</ul>
+            <button type="button" className="btn btn-lg btn-block" onClick={() => setShowLate(false)}>
+              Hide late
+            </button>
+          </section>
+        ) : (
+          <button type="button" className="btn btn-lg btn-block" onClick={() => setShowLate(true)}>
+            Show late ({late.length})
+          </button>
+        ))}
     </div>
   );
 }

@@ -100,7 +100,11 @@ function readyOpen(d: Deadline, now: Date): boolean {
   return now < edmontonMoment(d.date, h, min);
 }
 
-function cookedOpen(d: Deadline, now: Date): boolean {
+// "How cooked are you?" is off for now (decided 2026-12-05): it's only asked about exams in a course the team
+// listed in cooked_poll_courses, to try it on one course first. The list starts empty, so nobody is asked. The
+// 5pm push follows the same list (pending_cooked_asks in supabase/migrations/20261210100000_cooked_poll_courses.sql).
+function cookedOpen(d: Deadline, now: Date, cookedCourses: ReadonlySet<string>): boolean {
+  if (d.course === null || !cookedCourses.has(normalizeCourse(d.course))) return false;
   const ago = -daysUntil(d.date, inEdmonton(now).date);
   return ago >= 0 && ago <= COOKED_DAYS && now >= cookedOpensAt(d);
 }
@@ -150,8 +154,15 @@ export function closePoll(closed: Closed, poll: ExamPoll): Closed {
   return next;
 }
 
-// The cards to show right now, soonest exam first
-export function examPolls(deadlines: Deadline[], votes: ExamVote[], closed: Closed, now: Date = new Date()): ExamPoll[] {
+// The cards to show right now, soonest exam first. cookedCourses: the courses that get "How cooked are you?"
+// (loadCookedCourses), normalized.
+export function examPolls(
+  deadlines: Deadline[],
+  votes: ExamVote[],
+  closed: Closed,
+  cookedCourses: ReadonlySet<string>,
+  now: Date = new Date()
+): ExamPoll[] {
   const quizzesIn = new Map<string, number>();
   for (const d of deadlines) {
     if (d.category !== "quiz" || d.course === null) continue;
@@ -163,7 +174,7 @@ export function examPolls(deadlines: Deadline[], votes: ExamVote[], closed: Clos
   for (const exam of deadlines) {
     if (!pollable(exam, quizzesIn)) continue;
     // Ready is skipped once the exam is ticked done: they've written it
-    const kind: PollKind | null = cookedOpen(exam, now) ? "cooked" : !exam.done && readyOpen(exam, now) ? "ready" : null;
+    const kind: PollKind | null = cookedOpen(exam, now, cookedCourses) ? "cooked" : !exam.done && readyOpen(exam, now) ? "ready" : null;
     if (!kind) continue;
     const vote = voteFor(exam, kind, votes);
     // The second key is how closed cards were remembered before the date was part of it
@@ -186,6 +197,14 @@ export async function loadExamVotes(): Promise<ExamVote[]> {
   const { data, error } = await supabase.rpc("my_exam_votes");
   if (error) throw new Error(`Couldn't load the exam poll: ${error.message}`);
   return (data as ExamVote[] | null) ?? [];
+}
+
+// The courses "How cooked are you?" is switched on for (see cookedOpen). Throws if they can't be loaded, e.g.
+// before the migration is run; the calendar then treats it as none, which is the same as off.
+export async function loadCookedCourses(): Promise<Set<string>> {
+  const { data, error } = await supabase.from("cooked_poll_courses").select("course");
+  if (error) throw new Error(error.message);
+  return new Set((data ?? []).map((row: { course: string }) => row.course));
 }
 
 // Answer one question for one exam (1 to 5). "cooked" also ticks it done. Returns what everyone said.
