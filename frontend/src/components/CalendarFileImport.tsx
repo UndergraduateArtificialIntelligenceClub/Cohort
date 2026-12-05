@@ -4,6 +4,7 @@
 import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
+import { failureMessage } from "../lib/apiErrors";
 import { readCalendarFile, isCalendarFile, toPersonal, type CalendarImport } from "../lib/calendarImport";
 import { PERSONAL_LABEL } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
@@ -60,13 +61,7 @@ function CalendarFileImport({ disabled }: Props) {
       setFound(result);
     } catch (e) {
       logEvent("parse_failed", "calendar");
-      const text =
-        e instanceof TypeError
-          ? "Couldn't reach the server. Is the backend running?"
-          : e instanceof Error
-            ? e.message
-            : "Something went wrong.";
-      setMessage({ text, kind: "error" });
+      setMessage({ text: failureMessage(e), kind: "error" });
     } finally {
       setLoading(false);
     }

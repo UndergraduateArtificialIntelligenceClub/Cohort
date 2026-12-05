@@ -4,6 +4,7 @@
 // They come in as personal items: a calendar event has no course we could trust, and a personal item stays
 // out of study buddy, the course library and everything else keyed on course (see isPersonal in courses.ts).
 import type { Deadline } from "../types";
+import { responseError } from "./apiErrors";
 import { API } from "./config";
 import { loadDeadlines } from "./deadlines";
 import { authHeaders } from "./supabase";
@@ -33,7 +34,7 @@ export async function readCalendarFile(file: File): Promise<CalendarImport> {
     headers: await authHeaders(),
     body: form,
   });
-  if (!res.ok) throw new Error(await errorMessage(res));
+  if (!res.ok) throw new Error(await responseError(res));
   const data: { events: CalendarEvent[]; left_out?: number } = await res.json();
 
   // The database only stops a school date being saved twice: a personal item has no course, and no two
@@ -58,15 +59,4 @@ export function toPersonal(e: CalendarEvent): Deadline {
     source_text: null,
     weight: null,
   };
-}
-
-// FastAPI sends errors as { "detail": "..." }
-async function errorMessage(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    // the body wasn't JSON, so fall through to the generic message
-  }
-  return `Server error (${res.status})`;
 }
