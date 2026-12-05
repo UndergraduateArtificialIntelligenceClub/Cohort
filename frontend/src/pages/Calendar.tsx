@@ -389,11 +389,11 @@ function Calendar() {
   const shown = popping.size === 0 ? listed : listed.map((d) => (d.id && popping.has(d.id) ? (byId.get(d.id) ?? d) : d));
   const progress = <TermProgress deadlines={deadlines ?? []} courseColors={courseColors} today={today} justDone={justDone} />;
   // The heaviest week coming up (hell week, lib/planner.ts), if there is one: its row on the grid is tinted
-  // and labeled. Counted like the sidebar: only what's still to do (not done, today or later) in the courses
-  // being shown, so the label and the sidebar never disagree. The forecast starts at this week.
-  // Hide done only changes the look: the label already leaves done items out, and they still count toward
-  // the term's usual week.
-  const hell = makeForecast(applyFilters(deadlines ?? [], { ...filters, hideDone: false }), today, { openOnly: true }).hell;
+  // and labeled. Only what's still to do (not done, today or later) counts. The forecast starts at this week.
+  // It counts every course, even ones hidden with the chips, because the Sunday notification (hell_week_for()
+  // in SQL) and the phone's list can't see the chips: hiding a course used to move the label to a different
+  // week than the notification named (bug 55a). Hiding a course still hides its items from the grid.
+  const hell = makeForecast(deadlines ?? [], today, { openOnly: true }).hell;
   const inHellWeek = (date: string) => !!hell && date >= hell.start && date <= addDays(hell.start, 6);
   const hellCourses = hell ? courseCount(hell.items) : 0;
   const hellLabel = hell && `Heaviest week ahead · ${hell.items.length} due across ${hellCourses} course${hellCourses === 1 ? "" : "s"}`;
