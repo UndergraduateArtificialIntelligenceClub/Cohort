@@ -11,7 +11,7 @@ Prints "ALL CHECKS PASSED", or stops at the first one that fails. CI runs it on 
 """
 
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -90,6 +90,17 @@ dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "al
 check("unless the syllabus lists that Friday itself", "2027-02-19" in dates, True)
 check("a rule with nothing to say where it stops is asked about",
       parse("Quizzes every Friday starting Jan 15 (10%)", [], "2027-01-05", [weekly]), ([], ["Weekly Quiz"]))
+check("with no term named, it stops at the last item that isn't the final",
+      parse("Quizzes every Friday starting Jan 15 (10%)", ["2027-02-26"], "2027-01-05", [weekly])[0][1:], [
+          "2027-01-15", "2027-01-22", "2027-01-29", "2027-02-05", "2027-02-12", "2027-02-19", "2027-02-26"])
+# A term missing from LAST_DAY_OF_CLASSES: Fall 2027's quizzes used to stop at a project due Nov 5 though
+# classes run into December, with the weights still adding up to 100%. Asking beats a date that's weeks early.
+fall_quiz = {**weekly, "start": "2027-09-10"}
+check("a term with no last day of classes asks, instead of stopping at the last other item",
+      parse("STAT 252 Fall 2027", ["2027-10-20", "2027-11-05"], "2027-09-01", [fall_quiz]),
+      (["2027-10-20", "2027-11-05"], ["Weekly Quiz"]))
+check("unless the syllabus says when it ends",
+      parse("STAT 252 Fall 2027", ["2027-11-05"], "2027-09-01", [{**fall_quiz, "end": "2027-12-03"}])[0][-1], "2027-12-03")
 
 # ---------- Weights ----------
 # The database refuses a weight outside 0 to 100 (20261204120000_weight_range.sql), and one such weight would
@@ -134,5 +145,26 @@ due = datetime(2027, 1, 16, 5, 59, tzinfo=timezone.utc)  # 11:59 PM on January 1
 check("a Canvas time in January 2027", (backend.format_canvas_date(due), backend.format_canvas_time(due)), ("2027-01-15", "23:59"))
 due = datetime(2027, 7, 16, 5, 59, tzinfo=timezone.utc)
 check("a Canvas time in July 2027", (backend.format_canvas_date(due), backend.format_canvas_time(due)), ("2027-07-15", "23:59"))
+
+# ---------- The U of A's dates are kept up to date ----------
+# Not a rule but a reminder, and the only check here that depends on the day it runs: CI goes red when the term
+# that's on now, or starts within 60 days, has no last day of classes. Without it a syllabus for that term has
+# its weekly items asked about instead of dated.
+TERM_STARTS = {"winter": 1, "spring": 5, "summer": 7, "fall": 9}  # the month each term's classes start
+
+
+def term_on(day: date) -> tuple[str, int]:
+    return max(((s, day.year) for s, month in TERM_STARTS.items() if month <= day.month), key=lambda t: TERM_STARTS[t[0]])
+
+
+today = backend.edmonton_today()
+for day in (today, today + timedelta(days=60)):
+    season, year = term_on(day)
+    if (season, year) not in backend.LAST_DAY_OF_CLASSES:
+        sys.exit(
+            f"FAIL: {season.title()} {year} is on now or starts within 60 days, and isn't in LAST_DAY_OF_CLASSES in backend/main.py.\n"
+            "  Copy its last day of classes (and any week with no classes, for NO_CLASSES) from the U of A Calendar's\n"
+            "  Academic Schedule, and have a person check it. Add the term to frontend/src/lib/campusDates.ts too."
+        )
 
 print("ALL CHECKS PASSED")
