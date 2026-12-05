@@ -22,10 +22,19 @@ import { useIsPhone } from "../lib/useIsPhone";
 // Only your own syllabus is shared to the library: a Canvas import only has upcoming items and no weights, so
 // sharing it would replace a fuller syllabus (#62), and a library entry is already there.
 type Source = { kind: "syllabus"; instructor: string | null } | { kind: "canvas" } | { kind: "library"; id: string };
-// What the review popup shows: undated items and the syllabus text only come from your own upload
+// What the review popup shows. The syllabus text only comes from your own upload; undated items come from an
+// upload or a library entry (bug 44), never Canvas.
 type Review = { deadlines: Deadline[]; undated: UndatedItem[]; text: string | null; from: Source };
 // What was confirmed in one review. share is the popup's "Share with classmates" tick (#66), only offered for a syllabus.
-type Batch = { parsed: Deadline[]; added: Deadline[]; fixes: EventCounts; from: Source; share: boolean };
+// undated is every item the syllabus gave no date for, kept so a retried save still shares them (bug 44).
+type Batch = {
+  parsed: Deadline[];
+  added: Deadline[];
+  undated: UndatedItem[];
+  fixes: EventCounts;
+  from: Source;
+  share: boolean;
+};
 
 function Upload() {
   const [text, setText] = useState("");
@@ -59,7 +68,8 @@ function Upload() {
   // Save what the user confirmed in the review popup, then show it on the calendar, where a popup says what was
   // added and offers to add the next course (components/SavedPopup.tsx).
   // added is undated items the user gave a date. Those dates are the user's guess, not the syllabus's,
-  // so they stay out of the course library for now.
+  // so they're shared without it. undated is every item the syllabus gave no date for, the ones the user dated too:
+  // that's what the course library keeps, so classmates who use it are asked about them as well (bug 44).
   // fixes is what the student changed in the review popup, counted once the save works (lib/metrics.ts)
   async function save(batches: Batch[]) {
     const all = batches.flatMap((b) => [...b.parsed, ...b.added]);
@@ -70,7 +80,7 @@ function Upload() {
       const newIds = await saveDeadlines(all);
       setUnsaved([]);
       const notes = new Set<string>();
-      for (const { parsed, fixes, from, share } of batches) {
+      for (const { parsed, undated, fixes, from, share } of batches) {
         logEvent("review_saved", from.kind, fixes);
         // The review popup only offers sharing for your own syllabus, and only a syllabus source can reach
         // shareDeadlines. Said on the calendar when the student asked to share but classmates won't see it.
@@ -87,7 +97,7 @@ function Upload() {
           // why is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
           // hidden entry that owned this course and prof, so nobody else's upload could be listed.
           else if (from.kind === "syllabus" && share && parsed.length > 0 && why === null)
-            await shareDeadlines(parsed, from.instructor);
+            await shareDeadlines(parsed, undated, from.instructor);
         } catch (e) {
           console.error(e);
           if (from.kind !== "library") notes.add("Couldn't add it to the course library.");
@@ -229,7 +239,7 @@ function Upload() {
         onUse={(s: SharedSyllabus) =>
           openReview({
             deadlines: s.deadlines,
-            undated: [],
+            undated: s.undated,
             text: null,
             from: { kind: "library", id: s.id },
           })
@@ -348,10 +358,10 @@ function Upload() {
           undated={review.undated}
           source={review.from.kind}
           syllabusText={review.text}
-          onDone={(parsed, added, fixes, share) => {
+          onDone={(parsed, added, undated, fixes, share) => {
             setReview(null);
             setReviewOpen(false);
-            save([...unsaved, { parsed, added, fixes, from: review.from, share }]);
+            save([...unsaved, { parsed, added, undated, fixes, from: review.from, share }]);
           }}
           onCancel={() => {
             setReviewOpen(false);
