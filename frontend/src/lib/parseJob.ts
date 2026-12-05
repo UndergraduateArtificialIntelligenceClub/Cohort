@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { failureMessage, responseError } from "./apiErrors";
 import { API } from "./config";
 import { logEvent } from "./metrics";
 import { authHeaders } from "./supabase";
@@ -75,17 +76,6 @@ export function clearParseJob() {
   set({ status: "idle" });
 }
 
-// Turns a failed backend response into a readable message. FastAPI sends errors as { "detail": "..." }
-async function readError(res: Response) {
-  try {
-    const body = await res.json();
-    if (typeof body.detail === "string") return body.detail;
-  } catch {
-    // the body wasn't JSON, so fall through to the generic message
-  }
-  return `Server error (${res.status})`;
-}
-
 async function request(file: File | null, text: string, uploadId: string, signal: AbortSignal): Promise<ParseResponse> {
   // The backend only parses for logged in users. The upload id is the same on the resend below, so the backend
   // counts the upload once toward the day's limit.
@@ -103,7 +93,7 @@ async function request(file: File | null, text: string, uploadId: string, signal
       signal,
     });
   }
-  if (!res.ok) throw new Error(await readError(res));
+  if (!res.ok) throw new Error(await responseError(res));
   return res.json();
 }
 
@@ -170,11 +160,7 @@ export async function startParse(file: File | null, text: string): Promise<void>
   } catch (e) {
     if (mine !== run) return;
     logEvent("parse_failed", "syllabus");
-    let error = "Something went wrong.";
-    if (timedOut) error = TOO_LONG;
-    else if (e instanceof TypeError) error = "Couldn't reach the server. Is the backend running?";
-    else if (e instanceof Error) error = e.message;
-    set({ status: "failed", error });
+    set({ status: "failed", error: timedOut ? TOO_LONG : failureMessage(e) });
     deliver();
   } finally {
     document.removeEventListener("visibilitychange", onHide);
