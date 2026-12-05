@@ -15,7 +15,8 @@ export type AvatarLook =
 
 export const DEFAULT_LOOK: AvatarLook = { kind: "letter", color: null };
 
-// The emoji to pick from. No keycaps or letters: the database refuses anything with a letter or digit in it.
+// The emoji to pick from. The database accepts only these (public.is_avatar_emoji in
+// 20261205120000_profile_avatars.sql), so change both lists together.
 export const AVATAR_EMOJIS = [
   "😀", "😎", "🤓", "🥳", "😴", "🤠", "👻", "🤖",
   "🐶", "🐱", "🦊", "🐻", "🐼", "🐸", "🐧", "🦉",
@@ -45,12 +46,30 @@ function firstName(user: User): string {
 // name is the first name my buddies see, for the letter.
 export type Me = { name: string; look: AvatarLook };
 let me: Me | undefined;
+// Whose picture me is, so a different login on the same tab never shows the last person's
+let meUserId: string | undefined;
 let loading: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 
-function setMe(next: Me) {
+function setMe(next: Me | undefined) {
   me = next;
   listeners.forEach((listener) => listener());
+}
+
+// Logging out doesn't reload the page, so on a shared computer the next person to log in on this tab would see
+// the last person's picture on the account button and in the picker. Forget it whenever the login changes; the
+// next useMe() loads the new person's.
+if (supabaseConfigured) {
+  supabase.auth.onAuthStateChange((_event, session) => {
+    if (session?.user.id === meUserId) return;
+    meUserId = undefined;
+    loading = undefined;
+    // Outside the auth callback: Supabase warns against awaiting its own calls in here, and setMe re-renders
+    setTimeout(() => {
+      setMe(undefined);
+      if (session && listeners.size > 0) loading = loadMe();
+    }, 0);
+  });
 }
 
 function subscribe(listener: () => void) {
@@ -69,11 +88,19 @@ export function useMe(): Me | undefined {
 async function loadMe(): Promise<void> {
   const { data: auth } = await supabase.auth.getSession();
   const user = auth.session?.user;
-  if (!user) return;
+  if (!user) {
+    // Not logged in yet: let the next useMe() try again
+    loading = undefined;
+    return;
+  }
   const { data, error } = await supabase
     .from("profiles")
     .select("avatar_emoji, avatar_color, avatar_photo")
     .maybeSingle();
+  // Someone else logged in while this was loading: theirs is on its way instead
+  const { data: now } = await supabase.auth.getSession();
+  if (now.session?.user.id !== user.id) return;
+  meUserId = user.id;
   // A picture that fails to load is the plain letter, never an error: it's only decoration
   setMe({ name: firstName(user), look: error ? DEFAULT_LOOK : fromRow(data) });
 }

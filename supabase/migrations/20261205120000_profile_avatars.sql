@@ -20,16 +20,31 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_emoji TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_color SMALLINT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_photo TEXT;
 
+-- The 40 emoji the picker offers (AVATAR_EMOJIS in frontend/src/lib/avatar.ts; keep the two lists the same), and
+-- nothing else, so the "emoji" can't be text or a hate symbol typed in through the API.
+CREATE OR REPLACE FUNCTION public.is_avatar_emoji(p_emoji TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+IMMUTABLE
+PARALLEL SAFE
+SET search_path = ''
+AS $$
+    SELECT p_emoji = ANY (ARRAY[
+        '😀', '😎', '🤓', '🥳', '😴', '🤠', '👻', '🤖',
+        '🐶', '🐱', '🦊', '🐻', '🐼', '🐸', '🐧', '🦉',
+        '🐢', '🐙', '🦄', '🐝', '🌻', '🌵', '🍄', '🌈',
+        '🔥', '⚡', '🌙', '⭐', '☕', '🍕', '🍩', '🧋',
+        '📚', '✏️', '🎧', '🎮', '🎨', '⚽', '🏀', '🚀'
+    ]);
+$$;
+
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_avatar_check;
 ALTER TABLE public.profiles ADD CONSTRAINT profiles_avatar_check CHECK (
     NOT (avatar_photo IS NOT NULL AND avatar_emoji IS NOT NULL)
     -- Same 12 colors as course_colors
     AND (avatar_color IS NULL OR avatar_color BETWEEN 0 AND 11)
-    -- One emoji, which can be several code points (skin tones, flags, joined emoji), and never letters or digits,
-    -- so it can't be used to write a word
-    AND (avatar_emoji IS NULL OR (
-        char_length(avatar_emoji) BETWEEN 1 AND 16 AND avatar_emoji !~ '[[:alnum:][:space:]]'
-    ))
+    -- Only one of the picker's emoji
+    AND (avatar_emoji IS NULL OR public.is_avatar_emoji(avatar_emoji))
     -- Only a JPEG or WebP picture, as made by photoFromFile() in frontend/src/lib/avatar.ts. 200,000 characters
     -- is about 150 KB, ten times what the browser makes, so this is only a backstop.
     AND (avatar_photo IS NULL OR (
@@ -59,7 +74,7 @@ BEGIN
     IF p_color IS NOT NULL AND p_color NOT BETWEEN 0 AND 11 THEN
         RAISE EXCEPTION 'That color isn''t one of the choices.';
     END IF;
-    IF emoji IS NOT NULL AND (char_length(emoji) > 16 OR emoji ~ '[[:alnum:][:space:]]') THEN
+    IF emoji IS NOT NULL AND NOT public.is_avatar_emoji(emoji) THEN
         RAISE EXCEPTION 'Pick one emoji.';
     END IF;
     IF photo IS NOT NULL AND char_length(photo) > 200000 THEN

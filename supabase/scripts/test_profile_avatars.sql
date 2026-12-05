@@ -83,6 +83,18 @@ BEGIN
     BEGIN PERFORM public.save_avatar('lol', NULL, NULL); EXCEPTION WHEN OTHERS THEN msg := SQLERRM; END;
     IF msg IS DISTINCT FROM 'Pick one emoji.' THEN RAISE EXCEPTION 'FAIL: letters saved as an emoji (%)', msg; END IF;
 
+    -- Not letters, not a symbol that isn't in the picker, not two emoji
+    msg := NULL;
+    BEGIN PERFORM public.save_avatar('卐', NULL, NULL); EXCEPTION WHEN OTHERS THEN msg := SQLERRM; END;
+    IF msg IS DISTINCT FROM 'Pick one emoji.' THEN RAISE EXCEPTION 'FAIL: a symbol outside the picker saved (%)', msg; END IF;
+
+    msg := NULL;
+    BEGIN PERFORM public.save_avatar('🐸🐸', NULL, NULL); EXCEPTION WHEN OTHERS THEN msg := SQLERRM; END;
+    IF msg IS DISTINCT FROM 'Pick one emoji.' THEN RAISE EXCEPTION 'FAIL: two emoji saved (%)', msg; END IF;
+
+    -- Every emoji in the picker is accepted (✏️ carries an invisible variation selector, the likeliest to differ)
+    PERFORM public.save_avatar('✏️', NULL, NULL);
+
     msg := NULL;
     BEGIN PERFORM public.save_avatar(NULL, NULL, 'data:image/svg+xml;base64,PHN2Zz4='); EXCEPTION WHEN OTHERS THEN msg := SQLERRM; END;
     IF msg NOT LIKE 'That file isn''t a photo%' THEN RAISE EXCEPTION 'FAIL: an SVG saved (%)', msg; END IF;
