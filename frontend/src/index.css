@@ -3814,15 +3814,21 @@
     text-align: center;
   }
 
-  /* Phones: the full width of the composer and half the screen tall, where the keyboard was */
+  /* Phones: the full width of the screen and half of it tall, where the keyboard was. It sits in the composer
+     and pushes the messages up instead of floating over them: on iPhones a scrolling panel laid over the
+     scrolling message list sometimes didn't take swipes at all. */
   @media (max-width: 640px) {
     .gif-picker {
-      left: 0;
+      position: static;
       width: auto;
       max-width: none;
       height: 50vh;
       height: 50dvh;
       max-height: none;
+      margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) var(--space-3);
+      border-width: 0 0 1px;
+      border-radius: 0;
+      box-shadow: none;
     }
   }
 
