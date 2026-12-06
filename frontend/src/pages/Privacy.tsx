@@ -94,6 +94,14 @@ function Privacy() {
           buddy ever sees your email address, CCID or Google photo, and nobody is told if you block or report them.
         </li>
         <li>
+          <strong>Friends:</strong> anyone with a Cohort account who opens your invite link or scans your QR code
+          sees your first name and picture before connecting. Once connected, a friend sees the same as a study
+          buddy: your first name, bio, picture, the classes you both have this term, and what you send them. Never
+          your calendar or your email. Nobody else can find you, since there's no search or username. Making a new
+          link turns the old one off. Scanning a code uses your camera only while the scanner is open, on your
+          device; nothing from the camera is saved or sent.
+        </li>
+        <li>
           <strong>Study groups:</strong> if you're invited to one, you see who invited you, the course and the
           group's name. Members see the group's name, the course, each other's first names and when each person
           joined, and the person who started it sees who they invited and whether they've answered. You only see
@@ -115,7 +123,7 @@ function Privacy() {
       <p>
         A few members of the Cohort team can reach the database to run and fix the app. They only look at someone's
         data when they need to, for example to answer your request or to deal with a report. When you report a
-        study buddy, we save your note, the course, both of your email addresses, the reported person's first name
+        study buddy or a friend, we save your note, the course (if there is one), both of your email addresses, the reported person's first name
         and bio, their photo if you report a one-on-one chat, and part of the chat: the last 100 messages of a
         one-on-one chat, or in a group, the message you reported and up to two messages either side of it that you
         could see. That's so the team can decide whether to suspend that account. To see what's working, the team
@@ -162,8 +170,9 @@ function Privacy() {
         heads-up 3 days before exams and anything worth 15% or more), a list of what's due today at 9 AM, a
         summary of your week on Sunday morning, a
         nudge to answer the exam poll after a midterm or final, a note when your term wrapped is ready, one reminder to add your courses when a new term starts, a note when classmates changed a date you share, and study
-        buddy alerts (a new match, new messages, or an invitation to a study group). A study buddy alert says which
-        course, and for a match or an invitation who, never what anyone wrote or a group's name. Nothing is sent
+        buddy alerts (a new match or friend, new messages, or an invitation to a study group). A study buddy alert
+        says which course, and for a match, a friend or an invitation who, never what anyone wrote or a group's
+        name. Nothing is sent
         between 11 PM and 8 AM Edmonton time. You can turn each kind off under Notifications on the
         Manage account page, or block notifications in your browser.
       </p>

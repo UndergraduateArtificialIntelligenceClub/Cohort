@@ -64,6 +64,12 @@ function Terms() {
         to use, and not one of someone else.
       </p>
       <p>
+        You can also add friends with your invite link or QR code. Anyone you give it to who has a Cohort account
+        can see your first name and picture and connect with you, so only share it with people you want to chat
+        with. Making a new link turns the old one off. Friends follow the same rules as study buddies: you can
+        remove, block or report a friend the same way.
+      </p>
+      <p>
         You can unmatch or block someone at any time. Unmatching ends the chat, and you won't be paired with
         that person again in that course for at least a day. Any study group you're both in carries on. Blocking
         ends your chat and takes you out of every study group you share, and you won't be paired again in any

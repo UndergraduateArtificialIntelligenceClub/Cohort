@@ -49,6 +49,27 @@ test("a group push names the course but not the group or the message", () => {
   });
 });
 
+test("a friend push says who joined from the invite link, never a course or the message", () => {
+  const data = {
+    conversation_kind: "pair" as const,
+    conversation_id: "52",
+    match_id: 8,
+    course: null,
+    partner_name: "Ben",
+    new_match: true,
+  };
+  assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
+    title: "New friend on Cohort",
+    body: "Ben joined from your invite link. Say hi!",
+    url: "/study-buddy?conversation=52&chat=8",
+    tag: "conv-52",
+    badge: 2,
+  });
+  const message = composeNotification({ ...delivery, kind: "study_buddy", data: { ...data, new_match: false } });
+  assert.equal(message.title, "New message from Ben");
+  assert.equal(message.body, "Your friend chat");
+});
+
 test("an invitation push says who and which course, and opens the inbox", () => {
   const data = {
     conversation_kind: "invite" as const,

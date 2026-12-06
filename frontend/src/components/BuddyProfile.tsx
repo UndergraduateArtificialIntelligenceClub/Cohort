@@ -11,7 +11,8 @@ type Props = {
   name: string;
   // Their picture, if they've picked one (lib/avatar.ts)
   look: AvatarLook | undefined;
-  course: string;
+  // null for a friend (lib/friends.ts)
+  course: string | null;
   onClose: () => void;
   onBlock?: () => void;
   onReport?: () => void;
@@ -54,7 +55,11 @@ function BuddyProfile({ matchId, name, look, course, onClose, onBlock, onReport 
         <Avatar name={name} look={look} size="xl" />
         <div>
           <p className="modal-title">{name}</p>
-          <p className="muted text-sm">{matchId === undefined ? `In your study group for ${course}` : `Your study buddy in ${course}`}</p>
+          <p className="muted text-sm">
+            {matchId === undefined
+              ? `In your study group for ${course}`
+              : course === null ? "Your friend on Cohort" : `Your study buddy in ${course}`}
+          </p>
         </div>
       </div>
 
