@@ -6,7 +6,7 @@ import { PERSONAL_LABEL } from "../lib/courses";
 import type { ColorChoices } from "../lib/courseColors";
 import { toggleCourse, type Filters } from "../lib/filters";
 
-// The Courses button on the Calendar (#79), in the calendar's toolbar on computers. It used to be a row of chips, one per course, which got long with
+// The Courses button on the Calendar (#79), next to the month's name on computers. It used to be a row of chips, one per course, which got long with
 // five courses plus Personal and U of A dates, so it's one button now (the dropdown from Abdel's redesign, #136,
 // in the current look). The button shows the first few course colors and how many things are hidden, so nobody
 // thinks deadlines went missing. The list has your courses first, each with a box to show or hide it and a dot
@@ -18,8 +18,6 @@ type Props = {
   filters: Filters;
   onChange: (update: (filters: Filters) => Filters) => void;
   onPickColor: (course: string, color: number) => void;
-  // Open the list under the button's right edge (computers, where it sits at the calendar toolbar's right end)
-  alignEnd?: boolean;
 };
 
 const courseVar = (color: string) => ({ "--c": color }) as CSSProperties;
@@ -27,7 +25,7 @@ const courseVar = (color: string) => ({ "--c": color }) as CSSProperties;
 // How many color dots the button shows before it stops
 const BUTTON_DOTS = 4;
 
-function CalendarFilters({ courseColors, colorChoices, filters, onChange, onPickColor, alignEnd = false }: Props) {
+function CalendarFilters({ courseColors, colorChoices, filters, onChange, onPickColor }: Props) {
   const [open, setOpen] = useState(false);
   // The course whose color picker is open
   const [picking, setPicking] = useState<string | null>(null);
@@ -147,7 +145,7 @@ function CalendarFilters({ courseColors, colorChoices, filters, onChange, onPick
       </button>
 
       {open && (
-        <div className={`courses-pop${alignEnd ? " is-end" : ""}`} role="dialog" aria-label="Courses">
+        <div className="courses-pop" role="dialog" aria-label="Courses">
           {courses.length > 0 ? (
             <ul className="courses-list">{courses.map(([course, color]) => row(course, color, true))}</ul>
           ) : (

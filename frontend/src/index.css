@@ -792,8 +792,8 @@
   }
 
   /* The Courses button on the Calendar (components/CalendarFilters.tsx): one button that opens a list of
-     courses, instead of a chip per course. Computers have it in the calendar toolbar by Hide done; phones on
-     its own row. */
+     courses, instead of a chip per course. Computers have it next to the month's name in the calendar toolbar;
+     phones on its own row. */
   .courses {
     position: relative;
   }
@@ -845,8 +845,7 @@
     transform: rotate(180deg);
   }
 
-  /* The list, in the account menu's style. It opens under the button's left edge on phones, or its right edge
-     in the calendar toolbar, so it never runs off the screen. */
+  /* The list, in the account menu's style, opening under the button's left edge */
   .courses-pop {
     position: absolute;
     top: calc(100% + var(--space-1));
@@ -859,11 +858,6 @@
     background: var(--surface);
     box-shadow: var(--shadow-float);
     animation: rise-in var(--duration) var(--ease);
-  }
-
-  .courses-pop.is-end {
-    right: 0;
-    left: auto;
   }
 
   .courses-list {

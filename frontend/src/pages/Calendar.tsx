@@ -504,8 +504,8 @@ function Calendar() {
   const pickedCampus = campusDatesOn(pickedDay, campusDates);
 
   // The Courses button: shows or hides each course, Personal and U of A dates, and picks course colors. Computers
-  // have it in the calendar's own toolbar next to Hide done, since both change what the grid shows; phones on its
-  // own row under the title, since their toolbar has no room.
+  // have it in the calendar's own toolbar right after the month's name, since it changes what the grid shows;
+  // phones on its own row under the title, since their toolbar has no room.
   // The phone's List view names the course on every row and has no filters, so it doesn't get this.
   const filterBar = !showList && !!deadlines && (
     <CalendarFilters
@@ -514,7 +514,6 @@ function Calendar() {
       filters={filters}
       onChange={setFilters}
       onPickColor={pickColor}
-      alignEnd={!isPhone}
     />
   );
 
@@ -799,7 +798,7 @@ function Calendar() {
                   </span>
                 );
               }}
-              // Courses and Hide done change what the calendar shows, so they sit with its own controls (#79)
+              // Courses and Hide done change what the calendar shows, so they sit in its own toolbar (#79)
               toolbarElements={{
                 courses: () => filterBar || null,
                 hideDone: () => (
@@ -816,7 +815,7 @@ function Calendar() {
                   </button>
                 ),
               }}
-              headerToolbar={{ start: "title", center: "", end: `${isPhone ? "" : "courses "}hideDone today prev,next` }}
+              headerToolbar={{ start: isPhone ? "title" : "title courses", center: "", end: "hideDone today prev,next" }}
             />
           </section>
           {!isPhone && emptyCard}
