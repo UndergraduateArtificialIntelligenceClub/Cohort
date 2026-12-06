@@ -791,98 +791,207 @@
     color: var(--on-primary);
   }
 
-  /* Course chips under the Calendar title (components/CalendarFilters.tsx). Each chip is two buttons:
-     the color dot (opens ColorPopover) and the name (shows or hides the course). */
-  .cal-filters {
+  /* The Courses button on the Calendar (components/CalendarFilters.tsx): one button that opens a list of
+     courses, instead of a chip per course. Computers have it next to Add event; phones on their own row. */
+  .courses {
+    position: relative;
+  }
+
+  .cal-courses-row {
     margin: calc(var(--space-3) - var(--space-5)) 0 var(--space-4);
   }
 
-  .chip.cal-course {
-    position: relative;
-    gap: 0;
-    padding: 0;
+  .courses-btn[aria-expanded="true"] {
+    border-color: var(--btn-border-hover);
+    background: var(--btn-bg-hover);
   }
 
-  .cal-course-dot,
-  .cal-course-name {
+  /* Each course's color, overlapping like avatars */
+  .courses-dots {
     display: inline-flex;
+  }
+
+  .courses-dots .dot {
+    width: 10px;
+    height: 10px;
+    box-shadow: 0 0 0 2px var(--btn-bg);
+  }
+
+  .courses-dots .dot + .dot {
+    margin-left: -3px;
+  }
+
+  .courses-dots .dot.is-off {
+    background: var(--border-strong);
+  }
+
+  /* "2 hidden": so nobody thinks deadlines went missing */
+  .courses-hidden {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--warn-subtle);
+    color: var(--warn);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .courses-chevron {
+    color: var(--ink-3);
+    transition: transform var(--duration) var(--ease);
+  }
+
+  .courses-btn[aria-expanded="true"] .courses-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* The list, in the account menu's style. It opens under the button's left edge, or its right edge next to
+     Add event, so it never runs off the screen. */
+  .courses-pop {
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 0;
+    z-index: 30;
+    width: 260px;
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .page-actions .courses-pop {
+    right: 0;
+    left: auto;
+  }
+
+  .courses-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Personal and U of A dates aren't courses, so they sit under a line */
+  .courses-other {
+    margin-top: var(--space-1);
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--border);
+  }
+
+  .courses-empty {
+    padding: var(--space-2);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+
+  .courses-row {
+    position: relative;
+    display: flex;
     align-items: center;
-    height: 100%;
+    border-radius: var(--radius);
+    transition: background var(--duration) var(--ease);
+  }
+
+  .courses-row:hover {
+    background: var(--subtle);
+  }
+
+  .courses-toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 var(--space-2);
     border: 0;
     background: none;
-    color: inherit;
+    color: var(--ink);
     font: inherit;
-  }
-
-  /* The dot's button is wider than the dot, so it's easy to hit */
-  .cal-course-dot {
-    justify-content: center;
-    width: 26px;
-    padding: 0 0 0 4px;
-  }
-
-  button.cal-course-dot {
+    font-weight: 500;
+    text-align: left;
     cursor: pointer;
   }
 
-  .cal-course-dot .dot {
+  /* The checkbox: the course's color, filled with a tick while it's shown, an empty outline once hidden */
+  .courses-check {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
+    border-radius: 4px;
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
+    /* A dark tick: white failed 3:1 on the lighter course colors (yellow, orange, blue, grey) */
+    color: rgb(0 0 0 / 0.85);
+    transition: background var(--duration) var(--ease);
+  }
+
+  .courses-row.is-hidden .courses-check {
+    background: transparent;
+  }
+
+  .courses-row.is-hidden .courses-check svg {
+    opacity: 0;
+  }
+
+  .courses-row.is-hidden .courses-name {
+    color: var(--ink-3);
+  }
+
+  .courses-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Change color: a dot at the row's end that rings when pointed at */
+  .courses-color {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+
+  .courses-color .dot {
     transition: box-shadow var(--duration) var(--ease), transform var(--duration) var(--ease);
   }
 
-  /* Hovering the dot rings it, so it reads as something you can click */
-  button.cal-course-dot:hover .dot,
-  button.cal-course-dot[aria-expanded="true"] .dot {
+  .courses-color:hover .dot,
+  .courses-color[aria-expanded="true"] .dot {
     transform: scale(1.25);
     box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
   }
 
-  .cal-course-name {
-    padding: 0 10px 0 4px;
-    cursor: pointer;
-  }
-
-  .chip.cal-course:has(.cal-course-name:hover) {
-    border-color: var(--btn-border-hover);
-    background: var(--chip-bg-hover);
-  }
-
-  /* Hidden course: grey dot, faded name, an outline instead of a fill (dark mode's shown chips have no border) */
-  .chip.cal-course.is-hidden {
-    border-color: var(--border);
-    background: transparent;
-    color: var(--ink-3);
-  }
-
-  .chip.cal-course.is-hidden .dot {
-    background: var(--border-strong);
-  }
-
-  .chip.cal-course.is-hidden .cal-course-name {
-    opacity: 0.7;
-  }
-
-  .cal-filter-note {
-    margin-top: var(--space-2);
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-  }
-
-  .cal-filter-clear {
-    padding: 0;
+  .courses-show-all {
+    display: block;
+    width: 100%;
+    margin-top: var(--space-1);
+    padding: var(--space-2);
     border: 0;
+    border-top: 1px solid var(--border);
     background: none;
     color: var(--accent);
     font: inherit;
+    font-size: var(--text-sm);
     font-weight: 500;
+    text-align: left;
     cursor: pointer;
   }
 
-  .cal-filter-clear:hover {
+  .courses-show-all:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 
-  /* The palette under a course chip (components/ColorPopover.tsx): 6 to a row */
+  /* The palette under a course in the Courses list (components/ColorPopover.tsx): 6 to a row */
   .color-pop {
     position: absolute;
     top: calc(100% + 6px);

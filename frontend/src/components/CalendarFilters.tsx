@@ -1,14 +1,17 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import ColorPopover from "./ColorPopover";
+import { IconCheck, IconChevronDown } from "./Icons";
 import { CAMPUS_LABEL } from "../lib/campusDates";
 import { PERSONAL_LABEL } from "../lib/courses";
 import type { ColorChoices } from "../lib/courseColors";
-import { filterSummary, toggleCourse, type Filters } from "../lib/filters";
+import { toggleCourse, type Filters } from "../lib/filters";
 
-// The course chips under the Calendar title (#79). Each chip is two buttons: its color dot opens the color
-// picker, and its name shows or hides that course. A hidden course's chip dims. When anything is filtered,
-// a line says so, so nobody thinks deadlines went missing. The rules live in lib/filters.ts.
-// The last chip shows or hides the U of A's own dates.
+// The Courses button on the Calendar (#79). It used to be a row of chips, one per course, which got long with
+// five courses plus Personal and U of A dates, so it's one button now (the dropdown from Abdel's redesign, #136,
+// in the current look). The button shows the first few course colors and how many things are hidden, so nobody
+// thinks deadlines went missing. The list has your courses first, each with a box to show or hide it and a dot
+// to change its color, then Personal and U of A dates under a line: they aren't courses and are always grey.
+// The rules live in lib/filters.ts.
 type Props = {
   courseColors: Record<string, string>; // every course, filtered or not, keyed by courseLabel
   colorChoices: ColorChoices; // course -> palette position (no Personal: it's always grey)
@@ -19,92 +22,150 @@ type Props = {
 
 const courseVar = (color: string) => ({ "--c": color }) as CSSProperties;
 
+// How many color dots the button shows before it stops
+const BUTTON_DOTS = 4;
+
 function CalendarFilters({ courseColors, colorChoices, filters, onChange, onPickColor }: Props) {
+  const [open, setOpen] = useState(false);
   // The course whose color picker is open
   const [picking, setPicking] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const dots = useRef<Record<string, HTMLButtonElement | null>>({});
-  const summary = filterSummary(filters, Object.keys(courseColors));
-  const campusShown = !filters.hidden.includes(CAMPUS_LABEL);
+
+  const courses = Object.entries(courseColors).filter(([course]) => course !== PERSONAL_LABEL);
+  const hasPersonal = PERSONAL_LABEL in courseColors;
+  // Only labels still on the calendar count, so a hidden course that was since deleted isn't "hidden" anymore
+  const labels = [...Object.keys(courseColors), CAMPUS_LABEL];
+  const hidden = labels.filter((label) => filters.hidden.includes(label)).length;
+
+  // Escape or a click anywhere else closes the list (the color picker handles its own Escape first)
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && picking === null) {
+        setOpen(false);
+        button.current?.focus();
+      }
+    }
+    function onPointerDown(e: PointerEvent) {
+      if (!ref.current?.contains(e.target as Node)) {
+        setOpen(false);
+        setPicking(null);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open, picking]);
 
   function closePicker(refocus: boolean) {
     if (refocus && picking) dots.current[picking]?.focus();
     setPicking(null);
   }
 
-  return (
-    <div className="cal-filters">
-      <ul className="chips" aria-label="Courses">
-        {Object.entries(courseColors).map(([course, color]) => {
-          const shown = !filters.hidden.includes(course);
-          return (
-            <li key={course} className={`chip cal-course${shown ? "" : " is-hidden"}`} style={courseVar(color)}>
-              {course === PERSONAL_LABEL ? (
-                // Personal is always grey, so its dot is just a dot
-                <span className="cal-course-dot">
-                  <i className="dot" />
-                </span>
-              ) : (
-                <button
-                  ref={(el) => {
-                    dots.current[course] = el;
-                  }}
-                  type="button"
-                  className="cal-course-dot"
-                  title="Change color"
-                  aria-label={`Change the color for ${course}`}
-                  aria-haspopup="dialog"
-                  aria-expanded={picking === course}
-                  onClick={() => setPicking(picking === course ? null : course)}
-                >
-                  <i className="dot" />
-                </button>
-              )}
-              <button
-                type="button"
-                className="cal-course-name"
-                aria-pressed={shown}
-                title={shown ? `Hide ${course}` : `Show ${course}`}
-                onClick={() => onChange((f) => toggleCourse(f, course))}
-              >
-                {course}
-              </button>
-              {picking === course && (
-                <ColorPopover
-                  course={course}
-                  current={colorChoices[course]}
-                  onPick={(c) => {
-                    onPickColor(course, c);
-                    closePicker(true);
-                  }}
-                  onClose={closePicker}
-                />
-              )}
-            </li>
-          );
-        })}
-        {/* The university's own dates (lib/campusDates.ts): always grey, shown or hidden like a course */}
-        <li className={`chip cal-course${campusShown ? "" : " is-hidden"}`} style={courseVar("var(--ink-3)")}>
-          <span className="cal-course-dot">
-            <i className="dot" />
+  // One row: a box in the label's color, ticked while it's shown. Courses also get a dot to change their color.
+  function row(label: string, color: string, canRecolor: boolean) {
+    const shown = !filters.hidden.includes(label);
+    return (
+      <li key={label} className={`courses-row${shown ? "" : " is-hidden"}`} style={courseVar(color)}>
+        <button
+          type="button"
+          className="courses-toggle"
+          role="checkbox"
+          aria-checked={shown}
+          onClick={() => onChange((f) => toggleCourse(f, label))}
+        >
+          <span className="courses-check" aria-hidden="true">
+            <IconCheck size={12} />
           </span>
+          <span className="courses-name">{label}</span>
+        </button>
+        {canRecolor && (
           <button
+            ref={(el) => {
+              dots.current[label] = el;
+            }}
             type="button"
-            className="cal-course-name"
-            aria-pressed={campusShown}
-            title={campusShown ? `Hide ${CAMPUS_LABEL}` : `Show ${CAMPUS_LABEL}`}
-            onClick={() => onChange((f) => toggleCourse(f, CAMPUS_LABEL))}
+            className="courses-color"
+            title="Change color"
+            aria-label={`Change the color for ${label}`}
+            aria-haspopup="dialog"
+            aria-expanded={picking === label}
+            onClick={() => setPicking(picking === label ? null : label)}
           >
-            {CAMPUS_LABEL}
+            <i className="dot" />
           </button>
-        </li>
-      </ul>
-      {summary && (
-        <p className="cal-filter-note" role="status">
-          {summary} ·{" "}
-          <button type="button" className="cal-filter-clear" onClick={() => onChange((f) => ({ ...f, hidden: [] }))}>
-            Show all
-          </button>
-        </p>
+        )}
+        {picking === label && (
+          <ColorPopover
+            course={label}
+            current={colorChoices[label]}
+            onPick={(c) => {
+              onPickColor(label, c);
+              closePicker(true);
+            }}
+            onClose={closePicker}
+          />
+        )}
+      </li>
+    );
+  }
+
+  return (
+    <div ref={ref} className="courses">
+      <button
+        ref={button}
+        type="button"
+        className="btn courses-btn"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+          setPicking(null);
+        }}
+      >
+        {courses.length > 0 && (
+          <span className="courses-dots" aria-hidden="true">
+            {courses.slice(0, BUTTON_DOTS).map(([course, color]) => (
+              <i
+                key={course}
+                className={`dot${filters.hidden.includes(course) ? " is-off" : ""}`}
+                style={courseVar(color)}
+              />
+            ))}
+          </span>
+        )}
+        Courses
+        {hidden > 0 && <span className="courses-hidden">{hidden} hidden</span>}
+        <IconChevronDown size={14} className="courses-chevron" />
+      </button>
+
+      {open && (
+        <div className="courses-pop" role="dialog" aria-label="Courses">
+          {courses.length > 0 ? (
+            <ul className="courses-list">{courses.map(([course, color]) => row(course, color, true))}</ul>
+          ) : (
+            <p className="courses-empty">No courses yet. Upload a syllabus and its course shows up here.</p>
+          )}
+          {/* Not courses: personal events and the university's own dates (lib/campusDates.ts), both always grey */}
+          <ul className="courses-list courses-other">
+            {hasPersonal && row(PERSONAL_LABEL, courseColors[PERSONAL_LABEL], false)}
+            {row(CAMPUS_LABEL, "var(--ink-3)", false)}
+          </ul>
+          {hidden > 0 && (
+            <button
+              type="button"
+              className="courses-show-all"
+              onClick={() => onChange((f) => ({ ...f, hidden: [] }))}
+            >
+              Show all
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
