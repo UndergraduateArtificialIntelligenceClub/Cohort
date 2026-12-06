@@ -1,5 +1,5 @@
-// Keeps sexual, hateful and other explicit GIFs out of the study buddy chat. Cohort is a university app and
-// GIFs land in someone else's chat, so this errs toward hiding a harmless GIF over showing a bad one.
+// Keeps sexual, hateful and other explicit GIFs out of the study buddy chat (lib/gifs.ts). Cohort is a university
+// app and GIFs land in someone else's chat, so this errs toward hiding a harmless GIF over showing a bad one.
 //
 // The word list is the "obscenity" package's English set (sexual words, slurs and swearing), which also catches
 // spelling tricks like "s3xy" and spaced-out letters, plus the words below that it leaves out because they
@@ -43,9 +43,8 @@ export function isBlockedText(text: string): boolean {
   return matcher.hasMatch(text) || matcher.hasMatch(text.replace(SPACED_LETTERS, ""));
 }
 
-// GIPHY's own ratings, from its moderators. "g" is fine for everyone and "y" is made for kids; anything else
-// (pg, pg-13, r) can be suggestive, so it isn't shown.
-export const SAFE_RATING = "g";
+// GIPHY's own ratings, from its moderators, for GIFs sent before the switch to KLIPY (lib/giphy.ts). "g" is fine
+// for everyone and "y" is made for kids; anything else (pg, pg-13, r) can be suggestive, so it isn't shown.
 const SAFE_RATINGS = new Set(["g", "y"]);
 
 export function isSafeRating(rating: unknown): boolean {

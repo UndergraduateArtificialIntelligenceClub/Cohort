@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { recentGifIds } from "../lib/chatMessages";
-import { openingGifs, searchGifs, type Gif } from "../lib/giphy";
+import { openingGifs, searchGifs, type Gif } from "../lib/gifs";
 import { IconSearch } from "./Icons";
 
 // The GIF panel for the study buddy chat. The parent renders it inside a position: relative wrapper around
 // the composer: on desktop it's a popover above the composer's right edge, on phones a panel the width of
 // the screen that takes the keyboard's place, like WhatsApp's. The look is .gif-picker in index.css.
-// Before anything is typed it shows the GIFs I last sent, then trending ones. The search box's "Search GIPHY"
-// is the credit GIPHY asks for wherever its results are shown.
+// Before anything is typed it shows the GIFs I last sent, then trending ones. The search box's "Search KLIPY"
+// credits KLIPY, where the GIFs come from.
 type Props = { onPick: (gif: Gif) => void; onClose: () => void };
 
 // Results are tagged with the search they answer, so a slow reply to an old search is never shown as the new one
@@ -24,7 +24,7 @@ export default function GifPicker({ onPick, onClose }: Props) {
   const [result, setResult] = useState<Result | null>(null);
   const q = query.trim();
 
-  // Wait until typing pauses before searching (GIPHY's free keys are rate limited), and cancel the request
+  // Wait until typing pauses before searching (KLIPY's test keys are rate limited), and cancel the request
   // for a search the person has already typed past
   useEffect(() => {
     const ctrl = new AbortController();
@@ -79,8 +79,8 @@ export default function GifPicker({ onPick, onClose }: Props) {
         <input
           className="input has-icon"
           type="search"
-          placeholder="Search GIPHY"
-          aria-label="Search GIPHY"
+          placeholder="Search KLIPY"
+          aria-label="Search KLIPY"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           autoFocus={!touchScreen()}
