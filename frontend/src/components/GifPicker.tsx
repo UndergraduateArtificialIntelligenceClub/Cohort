@@ -13,6 +13,11 @@ type Props = { onPick: (gif: Gif) => void; onClose: () => void };
 // Results are tagged with the search they answer, so a slow reply to an old search is never shown as the new one
 type Result = { query: string; gifs: Gif[] } | { query: string; error: string };
 
+// On a phone the panel takes the keyboard's place, so the search box waits for a tap instead of opening the
+// keyboard over the GIFs. Closing a keyboard that opened by itself also left iPhones ignoring swipes on the
+// panel, so the GIFs couldn't be scrolled.
+const touchScreen = () => window.matchMedia("(pointer: coarse)").matches;
+
 export default function GifPicker({ onPick, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -78,7 +83,7 @@ export default function GifPicker({ onPick, onClose }: Props) {
           aria-label="Search GIPHY"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          autoFocus
+          autoFocus={!touchScreen()}
           enterKeyHint="search"
         />
       </div>
