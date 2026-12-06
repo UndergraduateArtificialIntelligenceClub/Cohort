@@ -12,10 +12,12 @@ import {
 import { gifsEnabled } from "../lib/giphy";
 import { toggleFormat, type Format } from "../lib/messageText";
 import GifPicker from "./GifPicker";
-import { IconBold, IconCode, IconEyeOff, IconFile, IconItalic, IconPaperclip, IconSend, IconX } from "./Icons";
+import { IconBold, IconCheck, IconCode, IconEyeOff, IconFile, IconItalic, IconPaperclip, IconPencil, IconSend, IconX } from "./Icons";
 
 // The box at the bottom of a study buddy chat. One row: attach, the message, GIF, Send. Above it, only while
-// they apply: the message being replied to, and the file being attached.
+// they apply: the message being replied to or edited, and the file being attached.
+// Editing one of my messages puts its text in the box, like WhatsApp: Send becomes Save and Escape cancels. Whatever
+// I'd typed before comes back after.
 // Enter sends and Shift+Enter starts a new line. On phones, and inside an unfinished ``` code block, Enter
 // starts a new line, since code is written over several lines.
 // Selecting text shows a small toolbar for bold, italic, code and spoiler, so nobody has to know the ** and || marks
@@ -33,6 +35,10 @@ type Props = {
   autoFocus: boolean;
   replyTo: { message: ChatMessage; name: string } | null;
   onCancelReply: () => void;
+  // My message being edited, and saving it (throws to keep the text and show the error)
+  editing: ChatMessage | null;
+  onCancelEdit: () => void;
+  onSaveEdit: (message: ChatMessage, body: string) => Promise<void>;
   onSend: (draft: Draft) => Promise<void>;
 };
 
@@ -47,7 +53,17 @@ const FORMATS = [
   { format: "spoiler", label: "Spoiler", key: null, Icon: IconEyeOff },
 ] as const;
 
-export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo, onCancelReply, onSend }: Props) {
+export default function ChatComposer({
+  placeholder,
+  disabled,
+  autoFocus,
+  replyTo,
+  onCancelReply,
+  editing,
+  onCancelEdit,
+  onSaveEdit,
+  onSend,
+}: Props) {
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
@@ -58,6 +74,31 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
   const textRef = useRef<HTMLTextAreaElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Starting an edit puts the message's text in the box, keeping what I'd typed (draftBeforeEdit); ending it (saved,
+  // cancelled, or the message deleted) brings that back. Done while rendering, when the message being edited changes,
+  // and keyed on its id, so the message changing while it's open doesn't overwrite what I've typed.
+  const editingId = editing?.id ?? null;
+  const [editingShown, setEditingShown] = useState<number | null>(null);
+  const [draftBeforeEdit, setDraftBeforeEdit] = useState<string | null>(null);
+  if (editingId !== editingShown) {
+    setEditingShown(editingId);
+    setError("");
+    if (editingId !== null) {
+      if (editingShown === null) setDraftBeforeEdit(text);
+      setText(editing?.body ?? "");
+    } else {
+      setText(draftBeforeEdit ?? "");
+      setDraftBeforeEdit(null);
+    }
+  }
+
+  // And the cursor goes to the end of it
+  useEffect(() => {
+    const box = textRef.current;
+    if (editingId === null || !box) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, [editingId]);
 
   // Grows with what's typed, up to about eight lines, then scrolls. Sized after React has put the new text in the
   // box, whatever changed it: typing, deleting, or clearing it after a send. Sizing it from the send handler on the
@@ -96,8 +137,25 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
     }
   }
 
+  async function saveEdit(message: ChatMessage) {
+    setSending(true);
+    setError("");
+    try {
+      await onSaveEdit(message, text);
+      onCancelEdit();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save your edit.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   function submit(e?: FormEvent) {
     e?.preventDefault();
+    if (editing) {
+      if (!sending && !disabled) void saveEdit(editing);
+      return;
+    }
     if (sending || disabled || attachment?.state === "uploading") return;
     const file = attachment?.state === "ready" ? { path: attachment.path, name: attachment.name } : undefined;
     if (!text.trim() && !file) return;
@@ -164,6 +222,10 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
       setSelection(null);
       return;
     }
+    if (e.key === "Escape" && editing) {
+      onCancelEdit();
+      return;
+    }
     if (e.key === "Escape" && replyTo) {
       onCancelReply();
       return;
@@ -179,13 +241,15 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
   // Pasting a screenshot or a copied file attaches it
   function onPaste(e: ClipboardEvent) {
     const file = e.clipboardData.files[0];
-    if (!file || attachment || disabled) return;
+    if (!file || attachment || disabled || editing) return;
     e.preventDefault();
     attach(file);
   }
 
-  const canSend =
-    !sending && !disabled && attachment?.state !== "uploading" && (text.trim() !== "" || attachment !== null);
+  // An edit can take a file's caption off, but can't empty a text message
+  const canSend = editing
+    ? !sending && !disabled && (text.trim() !== "" || editing.file_path !== null)
+    : !sending && !disabled && attachment?.state !== "uploading" && (text.trim() !== "" || attachment !== null);
 
   return (
     <div className="composer chat-bottom">
@@ -199,7 +263,21 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
         />
       )}
 
-      {replyTo && (
+      {editing && (
+        <div className="composer-reply">
+          <span className="msg-quote">
+            <span className="msg-quote-name">
+              <IconPencil size={12} /> Editing your message
+            </span>
+            <span className="msg-quote-text">{messageSummary(editing)}</span>
+          </span>
+          <button type="button" className="icon-btn" aria-label="Cancel editing" title="Cancel (Esc)" onClick={onCancelEdit}>
+            <IconX size={16} />
+          </button>
+        </div>
+      )}
+
+      {replyTo && !editing && (
         <div className="composer-reply">
           <span className="msg-quote">
             <span className="msg-quote-name">Replying to {replyTo.name}</span>
@@ -256,7 +334,7 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
           className="icon-btn"
           aria-label="Attach a file"
           title="Attach a file"
-          disabled={disabled || attachment !== null}
+          disabled={disabled || attachment !== null || editing !== null}
           onClick={() => fileRef.current?.click()}
         >
           <IconPaperclip size={18} />
@@ -313,7 +391,7 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
             className={`composer-gif${gifOpen ? " is-open" : ""}`}
             aria-label="Send a GIF"
             aria-expanded={gifOpen}
-            disabled={disabled}
+            disabled={disabled || editing !== null}
             data-gif-toggle
             onClick={() => setGifOpen(!gifOpen)}
           >
@@ -330,8 +408,8 @@ export default function ChatComposer({ placeholder, disabled, autoFocus, replyTo
             if (document.activeElement === textRef.current) e.preventDefault();
           }}
         >
-          <IconSend />
-          Send
+          {editing ? <IconCheck /> : <IconSend />}
+          {editing ? "Save" : "Send"}
         </button>
       </form>
     </div>
