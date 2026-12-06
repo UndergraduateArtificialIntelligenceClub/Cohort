@@ -428,6 +428,8 @@ export function subscribeStudyInbox(
     .channel(`${topic}-${++subscriptionNumber}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "study_matches" }, () => refresh("state"))
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_messages" }, () => refresh("message"))
+    // An edit or delete can change a chat's preview ("Message deleted")
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "study_messages" }, () => refresh("message"))
     .on("postgres_changes", { ...stateFilter, event: "INSERT" }, () => refresh("state"))
     .on("postgres_changes", { ...stateFilter, event: "UPDATE" }, () => refresh("state"))
     .subscribe((status) => {
@@ -439,21 +441,24 @@ export function subscribeStudyInbox(
   };
 }
 
+// onChange: a message was edited or deleted (20261212100000_chat_edit_delete.sql). Supabase only sends it to people
+// who can read the message, and the new row has nothing left of what was deleted.
 export function subscribeStudyMessages(
   conversationId: ChatKey,
   onMessage: (message: ChatMessage) => void,
+  onChange: (message: ChatMessage) => void,
   onSubscribed: () => void,
 ): () => void {
   let active = true;
+  const filter = `conversation_id=eq.${conversationId}`;
   const channel = supabase
     .channel(`study-chat-${conversationId}-${++subscriptionNumber}`)
-    .on<ChatMessage>(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "study_messages", filter: `conversation_id=eq.${conversationId}` },
-      ({ new: message }) => {
-        if (active) onMessage(message);
-      },
-    )
+    .on<ChatMessage>("postgres_changes", { event: "INSERT", schema: "public", table: "study_messages", filter }, ({ new: message }) => {
+      if (active) onMessage(message);
+    })
+    .on<ChatMessage>("postgres_changes", { event: "UPDATE", schema: "public", table: "study_messages", filter }, ({ new: message }) => {
+      if (active) onChange(message);
+    })
     .subscribe((status) => {
       if (active && status === "SUBSCRIBED") onSubscribed();
     });
