@@ -189,6 +189,34 @@ export async function loadReactions(messageIds: number[]): Promise<MessageReacti
   return data as MessageReaction[];
 }
 
+// The reactions I use most, most used first, for the message toolbar: counted from my own reactions (one per message,
+// so it's how many messages I've reacted to with each). Topped up from `fallback` (my quick six) until there are
+// `count`, so someone who has never reacted still gets three.
+export async function topReactions(fallback: string[], count = 3): Promise<string[]> {
+  const { data: session } = await supabase.auth.getSession();
+  const me = session.session?.user.id;
+  const used: Map<string, number> = new Map();
+  if (me) {
+    const { data, error } = await supabase
+      .from("study_message_reactions")
+      .select("emoji")
+      .eq("user_id", me)
+      .not("emoji", "is", null)
+      .limit(1000);
+    if (error) throw new Error(`Couldn't load your reactions: ${error.message}`);
+    for (const { emoji } of data as { emoji: string }[]) used.set(emoji, (used.get(emoji) ?? 0) + 1);
+  }
+  const top = [...used.entries()].sort((x, y) => y[1] - x[1]).map(([emoji]) => emoji);
+  return [...new Set([...top, ...fallback])].slice(0, count);
+}
+
+// "Mark unread" on someone else's message: the chat shows as unread from there until I read it again, without a push
+// (mark_study_message_unread in 20261213100000_chat_mark_unread.sql)
+export async function markUnread(messageId: number): Promise<void> {
+  const { error } = await supabase.rpc("mark_study_message_unread", { p_message_id: messageId });
+  if (error) throw new Error(`Couldn't mark it unread: ${error.message}`);
+}
+
 // Set, change or take back (null) my reaction. My row is changed if there is one (the policy only lets me
 // change my own), and added if not. Two taps racing to add it: the loser changes the winner's row instead.
 export async function react(messageId: number, emoji: Reaction | null): Promise<void> {

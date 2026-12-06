@@ -12,11 +12,13 @@ import { checkGif, gifUrl, knownGifVerdict, type GifVerdict } from "../lib/giphy
 import type { AvatarLook } from "../lib/avatar";
 import Avatar from "./Avatar";
 import MessageText from "./MessageText";
-import { IconAlert, IconCopy, IconDownload, IconFile, IconForward, IconMore, IconPencil, IconPlus, IconReply, IconSmile, IconTrash } from "./Icons";
+import ImageViewer from "./ImageViewer";
+import { IconAlert, IconCopy, IconDownload, IconEyeOff, IconFile, IconForward, IconMore, IconPencil, IconReply, IconSmile, IconTrash } from "./Icons";
 
 // One message in a study buddy chat (components/ChatThread.tsx lays them out).
-// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: react, reply, and ⋯ for the
-// rest: edit and delete on my own messages, copy text, and report on someone else's in a group.
+// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord. First the three reactions I use
+// most, one click each, then the smiley for any other emoji. Then, on someone else's message: Reply, and ⋯ for Copy
+// text, Mark unread and Report message. On mine: Edit, and ⋯ for Reply, Copy text and Delete message.
 // Phones: press and hold opens the same actions in a sheet (onMenu), and swiping a message right replies, like
 // WhatsApp. Reactions sit just under the bubble; tapping one adds or takes back yours.
 // A deleted message keeps its place as "Message deleted", with no actions or reactions.
@@ -46,8 +48,8 @@ type Props = {
   // The message this one replies to, if it's loaded. Undefined when it isn't (older than the loaded ones).
   original: Message | undefined;
   reactions: MessageReaction[];
-  // My six one-tap reactions
-  quick: string[];
+  // The three reactions I use most (topReactions in lib/chatMessages.ts), one click each on the toolbar
+  top: string[];
   // Their first message after a pause gets their avatar, like Discord
   startsRun: boolean;
   // A group chat: their name shows on the first of a run, and their avatar is a button for screen readers too,
@@ -55,7 +57,7 @@ type Props = {
   group: boolean;
   // Missing when the chat can't take messages (the database takes no reactions or replies then)
   onReact?: (emoji: Reaction) => void;
-  // "+" after the quick reactions: every other emoji, opened beside this button
+  // The smiley after them: every other emoji, opened beside this button
   onMoreReactions: (anchor: DOMRect) => void;
   onReply?: () => void;
   // My own messages, while the chat can take messages. Edit is only for ones with text (or a file, for its caption).
@@ -65,7 +67,9 @@ type Props = {
   onJumpTo: (messageId: number) => void;
   // Missing when their profile can't be opened (someone who has left the group)
   onAvatar?: () => void;
-  // Group chats, someone else's message
+  // Someone else's message: the chat shows as unread from here
+  onMarkUnread?: () => void;
+  // Someone else's message: a group message report, or in a pair chat, reporting them
   onReport?: () => void;
 };
 
@@ -76,7 +80,7 @@ export default function ChatMessage({
   look,
   original,
   reactions,
-  quick,
+  top,
   startsRun,
   group,
   onReact,
@@ -87,29 +91,28 @@ export default function ChatMessage({
   onMenu,
   onJumpTo,
   onAvatar,
+  onMarkUnread,
   onReport,
 }: Props) {
   const mine = message.sender === me;
   const deleted = message.deleted_at !== null;
-  // What's open above the toolbar: the quick reactions, or the ⋯ menu
-  const [open, setOpen] = useState<"react" | "more" | null>(null);
-  const picking = open === "react";
-  // The quick reactions open above the toolbar, or below it when the message is at the top of the chat and
-  // above would be cut off by the chat's edge
-  const [pickBelow, setPickBelow] = useState(false);
+  // The ⋯ menu, open above the toolbar, or below it when the message is near the top of the chat and above would
+  // be cut off by the chat's edge
+  const [open, setOpen] = useState(false);
+  const [menuBelow, setMenuBelow] = useState(false);
   const [swipe, setSwipe] = useState(0);
   const press = useRef<{ x: number; y: number; timer: number; held: boolean } | null>(null);
   const tools = useRef<HTMLDivElement>(null);
 
-  // The quick reactions and the ⋯ menu stay open until something else is pressed or Escape. Not on mouse leave: the
-  // way up from the toolbar to them crosses a gap outside the message, which used to close them on the way.
+  // The ⋯ menu stays open until something else is pressed or Escape. Not on mouse leave: the way up from the
+  // toolbar to it crosses a gap outside the message, which would close it on the way.
   useEffect(() => {
     if (!open) return;
     function onPointerDown(e: PointerEvent) {
-      if (!tools.current?.contains(e.target as Node)) setOpen(null);
+      if (!tools.current?.contains(e.target as Node)) setOpen(false);
     }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(null);
+      if (e.key === "Escape") setOpen(false);
     }
     document.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown);
@@ -129,15 +132,18 @@ export default function ChatMessage({
     else counts.push({ emoji: r.emoji, people: [r] });
   }
 
-  // The ⋯ menu's items; with none, there's no ⋯
+  // On my own message the toolbar's button is Edit, and Reply moves into ⋯. A GIF can't be edited, so Reply stays.
+  const replyInMenu = mine && onEdit !== undefined;
   const copy = message.body
     ? () => navigator.clipboard.writeText(message.body ?? "").catch(console.error)
     : undefined;
+  // The ⋯ menu's items; with none, there's no ⋯
   const more = [
-    onEdit && { label: "Edit", Icon: IconPencil, run: onEdit },
+    replyInMenu && onReply && { label: "Reply", Icon: IconReply, run: onReply },
     copy && { label: "Copy text", Icon: IconCopy, run: copy },
-    onReport && { label: "Report", Icon: IconAlert, run: onReport },
-    onDelete && { label: "Delete", Icon: IconTrash, run: onDelete, danger: true },
+    onMarkUnread && { label: "Mark unread", Icon: IconEyeOff, run: onMarkUnread },
+    onReport && { label: "Report message", Icon: IconAlert, run: onReport, danger: true },
+    onDelete && { label: "Delete message", Icon: IconTrash, run: onDelete, danger: true },
   ].filter((item) => !!item);
 
   // Touch only: press and hold for the menu, swipe right to reply. A mouse uses the toolbar instead.
@@ -259,63 +265,52 @@ export default function ChatMessage({
 
           {!deleted && (
           <div ref={tools} className={`msg-tools${open ? " is-open" : ""}`} role="toolbar" aria-label="Message actions">
-            {picking && onReact && (
-              <div className={`reaction-picker${pickBelow ? " is-below" : ""}`}>
-                {quick.map((emoji, i) => (
+            {onReact && (
+              <>
+                {top.map((emoji) => (
                   <button
-                    key={i}
+                    key={emoji}
                     type="button"
+                    className="msg-tool-emoji"
                     aria-label={`React ${emoji}`}
-                    onClick={() => {
-                      setOpen(null);
-                      onReact(emoji);
-                    }}
+                    title={`React ${emoji}`}
+                    onClick={() => onReact(emoji)}
                   >
                     {emoji}
                   </button>
                 ))}
+                <span className="msg-tools-divider" aria-hidden="true" />
                 <button
                   type="button"
-                  className="reaction-more"
-                  aria-label="More emoji"
-                  title="More emoji"
-                  onClick={(e) => {
-                    setOpen(null);
-                    onMoreReactions(e.currentTarget.getBoundingClientRect());
-                  }}
+                  className="icon-btn"
+                  aria-label="Choose another reaction"
+                  title="More reactions"
+                  onClick={(e) => onMoreReactions(e.currentTarget.getBoundingClientRect())}
                 >
-                  <IconPlus size={16} />
+                  <IconSmile size={16} />
                 </button>
-              </div>
+              </>
             )}
-            {onReact && (
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="React"
-                title="React"
-                onClick={(e) => {
-                  setPickBelow(nearTop(e.currentTarget, 56));
-                  setOpen(picking ? null : "react");
-                }}
-              >
-                <IconSmile size={16} />
+            {replyInMenu && onEdit ? (
+              <button type="button" className="icon-btn" aria-label="Edit" title="Edit" onClick={onEdit}>
+                <IconPencil size={16} />
               </button>
+            ) : (
+              onReply && (
+                <button type="button" className="icon-btn" aria-label="Reply" title="Reply" onClick={onReply}>
+                  <IconReply size={16} />
+                </button>
+              )
             )}
-            {onReply && (
-              <button type="button" className="icon-btn" aria-label="Reply" title="Reply" onClick={onReply}>
-                <IconReply size={16} />
-              </button>
-            )}
-            {open === "more" && (
-              <ul className={`msg-menu sheet-list${pickBelow ? " is-below" : ""}`} aria-label="More actions">
+            {open && (
+              <ul className={`msg-menu sheet-list${menuBelow ? " is-below" : ""}`} aria-label="More actions">
                 {more.map(({ label, Icon, run, danger }) => (
                   <li key={label}>
                     <button
                       type="button"
                       className={`sheet-item${danger ? " text-danger" : ""}`}
                       onClick={() => {
-                        setOpen(null);
+                        setOpen(false);
                         run();
                       }}
                     >
@@ -332,12 +327,12 @@ export default function ChatMessage({
                 className="icon-btn"
                 aria-label={`More actions on ${mine ? "your" : `${name}'s`} message`}
                 aria-haspopup="true"
-                aria-expanded={open === "more"}
+                aria-expanded={open}
                 title="More"
                 onClick={(e) => {
-                  // About four rows fit above the toolbar; nearer the top of the chat the menu opens below it
-                  setPickBelow(nearTop(e.currentTarget, 40 * more.length + 16));
-                  setOpen(open === "more" ? null : "more");
+                  // Nearer the top of the chat than the menu is tall, it opens below the toolbar
+                  setMenuBelow(nearTop(e.currentTarget, 40 * more.length + 16));
+                  setOpen(!open);
                 }}
               >
                 <IconMore size={16} />
@@ -381,12 +376,14 @@ function nearTop(button: HTMLElement, room: number): boolean {
 }
 
 // A file in a message. Pictures show in the chat (a fixed box, so loading one doesn't push the chat around) and
-// open full size when tapped; anything else is a row with its name, size and a download button.
+// open big in the page when tapped (ImageViewer), not in a new tab; anything else is a row with its name, size and a
+// download button.
 function FileContent({ message }: { message: Message }) {
   const path = message.file_path ?? "";
   const name = message.file_name ?? "File";
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [viewing, setViewing] = useState(false);
   const picture = isImage(message.file_type);
 
   useEffect(() => {
@@ -414,9 +411,20 @@ function FileContent({ message }: { message: Message }) {
 
   if (picture && !error) {
     return (
-      <a className="msg-image" href={preview ?? undefined} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name}`}>
-        {preview ? <img src={preview} alt={name} draggable={false} /> : <span className="spinner" />}
-      </a>
+      <>
+        <button
+          type="button"
+          className="msg-image"
+          aria-label={`Open ${name}`}
+          disabled={!preview}
+          onClick={() => setViewing(true)}
+        >
+          {preview ? <img src={preview} alt={name} draggable={false} /> : <span className="spinner" />}
+        </button>
+        {viewing && preview && (
+          <ImageViewer src={preview} name={name} onDownload={download} onClose={() => setViewing(false)} />
+        )}
+      </>
     );
   }
 

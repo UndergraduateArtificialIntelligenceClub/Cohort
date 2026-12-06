@@ -5,6 +5,7 @@ import {
   deleteMessage,
   editMessage,
   loadQuickReactions,
+  topReactions,
   loadReactions,
   react,
   saveQuickReactions,
@@ -20,7 +21,7 @@ import ChatMessage from "./ChatMessage";
 import ConfirmDialog from "./ConfirmDialog";
 import EmojiPicker, { CustomizeReactions } from "./EmojiPicker";
 import Sheet from "./Sheet";
-import { IconAlert, IconCopy, IconPencil, IconPlus, IconReply, IconTrash } from "./Icons";
+import { IconAlert, IconCopy, IconEyeOff, IconPencil, IconPlus, IconReply, IconTrash } from "./Icons";
 
 // The messages and composer of one study buddy chat, pair or group: laying out the messages and join notices,
 // replies, reactions, editing and deleting my own messages, and the phone menu. StudyChatThread around it owns loading the messages, their live
@@ -75,8 +76,10 @@ type Props = {
   lookOf?: (userId: string) => AvatarLook | undefined;
   // Opens a sender's profile, or undefined when it can't be opened (someone who left the group)
   avatarAction: (message: Message) => (() => void) | undefined;
-  // Group chats: report someone else's message
+  // Someone else's message: a group message report, or in a pair chat, reporting them
   onReport?: (message: Message) => void;
+  // Someone else's message: the chat shows as unread from there
+  onMarkUnread?: (message: Message) => void;
   canSend: boolean;
   placeholder: string;
   autoFocus: boolean;
@@ -106,6 +109,7 @@ export default function ChatThread({
   lookOf,
   avatarAction,
   onReport,
+  onMarkUnread,
   canSend,
   placeholder,
   autoFocus,
@@ -128,6 +132,8 @@ export default function ChatThread({
   const [emojiFor, setEmojiFor] = useState<{ message: Message; anchor: DOMRect } | null>(null);
   // My six one-tap reactions, and whether I'm changing them
   const [quick, setQuick] = useState(DEFAULT_REACTIONS);
+  // The three I use most, on the desktop toolbar. Counted once when the chat opens.
+  const [top, setTop] = useState(DEFAULT_REACTIONS.slice(0, 3));
   const [customizing, setCustomizing] = useState(false);
   const [error, setError] = useState("");
   // Messages whose reactions have been asked for, and the ids of the ones shown now (for a reload after
@@ -191,7 +197,13 @@ export default function ChatThread({
   }, [putReactions, fetchReactions]);
 
   useEffect(() => {
-    loadQuickReactions().then(setQuick).catch(console.error);
+    loadQuickReactions()
+      .then((mine) => {
+        setQuick(mine);
+        return topReactions(mine);
+      })
+      .then(setTop)
+      .catch(console.error);
   }, []);
 
   // Tap the same reaction again to take it back; tap another to switch
@@ -248,6 +260,24 @@ export default function ChatThread({
     setReplyTo(null);
     setEditing(m);
   };
+  const reply = (m: Message) => {
+    setEditing(null);
+    setReplyTo(m);
+  };
+
+  // The phone's press-and-hold menu, in the desktop toolbar's order. Mine: Edit, Reply, Copy text, Delete message.
+  // Someone else's: Reply, Copy text, Mark unread, Report message.
+  function sheetItems(m: Message) {
+    const report = reportable(m);
+    return [
+      editable(m) && { label: "Edit", Icon: IconPencil, run: () => startEdit(m) },
+      canSend && { label: "Reply", Icon: IconReply, run: () => reply(m) },
+      m.body && { label: "Copy text", Icon: IconCopy, run: () => void navigator.clipboard.writeText(m.body ?? "").catch(console.error) },
+      onMarkUnread && m.sender !== me && { label: "Mark unread", Icon: IconEyeOff, run: () => onMarkUnread(m) },
+      report && { label: "Report message", Icon: IconAlert, run: report, danger: true },
+      deletable(m) && { label: "Delete message", Icon: IconTrash, run: () => setDeleting(m), danger: true },
+    ].filter((item) => !!item);
+  }
 
   return (
     <>
@@ -282,21 +312,19 @@ export default function ChatThread({
                 look={lookOf?.(m.sender)}
                 original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
                 reactions={reactions.get(m.id) ?? []}
-                quick={quick}
+                top={top}
                 startsRun={startsRun}
                 group={group}
                 onReact={canSend ? (emoji) => toggleReaction(m, emoji) : undefined}
                 onMoreReactions={(anchor) => setEmojiFor({ message: m, anchor })}
-                onReply={canSend ? () => {
-                  setEditing(null);
-                  setReplyTo(m);
-                } : undefined}
+                onReply={canSend ? () => reply(m) : undefined}
                 onEdit={editable(m) ? () => startEdit(m) : undefined}
                 onDelete={deletable(m) ? () => setDeleting(m) : undefined}
                 onMenu={() => setMenuFor(m)}
                 onJumpTo={jumpTo}
                 onAvatar={avatarAction(m)}
                 onReport={reportable(m)}
+                onMarkUnread={onMarkUnread && m.sender !== me ? () => onMarkUnread(m) : undefined}
               />
             );
           })}
@@ -352,82 +380,21 @@ export default function ChatThread({
             </div>
           )}
           <ul className={`sheet-list${canSend ? " mt-3" : ""}`}>
-            {canSend && (
-              <li>
+            {sheetItems(menuFor).map(({ label, Icon, run, danger }) => (
+              <li key={label}>
                 <button
                   type="button"
-                  className="sheet-item"
+                  className={`sheet-item${danger ? " text-danger" : ""}`}
                   onClick={() => {
-                    setEditing(null);
-                    setReplyTo(menuFor);
                     setMenuFor(null);
+                    run();
                   }}
                 >
-                  <IconReply size={18} />
-                  Reply
+                  <Icon size={18} />
+                  {label}
                 </button>
               </li>
-            )}
-            {editable(menuFor) && (
-              <li>
-                <button
-                  type="button"
-                  className="sheet-item"
-                  onClick={() => {
-                    startEdit(menuFor);
-                    setMenuFor(null);
-                  }}
-                >
-                  <IconPencil size={18} />
-                  Edit
-                </button>
-              </li>
-            )}
-            {menuFor.body && (
-              <li>
-                <button
-                  type="button"
-                  className="sheet-item"
-                  onClick={() => {
-                    navigator.clipboard.writeText(menuFor.body ?? "").catch(console.error);
-                    setMenuFor(null);
-                  }}
-                >
-                  <IconCopy size={18} />
-                  Copy text
-                </button>
-              </li>
-            )}
-            {reportable(menuFor) && (
-              <li>
-                <button
-                  type="button"
-                  className="sheet-item"
-                  onClick={() => {
-                    reportable(menuFor)?.();
-                    setMenuFor(null);
-                  }}
-                >
-                  <IconAlert size={18} />
-                  Report
-                </button>
-              </li>
-            )}
-            {deletable(menuFor) && (
-              <li>
-                <button
-                  type="button"
-                  className="sheet-item text-danger"
-                  onClick={() => {
-                    setDeleting(menuFor);
-                    setMenuFor(null);
-                  }}
-                >
-                  <IconTrash size={18} />
-                  Delete
-                </button>
-              </li>
-            )}
+            ))}
           </ul>
         </Sheet>
       )}
