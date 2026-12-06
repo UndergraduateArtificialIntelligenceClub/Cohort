@@ -792,7 +792,8 @@
   }
 
   /* The Courses button on the Calendar (components/CalendarFilters.tsx): one button that opens a list of
-     courses, instead of a chip per course. Computers have it next to Add event; phones on their own row. */
+     courses, instead of a chip per course. Computers have it in the calendar toolbar by Hide done; phones on
+     its own row. */
   .courses {
     position: relative;
   }
@@ -844,8 +845,8 @@
     transform: rotate(180deg);
   }
 
-  /* The list, in the account menu's style. It opens under the button's left edge, or its right edge next to
-     Add event, so it never runs off the screen. */
+  /* The list, in the account menu's style. It opens under the button's left edge on phones, or its right edge
+     in the calendar toolbar, so it never runs off the screen. */
   .courses-pop {
     position: absolute;
     top: calc(100% + var(--space-1));
@@ -860,7 +861,7 @@
     animation: rise-in var(--duration) var(--ease);
   }
 
-  .page-actions .courses-pop {
+  .courses-pop.is-end {
     right: 0;
     left: auto;
   }
@@ -4773,14 +4774,15 @@ html:root {
   min-width: 0;
 }
 
-/* Keep the grid on the app's type scale and radius (the theme uses its own) */
-.cal-panel * {
+/* Keep the grid on the app's type scale and radius (the theme uses its own). The Courses list opens from the
+   toolbar but is the app's own menu, so these leave it alone (.courses-pop). */
+.cal-panel :not(.courses-pop, .courses-pop *) {
   font-size: var(--text-sm);
 }
 .cal-panel [role="heading"] {
   font: 600 var(--text-lg) / 1.3 var(--font-heading);
 }
-.cal-panel button {
+.cal-panel button:not(.courses-pop *) {
   min-height: 0;
   height: var(--control);
   padding-block: 0;
@@ -4795,11 +4797,11 @@ html:root {
 .cal-panel > div > div:first-child {
   padding: 0 0 var(--space-3);
 }
-.cal-panel button:not(:disabled):hover {
+.cal-panel button:not(:disabled, .courses-pop *):hover {
   background: var(--btn-bg-hover);
 }
 /* Today (the toolbar's one button with text, not an icon) matches the app's own buttons: filled in dark mode */
-.cal-panel button:not(.cal-switch, :has(svg)) {
+.cal-panel button:not(.cal-switch, :has(svg), .courses-pop *) {
   border-color: var(--btn-border);
   background: var(--btn-bg);
   box-shadow: var(--shadow-sm);
