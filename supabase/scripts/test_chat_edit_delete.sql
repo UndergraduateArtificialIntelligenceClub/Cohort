@@ -4,7 +4,7 @@
 -- How to run: after running that migration and the chat migrations before it, paste the whole file into
 -- Supabase → SQL Editor and run it, or `psql "$DATABASE_URL" -f supabase/scripts/test_chat_edit_delete.sql`.
 --
--- Ada (A) has a chat with Bea (B) and one with Cy (C) in TEST 993, and a study group with Bea. Eve (E) is in none
+-- Ada (A) has a chat with Bea (B) and one with Cy (C) in TEST 993, and a study group that Cy joins. Eve (E) is in none
 -- of them. Everything is in one transaction that is rolled back at the end, so nothing is kept. Run the whole file
 -- at once; running only part of it may skip the ROLLBACK.
 --
@@ -46,6 +46,9 @@ BEGIN
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
     SELECT id INTO ab FROM public.study_matches WHERE user_a = a AND user_b = b;
     SELECT id INTO ac FROM public.study_matches WHERE user_a = a AND user_b = c;
+
+    -- A group needs at least two buddies, so it's made now, while both of Ada's chats are open. Only Cy joins.
+    grp := public.create_study_group('TEST 993', NULL, ARRAY[b, c]::UUID[], gen_random_uuid());
 
     INSERT INTO public.study_messages (match_id, body) VALUES (ab, 'study thursdya?') RETURNING id INTO msg;
     INSERT INTO public.study_messages (match_id, gif_id) VALUES (ab, 'abc123') RETURNING id INTO gif;
@@ -155,8 +158,6 @@ BEGIN
     RAISE NOTICE 'ok: nothing can be edited or deleted once a chat has ended';
 
     -- ---------- Groups (#137) ----------
-    PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-    grp := public.create_study_group('TEST 993', NULL, ARRAY[c]::UUID[], gen_random_uuid());
     PERFORM set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
     PERFORM public.respond_to_study_group_invite(
         (SELECT invite_id FROM public.my_study_group_invites() WHERE conversation_id = grp), true);
