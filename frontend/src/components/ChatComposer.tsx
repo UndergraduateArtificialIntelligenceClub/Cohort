@@ -9,7 +9,7 @@ import {
   type ChatMessage,
   type Draft,
 } from "../lib/chatMessages";
-import { gifsEnabled } from "../lib/giphy";
+import { gifsEnabled } from "../lib/gifs";
 import { toggleFormat, type Format } from "../lib/messageText";
 import GifPicker from "./GifPicker";
 import { IconBold, IconCheck, IconCode, IconEyeOff, IconFile, IconItalic, IconPaperclip, IconPencil, IconSend, IconX } from "./Icons";

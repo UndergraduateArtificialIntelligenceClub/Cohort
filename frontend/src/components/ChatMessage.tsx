@@ -8,7 +8,7 @@ import {
   type MessageReaction,
   type Reaction,
 } from "../lib/chatMessages";
-import { checkGif, gifUrl, knownGifVerdict, type GifVerdict } from "../lib/giphy";
+import { knownGif, loadGif, type GifLook } from "../lib/gifs";
 import type { AvatarLook } from "../lib/avatar";
 import Avatar from "./Avatar";
 import MessageText from "./MessageText";
@@ -437,22 +437,23 @@ function FileContent({ message }: { message: Message }) {
   );
 }
 
-// A GIF message. It only shows once GIPHY confirms it's still up and rated G (lib/giphy.ts), so an explicit GIF
-// sent around the picker never appears. Until then an empty box holds its place so the chat doesn't jump.
+// A GIF message. It only shows once it's been looked up and checked (lib/gifs.ts), so an explicit GIF sent around
+// the picker never appears. Until then an empty box holds its place so the chat doesn't jump.
 function ChatGif({ id }: { id: string }) {
-  const [checked, setChecked] = useState<{ id: string; verdict: GifVerdict } | null>(null);
-  const verdict = knownGifVerdict(id) ?? (checked?.id === id ? checked.verdict : undefined);
+  const [loaded, setLoaded] = useState<{ id: string; look: GifLook } | null>(null);
+  const look = knownGif(id) ?? (loaded?.id === id ? loaded.look : undefined);
 
   useEffect(() => {
-    if (knownGifVerdict(id)) return;
+    if (knownGif(id)) return;
     let live = true;
-    void checkGif(id).then((verdict) => live && setChecked({ id, verdict }));
+    void loadGif(id).then((look) => live && setLoaded({ id, look }));
     return () => {
       live = false;
     };
   }, [id]);
 
-  if (verdict === "hide") return <span className="msg-gif-hidden">GIF hidden</span>;
-  if (verdict === undefined) return <span className="msg-gif is-checking" aria-label="GIF" />;
-  return <img className="msg-gif" src={gifUrl(id)} alt="GIF" loading="lazy" draggable={false} />;
+  if (look === "hidden") return <span className="msg-gif-hidden">GIF hidden</span>;
+  if (look === "unavailable") return <span className="msg-gif-hidden">GIF didn't load</span>;
+  if (look === undefined) return <span className="msg-gif is-checking" aria-label="GIF" />;
+  return <img className="msg-gif" src={look.url} alt="GIF" loading="lazy" draggable={false} />;
 }

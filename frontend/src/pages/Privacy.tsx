@@ -143,8 +143,9 @@ function Privacy() {
           <strong>Google Gemini:</strong> reads deadlines from syllabus text.
         </li>
         <li>
-          <strong>GIPHY:</strong> when you search for a GIF in a chat, your search and your device's address go to
-          GIPHY to find GIFs, and GIFs in chats load from GIPHY. GIPHY never gets your name, email or messages.
+          <strong>KLIPY and GIPHY:</strong> when you search for a GIF in a chat, your search and your device's address
+          go to KLIPY to find GIFs, and GIFs in chats load from KLIPY. GIFs sent before we switched to KLIPY still load
+          from GIPHY. Neither gets your name, email, messages or any id for you or your device.
         </li>
         <li>
           <strong>Google sign-in:</strong> if you choose to log in with Google.
