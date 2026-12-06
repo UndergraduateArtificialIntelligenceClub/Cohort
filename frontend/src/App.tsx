@@ -8,6 +8,7 @@ import { logEvent, logSignupSource, rememberSource } from "./lib/metrics";
 import { rememberResetting, resettingPassword } from "./lib/recovery";
 import { supabase, supabaseConfigured } from "./lib/supabase";
 import { useUnreadCount } from "./lib/useUnreadCount";
+import { SEARCH_SHORTCUT, useSearchShortcut } from "./lib/useSearchShortcut";
 import AccountMenu from "./components/AccountMenu";
 import AuthCard from "./components/AuthCard";
 import { PageErrorBoundary } from "./components/ErrorBoundary";
@@ -15,10 +16,11 @@ import Footer from "./components/Footer";
 import Glider from "./components/Glider";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
 import UploadBadge from "./components/UploadBadge";
-import { IconBell, IconCalendar, IconUpload, IconUsers, Logo } from "./components/Icons";
+import { IconBell, IconCalendar, IconSearch, IconUpload, IconUsers, Logo } from "./components/Icons";
 import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
 import PageLoader from "./components/PageLoader";
+import SearchPalette from "./components/SearchPalette";
 import { lazyPage } from "./lib/lazyPage";
 import Login from "./pages/Login";
 
@@ -64,6 +66,9 @@ function App() {
 
   // Desktop: the Notifications sheet, opened from the bell in the nav (phones find it on the Manage account page)
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  // Search and quick add (components/SearchPalette.tsx), from the search button or ⌘K / Ctrl+K
+  const [searchOpen, setSearchOpen] = useState(false);
+  useSearchShortcut(setSearchOpen);
   // Opened from a reset-password email, so "Set a new password" shows first, even after a refresh (bug 68)
   const [recovering, setRecovering] = useState(resettingPassword);
   // Has this account agreed to the Terms and Privacy Policy? (issue #61). Kept with the user id it's for,
@@ -208,6 +213,15 @@ function App() {
           </div>
           {session && (
             <div className="nav-right">
+              <button
+                type="button"
+                className="icon-btn nav-search"
+                aria-label="Search"
+                title={`Search (${SEARCH_SHORTCUT})`}
+                onClick={() => setSearchOpen(true)}
+              >
+                <IconSearch size={18} />
+              </button>
               {/* Desktop keeps the bell out in the bar. On phones, notifications are on the Manage account page. */}
               <span className="nav-desktop">
                 <button
@@ -226,6 +240,7 @@ function App() {
         </nav>
       </header>
       {notificationsOpen && <NotificationSettings onClose={() => setNotificationsOpen(false)} />}
+      {session && searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
       {/* Phones: the pages as tabs along the bottom, where thumbs reach (hidden on desktop in index.css) */}
       <nav className="bottom-tabs" aria-label="Pages">
         <Glider className="btab-glider" selector="a.active" />
