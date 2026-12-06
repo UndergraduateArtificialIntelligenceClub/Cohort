@@ -89,7 +89,9 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
   };
   const accessLost = useEffectEvent(() => {
     if (!mounted.current) return;
-    const fallback = kind === "pair" ? `Your chat with ${chat.label} in ${chat.course} has ended.` : "This group is no longer available.";
+    const fallback = kind !== "pair"
+      ? "This group is no longer available."
+      : chat.course === null ? `Your chat with ${chat.label} has ended.` : `Your chat with ${chat.label} in ${chat.course} has ended.`;
     onLeave(accessLostNotice.current || fallback);
   });
 
@@ -456,7 +458,7 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
           matchId={profileMatch?.id}
           name={profileMember.first_name}
           look={lookOf(profileMember.user_id)}
-          course={profileMatch?.course ?? chat.course}
+          course={profileMatch ? profileMatch.course : chat.course}
           onClose={() => setProfile(null)}
           onBlock={() => {
             setProfile(null);

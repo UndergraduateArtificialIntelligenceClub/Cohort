@@ -84,7 +84,9 @@ export type Metrics = {
   parsing: Partial<Record<"syllabus" | "canvas" | "library", ParseStats>>;
   library_live: number;
   top_courses: { course: string; students: number; waiting: number; shared: number }[];
-  study_buddy: { waiting: number; matches: number; both_wrote: number; messages: number };
+  // friends: friend chats started from invite links (20261211100000_friends.sql); matches leaves them out.
+  // Missing until that migration has run.
+  study_buddy: { waiting: number; matches: number; both_wrote: number; messages: number; friends?: number };
   sources: Record<string, number>;
 };
 

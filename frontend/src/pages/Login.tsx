@@ -196,6 +196,13 @@ function Login() {
             <p className="mt-1 text-(--ink-2)">
               For University of Alberta students. Use your @{SCHOOL_DOMAIN} account.
             </p>
+            {/* Opened from a friend's invite link (/i/<code>): the address is kept, so the invite opens once
+                they're in (pages/Invite.tsx) */}
+            {location.pathname.startsWith("/i/") && (
+              <p className="mt-3 rounded-md bg-(--accent-subtle) px-3 py-2 text-sm">
+                A friend invited you to {APP_NAME}. Sign in or create an account to connect with them.
+              </p>
+            )}
           </div>
 
           {/* Works for both signing in and creating an account */}

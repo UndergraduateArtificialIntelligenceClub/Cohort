@@ -32,6 +32,7 @@ Continue with Google, the email confirmation link and the password reset link se
 - **Adding an outside service** (analytics, a Supabase custom domain, moving the backend off Render): add its address to `connect-src` (or `script-src`, `img-src`...) in vercel.json in the same PR, or the browser blocks it in production. Local `npm run dev` doesn't use vercel.json, so it won't show up there; check the browser console on the Vercel preview.
 - **The theme script in index.html** is allowed by its exact text's hash. After editing it, `npm run build` fails and prints the new hash to put in `script-src`.
 - **Vercel's preview toolbar** (comments on preview deployments) is blocked by the policy. The app itself works on previews.
+- **The camera** is allowed only on our own pages (`camera=(self)` in `Permissions-Policy`), for scanning a friend's QR code. Microphone, location and the rest stay off.
 
 ## Keeping the backend awake
 The parser backend is on Render's free plan, which puts it to sleep after 15 minutes without a request, so the next upload waited up to a minute for it to start. A `pg_cron` job on Supabase now sends it `GET /` every 10 minutes ([20261207090000_backend_heartbeat.sql](../supabase/migrations/20261207090000_backend_heartbeat.sql)). That request never calls Gemini.
@@ -255,6 +256,30 @@ Pressing your picture at the top of Manage account opens a picker: your first le
 To set it up, run that migration after the chat migrations above, since it replaces `report_study_buddy` from `20261208144500_chat_previews.sql` (keeping its GIFs and files) and adds the photo. It can run before or after the frontend deploys: until it runs, everyone shows as their grey letter and Save on the picker shows an error. [supabase/scripts/test_profile_avatars.sql](../supabase/scripts/test_profile_avatars.sql) checks it.
 
 The Privacy Policy and Terms now mention pictures.
+
+### Friends and invite links
+The Study buddy page has a **Friends** section under the courses. It holds two kinds of chat, and nobody is matched there:
+- **Friends from an invite link.** "Add a friend" shows your QR code and your link (`mycohort.ca/i/<code>`), with Copy and, on phones, Send my link, plus "Scan a friend's code", which opens the camera. Opening a link (or scanning a code) shows the inviter's first name and picture and a Connect button ([frontend/src/pages/Invite.tsx](../frontend/src/pages/Invite.tsx)). Someone who isn't logged in sees the login page with "A friend invited you", and the link opens once they're in, after sign-up and the Terms too. Only @ualberta.ca accounts can sign up, so invites stay on campus.
+- **Chats from courses that are over.** A course with no upcoming deadlines (that you're not searching in) moves out of "Your courses", and its chats and group invitations move here, tagged with the course. They stay open, as before.
+
+A friend chat is a pair chat with no course: `study_matches.course IS NULL`, the same marker as personal deadlines. So messages, replies, reactions, files, pictures, bios, the badge, pushes, block and report all work without a second copy, and anything keyed on a course (matching, its 5-per-course and 3-a-day limits, study groups) skips friends on its own. "Remove friend" is Unmatch (`end_study_match`). Friends don't count toward the 5 buddies per course, and course buddies don't count toward the friend limit.
+
+The rules, all in [supabase/migrations/20261211100000_friends.sql](../supabase/migrations/20261211100000_friends.sql):
+- **One link per person**, kept until "Make a new link", which turns the old link and QR code off. No expiry and no limit on how many people use it (the team's call for now). A code is 10 characters with no 0/O or 1/I (50 bits), so guessing one isn't practical.
+- **Up to 50 friends at once** each: `public.max_friends()` and `MAX_FRIENDS` in [frontend/src/lib/friends.ts](../frontend/src/lib/friends.ts). Change both together.
+- If you already have a chat with them (friend or course buddy), the link opens it instead of making a second one.
+- After a friend chat ends, the same link can't start it again; one of you sends a new link.
+- A block either way makes the link say it doesn't work, without saying why, and blocking ends friend chats like any other.
+- The picture on the invite page is the one exception to "only active matches see your picture": the inviter chose to hand out the link. It's only shown to logged-in accounts, and not once the link is off or there's a block.
+
+The inviter gets a push when someone joins ("Ben joined from your invite link"), as part of the study buddy alerts; friend message pushes say who, never a course or the message. `/admin` counts friends added apart from study buddy matches.
+
+To set it up:
+1. Run [20261211100000_friends.sql](../supabase/migrations/20261211100000_friends.sql) **before** deploying the frontend (until it runs, Add a friend shows an error). It also replaces `admin_metrics`.
+2. Redeploy the `send-notifications` Edge Function, so a friend push doesn't say "in null".
+3. Deploy the frontend. [frontend/vercel.json](../frontend/vercel.json) now allows the camera on our own pages (`camera=(self)` in `Permissions-Policy`); without it the scanner can't start.
+
+[supabase/scripts/test_friends.sql](../supabase/scripts/test_friends.sql) checks it. The Privacy Policy and Terms now mention friends and the scanner.
 
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
