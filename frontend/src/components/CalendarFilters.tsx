@@ -6,7 +6,7 @@ import { PERSONAL_LABEL } from "../lib/courses";
 import type { ColorChoices } from "../lib/courseColors";
 import { toggleCourse, type Filters } from "../lib/filters";
 
-// The Courses button on the Calendar (#79). It used to be a row of chips, one per course, which got long with
+// The Courses button on the Calendar (#79), next to the month's name on computers. It used to be a row of chips, one per course, which got long with
 // five courses plus Personal and U of A dates, so it's one button now (the dropdown from Abdel's redesign, #136,
 // in the current look). The button shows the first few course colors and how many things are hidden, so nobody
 // thinks deadlines went missing. The list has your courses first, each with a box to show or hide it and a dot
