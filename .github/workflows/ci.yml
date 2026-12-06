@@ -54,3 +54,29 @@ jobs:
         run: |
           dupes=$(ls supabase/migrations/*.sql | xargs -n1 basename | cut -d_ -f1 | sort | uniq -d)
           if [ -n "$dupes" ]; then echo "These timestamps are used by more than one migration: $dupes"; exit 1; fi
+
+  # GitHub lists anyone named in a "Co-authored-by:" line as a contributor, and squash merges copy every commit's
+  # message, so one Claude line in a PR puts Claude on the repo's contributor list. main was rewritten on 2026-12-05
+  # to take one out; this keeps it from coming back, including from a branch made before that rewrite
+  no-claude-coauthor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No commit names Claude as an author or co-author
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}~1..{0}', github.sha) }}
+        run: |
+          bad=$(git log --format='%h %s%n%an <%ae>%n%cn <%ce>%n%B%x00' "$RANGE" \
+            | grep -z -i -E 'noreply@anthropic\.com|co-authored-by: *claude' | tr '\0' '\n' | grep -E '^[0-9a-f]{7,} ' || true)
+          if [ -n "$bad" ]; then
+            echo "These commits name Claude (a Co-authored-by: Claude line or Claude's email), which adds Claude to the"
+            echo "repo's contributor list:"
+            echo "$bad"
+            echo
+            echo "If one of them is from before 2026-12-05, your branch was made from the old main: rebase it onto"
+            echo "origin/main (git fetch origin && git rebase origin/main) and force-push. Otherwise remove the line"
+            echo "from the commit message and force-push. To stop Claude Code adding it, keep .claude/settings.json as it is."
+            exit 1
+          fi
