@@ -204,8 +204,10 @@ export async function loadWrappedExtras(term: Term): Promise<WrappedExtras> {
     .lte("exam_date", term.end)
     .then(({ data }) => (data ?? []).map((row) => row.answer as number));
 
+  // Study buddies met in a course this term. Friends from invite links (no course) aren't counted: wrapped's
+  // numbers are about courses.
   const buddies = loadChats()
-    .then((chats) => chats.filter((chat) => inTerm(inEdmonton(chat.created_at).date)).length)
+    .then((chats) => chats.filter((chat) => chat.course !== null && inTerm(inEdmonton(chat.created_at).date)).length)
     .catch(() => 0);
 
   const helped = supabase.auth.getSession().then(async ({ data: session }) => {

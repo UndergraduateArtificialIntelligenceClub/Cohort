@@ -1215,6 +1215,54 @@
     list-style: none;
   }
 
+  /* Friends, under the courses: invite-link friends and chats from courses that are over (lib/friends.ts) */
+  .buddy-friends {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
+
+  /* An invite QR code (components/FriendInvite.tsx). Always dark squares on white, in dark mode too: many
+     phone cameras can't read a light-on-dark code. */
+  .qr-code {
+    display: block;
+    width: min(220px, 70vw);
+    height: auto;
+    margin-inline: auto;
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: white;
+    color: black;
+  }
+
+  /* The camera picture while scanning a friend's code (components/QrScanner.tsx) */
+  .qr-scanner {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 1;
+    width: min(320px, 80vw);
+    margin-inline: auto;
+    border-radius: var(--radius);
+    background: var(--subtle);
+  }
+
+  .qr-scanner video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Where to hold the code */
+  .qr-scanner::after {
+    content: "";
+    position: absolute;
+    inset: 15%;
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
+    pointer-events: none;
+  }
+
   /* One chat in a course, or its Find a buddy / Looking for a classmate row. Bleeds into the panel's padding
      so the hover fill lines up with the panel edge. */
   .chat-row {

@@ -6,7 +6,7 @@ import { normalizeCourse } from "./courses";
 
 export type StudyMatch = {
   id: number;
-  course: string; // normalized, e.g. "CMPUT 174"
+  course: string | null; // normalized, e.g. "CMPUT 174"; null for a friend (lib/friends.ts)
   user_a: string;
   user_b: string;
   user_a_name: string; // first name only, or "Classmate"
@@ -28,7 +28,8 @@ export type ChatKey = number;
 
 type ConversationSummary = {
   conversation_id: ChatKey;
-  course: string;
+  // null for a friend chat (lib/friends.ts); groups always have one
+  course: string | null;
   label: string;
   created_at: string;
   opened_at: string | null;
@@ -45,7 +46,7 @@ type ConversationSummary = {
 
 export type StudyConversation = ConversationSummary & (
   | { kind: "pair"; match_id: number; owner_id: null }
-  | { kind: "group"; match_id: null; owner_id: string }
+  | { kind: "group"; match_id: null; owner_id: string; course: string }
 );
 
 export type StudyGroupBuddy = {
@@ -214,7 +215,7 @@ export async function loadEndedMatches(ids: number[]): Promise<StudyMatch[]> {
 // It never says who ended it or whether it was an unmatch, a block or a report.
 export function endedNotice(ended: StudyMatch[], me: string): string {
   const chats = new Intl.ListFormat("en", { type: "conjunction" })
-    .format(ended.map((match) => `${partnerName(match, me)} in ${match.course}`));
+    .format(ended.map((match) => match.course ? `${partnerName(match, me)} in ${match.course}` : partnerName(match, me)));
   return ended.length === 1 ? `Your chat with ${chats} has ended.` : `Your chats with ${chats} have ended.`;
 }
 

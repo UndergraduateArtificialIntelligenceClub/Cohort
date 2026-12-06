@@ -12,7 +12,8 @@ type Props = {
   name: string;
   // Their picture, if they've picked one (lib/avatar.ts)
   look: AvatarLook | undefined;
-  course: string;
+  // null for a friend (lib/friends.ts): "Remove friend" instead of Unmatch, with no course rules
+  course: string | null;
   onLeave: (notice: string) => void;
   onBack?: () => void;
   profileOpen: boolean;
@@ -26,6 +27,10 @@ function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, pro
   const [reason, setReason] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [asking, setAsking] = useState<"unmatch" | "block" | null>(null);
+  const friend = course === null;
+  const endLabel = friend ? "Remove friend" : "Unmatch";
+  // Under the course name in the header
+  const meta = course ?? "Friend";
 
   // Run unmatch, block or report, then close the chat with a message
   async function run(action: () => Promise<void>, notice: string) {
@@ -64,7 +69,7 @@ function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, pro
             <Avatar name={name} look={look} size="lg" />
             <span className="row-text">
               <span className="row-title">{name}</span>
-              <span className="row-meta">{course}</span>
+              <span className="row-meta">{meta}</span>
             </span>
             <span className="sr-only">View profile</span>
           </button>
@@ -78,7 +83,7 @@ function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, pro
             <Avatar name={name} look={look} size="lg" />
             <span className="row-text">
               <span className="row-title">{name}</span>
-              <span className="row-meta">{course}</span>
+              <span className="row-meta">{meta}</span>
             </span>
             <span className="sr-only">View profile</span>
           </button>
@@ -88,7 +93,7 @@ function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, pro
             onClick={confirmUnmatch}
             className="btn btn-quiet btn-sm"
           >
-            Unmatch
+            {endLabel}
           </button>
           <button
             type="button"
@@ -109,7 +114,20 @@ function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, pro
         </div>
       )}
 
-      {asking === "unmatch" && (
+      {asking === "unmatch" && (friend ? (
+        <ConfirmDialog
+          title={`Remove ${name} as a friend?`}
+          confirmLabel="Remove"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            run(() => unmatch(matchId), `You removed ${name} as a friend.`);
+          }}
+        >
+          The chat closes for both of you. To be friends again, one of you sends a new invite link. To stop {name}
+          from adding you, block them instead.
+        </ConfirmDialog>
+      ) : (
         <ConfirmDialog
           title={`Unmatch with ${name}?`}
           confirmLabel="Unmatch"
@@ -122,7 +140,7 @@ function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, pro
           The chat closes for both of you, and you won't be paired again in {course} for a day. To never be
           paired with {name} again, block them instead.
         </ConfirmDialog>
-      )}
+      ))}
 
       {asking === "block" && (
         <ConfirmDialog
@@ -170,8 +188,10 @@ function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, pro
                   confirmUnmatch();
                 }}
               >
-                Unmatch
-                <small>End the chat. You won't be paired again in {course} for a day.</small>
+                {endLabel}
+                <small>
+                  {friend ? "End the chat. You'd need a new invite link to be friends again." : `End the chat. You won't be paired again in ${course} for a day.`}
+                </small>
               </button>
             </li>
             <li>
@@ -184,7 +204,11 @@ function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, pro
                 }}
               >
                 Block {name}
-                <small>You won't be paired with them again, in any course, unless you unblock them.</small>
+                <small>
+                  {friend
+                    ? "They can't add you as a friend or be paired with you again unless you unblock them."
+                    : "You won't be paired with them again, in any course, unless you unblock them."}
+                </small>
               </button>
             </li>
             <li>

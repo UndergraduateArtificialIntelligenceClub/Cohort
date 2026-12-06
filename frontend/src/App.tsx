@@ -27,6 +27,7 @@ const AcceptTerms = lazyPage(() => import("./pages/AcceptTerms"));
 const Account = lazyPage(() => import("./pages/Account"));
 const Admin = lazyPage(() => import("./pages/Admin"));
 const Calendar = lazyPage(() => import("./pages/Calendar"));
+const Invite = lazyPage(() => import("./pages/Invite"));
 const NotFound = lazyPage(() => import("./pages/NotFound"));
 const Privacy = lazyPage(() => import("./pages/Privacy"));
 const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
@@ -240,6 +241,9 @@ function App() {
             <Route path="/account" element={<Account email={session?.user.email} />} />
             {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
             <Route path="/wrapped" element={<Wrapped />} />
+            {/* Not a tab: a friend's invite link or scanned QR code (lib/friends.ts). Logged out, the login page
+                keeps this address, so it opens after signing in or up. */}
+            <Route path="/i/:code" element={<Invite key={userId} />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />
             {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}

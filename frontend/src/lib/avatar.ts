@@ -25,9 +25,9 @@ export const AVATAR_EMOJIS = [
   "📚", "✏️", "🎧", "🎮", "🎨", "⚽", "🏀", "🚀",
 ];
 
-type Row = { avatar_emoji: string | null; avatar_color: number | null; avatar_photo: string | null };
+export type AvatarRow = { avatar_emoji: string | null; avatar_color: number | null; avatar_photo: string | null };
 
-function fromRow(row: Row | null): AvatarLook {
+export function fromRow(row: AvatarRow | null): AvatarLook {
   if (!row) return DEFAULT_LOOK;
   if (row.avatar_photo) return { kind: "photo", photo: row.avatar_photo };
   if (row.avatar_emoji) return { kind: "emoji", emoji: row.avatar_emoji, color: row.avatar_color };

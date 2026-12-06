@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
+import FriendInvite from "../components/FriendInvite";
 import { IconPlus, IconSearch, IconUsers, IconX } from "../components/Icons";
 import NotificationPrompt from "../components/NotificationPrompt";
 import type { ForwardTarget } from "../components/ForwardSheet";
@@ -11,6 +12,7 @@ import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/messageText";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
+import { isFriendChat } from "../lib/friends";
 import { todayISO } from "../lib/planner";
 import { wasAsked } from "../lib/notifications";
 import {
@@ -38,6 +40,10 @@ const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 
 // Chats shown in a course before "Show more". Unread ones and the open one always show, so nothing new is hidden.
 const CHATS_SHOWN = 3;
+// Same for Friends, which holds every finished course's chats too
+const FRIENDS_SHOWN = 5;
+// Friends' entry in `expanded`, which otherwise holds course codes. Has a space and lower case, so it can't be one.
+const FRIENDS_KEY = "friends list";
 const courseHeadingId = (course: string) => `buddy-course-${course.replace(/\s+/g, "-")}`;
 
 function shortDate(timestamp: string) {
@@ -59,7 +65,10 @@ function previewText(chat: StudyConversation) {
     const text = chat.last_body === null ? "Sent a GIF or file" : oneLine(chat.last_body);
     return chat.last_from_me ? `You: ${text}` : text;
   }
-  if (chat.kind === "pair") return chat.unread ? "New match. Say hi!" : "No messages yet. Say hi!";
+  if (chat.kind === "pair") {
+    if (chat.unread) return isFriendChat(chat) ? "New friend. Say hi!" : "New match. Say hi!";
+    return "No messages yet. Say hi!";
+  }
   if (!chat.can_send) return "Waiting for a buddy to join";
   return "No messages yet. Say hi!";
 }
@@ -83,6 +92,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [busyCourse, setBusyCourse] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [askNotify, setAskNotify] = useState(false);
+  // Add a friend: my invite link, QR code and the scanner (components/FriendInvite.tsx)
+  const [inviting, setInviting] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -284,8 +295,15 @@ function StudyBuddy({ userId }: { userId?: string }) {
     );
   }
 
-  // Every course with something in it, so a chat or invitation in a course that's over still has a place.
-  // Like a messaging app, courses with something new come first, then the most recently active.
+  // A course that's over for me: no upcoming deadlines and not searching in it. Its chats and invitations move
+  // to Friends, where they stay open. Not while my courses are loading or couldn't load, so nothing jumps there
+  // by mistake.
+  const finishedCourse = (course: string) =>
+    coursesLoaded && !coursesFailed && !myCourses.includes(course) && !requests.some((request) => request.course === course);
+  const inFriends = (chat: StudyConversation) => chat.course === null || finishedCourse(chat.course);
+
+  // Every current course with something in it, plus the ones I can search in. Like a messaging app, courses with
+  // something new come first, then the most recently active.
   const hasNew = (course: string) =>
     invites.some((invite) => invite.course === course) || chats.some((chat) => chat.course === course && chat.unread);
   const lastActive = (course: string) =>
@@ -293,9 +311,21 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const courses = [...new Set([
     ...(myCourses ?? []),
     ...requests.map((request) => request.course),
-    ...chats.map((chat) => chat.course),
+    ...chats.flatMap((chat) => (chat.course === null ? [] : [chat.course])),
     ...invites.map((invite) => invite.course),
-  ])].sort((a, b) => Number(hasNew(b)) - Number(hasNew(a)) || lastActive(b) - lastActive(a) || a.localeCompare(b));
+  ])]
+    .filter((course) => !finishedCourse(course))
+    .sort((a, b) => Number(hasNew(b)) - Number(hasNew(a)) || lastActive(b) - lastActive(a) || a.localeCompare(b));
+
+  // Friends: invite-link friends and chats from courses that are over, newest first (chats already come newest
+  // first), with anything unread on top
+  const friendChats = chats.filter(inFriends).sort((a, b) => Number(b.unread) - Number(a.unread));
+  const friendInvites = invites.filter((invite) => finishedCourse(invite.course));
+  const friendsOpen = expanded.includes(FRIENDS_KEY);
+  const shownFriends = friendsOpen
+    ? friendChats
+    : friendChats.filter((chat, i) => i < FRIENDS_SHOWN || chat.unread || chat.conversation_id === selected?.conversation_id);
+  const hiddenFriends = friendChats.length - shownFriends.length;
 
   async function find(course: string) {
     setBusyCourse(course);
@@ -329,6 +359,59 @@ function StudyBuddy({ userId }: { userId?: string }) {
     } finally {
       setBusyCourse(null);
     }
+  }
+
+  // One chat in the list. In Friends, a chat from a course that's over says which course (a group's name
+  // already does).
+  function chatRow(chat: StudyConversation, showCourse = false) {
+    const time = chat.last_at ?? chat.created_at;
+    const course = showCourse && chat.kind === "pair" && chat.course ? `${chat.course} · ` : "";
+    return (
+      <li key={chat.conversation_id}>
+        <button
+          type="button"
+          onClick={() => openThread(chat.conversation_id)}
+          aria-current={(!pane && selected?.conversation_id === chat.conversation_id) || undefined}
+          className={`chat-row${chat.unread ? " is-unread" : ""}`}
+        >
+          {chat.kind === "group" ? (
+            <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
+          ) : (
+            <Avatar name={chat.label} look={avatars[chat.match_id]} size="lg" />
+          )}
+          <span className="row-text">
+            <span className="chat-row-top">
+              <span className="row-title">{chat.label}</span>
+              <time dateTime={time} className="row-meta">{listTime(time)}</time>
+            </span>
+            <span className="chat-row-preview">{course}{previewText(chat)}</span>
+          </span>
+          {chat.unread && (
+            <span className="unread-dot"><span className="sr-only">Unread</span></span>
+          )}
+        </button>
+      </li>
+    );
+  }
+
+  function inviteRow(invite: StudyGroupInvite) {
+    return (
+      <li key={`invite-${invite.invite_id}`}>
+        <button
+          type="button"
+          onClick={() => openPane({ kind: "invite", invite })}
+          aria-current={(pane?.kind === "invite" && pane.invite.invite_id === invite.invite_id) || undefined}
+          className="chat-row is-unread"
+        >
+          <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
+          <span className="row-text">
+            <span className="row-title">{invite.label}</span>
+            <span className="chat-row-preview">Group invitation from {invite.inviter_name}</span>
+          </span>
+          <span className="unread-dot"><span className="sr-only">New</span></span>
+        </button>
+      </li>
+    );
   }
 
   const side = pane?.kind === "create" ? (
@@ -389,7 +472,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
         <div>
           <h1 className="page-title">Study buddy</h1>
           <p className="page-sub">
-            Find a classmate in one of your courses or make a group with your buddies. Only your first name is shared.
+            Find a classmate in one of your courses, make a group with your buddies, or add friends with your invite
+            link. Only your first name is shared.
           </p>
         </div>
       </div>
@@ -435,7 +519,6 @@ function StudyBuddy({ userId }: { userId?: string }) {
             const buddyCount = courseChats.filter((chat) => chat.kind === "pair").length;
             const waiting = requests.find((request) => request.course === course);
             const full = buddyCount >= MAX_BUDDIES_PER_COURSE;
-            const finished = coursesLoaded && !coursesFailed && !myCourses.includes(course);
             const busy = busyCourse !== null;
             const headingId = courseHeadingId(course);
             return (
@@ -456,60 +539,14 @@ function StudyBuddy({ userId }: { userId?: string }) {
                       </button>
                     )}
                   </div>
-                  {finished && !waiting ? (
-                    <p className="row-meta">No upcoming deadlines, so no new buddies here. Your chats stay open.</p>
-                  ) : full && (
+                  {full && (
                     <p className="row-meta">{MAX_BUDDIES_PER_COURSE} buddies is the most. Unmatch one to find someone new.</p>
                   )}
                 </div>
 
                 <ul className="buddy-chats">
-                  {courseInvites.map((invite) => (
-                    <li key={`invite-${invite.invite_id}`}>
-                      <button
-                        type="button"
-                        onClick={() => openPane({ kind: "invite", invite })}
-                        aria-current={(pane?.kind === "invite" && pane.invite.invite_id === invite.invite_id) || undefined}
-                        className="chat-row is-unread"
-                      >
-                        <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
-                        <span className="row-text">
-                          <span className="row-title">{invite.label}</span>
-                          <span className="chat-row-preview">Group invitation from {invite.inviter_name}</span>
-                        </span>
-                        <span className="unread-dot"><span className="sr-only">New</span></span>
-                      </button>
-                    </li>
-                  ))}
-                  {shownChats.map((chat) => {
-                    const time = chat.last_at ?? chat.created_at;
-                    return (
-                      <li key={chat.conversation_id}>
-                        <button
-                          type="button"
-                          onClick={() => openThread(chat.conversation_id)}
-                          aria-current={(!pane && selected?.conversation_id === chat.conversation_id) || undefined}
-                          className={`chat-row${chat.unread ? " is-unread" : ""}`}
-                        >
-                          {chat.kind === "group" ? (
-                            <span className="chat-row-icon is-group"><IconUsers size={16} /></span>
-                          ) : (
-                            <Avatar name={chat.label} look={avatars[chat.match_id]} size="lg" />
-                          )}
-                          <span className="row-text">
-                            <span className="chat-row-top">
-                              <span className="row-title">{chat.label}</span>
-                              <time dateTime={time} className="row-meta">{listTime(time)}</time>
-                            </span>
-                            <span className="chat-row-preview">{previewText(chat)}</span>
-                          </span>
-                          {chat.unread && (
-                            <span className="unread-dot"><span className="sr-only">Unread</span></span>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {courseInvites.map(inviteRow)}
+                  {shownChats.map((chat) => chatRow(chat))}
                   {(hiddenCount > 0 || (open && courseChats.length > CHATS_SHOWN)) && (
                     <li>
                       <button
@@ -524,6 +561,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                   )}
                 </ul>
 
+                {/* Courses that are over are in Friends, so every course here can still find a buddy */}
                 {waiting ? (
                   <div className="chat-row">
                     <span className="chat-row-icon"><IconSearch size={16} /></span>
@@ -538,7 +576,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                       Stop
                     </button>
                   </div>
-                ) : !full && !finished && (
+                ) : !full && (
                   <button type="button" disabled={busy || !inboxLoaded} onClick={() => find(course)} className="chat-row chat-row-find">
                     <span className="chat-row-icon">
                       {busyCourse === course ? <span className="spinner" /> : <IconPlus size={16} />}
@@ -557,6 +595,40 @@ function StudyBuddy({ userId }: { userId?: string }) {
               </section>
             );
           })}
+
+          {coursesLoaded && inboxLoaded && (
+            <section aria-labelledby="buddy-friends" className="buddy-friends">
+              <div className="section-head mb-1">
+                <h2 id="buddy-friends" className="section-title">Friends</h2>
+                <button type="button" className="btn btn-sm btn-start-group" onClick={() => setInviting(true)}>
+                  <IconPlus size={14} />
+                  Add a friend
+                </button>
+              </div>
+              {!friendChats.length && !friendInvites.length ? (
+                <p className="row-meta">
+                  Add friends with your invite link or QR code. Chats from courses that are over move here too, and stay open.
+                </p>
+              ) : (
+                <ul className="buddy-chats">
+                  {friendInvites.map(inviteRow)}
+                  {shownFriends.map((chat) => chatRow(chat, true))}
+                  {(hiddenFriends > 0 || (friendsOpen && friendChats.length > FRIENDS_SHOWN)) && (
+                    <li>
+                      <button
+                        type="button"
+                        aria-expanded={friendsOpen}
+                        onClick={() => setExpanded((current) => friendsOpen ? current.filter((c) => c !== FRIENDS_KEY) : [...current, FRIENDS_KEY])}
+                        className="chat-row chat-row-more"
+                      >
+                        {friendsOpen ? "Show fewer" : `Show ${hiddenFriends} more`}
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </section>
+          )}
         </section>
 
         {!isPhone && (
@@ -567,8 +639,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
                 <h2 className="section-title">{chats.length ? "Pick a chat" : "No chats yet"}</h2>
                 <p className="muted mt-1">
                   {chats.length
-                    ? "Choose a chat under one of your courses."
-                    : "Choose Find a buddy under one of your courses to get started."}
+                    ? "Choose a chat under one of your courses or friends."
+                    : "Choose Find a buddy under one of your courses, or Add a friend, to get started."}
                 </p>
               </div>
             )}
@@ -577,6 +649,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       </div>
 
       {isPhone && (side || thread) && <section aria-label="Chat" className="chat-screen">{side || thread}</section>}
+      {inviting && <FriendInvite onClose={() => setInviting(false)} />}
     </main>
   );
 }

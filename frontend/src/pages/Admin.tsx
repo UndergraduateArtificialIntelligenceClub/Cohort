@@ -193,6 +193,7 @@ function Dashboard({ m }: { m: Metrics }) {
         <Tile label="Both wrote" value={pct(sb.both_wrote, sb.matches)} note={`${sb.both_wrote} real chats`} />
         <Tile label="Messages" value={sb.messages.toLocaleString()} note="last 30 days" />
         <Tile label="Waiting for a buddy" value={sb.waiting.toLocaleString()} note="right now" />
+        <Tile label="Friends added" value={(sb.friends ?? 0).toLocaleString()} note="from invite links, last 30 days" />
       </section>
 
       <section className="panel admin-panel">

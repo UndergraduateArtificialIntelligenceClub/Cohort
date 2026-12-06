@@ -8,7 +8,8 @@ import { IconCheck, IconForward, IconUsers } from "./Icons";
 // Forward a message to some of my other chats, pair or group, like WhatsApp: tick up to 5 and send. The copy shows
 // as "Forwarded", without who wrote it.
 
-export type ForwardTarget = { id: string; key: ChatKey; name: string; course: string; group: boolean };
+// course is null for a friend (lib/friends.ts)
+export type ForwardTarget = { id: string; key: ChatKey; name: string; course: string | null; group: boolean };
 
 // WhatsApp's limit, so one message can't be sprayed across everyone at once
 const MAX_TARGETS = 5;
@@ -73,7 +74,7 @@ export default function ForwardSheet({ message, targets, onClose, onSent }: Prop
                   )}
                   <span className="row-text">
                     <span className="row-title">{t.name}</span>
-                    <span className="row-meta">{t.course}</span>
+                    <span className="row-meta">{t.course ?? "Friend"}</span>
                   </span>
                   <span className={`forward-check${on ? " is-on" : ""}`}>{on && <IconCheck size={14} />}</span>
                 </button>

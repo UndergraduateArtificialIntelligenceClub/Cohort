@@ -32,7 +32,8 @@ type StudyBuddyAlert =
   // course is missing from pushes claimed before 20261206140000 was updated to send it
   | { conversation_kind: "group"; conversation_id: string; course?: string }
   | { conversation_kind: "invite"; conversation_id: string; invite_id: string; course: string; inviter_name: string }
-  | { conversation_kind?: "pair"; conversation_id?: string; match_id: number; course: string; partner_name: string; new_match: boolean };
+  // course is null for a friend from an invite link (20261211100000_friends.sql)
+  | { conversation_kind?: "pair"; conversation_id?: string; match_id: number; course: string | null; partner_name: string; new_match: boolean };
 
 export type DueRow =
   | Row<"study_buddy", StudyBuddyAlert>
@@ -271,6 +272,16 @@ export function composeNotification(row: DueRow): PushPayload {
         };
       }
       const { match_id, conversation_id, course, partner_name, new_match } = data;
+      // A friend: the inviter hears when someone joins from their link. Their first name, never the message.
+      if (course === null) {
+        return {
+          title: new_match ? "New friend on Cohort" : `New message from ${partner_name}`,
+          body: new_match ? `${partner_name} joined from your invite link. Say hi!` : "Your friend chat",
+          url: conversation_id ? `/study-buddy?conversation=${conversation_id}&chat=${match_id}` : `/study-buddy?chat=${match_id}`,
+          tag: conversation_id ? `conv-${conversation_id}` : `chat-${match_id}`,
+          badge: row.badge,
+        };
+      }
       return {
         title: new_match ? "You have a study buddy" : `New message from ${partner_name}`,
         body: new_match ? `You're matched with ${partner_name} in ${course}. Say hi!` : `Your ${course} study buddy chat`,
