@@ -21,6 +21,7 @@
     "fflate": "^0.8.2",
     "highlight.js": "^11.12.0",
     "jsqr": "^1.4.0",
+    "obscenity": "0.4.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router": "^8.5.3",

@@ -3539,6 +3539,21 @@
     border-radius: 4px;
   }
 
+  /* A GIF still being checked (ChatGif in ChatMessage.tsx): a GIF-sized grey box */
+  .msg-gif.is-checking {
+    width: 160px;
+    background: var(--subtle);
+  }
+
+  /* A GIF that failed the check. It sits in the bubble's own colour, so it reads in mine and theirs. */
+  .msg-gif-hidden {
+    display: block;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-sm);
+    font-style: italic;
+    opacity: 0.75;
+  }
+
   .msg-image {
     display: grid;
     place-items: center;
