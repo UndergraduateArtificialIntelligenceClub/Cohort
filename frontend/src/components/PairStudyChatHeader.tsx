@@ -18,12 +18,25 @@ type Props = {
   onBack?: () => void;
   profileOpen: boolean;
   setProfileOpen: (open: boolean) => void;
+  // The report form under the header. Kept by the chat, since "Report message" on one of their messages opens it too.
+  reporting: boolean;
+  setReporting: (open: boolean) => void;
 };
 
-function PairStudyChatHeader({ matchId, name, look, course, onLeave, onBack, profileOpen, setProfileOpen }: Props) {
+function PairStudyChatHeader({
+  matchId,
+  name,
+  look,
+  course,
+  onLeave,
+  onBack,
+  profileOpen,
+  setProfileOpen,
+  reporting,
+  setReporting,
+}: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [asking, setAsking] = useState<"unmatch" | "block" | null>(null);

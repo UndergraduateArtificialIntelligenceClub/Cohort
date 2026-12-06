@@ -3,6 +3,7 @@ import type { AvatarLook } from "../lib/avatar";
 import {
   loadChangedMessages,
   loadMessages,
+  markUnread,
   messageSummary,
   sendMessage,
   type ChatMessage as StudyMessage,
@@ -58,6 +59,7 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
   // Goes up when I rejoin a group, so the composer's text and reply start fresh
   const [membership, setMembership] = useState(0);
   const [pairProfileOpen, setPairProfileOpen] = useState(false);
+  const [pairReporting, setPairReporting] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [profile, setProfile] = useState<{ userId: string; message?: StudyMessage } | null>(null);
   const [reportMessage, setReportMessage] = useState<StudyMessage | null>(null);
@@ -322,6 +324,20 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
     }
   }
 
+  // "Mark unread": the chat stays open but isn't read again until a new message comes in or it's opened again, so
+  // the newest message counts as already acknowledged
+  async function markMessageUnread(message: StudyMessage) {
+    setActionError("");
+    try {
+      await markUnread(message.id);
+      acknowledged.current = latestMessageId;
+      setStatus("Marked unread from that message.");
+      void onChanged();
+    } catch (e) {
+      setActionError(errorText(e, "Couldn't mark it unread."));
+    }
+  }
+
   const canSend = chat.kind === "pair" ? chat.can_send : Boolean(details?.can_send);
   // The composer keeps the text and shows the error when this throws
   async function send(draft: Draft) {
@@ -394,6 +410,8 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
           onLeave={leave}
           profileOpen={historyReady && pairProfileOpen}
           setProfileOpen={setPairProfileOpen}
+          reporting={pairReporting}
+          setReporting={setPairReporting}
         />
       ) : (
         <div className={onBack ? "chat-top" : "flex items-center gap-2 border-b border-border px-4 py-3"}>
@@ -445,7 +463,9 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
           if (!details?.members.some((member) => member.user_id === message.sender)) return undefined;
           return () => setProfile({ userId: message.sender, message });
         }}
-        onReport={chat.kind === "group" ? setReportMessage : undefined}
+        // A group reports the message; a pair chat opens the header's report form (it copies the chat, and blocks them)
+        onReport={chat.kind === "group" ? setReportMessage : () => setPairReporting(true)}
+        onMarkUnread={(message) => void markMessageUnread(message)}
         canSend={canSend}
         placeholder={chat.kind === "pair" ? `Message ${chat.label}` : "Message the group"}
         autoFocus={chat.kind === "pair" && !onBack}
