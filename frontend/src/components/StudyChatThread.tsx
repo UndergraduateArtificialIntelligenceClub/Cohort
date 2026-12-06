@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { AvatarLook } from "../lib/avatar";
 import {
+  loadChangedMessages,
   loadMessages,
   messageSummary,
   sendMessage,
@@ -23,7 +24,6 @@ import {
 } from "../lib/studyBuddy";
 import BuddyProfile from "./BuddyProfile";
 import ChatThread from "./ChatThread";
-import type { ForwardTarget } from "./ForwardSheet";
 import ConfirmDialog from "./ConfirmDialog";
 import { IconChevronLeft, IconUsers } from "./Icons";
 import PairStudyChatHeader from "./PairStudyChatHeader";
@@ -44,12 +44,10 @@ type Props = {
   onChanged: () => Promise<void>;
   onLeave: (notice: string) => void;
   onNotice: (notice: string) => void;
-  // My other chats, for Forward
-  forwardTargets: ForwardTarget[];
   onBack?: () => void;
 };
 
-function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged, onLeave, onNotice, forwardTargets, onBack }: Props) {
+function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged, onLeave, onNotice, onBack }: Props) {
   const { conversation_id: conversationId, kind, match_id: matchId } = chat;
   const [{ messages, truncated }, setHistory] = useState(EMPTY_HISTORY);
   const [details, setDetails] = useState<GroupDetails | null>(null);
@@ -78,6 +76,11 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
   const checkedRevision = useRef(stateRevision);
   const mounted = useRef(false);
   const accessLostNotice = useRef("");
+  // The oldest message shown, for catching up on edits and deletes after a dropped connection
+  const oldestPosition = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    oldestPosition.current = messages[0]?.position;
+  }, [messages]);
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -201,12 +204,39 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
       if (!running) void synchronize();
     }
 
+    // An edited or deleted message is put over the copy shown. One that isn't loaded is left alone.
+    function putChanged(changed: StudyMessage[]) {
+      if (!active || changed.length === 0) return;
+      const byId = new Map(changed.map((m) => [m.id, m]));
+      setHistory((current) => ({
+        messages: current.messages.map((m) => {
+          const next = byId.get(m.id);
+          return next ? { ...m, ...next } : m;
+        }),
+        truncated: current.truncated,
+      }));
+    }
+
+    // After a reconnect, edits and deletes made while it was down are loaded too, since only new messages are
+    // caught up by position
+    function catchUpChanges() {
+      const from = oldestPosition.current;
+      if (from === undefined) return;
+      loadChangedMessages(conversationId, from).then(putChanged).catch(console.error);
+    }
+
     scheduleHistory.current = schedule;
     schedule(true);
-    const unsubscribe = subscribeStudyMessages(conversationId, () => schedule(), () => {
-      schedule(true, subscribed);
-      subscribed = true;
-    });
+    const unsubscribe = subscribeStudyMessages(
+      conversationId,
+      () => schedule(),
+      (message) => putChanged([message]),
+      () => {
+        if (subscribed) catchUpChanges();
+        schedule(true, subscribed);
+        subscribed = true;
+      },
+    );
     const onOnline = () => schedule(true, true);
     window.addEventListener("online", onOnline);
     return () => {
@@ -434,8 +464,12 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
           </>
         }
         onSend={send}
-        forwardTargets={forwardTargets}
-        onNotice={onNotice}
+        onMessageChanged={(message) =>
+          setHistory((current) => ({
+            messages: current.messages.map((m) => (m.id === message.id ? message : m)),
+            truncated: current.truncated,
+          }))
+        }
       />
 
       {historyReady && detailsOpen && (

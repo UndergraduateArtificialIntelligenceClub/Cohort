@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import type { AvatarLook } from "../lib/avatar";
 import {
   DEFAULT_REACTIONS,
+  deleteMessage,
+  editMessage,
   loadQuickReactions,
   loadReactions,
   react,
@@ -15,13 +17,13 @@ import type { StudyGroupJoinMarker } from "../lib/studyBuddy";
 import { supabase } from "../lib/supabase";
 import ChatComposer from "./ChatComposer";
 import ChatMessage from "./ChatMessage";
+import ConfirmDialog from "./ConfirmDialog";
 import EmojiPicker, { CustomizeReactions } from "./EmojiPicker";
-import ForwardSheet, { type ForwardTarget } from "./ForwardSheet";
 import Sheet from "./Sheet";
-import { IconAlert, IconCopy, IconForward, IconPlus, IconReply } from "./Icons";
+import { IconAlert, IconCopy, IconPencil, IconPlus, IconReply, IconTrash } from "./Icons";
 
 // The messages and composer of one study buddy chat, pair or group: laying out the messages and join notices,
-// replies, reactions, forwarding, and the phone menu. StudyChatThread around it owns loading the messages, their live
+// replies, reactions, editing and deleting my own messages, and the phone menu. StudyChatThread around it owns loading the messages, their live
 // updates, access checks, scrolling, marking the chat read, the header and moderation, and hands the messages in.
 // The reactions on those messages are loaded and kept live here.
 
@@ -84,9 +86,8 @@ type Props = {
   // Errors and notices, between the messages and the composer
   notices: ReactNode;
   onSend: (draft: Draft) => Promise<void>;
-  // My other chats, for Forward
-  forwardTargets: ForwardTarget[];
-  onNotice: (text: string) => void;
+  // An edit or delete went through: the saved message, to show straight away (Realtime brings it to everyone else)
+  onMessageChanged: (message: Message) => void;
 };
 
 export default function ChatThread({
@@ -112,11 +113,13 @@ export default function ChatThread({
   closedText,
   notices,
   onSend,
-  forwardTargets,
-  onNotice,
+  onMessageChanged,
 }: Props) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
-  const [forwarding, setForwarding] = useState<Message | null>(null);
+  // My message being edited in the composer, and the one waiting for "Delete it?"
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [deleting, setDeleting] = useState<Message | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   // Phones: the message whose press-and-hold menu is open
   const [menuFor, setMenuFor] = useState<Message | null>(null);
   // Everyone's reactions in this chat, by message
@@ -213,9 +216,38 @@ export default function ChatThread({
     window.setTimeout(() => el.classList.remove("is-flashing"), 1200);
   }
 
+  // The composer throws this back to keep the text and show the error
+  async function saveEdit(message: Message, body: string) {
+    onMessageChanged(await editMessage(message, body));
+  }
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    setError("");
+    try {
+      onMessageChanged(await deleteMessage(deleting));
+      if (editing?.id === deleting.id) setEditing(null);
+      if (replyTo?.id === deleting.id) setReplyTo(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't delete it.");
+    } finally {
+      setDeleteBusy(false);
+      setDeleting(null);
+    }
+  }
+
   const rows = timelineRows(messages, joinMarkers, truncated);
   const byId = new Map(messages.map((m) => [m.id, m]));
   const reportable = (m: Message) => (onReport && m.sender !== me ? () => onReport(m) : undefined);
+  // Only my own messages, while the chat can take messages (the database's rule too). A GIF has no text to edit;
+  // a file's caption can be edited.
+  const editable = (m: Message) => canSend && m.sender === me && !m.deleted_at && !m.gif_id;
+  const deletable = (m: Message) => canSend && m.sender === me && !m.deleted_at;
+  const startEdit = (m: Message) => {
+    setReplyTo(null);
+    setEditing(m);
+  };
 
   return (
     <>
@@ -255,8 +287,12 @@ export default function ChatThread({
                 group={group}
                 onReact={canSend ? (emoji) => toggleReaction(m, emoji) : undefined}
                 onMoreReactions={(anchor) => setEmojiFor({ message: m, anchor })}
-                onReply={canSend ? () => setReplyTo(m) : undefined}
-                onForward={() => setForwarding(m)}
+                onReply={canSend ? () => {
+                  setEditing(null);
+                  setReplyTo(m);
+                } : undefined}
+                onEdit={editable(m) ? () => startEdit(m) : undefined}
+                onDelete={deletable(m) ? () => setDeleting(m) : undefined}
                 onMenu={() => setMenuFor(m)}
                 onJumpTo={jumpTo}
                 onAvatar={avatarAction(m)}
@@ -276,6 +312,9 @@ export default function ChatThread({
           autoFocus={autoFocus}
           replyTo={replyTo && { message: replyTo, name: replyTo.sender === me ? "yourself" : nameOf(replyTo.sender) }}
           onCancelReply={() => setReplyTo(null)}
+          editing={editing}
+          onCancelEdit={() => setEditing(null)}
+          onSaveEdit={saveEdit}
           onSend={onSend}
         />
       ) : (
@@ -319,6 +358,7 @@ export default function ChatThread({
                   type="button"
                   className="sheet-item"
                   onClick={() => {
+                    setEditing(null);
                     setReplyTo(menuFor);
                     setMenuFor(null);
                   }}
@@ -328,19 +368,21 @@ export default function ChatThread({
                 </button>
               </li>
             )}
-            <li>
-              <button
-                type="button"
-                className="sheet-item"
-                onClick={() => {
-                  setForwarding(menuFor);
-                  setMenuFor(null);
-                }}
-              >
-                <IconForward size={18} />
-                Forward
-              </button>
-            </li>
+            {editable(menuFor) && (
+              <li>
+                <button
+                  type="button"
+                  className="sheet-item"
+                  onClick={() => {
+                    startEdit(menuFor);
+                    setMenuFor(null);
+                  }}
+                >
+                  <IconPencil size={18} />
+                  Edit
+                </button>
+              </li>
+            )}
             {menuFor.body && (
               <li>
                 <button
@@ -368,6 +410,21 @@ export default function ChatThread({
                 >
                   <IconAlert size={18} />
                   Report
+                </button>
+              </li>
+            )}
+            {deletable(menuFor) && (
+              <li>
+                <button
+                  type="button"
+                  className="sheet-item text-danger"
+                  onClick={() => {
+                    setDeleting(menuFor);
+                    setMenuFor(null);
+                  }}
+                >
+                  <IconTrash size={18} />
+                  Delete
                 </button>
               </li>
             )}
@@ -404,16 +461,17 @@ export default function ChatThread({
         />
       )}
 
-      {forwarding && (
-        <ForwardSheet
-          message={forwarding}
-          targets={forwardTargets}
-          onClose={() => setForwarding(null)}
-          onSent={(count) => {
-            setForwarding(null);
-            onNotice(count === 1 ? "Forwarded." : `Forwarded to ${count} chats.`);
-          }}
-        />
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this message?"
+          confirmLabel="Delete"
+          danger
+          busy={deleteBusy}
+          onConfirm={() => void confirmDelete()}
+          onCancel={() => setDeleting(null)}
+        >
+          It's deleted for everyone in this chat, and "Message deleted" shows where it was. This can't be undone.
+        </ConfirmDialog>
       )}
     </>
   );

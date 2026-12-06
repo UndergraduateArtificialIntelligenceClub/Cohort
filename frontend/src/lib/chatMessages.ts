@@ -2,7 +2,8 @@ import { oneLine } from "./messageText";
 import { supabase } from "./supabase";
 import type { ChatKey } from "./studyBuddy";
 
-// Messages in a study buddy chat, pair or group: loading, sending, replies, reactions, forwarding, GIFs and files.
+// Messages in a study buddy chat, pair or group: loading, sending, editing, deleting, replies, reactions, GIFs and
+// files.
 // No UI here; components/StudyChatThread.tsx and ChatThread.tsx call these. The rules are in the
 // supabase/migrations/*_chat_*.sql files, one per feature.
 //
@@ -32,10 +33,14 @@ export type ChatMessage = {
   match_id: number | null;
   position: number;
   sender: string;
-  body: string | null; // null for a GIF, or a file sent without a caption
+  body: string | null; // null for a GIF, a file sent without a caption, or a deleted message
   created_at: string;
   reply_to: number | null;
+  // Only on messages forwarded before forwarding was taken out; nothing new is marked forwarded
   forwarded: boolean;
+  edited_at: string | null;
+  // Deleted for everyone: the row stays, with no text, GIF or file, so the chat shows "Message deleted"
+  deleted_at: string | null;
   gif_id: string | null;
   file_path: string | null;
   file_name: string | null;
@@ -58,7 +63,7 @@ const FILE_BUCKET = "chat-files";
 const LINK_SECONDS = 60 * 60;
 
 const MESSAGE_COLUMNS =
-  "id, conversation_id, match_id, position, sender, body, created_at, reply_to, forwarded, gif_id, file_path, file_name, file_size, file_type";
+  "id, conversation_id, match_id, position, sender, body, created_at, reply_to, forwarded, edited_at, deleted_at, gif_id, file_path, file_name, file_size, file_type";
 
 // What a message would send. Exactly one of body, gif_id or file is needed; a file can have a body as its caption.
 export type Draft = {
@@ -66,7 +71,6 @@ export type Draft = {
   gif_id?: string;
   file?: { path: string; name: string };
   reply_to?: number | null;
-  forwarded?: boolean;
 };
 
 // The newest messages after `after` (or in the whole chat), or with `before`, the ones just older than it.
@@ -101,7 +105,6 @@ function draftRow(chat: ChatKey, draft: Draft) {
     file_path: draft.file?.path ?? null,
     file_name: draft.file?.name ?? null,
     reply_to: draft.reply_to ?? null,
-    forwarded: draft.forwarded ?? false,
   };
 }
 
@@ -117,15 +120,42 @@ export async function sendMessage(chat: ChatKey, draft: Draft): Promise<ChatMess
   return data as ChatMessage;
 }
 
-// Forward copies the text, GIF or file into each chat, marked as forwarded. Never who wrote it, and never what it
-// was replying to, since the other chat can't see that.
-export async function forwardMessage(message: ChatMessage, chats: ChatKey[]): Promise<void> {
-  const file = message.file_path && message.file_name ? { path: message.file_path, name: message.file_name } : undefined;
-  const rows = chats.map((chat) =>
-    draftRow(chat, { body: message.body ?? undefined, gif_id: message.gif_id ?? undefined, file, forwarded: true })
-  );
-  const { error } = await supabase.from("study_messages").insert(rows);
-  if (error) throw new Error(`Couldn't forward: ${error.message}`);
+// Change the text of one of my messages, or a file's caption. The database marks it edited, and refuses it once the
+// chat can't take messages (20261212100000_chat_edit_delete.sql). A file's caption can be taken off; a text
+// message can't be emptied, only deleted.
+export async function editMessage(message: ChatMessage, body: string): Promise<ChatMessage> {
+  const text = body.trim().slice(0, MAX_MESSAGE);
+  if (!text && !message.file_path) throw new Error("A message can't be empty. Delete it instead.");
+  return changeMessage(message.id, { body: text || null }, "Couldn't save your edit");
+}
+
+// Delete one of my messages for everyone. The database clears its text, GIF or file and keeps the row, so the
+// chat shows "Message deleted" where it was.
+export async function deleteMessage(message: ChatMessage): Promise<ChatMessage> {
+  return changeMessage(message.id, { deleted_at: new Date().toISOString() }, "Couldn't delete it");
+}
+
+async function changeMessage(id: number, change: { body?: string | null; deleted_at?: string }, failure: string) {
+  const { data, error } = await supabase.from("study_messages").update(change).eq("id", id).select(MESSAGE_COLUMNS);
+  if (error) throw new Error(`${failure}: ${error.message}`);
+  // The update policy found nothing: not my message, or the chat has ended or I've left the group
+  const row = (data as ChatMessage[])[0];
+  if (!row) throw new Error(`${failure}. This chat can't take changes anymore.`);
+  return row;
+}
+
+// Edits and deletes a dropped connection may have missed: every changed message from `from` on, to put over
+// the copies already shown
+export async function loadChangedMessages(chat: ChatKey, from: number): Promise<ChatMessage[]> {
+  const { data, error } = await supabase
+    .from("study_messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("conversation_id", chat)
+    .gte("position", from)
+    .or("edited_at.not.is.null,deleted_at.not.is.null")
+    .limit(MAX_LOADED_MESSAGES);
+  if (error) throw new Error(`Couldn't load messages: ${error.message}`);
+  return data as ChatMessage[];
 }
 
 // The GIFs I've sent, most recently used first, for the top of the GIF picker. Read from my own messages, so
@@ -174,7 +204,7 @@ export async function react(messageId: number, emoji: Reaction | null): Promise<
 
 // Upload a file to chat-files. Returns what a message needs to point at it. The name people see is kept on the
 // message; the stored name is random, keeping only the extension, and says nothing about who uploaded it
-// (forwarded files keep it).
+// (files forwarded before forwarding was taken out keep it).
 export async function uploadChatFile(file: File): Promise<{ path: string; name: string }> {
   if (file.size > MAX_FILE_BYTES) throw new Error("Files can be up to 25 MB.");
   if (file.size === 0) throw new Error("That file is empty.");
@@ -234,7 +264,8 @@ export async function deleteMyChatFiles(): Promise<void> {
 }
 
 // What a message is, in a few words, for a reply's quote
-export function messageSummary(message: Pick<ChatMessage, "body" | "gif_id" | "file_name">): string {
+export function messageSummary(message: Pick<ChatMessage, "body" | "gif_id" | "file_name" | "deleted_at">): string {
+  if (message.deleted_at) return "Message deleted";
   if (message.body) return oneLine(message.body);
   return message.gif_id ? "GIF" : `📎 ${message.file_name ?? "File"}`;
 }

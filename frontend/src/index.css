@@ -3187,7 +3187,7 @@
     }
   }
 
-  /* React, reply and forward: shown while the message is hovered or has focus. Touch screens use press and hold. */
+  /* React, reply and more (⋯): shown while the message is hovered or has focus. Touch screens use press and hold. */
   .msg-tools {
     position: relative;
     display: flex;
@@ -3446,6 +3446,48 @@
     opacity: 0.7;
   }
 
+  /* Where a deleted message was (ChatMessage.tsx), in the bubble's own colour so it reads in mine and theirs */
+  .msg-deleted {
+    font-style: italic;
+    opacity: 0.7;
+  }
+
+  /* ⋯ on the message toolbar: edit, copy text, report and delete, in a small menu above the toolbar (below it
+     near the top of the chat). Phones get the same items in the press-and-hold sheet. */
+  .msg-menu {
+    position: absolute;
+    bottom: calc(100% + var(--space-1));
+    left: 0;
+    z-index: 5;
+    width: 180px;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .msg.is-mine .msg-menu {
+    right: 0;
+    left: auto;
+  }
+
+  .msg-menu.is-below {
+    top: calc(100% + var(--space-1));
+    bottom: auto;
+  }
+
+  .msg-menu .sheet-item {
+    min-height: 36px;
+    font-size: var(--text-md);
+  }
+
+  .msg-menu .sheet-item svg {
+    width: 16px;
+    height: 16px;
+  }
+
   /* The quoted message in a reply, and in the composer while replying: an accent bar, who, and two lines */
   .msg-quote {
     display: flex;
@@ -3679,35 +3721,6 @@
 
   .composer .error-text {
     margin-bottom: var(--space-2);
-  }
-
-  /* Forward: my other chats with a tick each */
-  .forward-list {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    max-height: 50vh;
-    margin: 0;
-    padding: 0 var(--space-2);
-    overflow-y: auto;
-    list-style: none;
-  }
-
-  .forward-check {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin-left: auto;
-    border: 1.5px solid var(--border-strong);
-    border-radius: 50%;
-    color: var(--surface);
-  }
-
-  .forward-check.is-on {
-    border-color: var(--accent);
-    background: var(--accent);
   }
 
   /* ---------- Code in chat messages (components/MessageText.tsx) ---------- */

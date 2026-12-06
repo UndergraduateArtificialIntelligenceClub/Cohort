@@ -12,13 +12,14 @@ import { gifUrl } from "../lib/giphy";
 import type { AvatarLook } from "../lib/avatar";
 import Avatar from "./Avatar";
 import MessageText from "./MessageText";
-import { IconDownload, IconFile, IconForward, IconMore, IconPlus, IconReply, IconSmile } from "./Icons";
+import { IconAlert, IconCopy, IconDownload, IconFile, IconForward, IconMore, IconPencil, IconPlus, IconReply, IconSmile, IconTrash } from "./Icons";
 
 // One message in a study buddy chat (components/ChatThread.tsx lays them out).
-// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: react, reply, forward, and in a
-// group, report.
+// Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord: react, reply, and ⋯ for the
+// rest: edit and delete on my own messages, copy text, and report on someone else's in a group.
 // Phones: press and hold opens the same actions in a sheet (onMenu), and swiping a message right replies, like
 // WhatsApp. Reactions sit just under the bubble; tapping one adds or takes back yours.
+// A deleted message keeps its place as "Message deleted", with no actions or reactions.
 
 // "Nov 19"
 function shortDate(timestamp: string) {
@@ -57,7 +58,9 @@ type Props = {
   // "+" after the quick reactions: every other emoji, opened beside this button
   onMoreReactions: (anchor: DOMRect) => void;
   onReply?: () => void;
-  onForward: () => void;
+  // My own messages, while the chat can take messages. Edit is only for ones with text (or a file, for its caption).
+  onEdit?: () => void;
+  onDelete?: () => void;
   onMenu: () => void;
   onJumpTo: (messageId: number) => void;
   // Missing when their profile can't be opened (someone who has left the group)
@@ -79,14 +82,18 @@ export default function ChatMessage({
   onReact,
   onMoreReactions,
   onReply,
-  onForward,
+  onEdit,
+  onDelete,
   onMenu,
   onJumpTo,
   onAvatar,
   onReport,
 }: Props) {
   const mine = message.sender === me;
-  const [picking, setPicking] = useState(false);
+  const deleted = message.deleted_at !== null;
+  // What's open above the toolbar: the quick reactions, or the ⋯ menu
+  const [open, setOpen] = useState<"react" | "more" | null>(null);
+  const picking = open === "react";
   // The quick reactions open above the toolbar, or below it when the message is at the top of the chat and
   // above would be cut off by the chat's edge
   const [pickBelow, setPickBelow] = useState(false);
@@ -94,15 +101,15 @@ export default function ChatMessage({
   const press = useRef<{ x: number; y: number; timer: number; held: boolean } | null>(null);
   const tools = useRef<HTMLDivElement>(null);
 
-  // The quick reactions stay open until something else is pressed or Escape. Not on mouse leave: the way up from
-  // the toolbar to them crosses a gap outside the message, which used to close them on the way.
+  // The quick reactions and the ⋯ menu stay open until something else is pressed or Escape. Not on mouse leave: the
+  // way up from the toolbar to them crosses a gap outside the message, which used to close them on the way.
   useEffect(() => {
-    if (!picking) return;
+    if (!open) return;
     function onPointerDown(e: PointerEvent) {
-      if (!tools.current?.contains(e.target as Node)) setPicking(false);
+      if (!tools.current?.contains(e.target as Node)) setOpen(null);
     }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setPicking(false);
+      if (e.key === "Escape") setOpen(null);
     }
     document.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown);
@@ -110,7 +117,7 @@ export default function ChatMessage({
       document.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [picking]);
+  }, [open]);
   const name = mine ? "You" : nameOf(message.sender);
 
   // Each emoji once, in the order they were first used, with who picked it
@@ -122,9 +129,20 @@ export default function ChatMessage({
     else counts.push({ emoji: r.emoji, people: [r] });
   }
 
+  // The ⋯ menu's items; with none, there's no ⋯
+  const copy = message.body
+    ? () => navigator.clipboard.writeText(message.body ?? "").catch(console.error)
+    : undefined;
+  const more = [
+    onEdit && { label: "Edit", Icon: IconPencil, run: onEdit },
+    copy && { label: "Copy text", Icon: IconCopy, run: copy },
+    onReport && { label: "Report", Icon: IconAlert, run: onReport },
+    onDelete && { label: "Delete", Icon: IconTrash, run: onDelete, danger: true },
+  ].filter((item) => !!item);
+
   // Touch only: press and hold for the menu, swipe right to reply. A mouse uses the toolbar instead.
   function onPointerDown(e: ReactPointerEvent) {
-    if (e.pointerType !== "touch") return;
+    if (e.pointerType !== "touch" || deleted) return;
     const timer = window.setTimeout(() => {
       if (press.current) press.current.held = true;
       setSwipe(0);
@@ -230,10 +248,19 @@ export default function ChatMessage({
             )}
             {message.file_path && message.file_name && <FileContent message={message} />}
             {message.body && <MessageText body={message.body} />}
-            <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
+            {deleted && <span className="msg-deleted">Message deleted</span>}
+            <time dateTime={message.created_at}>
+              {messageTime(message.created_at)}
+              {message.edited_at && (
+                <span className="msg-edited" title={`Edited ${messageTime(message.edited_at)}`}>
+                  {" "}· Edited
+                </span>
+              )}
+            </time>
           </div>
 
-          <div ref={tools} className={`msg-tools${picking ? " is-open" : ""}`} role="toolbar" aria-label="Message actions">
+          {!deleted && (
+          <div ref={tools} className={`msg-tools${open ? " is-open" : ""}`} role="toolbar" aria-label="Message actions">
             {picking && onReact && (
               <div className={`reaction-picker${pickBelow ? " is-below" : ""}`}>
                 {quick.map((emoji, i) => (
@@ -242,7 +269,7 @@ export default function ChatMessage({
                     type="button"
                     aria-label={`React ${emoji}`}
                     onClick={() => {
-                      setPicking(false);
+                      setOpen(null);
                       onReact(emoji);
                     }}
                   >
@@ -255,7 +282,7 @@ export default function ChatMessage({
                   aria-label="More emoji"
                   title="More emoji"
                   onClick={(e) => {
-                    setPicking(false);
+                    setOpen(null);
                     onMoreReactions(e.currentTarget.getBoundingClientRect());
                   }}
                 >
@@ -270,9 +297,8 @@ export default function ChatMessage({
                 aria-label="React"
                 title="React"
                 onClick={(e) => {
-                  const list = e.currentTarget.closest(".chat-list")?.getBoundingClientRect();
-                  setPickBelow(list !== undefined && e.currentTarget.getBoundingClientRect().top - list.top < 56);
-                  setPicking(!picking);
+                  setPickBelow(nearTop(e.currentTarget, 56));
+                  setOpen(picking ? null : "react");
                 }}
               >
                 <IconSmile size={16} />
@@ -283,24 +309,47 @@ export default function ChatMessage({
                 <IconReply size={16} />
               </button>
             )}
-            <button type="button" className="icon-btn" aria-label="Forward" title="Forward" onClick={onForward}>
-              <IconForward size={16} />
-            </button>
-            {onReport && (
+            {open === "more" && (
+              <ul className={`msg-menu sheet-list${pickBelow ? " is-below" : ""}`} aria-label="More actions">
+                {more.map(({ label, Icon, run, danger }) => (
+                  <li key={label}>
+                    <button
+                      type="button"
+                      className={`sheet-item${danger ? " text-danger" : ""}`}
+                      onClick={() => {
+                        setOpen(null);
+                        run();
+                      }}
+                    >
+                      <Icon size={16} />
+                      {label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {more.length > 0 && (
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={`Report message from ${name}`}
-                title="Report message"
-                onClick={onReport}
+                aria-label={`More actions on ${mine ? "your" : `${name}'s`} message`}
+                aria-haspopup="true"
+                aria-expanded={open === "more"}
+                title="More"
+                onClick={(e) => {
+                  // About four rows fit above the toolbar; nearer the top of the chat the menu opens below it
+                  setPickBelow(nearTop(e.currentTarget, 40 * more.length + 16));
+                  setOpen(open === "more" ? null : "more");
+                }}
               >
                 <IconMore size={16} />
               </button>
             )}
           </div>
+          )}
         </div>
 
-        {counts.length > 0 && (
+        {counts.length > 0 && !deleted && (
           <div className="msg-reactions">
             {counts.map(({ emoji, people }) => {
               const minePicked = people.some((r) => r.user_id === me);
@@ -325,6 +374,12 @@ export default function ChatMessage({
       </div>
     </div>
   );
+}
+
+// Whether there's less than `room` px between this button and the top of the chat, so what it opens should go below
+function nearTop(button: HTMLElement, room: number): boolean {
+  const list = button.closest(".chat-list")?.getBoundingClientRect();
+  return list !== undefined && button.getBoundingClientRect().top - list.top < room;
 }
 
 // A file in a message. Pictures show in the chat (a fixed box, so loading one doesn't push the chat around) and

@@ -88,8 +88,10 @@ function Privacy() {
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
           you signed up with email), your bio and picture if you've added them, the course you matched in, and the
           messages, reactions, GIFs and files you send them. Your picture is whatever you pick on Manage account: a
-          photo you upload (we keep a small square copy), an emoji or a color. They can forward a message you sent to
-          their other chats; the copy says "Forwarded" and never who wrote it. Nobody else sees your bio or picture,
+          photo you upload (we keep a small square copy), an emoji or a color. You can edit or delete a message you
+          sent while the chat is open; they see that it was edited, and "Message deleted" where a deleted one was, and
+          the deleted text, GIF or file is gone for good. A copy already sent to the Cohort team in a report stays with
+          that report. Nobody else sees your bio or picture,
           not even in a study group, and someone stops seeing them once your chat with them ends. Nobody in study
           buddy ever sees your email address, CCID or Google photo, and nobody is told if you block or report them.
         </li>
@@ -106,7 +108,7 @@ function Privacy() {
           group's name. Members see the group's name, the course, each other's first names and when each person
           joined, and the person who started it sees who they invited and whether they've answered. You only see
           messages sent after you joined, and once you leave, you can't open the group anymore. Members see your
-          reactions, and can forward a message you sent in the group to their other chats, the same way.
+          reactions, and you can edit or delete your messages in the group the same way.
         </li>
         <li>
           <strong>Exam poll:</strong> other students only ever see totals, like "62% said cooked", and only once
