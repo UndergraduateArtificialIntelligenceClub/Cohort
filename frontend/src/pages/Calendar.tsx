@@ -152,7 +152,7 @@ function Calendar() {
   // Courses switched off and Hide done (#79), kept in this browser
   const [filters, setFilters] = useState(() => {
     const kept = loadFilters();
-    // Arriving from an upload: dates just added to a course that's switched off in the chips would be
+    // Arriving from an upload: dates just added to a course that's switched off under Courses would be
     // "added" and nowhere to be seen, so that course is shown again
     return saved ? { ...kept, hidden: kept.hidden.filter((c) => !saved.courses.includes(c)) } : kept;
   });
@@ -410,7 +410,7 @@ function Calendar() {
   // Suggestions for the popup's course box
   const myCourses = Object.keys(courseColors).filter((c) => c !== PERSONAL_LABEL);
   const today = todayISO();
-  // What the grid, the sidebar and the phone's day list show. The phone's List view has no filter chips,
+  // What the grid, the sidebar and the phone's day list show. The phone's List view has no Courses filter,
   // so it always shows everything. Course colors always come from every course.
   // What the lists show: a row that's popping still looks undone to them, so it stays put (see startPop). That
   // happens before the filters, so with Hide done on, a ticked row still gets its moment before it goes. Only for
@@ -424,8 +424,8 @@ function Calendar() {
   const progress = <TermProgress deadlines={deadlines ?? []} courseColors={courseColors} today={today} justDone={justDone} />;
   // The heaviest week coming up (hell week, lib/planner.ts), if there is one: its row on the grid is tinted
   // and labeled. Only what's still to do (not done, today or later) counts. The forecast starts at this week.
-  // It counts every course, even ones hidden with the chips, because the Sunday notification (hell_week_for()
-  // in SQL) and the phone's list can't see the chips: hiding a course used to move the label to a different
+  // It counts every course, even ones hidden under Courses, because the Sunday notification (hell_week_for()
+  // in SQL) and the phone's list can't see those filters: hiding a course used to move the label to a different
   // week than the notification named (bug 55a). Hiding a course still hides its items from the grid.
   const hell = makeForecast(deadlines ?? [], today, { openOnly: true }).hell;
   const inHellWeek = (date: string) => !!hell && date >= hell.start && date <= addDays(hell.start, 6);
@@ -503,7 +503,8 @@ function Calendar() {
   ];
   const pickedCampus = campusDatesOn(pickedDay, campusDates);
 
-  // Course chips on their own row under the title: the dot picks a color, the name shows or hides the course.
+  // The Courses button: shows or hides each course, Personal and U of A dates, and picks course colors. Computers
+  // have it next to Add event; phones on its own row under the title, since List / Month fills the header there.
   // The phone's List view names the course on every row and has no filters, so it doesn't get this.
   const filterBar = !showList && !!deadlines && (
     <CalendarFilters
@@ -558,6 +559,7 @@ function Calendar() {
               </button>
             </div>
           )}
+          {!isPhone && filterBar}
           {/* The page's main action, unless the calendar is empty: then it's Upload a syllabus, below.
               Phones: just the icon, so it fits next to List / Month. */}
           <button
@@ -571,7 +573,7 @@ function Calendar() {
           </button>
         </div>
       </div>
-      {filterBar}
+      {isPhone && filterBar && <div className="cal-courses-row">{filterBar}</div>}
       {error && <p className="notice notice-error mb-4">{error}</p>}
       {!deadlines && !error && <p className="muted mb-4">Loading deadlines...</p>}
       {deadlines && <LastWeekCard deadlines={deadlines} courseColors={courseColors} today={today} />}
