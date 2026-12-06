@@ -8,7 +8,7 @@ import {
   type MessageReaction,
   type Reaction,
 } from "../lib/chatMessages";
-import { gifUrl } from "../lib/giphy";
+import { checkGif, gifUrl, knownGifVerdict, type GifVerdict } from "../lib/giphy";
 import type { AvatarLook } from "../lib/avatar";
 import Avatar from "./Avatar";
 import MessageText from "./MessageText";
@@ -225,9 +225,7 @@ export default function ChatMessage({
                 )}
               </button>
             )}
-            {message.gif_id && (
-              <img className="msg-gif" src={gifUrl(message.gif_id)} alt="GIF" loading="lazy" draggable={false} />
-            )}
+            {message.gif_id && <ChatGif id={message.gif_id} />}
             {message.file_path && message.file_name && <FileContent message={message} />}
             {message.body && <MessageText body={message.body} />}
             <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
@@ -382,4 +380,24 @@ function FileContent({ message }: { message: Message }) {
       </button>
     </span>
   );
+}
+
+// A GIF message. It only shows once GIPHY confirms it's still up and rated G (lib/giphy.ts), so an explicit GIF
+// sent around the picker never appears. Until then an empty box holds its place so the chat doesn't jump.
+function ChatGif({ id }: { id: string }) {
+  const [checked, setChecked] = useState<{ id: string; verdict: GifVerdict } | null>(null);
+  const verdict = knownGifVerdict(id) ?? (checked?.id === id ? checked.verdict : undefined);
+
+  useEffect(() => {
+    if (knownGifVerdict(id)) return;
+    let live = true;
+    void checkGif(id).then((verdict) => live && setChecked({ id, verdict }));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  if (verdict === "hide") return <span className="msg-gif-hidden">GIF hidden</span>;
+  if (verdict === undefined) return <span className="msg-gif is-checking" aria-label="GIF" />;
+  return <img className="msg-gif" src={gifUrl(id)} alt="GIF" loading="lazy" draggable={false} />;
 }
