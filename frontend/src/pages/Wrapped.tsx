@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import WrappedView from "../components/WrappedView";
+import WrappedScreen from "../components/WrappedScreen";
 import { assignColors, loadCourseColors, PALETTE } from "../lib/courseColors";
 import { longDate, todayISO } from "../lib/planner";
 import { supabaseConfigured } from "../lib/supabase";
@@ -19,7 +19,8 @@ import { loadCardFonts } from "../lib/wrappedImage";
 // Term wrapped: your term in a few numbers, once it's over, with a picture to share. Not a tab: the calendar
 // shows a card when it's ready, and so does a notification. The rules and numbers are in lib/wrapped.ts.
 // /wrapped?preview shows the current term so far, for trying it out before a term has ended.
-// The look: a page like the others, with the picture to share beside it (components/WrappedView.tsx).
+// The look: one loud poster covering the whole screen, made from the app's own colors and shapes
+// (components/WrappedScreen.tsx and WrappedCard.tsx).
 
 type Loaded = { stats: WrappedStats; colors: Record<string, string>; preview: boolean } | "not-yet";
 
@@ -34,7 +35,7 @@ function Wrapped() {
     let stale = false;
     (async () => {
       const today = todayISO();
-      // The picture's fonts load alongside, so it's measured in them. Without them it uses the fallback fonts.
+      // The card's fonts load alongside, so the card opens already in them. Without them it uses the system fonts.
       // Course colors are the calendar's; if they can't load, each course gets its usual default.
       const [deadlines, saved] = await Promise.all([
         loadWrappedDeadlines(),
@@ -101,7 +102,7 @@ function Wrapped() {
     );
   }
 
-  return <WrappedView stats={state.stats} colors={state.colors} preview={state.preview} />;
+  return <WrappedScreen stats={state.stats} colors={state.colors} preview={state.preview} />;
 }
 
 export default Wrapped;

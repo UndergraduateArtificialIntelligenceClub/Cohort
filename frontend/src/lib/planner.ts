@@ -108,11 +108,6 @@ export function dayLabel(iso: string, today: string): string {
   return fmt(iso, { month: "short", day: "numeric" });
 }
 
-// "Nov 21"
-export function shortDate(iso: string): string {
-  return fmt(iso, { month: "short", day: "numeric" });
-}
-
 // "Thu, Nov 21"
 export function longDate(iso: string): string {
   return fmt(iso, { weekday: "short", month: "short", day: "numeric" });
