@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
@@ -12,6 +12,7 @@ import AccountMenu from "./components/AccountMenu";
 import AuthCard from "./components/AuthCard";
 import { PageErrorBoundary } from "./components/ErrorBoundary";
 import Footer from "./components/Footer";
+import Glider from "./components/Glider";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
 import UploadBadge from "./components/UploadBadge";
 import { IconBell, IconCalendar, IconUpload, IconUsers, Logo } from "./components/Icons";
@@ -196,7 +197,7 @@ function App() {
             <span className="brand-name">{APP_NAME}</span>
           </NavLink>
           <div className="tabs">
-            <TabGlider className="tab-glider" />
+            <Glider className="tab-glider" selector="a.active" />
             {links.map((link) => (
               <NavLink key={link.to} to={link.to} end className="tab" onPointerEnter={preload(link.load)} onFocus={preload(link.load)}>
                 {link.label}
@@ -227,7 +228,7 @@ function App() {
       {notificationsOpen && <NotificationSettings onClose={() => setNotificationsOpen(false)} />}
       {/* Phones: the pages as tabs along the bottom, where thumbs reach (hidden on desktop in index.css) */}
       <nav className="bottom-tabs" aria-label="Pages">
-        <TabGlider className="btab-glider" />
+        <Glider className="btab-glider" selector="a.active" />
         {links.map(({ to, label, icon: Icon, load }) => (
           <NavLink key={to} to={to} end className="btab" onTouchStart={preload(load)}>
             <Icon size={22} />
@@ -314,49 +315,6 @@ function PageSlot({ children }: { children: ReactNode }) {
     <div className="page-slot" data-direction={seen.direction || undefined}>
       {children}
     </div>
-  );
-}
-
-// The line under the current tab (desktop) or the pill behind its icon (phones), gliding to the next tab instead of
-// jumping. Placed by measuring the active tab, since the desktop tabs have different widths. Hidden on pages that
-// aren't tabs.
-function TabGlider({ className }: { className: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const { pathname } = useLocation();
-  const [place, setPlace] = useState<{ left: number; width: number } | null>(null);
-  // No glide on the first placement, so the line doesn't fly in from the left edge when the app opens
-  const [ready, setReady] = useState(false);
-
-  useLayoutEffect(() => {
-    const bar = ref.current?.parentElement;
-    if (!bar) return;
-    const measure = () => {
-      const active = bar.querySelector<HTMLElement>("a.active");
-      setPlace(active ? { left: active.offsetLeft, width: active.offsetWidth } : null);
-    };
-    measure();
-    // The tabs change width when the fonts load or the window is resized
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!place || ready) return;
-    const frame = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(frame);
-  }, [place, ready]);
-
-  const style = place
-    ? ({ "--glide-x": `${place.left}px`, "--glide-w": `${place.width}px` } as CSSProperties)
-    : undefined;
-  return (
-    <span
-      ref={ref}
-      aria-hidden="true"
-      className={`${className}${place ? " is-shown" : ""}${ready ? " is-ready" : ""}`}
-      style={style}
-    />
   );
 }
 

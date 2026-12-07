@@ -3,6 +3,7 @@ import { CATEGORIES, type Category, type Deadline } from "../types";
 import { isPersonal, itemName, normalizeCourse } from "../lib/courses";
 import { useDialog } from "../lib/useDialog";
 import { IconCheck, IconX } from "./Icons";
+import Glider from "./Glider";
 
 // Popup for one date on the calendar: issue #59, plus adding your own dates.
 // A saved one (it has an id): edit its fields, mark it done or undone, or delete it.
@@ -159,6 +160,7 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
 
         {/* Personal items have no course, so study buddy and the course library never see them */}
         <div className="seg mb-1" role="group" aria-label="What kind of date">
+          <Glider className="seg-glider" selector='[aria-pressed="true"]' />
           <button type="button" aria-pressed={!personal} onClick={() => setPersonal(false)}>
             School
           </button>

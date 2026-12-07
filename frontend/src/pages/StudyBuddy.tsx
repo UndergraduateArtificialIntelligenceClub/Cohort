@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Link, useLocation, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import FriendInvite from "../components/FriendInvite";
-import { IconPlus, IconSearch, IconUsers, IconX } from "../components/Icons";
+import { IconPlus, IconQr, IconSearch, IconUsers, IconX } from "../components/Icons";
 import NotificationPrompt from "../components/NotificationPrompt";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
@@ -408,7 +408,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
   function chatRow(chat: StudyConversation, showCourse = false) {
     const time = chat.last_at ?? chat.created_at;
     const course = showCourse && chat.kind === "pair" && chat.course ? `${chat.course} · ` : "";
-    // They pressed Add as friend: said in the list too, since there's no push for it
+    // They pressed Add as friend: said in the list too, so it's seen without opening the chat
     const askedMe = chat.kind === "pair" && friendRequests[chat.match_id] === "received";
     return (
       <li key={chat.conversation_id}>
@@ -507,7 +507,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
 
   return (
     <main className="page">
-      <div className="page-head">
+      <div className="page-head buddy-head">
         <div>
           <h1 className="page-title">Study buddy</h1>
           <p className="page-sub">
@@ -515,6 +515,12 @@ function StudyBuddy({ userId }: { userId?: string }) {
             link. Only your first name is shared.
           </p>
         </div>
+        {/* Your invite link and QR code, up here so it's found without scrolling past every course. The same
+            sheet as Add a friend in the Friends section. */}
+        <button type="button" className="btn" onClick={() => setInviting(true)}>
+          <IconQr size={16} />
+          Add a friend
+        </button>
       </div>
 
       {(loadError || error) && <p role="alert" className="notice notice-error mb-4">{loadError || error}</p>}

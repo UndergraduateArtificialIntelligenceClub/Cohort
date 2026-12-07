@@ -32,6 +32,8 @@ type StudyBuddyAlert =
   // course is missing from pushes claimed before 20261206140000 was updated to send it
   | { conversation_kind: "group"; conversation_id: string; course?: string }
   | { conversation_kind: "invite"; conversation_id: string; invite_id: string; course: string; inviter_name: string }
+  // "Add as friend" in a course chat (20261214130000_friend_request_notifications.sql)
+  | { conversation_kind: "friend_request"; conversation_id: string; match_id: number; course: string; partner_name: string }
   // course is null for a friend from an invite link (20261211100000_friends.sql)
   | { conversation_kind?: "pair"; conversation_id?: string; match_id: number; course: string | null; partner_name: string; new_match: boolean };
 
@@ -268,6 +270,16 @@ export function composeNotification(row: DueRow): PushPayload {
           body: `${data.inviter_name} invited you to a ${data.course} study group.`,
           url: "/study-buddy",
           tag: `invite-${data.invite_id}`,
+          badge: row.badge,
+        };
+      }
+      // "Add as friend": opens the chat, where the request is answered. Who asked and the course, like a pair push.
+      if (data.conversation_kind === "friend_request") {
+        return {
+          title: "Friend request",
+          body: `${data.partner_name}, your ${data.course} study buddy, wants to add you as a friend.`,
+          url: `/study-buddy?conversation=${data.conversation_id}&chat=${data.match_id}`,
+          tag: `friend-request-${data.match_id}`,
           badge: row.badge,
         };
       }

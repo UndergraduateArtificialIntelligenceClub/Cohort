@@ -16,7 +16,8 @@
 -- - Only an active course chat you're in.
 -- - Already friends in another chat (from an invite link): nothing changes, and the app opens that chat.
 -- - A request stays until the other person asks too, either cancels it, or the chat ends (rows are only read
---   while the chat is active). No push for a request: the other person sees it in the chat and the chat list.
+--   while the chat is active). The other person sees it in the chat and the chat list, and gets a push
+--   (20261214130000_friend_request_notifications.sql).
 
 BEGIN;
 

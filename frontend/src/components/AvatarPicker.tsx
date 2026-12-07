@@ -4,6 +4,7 @@ import { PALETTE } from "../lib/courseColors";
 import Avatar from "./Avatar";
 import { IconCheck, IconPencil } from "./Icons";
 import Sheet from "./Sheet";
+import Glider from "./Glider";
 
 // Your picture at the top of Manage account. Pressing it opens the picker: your letter on a color, an emoji on a
 // color, or a photo. Your study buddies see it (lib/avatar.ts); nobody else does.
@@ -93,6 +94,7 @@ function PickerSheet({ me, onClose }: { me: Me; onClose: () => void }) {
         <Avatar name={me.name} look={draft ?? { kind: "letter", color }} size="xl" />
 
         <div className="seg" role="group" aria-label="Picture">
+          <Glider className="seg-glider" selector='[aria-pressed="true"]' />
           {TABS.map((t) => (
             <button
               key={t.value}
