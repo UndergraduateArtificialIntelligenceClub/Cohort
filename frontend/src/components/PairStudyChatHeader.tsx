@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import type { AvatarLook } from "../lib/avatar";
-import { MAX_REPORT, block, report, unmatch } from "../lib/studyBuddy";
+import { befriendBuddy, cancelFriendRequest } from "../lib/friends";
+import { MAX_BUDDIES_PER_COURSE, MAX_REPORT, block, report, unmatch } from "../lib/studyBuddy";
 import Avatar from "./Avatar";
 import BuddyProfile from "./BuddyProfile";
 import ConfirmDialog from "./ConfirmDialog";
-import { IconChevronLeft, IconMore } from "./Icons";
+import { IconChevronLeft, IconMore, IconPin } from "./Icons";
 import Sheet from "./Sheet";
 
 type Props = {
@@ -14,6 +15,16 @@ type Props = {
   look: AvatarLook | undefined;
   // null for a friend (lib/friends.ts): "Remove friend" instead of Unmatch, with no course rules
   course: string | null;
+  // Pinned to the top of my chat list
+  pinned: boolean;
+  onPin: (pinned: boolean) => void;
+  // "Add as friend" (a course chat only): sent = I asked, received = they asked me
+  friendRequest?: "sent" | "received";
+  // After asking, cancelling or becoming friends, so the list and this header catch up
+  onFriendChange: () => Promise<void>;
+  // We're already friends in another chat: open that one
+  onOpenChat: (conversationId: number) => void;
+  onNotice: (notice: string) => void;
   onLeave: (notice: string) => void;
   onBack?: () => void;
   profileOpen: boolean;
@@ -28,6 +39,12 @@ function PairStudyChatHeader({
   name,
   look,
   course,
+  pinned,
+  onPin,
+  friendRequest,
+  onFriendChange,
+  onOpenChat,
+  onNotice,
   onLeave,
   onBack,
   profileOpen,
@@ -39,7 +56,9 @@ function PairStudyChatHeader({
   const [error, setError] = useState("");
   const [reason, setReason] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [asking, setAsking] = useState<"unmatch" | "block" | null>(null);
+  const [asking, setAsking] = useState<"unmatch" | "block" | "friend" | null>(null);
+  // "Not now" on their friend request: hidden until the chat is opened again. They can still say yes from the menu.
+  const [askHidden, setAskHidden] = useState(false);
   const friend = course === null;
   const endLabel = friend ? "Remove friend" : "Unmatch";
   // Under the course name in the header
@@ -66,6 +85,45 @@ function PairStudyChatHeader({
     setAsking("block");
   }
 
+  // Add as friend, or say yes to their request. Both have to ask; the second one moves the chat to Friends.
+  async function addFriend() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await befriendBuddy(matchId);
+      if (result.status === "already" && result.conversationId !== null) {
+        onOpenChat(result.conversationId);
+        onNotice(`You and ${name} are already friends, so here's your friend chat.`);
+      } else if (result.status === "friends") {
+        onNotice(`You and ${name} are friends now. This chat is under Friends and stays open after ${course} ends.`);
+      } else {
+        onNotice(`Asked ${name} to be friends. This chat moves to Friends once they say yes.`);
+      }
+      await onFriendChange();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelAsk() {
+    setBusy(true);
+    setError("");
+    try {
+      await cancelFriendRequest(matchId);
+      await onFriendChange();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // They asked first: saying yes needs no second "are you sure", the banner already explains it
+  const startFriend = () => (friendRequest === "received" ? void addFriend() : setAsking("friend"));
+  const friendLabel = friendRequest === "sent" ? "Cancel friend request" : "Add as friend";
+
   function sendReport(e: FormEvent) {
     e.preventDefault();
     run(() => report(matchId, reason), `Thanks for telling us. The Cohort team will look at your report, and ${name} is blocked.`);
@@ -86,6 +144,7 @@ function PairStudyChatHeader({
             </span>
             <span className="sr-only">View profile</span>
           </button>
+          <PinButton pinned={pinned} onPin={onPin} />
           <button type="button" className="icon-btn" aria-label="Chat options" disabled={busy} onClick={() => setMenuOpen(true)}>
             <IconMore size={22} />
           </button>
@@ -100,6 +159,17 @@ function PairStudyChatHeader({
             </span>
             <span className="sr-only">View profile</span>
           </button>
+          <PinButton pinned={pinned} onPin={onPin} />
+          {!friend && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={friendRequest === "sent" ? () => void cancelAsk() : startFriend}
+              className="btn btn-quiet btn-sm"
+            >
+              {friendLabel}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -155,6 +225,22 @@ function PairStudyChatHeader({
         </ConfirmDialog>
       ))}
 
+      {asking === "friend" && (
+        <ConfirmDialog
+          title={`Add ${name} as a friend?`}
+          confirmLabel="Ask"
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            void addFriend();
+          }}
+        >
+          Once {name} says yes, this chat moves to Friends and stays open after {course} ends. It frees one of your{" "}
+          {MAX_BUDDIES_PER_COURSE} buddy spots in {course}, and you can't invite each other to {course} study groups
+          anymore. Your messages stay.
+        </ConfirmDialog>
+      )}
+
       {asking === "block" && (
         <ConfirmDialog
           title={`Block ${name}?`}
@@ -192,6 +278,28 @@ function PairStudyChatHeader({
       {menuOpen && (
         <Sheet title={`Chat with ${name}`} showTitle={false} onClose={() => setMenuOpen(false)}>
           <ul className="sheet-list">
+            {!friend && (
+              <li>
+                <button
+                  type="button"
+                  className="sheet-item sheet-item-2"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    if (friendRequest === "sent") void cancelAsk();
+                    else startFriend();
+                  }}
+                >
+                  {friendLabel}
+                  <small>
+                    {friendRequest === "sent"
+                      ? `Waiting for ${name} to say yes.`
+                      : friendRequest === "received"
+                        ? `${name} asked. Say yes to move this chat to Friends.`
+                        : "Keep chatting after the course. The chat moves to Friends once they say yes."}
+                  </small>
+                </button>
+              </li>
+            )}
             <li>
               <button
                 type="button"
@@ -244,6 +352,20 @@ function PairStudyChatHeader({
         </Sheet>
       )}
 
+      {!friend && friendRequest === "received" && !askHidden && (
+        <div className="friend-ask" role="status">
+          <p>
+            {name} wants to add you as a friend. This chat would move to Friends and stay open after {course} ends.
+          </p>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void addFriend()}>
+            Add friend
+          </button>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => setAskHidden(true)}>
+            Not now
+          </button>
+        </div>
+      )}
+
       {reporting && (
         <form onSubmit={sendReport} className="flex flex-col gap-2 border-b border-border bg-danger-subtle px-4 py-3">
           <label className="field">
@@ -279,6 +401,23 @@ function PairStudyChatHeader({
       )}
       {error && <p role="alert" className="error-text px-4 py-2">{error}</p>}
     </>
+  );
+}
+
+// Pin or unpin a chat (pair or group) to the top of the Study buddy list. Filled in while pinned.
+export function PinButton({ pinned, onPin }: { pinned: boolean; onPin: (pinned: boolean) => void }) {
+  const label = pinned ? "Unpin chat" : "Pin chat";
+  return (
+    <button
+      type="button"
+      className={`icon-btn pin-btn${pinned ? " is-pinned" : ""}`}
+      aria-pressed={pinned}
+      aria-label={label}
+      title={pinned ? "Unpin from the top of your chats" : "Pin to the top of your chats"}
+      onClick={() => onPin(!pinned)}
+    >
+      <IconPin size={18} />
+    </button>
   );
 }
 

@@ -27,7 +27,7 @@ import BuddyProfile from "./BuddyProfile";
 import ChatThread from "./ChatThread";
 import ConfirmDialog from "./ConfirmDialog";
 import { IconChevronLeft, IconUsers } from "./Icons";
-import PairStudyChatHeader from "./PairStudyChatHeader";
+import PairStudyChatHeader, { PinButton } from "./PairStudyChatHeader";
 import { StudyGroupDetails } from "./StudyGroupDetails";
 import { StudyGroupReport } from "./StudyGroupReport";
 
@@ -41,6 +41,13 @@ type Props = {
   matches: StudyMatch[];
   // Buddies' pictures by match id, from study_buddy_avatars() (lib/avatar.ts)
   avatars: Record<number, AvatarLook>;
+  // Pinned to the top of my list (pages/StudyBuddy.tsx keeps the pins)
+  pinned: boolean;
+  onPin: (pinned: boolean) => void;
+  // A pair chat's "Add as friend" request, if there is one (lib/friends.ts)
+  friendRequest?: "sent" | "received";
+  // Opens another chat: the friend chat we already have, when Add as friend finds one
+  onOpenChat: (conversationId: number) => void;
   stateRevision: number;
   onChanged: () => Promise<void>;
   onLeave: (notice: string) => void;
@@ -48,7 +55,21 @@ type Props = {
   onBack?: () => void;
 };
 
-function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged, onLeave, onNotice, onBack }: Props) {
+function StudyChatThread({
+  chat,
+  me,
+  matches,
+  avatars,
+  pinned,
+  onPin,
+  friendRequest,
+  onOpenChat,
+  stateRevision,
+  onChanged,
+  onLeave,
+  onNotice,
+  onBack,
+}: Props) {
   const { conversation_id: conversationId, kind, match_id: matchId } = chat;
   const [{ messages, truncated }, setHistory] = useState(EMPTY_HISTORY);
   const [details, setDetails] = useState<GroupDetails | null>(null);
@@ -406,6 +427,12 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
           name={chat.label}
           look={avatars[chat.match_id]}
           course={chat.course}
+          pinned={pinned}
+          onPin={onPin}
+          friendRequest={friendRequest}
+          onFriendChange={onChanged}
+          onOpenChat={onOpenChat}
+          onNotice={onNotice}
           onBack={onBack}
           onLeave={leave}
           profileOpen={historyReady && pairProfileOpen}
@@ -433,6 +460,7 @@ function StudyChatThread({ chat, me, matches, avatars, stateRevision, onChanged,
               <span className="row-meta">{chat.course} · {details?.members.length ?? chat.member_count} {(details?.members.length ?? chat.member_count) === 1 ? "member" : "members"}</span>
             </span>
           </button>
+          <PinButton pinned={pinned} onPin={onPin} />
           <button type="button" className="btn btn-quiet btn-sm mr-2" disabled={!historyReady} onClick={() => setDetailsOpen(true)}>
             Details
           </button>

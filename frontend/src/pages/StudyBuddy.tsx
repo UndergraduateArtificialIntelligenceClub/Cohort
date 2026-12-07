@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Link, useLocation, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import FriendInvite from "../components/FriendInvite";
-import { IconPlus, IconSearch, IconUsers, IconX } from "../components/Icons";
+import { IconPlus, IconQr, IconSearch, IconUsers, IconX } from "../components/Icons";
 import NotificationPrompt from "../components/NotificationPrompt";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
@@ -11,7 +11,7 @@ import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/messageText";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
-import { isFriendChat } from "../lib/friends";
+import { isFriendChat, loadFriendRequests, type FriendRequests } from "../lib/friends";
 import { todayISO } from "../lib/planner";
 import { wasAsked } from "../lib/notifications";
 import {
@@ -25,8 +25,10 @@ import {
   loadEndedMatches,
   loadGroupInvites,
   loadPairMatches,
+  loadPins,
   loadRequests,
   resolveStudyConversation,
+  setPinned,
   subscribeStudyInbox,
   takeVanishedPairs,
   type StudyConversation,
@@ -82,6 +84,9 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [requests, setRequests] = useState<Awaited<ReturnType<typeof loadRequests>>>([]);
   const [invites, setInvites] = useState<Awaited<ReturnType<typeof loadGroupInvites>>>([]);
   const [matches, setMatches] = useState<Awaited<ReturnType<typeof loadPairMatches>>>([]);
+  // Chats I pinned to the top (by conversation id), and "Add as friend" requests in my course chats (by match id)
+  const [pins, setPins] = useState<Set<number>>(() => new Set());
+  const [friendRequests, setFriendRequests] = useState<FriendRequests>({});
   // Each pair chat's buddy picture (lib/avatar.ts), by match id. Missing means their grey letter.
   const [avatars, setAvatars] = useState<Record<number, AvatarLook>>({});
   const [inboxLoaded, setInboxLoaded] = useState(false);
@@ -160,12 +165,24 @@ function StudyBuddy({ userId }: { userId?: string }) {
     if (stateChanged) {
       // Waits for the chats too, so an invitation accepted on another device turns into its group before it
       // leaves the invite list. Otherwise its open card would flash "no longer available" first.
-      void Promise.allSettled([loadRequests(), loadGroupInvites(), loadPairMatches(), conversations]).then(([nextRequests, nextInvites, nextMatches]) => {
+      void Promise.allSettled([
+        loadRequests(),
+        loadGroupInvites(),
+        loadPairMatches(),
+        loadPins(),
+        loadFriendRequests(),
+        conversations,
+      ]).then(([nextRequests, nextInvites, nextMatches, nextPins, nextFriendRequests]) => {
         if (!mounted.current || version < stateVersion.current) return;
         stateVersion.current = version;
         if (nextRequests.status === "fulfilled") setRequests(nextRequests.value);
         if (nextInvites.status === "fulfilled") setInvites(nextInvites.value);
         if (nextMatches.status === "fulfilled") setMatches(nextMatches.value);
+        // Pins and friend requests are extras: if they can't load, the list still works without them, so no error
+        if (nextPins.status === "fulfilled") setPins(nextPins.value);
+        else console.error(nextPins.reason);
+        if (nextFriendRequests.status === "fulfilled") setFriendRequests(nextFriendRequests.value);
+        else console.error(nextFriendRequests.reason);
         const failure = [nextRequests, nextInvites, nextMatches].find((result) => result.status === "rejected");
         if (failure?.status === "rejected") setError(errorText(failure.reason, "Couldn't load study buddies."));
       });
@@ -200,6 +217,25 @@ function StudyBuddy({ userId }: { userId?: string }) {
     setPane(null);
     updateThreadLink(conversationId);
   }, [updateThreadLink]);
+
+  // Shown at once; the database's answer refreshes the list (and my other devices) after
+  async function togglePin(conversationId: number, pinned: boolean) {
+    const flip = (on: boolean) =>
+      setPins((current) => {
+        const next = new Set(current);
+        if (on) next.add(conversationId);
+        else next.delete(conversationId);
+        return next;
+      });
+    flip(pinned);
+    setError("");
+    try {
+      await setPinned(conversationId, pinned);
+    } catch (e) {
+      flip(!pinned);
+      setError(errorText(e, pinned ? "Couldn't pin this chat." : "Couldn't unpin this chat."));
+    }
+  }
 
   function openPane(next: Pane) {
     setNotice("");
@@ -316,9 +352,16 @@ function StudyBuddy({ userId }: { userId?: string }) {
     .filter((course) => !finishedCourse(course))
     .sort((a, b) => Number(hasNew(b)) - Number(hasNew(a)) || lastActive(b) - lastActive(a) || a.localeCompare(b));
 
+  // Pinned chats sit at the top, above the courses, and leave their course or Friends list while pinned. Newest
+  // first (chats already come that way), with anything unread on top.
+  const isPinned = (chat: StudyConversation) => pins.has(chat.conversation_id);
+  const pinnedChats = chats.filter(isPinned).sort((a, b) => Number(b.unread) - Number(a.unread));
+
   // Friends: invite-link friends and chats from courses that are over, newest first (chats already come newest
   // first), with anything unread on top
-  const friendChats = chats.filter(inFriends).sort((a, b) => Number(b.unread) - Number(a.unread));
+  const friendChats = chats
+    .filter((chat) => inFriends(chat) && !isPinned(chat))
+    .sort((a, b) => Number(b.unread) - Number(a.unread));
   const friendInvites = invites.filter((invite) => finishedCourse(invite.course));
   const friendsOpen = expanded.includes(FRIENDS_KEY);
   const shownFriends = friendsOpen
@@ -365,6 +408,8 @@ function StudyBuddy({ userId }: { userId?: string }) {
   function chatRow(chat: StudyConversation, showCourse = false) {
     const time = chat.last_at ?? chat.created_at;
     const course = showCourse && chat.kind === "pair" && chat.course ? `${chat.course} · ` : "";
+    // They pressed Add as friend: said in the list too, so it's seen without opening the chat
+    const askedMe = chat.kind === "pair" && friendRequests[chat.match_id] === "received";
     return (
       <li key={chat.conversation_id}>
         <button
@@ -383,7 +428,10 @@ function StudyBuddy({ userId }: { userId?: string }) {
               <span className="row-title">{chat.label}</span>
               <time dateTime={time} className="row-meta">{listTime(time)}</time>
             </span>
-            <span className="chat-row-preview">{course}{previewText(chat)}</span>
+            <span className={`chat-row-preview${askedMe ? " is-ask" : ""}`}>
+              {course}
+              {askedMe ? "Wants to add you as a friend" : previewText(chat)}
+            </span>
           </span>
           {chat.unread && (
             <span className="unread-dot"><span className="sr-only">Unread</span></span>
@@ -442,6 +490,10 @@ function StudyBuddy({ userId }: { userId?: string }) {
       me={userId}
       matches={matches}
       avatars={avatars}
+      pinned={isPinned(selected)}
+      onPin={(pinned) => void togglePin(selected.conversation_id, pinned)}
+      friendRequest={selected.kind === "pair" ? friendRequests[selected.match_id] : undefined}
+      onOpenChat={openThread}
       stateRevision={stateRevision}
       onChanged={refreshState}
       onLeave={(message) => {
@@ -455,7 +507,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
 
   return (
     <main className="page">
-      <div className="page-head">
+      <div className="page-head buddy-head">
         <div>
           <h1 className="page-title">Study buddy</h1>
           <p className="page-sub">
@@ -463,6 +515,12 @@ function StudyBuddy({ userId }: { userId?: string }) {
             link. Only your first name is shared.
           </p>
         </div>
+        {/* Your invite link and QR code, up here so it's found without scrolling past every course. The same
+            sheet as Add a friend in the Friends section. */}
+        <button type="button" className="btn" onClick={() => setInviting(true)}>
+          <IconQr size={16} />
+          Add a friend
+        </button>
       </div>
 
       {(loadError || error) && <p role="alert" className="notice notice-error mb-4">{loadError || error}</p>}
@@ -483,6 +541,15 @@ function StudyBuddy({ userId }: { userId?: string }) {
           aria-labelledby="buddy-courses"
           className="panel min-w-0 p-4 min-[721px]:h-[min(640px,75vh)] min-[721px]:min-h-[28rem] min-[721px]:overflow-y-auto"
         >
+          {pinnedChats.length > 0 && (
+            <section aria-labelledby="buddy-pinned" className="buddy-pinned">
+              <div className="section-head mb-1">
+                <h2 id="buddy-pinned" className="section-title">Pinned</h2>
+              </div>
+              <ul className="buddy-chats">{pinnedChats.map((chat) => chatRow(chat, true))}</ul>
+            </section>
+          )}
+
           <div className="section-head mb-1">
             <h2 id="buddy-courses" className="section-title">Your courses</h2>
             <span className="muted text-xs">Up to {MAX_BUDDIES_PER_COURSE} per course, {MAX_NEW_PER_DAY} new a day</span>
@@ -496,14 +563,16 @@ function StudyBuddy({ userId }: { userId?: string }) {
           )}
 
           {courses.map((course) => {
-            const courseChats = chats.filter((chat) => chat.course === course);
+            const allCourseChats = chats.filter((chat) => chat.course === course);
+            // Pinned ones show at the top instead, but still count toward the course's buddies
+            const courseChats = allCourseChats.filter((chat) => !isPinned(chat));
             const open = expanded.includes(course);
             const shownChats = open
               ? courseChats
               : courseChats.filter((chat, i) => i < CHATS_SHOWN || chat.unread || chat.conversation_id === selected?.conversation_id);
             const hiddenCount = courseChats.length - shownChats.length;
             const courseInvites = invites.filter((invite) => invite.course === course);
-            const buddyCount = courseChats.filter((chat) => chat.kind === "pair").length;
+            const buddyCount = allCourseChats.filter((chat) => chat.kind === "pair").length;
             const waiting = requests.find((request) => request.course === course);
             const full = buddyCount >= MAX_BUDDIES_PER_COURSE;
             const busy = busyCourse !== null;

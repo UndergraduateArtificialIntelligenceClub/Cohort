@@ -57,6 +57,7 @@ import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/monarch/theme.css";
 import "@fullcalendar/react/themes/monarch/palettes/purple.css";
+import Glider from "../components/Glider";
 
 // Lets a course color be passed to CSS as --c (used by .dot and .ev-pill in index.css)
 const courseVar = (color: string) => ({ "--c": color }) as CSSProperties;
@@ -545,6 +546,7 @@ function Calendar() {
         <div className="page-actions">
           {isPhone && hasDeadlines && (
             <div className="seg" role="group" aria-label="Calendar view">
+              <Glider className="seg-glider" selector='[aria-pressed="true"]' />
               <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
                 List
               </button>

@@ -7,6 +7,7 @@ import { useIsPhone } from "../lib/useIsPhone";
 import Avatar from "./Avatar";
 import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
 import Sheet from "./Sheet";
+import Glider from "./Glider";
 
 const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
   { value: "system", icon: <IconMonitor />, title: "Match system" },
@@ -59,6 +60,7 @@ function AccountMenu({ email }: { email: string | undefined }) {
 
   const themes = (
     <div className="seg account-theme" role="group" aria-label="Theme">
+      <Glider className="seg-glider" selector='[aria-pressed="true"]' />
       {THEMES.map((t) => (
         <button
           key={t.value}
@@ -66,7 +68,7 @@ function AccountMenu({ email }: { email: string | undefined }) {
           aria-pressed={theme === t.value}
           aria-label={t.title}
           title={t.title}
-          onClick={() => setTheme(t.value)}
+          onClick={(e) => setTheme(t.value, e.currentTarget)}
         >
           {t.icon}
         </button>

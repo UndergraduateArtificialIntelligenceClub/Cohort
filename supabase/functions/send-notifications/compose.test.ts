@@ -88,6 +88,24 @@ test("an invitation push says who and which course, and opens the inbox", () => 
   });
 });
 
+test("a friend request push says who asked and the course, never a message, and opens the chat", () => {
+  const data = {
+    conversation_kind: "friend_request" as const,
+    conversation_id: "41",
+    match_id: 13,
+    course: "CMPUT 174",
+    partner_name: "Ada",
+    body: "private body",
+  };
+  assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
+    title: "Friend request",
+    body: "Ada, your CMPUT 174 study buddy, wants to add you as a friend.",
+    url: "/study-buddy?conversation=41&chat=13",
+    tag: "friend-request-13",
+    badge: 2,
+  });
+});
+
 test("a legacy pair push keeps its original link and new-match copy", () => {
   const data = { match_id: 13, course: "CMPUT 174", partner_name: "Priya", new_match: true };
   assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {

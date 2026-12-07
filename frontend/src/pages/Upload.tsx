@@ -340,13 +340,16 @@ function Upload() {
 
       {!isPhone && errorNotice}
 
-      <CanvasImport
-        disabled={loading || saving}
-        onLoadingChange={setCanvasLoading}
-        onImported={(deadlines) => openReview({ deadlines, undated: [], text: null, from: { kind: "canvas" } })}
-      />
+      {/* Side by side on a computer, one under the other on a phone (.import-pair in index.css) */}
+      <div className="import-pair">
+        <CanvasImport
+          disabled={loading || saving}
+          onLoadingChange={setCanvasLoading}
+          onImported={(deadlines) => openReview({ deadlines, undated: [], text: null, from: { kind: "canvas" } })}
+        />
 
-      <CalendarFileImport ref={calendar} disabled={loading || saving} />
+        <CalendarFileImport ref={calendar} disabled={loading || saving} />
+      </div>
 
       <fieldset className="options">
         <legend className="section-title">Options</legend>
