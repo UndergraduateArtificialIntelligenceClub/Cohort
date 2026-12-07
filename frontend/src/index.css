@@ -8045,3 +8045,193 @@ em-emoji-picker {
 :root[data-theme="dark"] .rw-hero {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
+
+/* =========================================================
+   Rewards split into Quests · Shop · Badges, and the quest-ready dot
+   ========================================================= */
+@layer components {
+  .rw-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 22px 24px;
+  }
+
+  @media (min-width: 860px) {
+    .rw-hero {
+      display: flex;
+      align-items: stretch;
+      padding: 24px 28px;
+    }
+  }
+
+  .rw-hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .rw-hero .rw-balance {
+    margin-top: 6px;
+    font-size: clamp(40px, 6vw, 60px);
+  }
+
+  .rw-earn-toggle {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #f4f3ef;
+    font-weight: 550;
+    cursor: pointer;
+  }
+
+  .rw-earn-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .rw-hero .rw-earn {
+    animation: rise-in 200ms var(--ease);
+  }
+
+  /* Stays under the floating nav while the tab scrolls */
+  .rw-tabs {
+    position: sticky;
+    top: 82px;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    margin: 20px 0 4px;
+    pointer-events: none;
+  }
+
+  .rw-tabs .seg {
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent), 0 10px 24px -14px rgba(18, 18, 17, 0.25);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(16px) saturate(180%);
+    pointer-events: auto;
+  }
+
+  .rw-tabs .seg button {
+    position: relative;
+    min-width: 92px;
+  }
+
+  .rw-tabs ~ .rw-section {
+    margin-top: 24px;
+  }
+
+  /* A quest is ready to claim: on the Rewards tab, and on the Quests switch */
+  .ready-dot {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--gold);
+    box-sizing: content-box;
+  }
+
+  .tab .ready-dot {
+    top: 4px;
+    right: 4px;
+  }
+
+  .ready-dot.is-inline {
+    position: static;
+    display: inline-block;
+    margin-left: 6px;
+    border: 0;
+    vertical-align: 2px;
+  }
+}
+
+@media (max-width: 720px) {
+  .rw-tabs {
+    top: 70px;
+  }
+
+  .btab .ready-dot {
+    top: 8px;
+    right: calc(50% - 18px);
+  }
+}
+
+@layer components {
+  /* "‹ Calendar" at the top of a page that isn't a tab (pages/Account.tsx) */
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 2px;
+    height: 32px;
+    margin-left: -8px;
+    padding: 0 12px 0 6px;
+    border-radius: 999px;
+    color: var(--ink-2);
+    font-weight: 550;
+    text-decoration: none;
+    transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
+  }
+
+  .back-link:hover {
+    background: var(--subtle);
+    color: var(--ink);
+  }
+
+  .profile-card-body {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-top: 16px;
+  }
+
+  .pin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 8px;
+  }
+
+  .pin-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 8px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+  }
+
+  .pin-option.is-on {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .pin-option:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .pin-check {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-primary);
+  }
+}

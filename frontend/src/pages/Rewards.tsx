@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   BADGES,
   COIN_RULES,
@@ -13,6 +13,7 @@ import {
   refreshCoins,
   syncRewards,
   useCoins,
+  useQuestsReady,
   type Badge,
   type BadgeKey,
   type LedgerRow,
@@ -37,13 +38,26 @@ import {
 } from "../lib/shop";
 import Avatar from "../components/Avatar";
 import { BadgeMark, Coin, FlairName, Framed, PinnedBadges } from "../components/Flair";
+import Glider from "../components/Glider";
 import { IconArrowRight, IconCheck, IconLock, IconPin } from "../components/Icons";
 
 // Rewards (Cohort 2): coins, this week's quests, badges, and the shop. Everything that pays is decided by the
 // database (lib/coins.ts); this page shows it and lets people claim, buy, wear and pin.
 
+type RewardsTab = "quests" | "shop" | "badges";
+const TABS: { tab: RewardsTab; label: string }[] = [
+  { tab: "quests", label: "Quests" },
+  { tab: "shop", label: "Shop" },
+  { tab: "badges", label: "Badges" },
+];
+
 function Rewards() {
   const coins = useCoins();
+  const questsReady = useQuestsReady();
+  const [params, setParams] = useSearchParams();
+  // Quests first: they change every week, so they're the reason to come back
+  const tab: RewardsTab = TABS.some((t) => t.tab === params.get("tab")) ? (params.get("tab") as RewardsTab) : "quests";
+  const [showEarn, setShowEarn] = useState(false);
   const look = useLook();
   const me = useMe();
   const [quests, setQuests] = useState<Quest[] | null>(null);
@@ -150,26 +164,50 @@ function Rewards() {
   return (
     <main className="page">
       <section className="rw-hero" aria-label="Your coins">
-        <div>
-          <span className="eyebrow">Rewards</span>
-          <div className="rw-balance">
-            <Coin large />
-            <span className="tabular">{coins === null ? "—" : coins.toLocaleString()}</span>
-          </div>
-          <p className="mt-3 max-w-[46ch]">
-            Coins come from staying on top of school. Spend them on themes, frames, titles and more. Nothing here can be
-            bought with money.
-          </p>
-        </div>
-        <div className="rw-earn" aria-label="How to earn coins">
-          {COIN_RULES.map((rule) => (
-            <div key={rule.label}>
-              <span>{rule.label}</span>
-              <b>{rule.coins}</b>
+        <div className="rw-hero-top">
+          <div>
+            <span className="eyebrow">Your coins</span>
+            <div className="rw-balance">
+              <Coin large />
+              <span className="tabular">{coins === null ? "—" : coins.toLocaleString()}</span>
             </div>
+          </div>
+          <button type="button" className="rw-earn-toggle" aria-expanded={showEarn} onClick={() => setShowEarn((v) => !v)}>
+            How to earn <span aria-hidden="true">{showEarn ? "−" : "+"}</span>
+          </button>
+        </div>
+        {showEarn && (
+          <div className="rw-earn" aria-label="How to earn coins">
+            {COIN_RULES.map((rule) => (
+              <div key={rule.label}>
+                <span>{rule.label}</span>
+                <b>{rule.coins}</b>
+              </div>
+            ))}
+            <p className="px-2.5 pt-1 pb-2 text-xs text-white/60">Coins come from staying on top of school. They can't be bought with money.</p>
+          </div>
+        )}
+      </section>
+
+      {/* Quests · Shop · Badges, kept in the address (?tab=) so the coin pill and links can open one */}
+      <div className="rw-tabs">
+        <div className="seg" role="tablist" aria-label="Rewards">
+          <Glider className="seg-glider" selector='[aria-selected="true"]' />
+          {TABS.map((t) => (
+            <button
+              key={t.tab}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.tab}
+              aria-pressed={tab === t.tab}
+              onClick={() => setParams({ tab: t.tab }, { replace: true })}
+            >
+              {t.label}
+              {t.tab === "quests" && questsReady > 0 && <span className="ready-dot is-inline" aria-label={`${questsReady} ready to claim`} />}
+            </button>
           ))}
         </div>
-      </section>
+      </div>
 
       {error && (
         <p className="notice notice-error mt-4" role="alert">
@@ -177,6 +215,8 @@ function Rewards() {
         </p>
       )}
 
+      {tab === "quests" && (
+        <>
       {/* ---------- Quests ---------- */}
       <section className="rw-section" aria-labelledby="quests-title">
         <div className="rw-section-head">
@@ -235,53 +275,35 @@ function Rewards() {
         </div>
       </section>
 
-      {/* ---------- Badges ---------- */}
-      <section className="rw-section" aria-labelledby="badges-title">
-        <div className="rw-section-head">
-          <div>
-            <span className="eyebrow">
-              {earned.length} of {shownBadges.length} earned
-            </span>
-            <h2 id="badges-title" className="rw-section-title">
-              Badges
+      {/* ---------- History ---------- */}
+      {ledger && ledger.length > 0 && (
+        <section className="rw-section" aria-labelledby="history-title">
+          <div className="rw-section-head">
+            <h2 id="history-title" className="rw-section-title">
+              History
             </h2>
+            <button type="button" className="btn btn-sm btn-quiet" onClick={() => refreshCoins().then(() => loadLedger().then(setLedger))}>
+              Refresh
+            </button>
           </div>
-          <span className="eyebrow">Pin up to 3 to show on your profile</span>
-        </div>
-        <div className="badge-grid">
-          {shownBadges.map((b) => {
-            const meta = BADGES[b.badge];
-            const pinned = look?.pinned_badges.includes(b.badge) ?? false;
-            return (
-              <div key={b.badge} className={`badge-tile${newBadges.has(b.badge) ? " badge-new" : ""}`}>
-                {b.earned_at && (
-                  <button
-                    type="button"
-                    className="icon-btn badge-pin"
-                    aria-pressed={pinned}
-                    aria-label={pinned ? `Unpin ${meta.name}` : `Pin ${meta.name} to your profile`}
-                    title={pinned ? "Pinned to your profile" : "Pin to your profile"}
-                    disabled={busy !== null}
-                    onClick={() => togglePin(b.badge)}
-                  >
-                    <IconPin size={14} />
-                  </button>
-                )}
-                <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} />
-                <span className="name">{meta.name}</span>
-                <span className="how">{meta.how}</span>
-                {!b.earned_at && b.goal > 0 && (
-                  <span className="progress">
-                    {b.progress}/{b.goal}
-                  </span>
-                )}
-                {newBadges.has(b.badge) && <span className="eyebrow text-accent">New</span>}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+          <ul className="ledger panel px-4">
+            {ledger.map((row) => (
+              <li key={row.id}>
+                <span>{ledgerLabel(row)}</span>
+                <span className={row.amount > 0 ? "plus" : "minus"}>
+                  {row.amount > 0 ? "+" : ""}
+                  {row.amount}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+        </>
+      )}
 
+      {tab === "shop" && (
+        <>
       {/* ---------- Shop ---------- */}
       <section className="rw-section" aria-labelledby="shop-title">
         <div className="rw-section-head">
@@ -379,29 +401,59 @@ function Rewards() {
         </div>
       </section>
 
-      {/* ---------- History ---------- */}
-      {ledger && ledger.length > 0 && (
-        <section className="rw-section" aria-labelledby="history-title">
-          <div className="rw-section-head">
-            <h2 id="history-title" className="rw-section-title">
-              History
+        </>
+      )}
+
+      {tab === "badges" && (
+        <>
+      {/* ---------- Badges ---------- */}
+      <section className="rw-section" aria-labelledby="badges-title">
+        <div className="rw-section-head">
+          <div>
+            <span className="eyebrow">
+              {earned.length} of {shownBadges.length} earned
+            </span>
+            <h2 id="badges-title" className="rw-section-title">
+              Badges
             </h2>
-            <button type="button" className="btn btn-sm btn-quiet" onClick={() => refreshCoins().then(() => loadLedger().then(setLedger))}>
-              Refresh
-            </button>
           </div>
-          <ul className="ledger panel px-4">
-            {ledger.map((row) => (
-              <li key={row.id}>
-                <span>{ledgerLabel(row)}</span>
-                <span className={row.amount > 0 ? "plus" : "minus"}>
-                  {row.amount > 0 ? "+" : ""}
-                  {row.amount}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+          <span className="eyebrow">Pin up to 3 to show on your profile</span>
+        </div>
+        <div className="badge-grid">
+          {shownBadges.map((b) => {
+            const meta = BADGES[b.badge];
+            const pinned = look?.pinned_badges.includes(b.badge) ?? false;
+            return (
+              <div key={b.badge} className={`badge-tile${newBadges.has(b.badge) ? " badge-new" : ""}`}>
+                {b.earned_at && (
+                  <button
+                    type="button"
+                    className="icon-btn badge-pin"
+                    aria-pressed={pinned}
+                    aria-label={pinned ? `Unpin ${meta.name}` : `Pin ${meta.name} to your profile`}
+                    title={pinned ? "Pinned to your profile" : "Pin to your profile"}
+                    disabled={busy !== null}
+                    onClick={() => togglePin(b.badge)}
+                  >
+                    <IconPin size={14} />
+                  </button>
+                )}
+                <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} />
+                <span className="name">{meta.name}</span>
+                <span className="how">{meta.how}</span>
+                {!b.earned_at && b.goal > 0 && (
+                  <span className="progress">
+                    {b.progress}/{b.goal}
+                  </span>
+                )}
+                {newBadges.has(b.badge) && <span className="eyebrow text-accent">New</span>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+        </>
       )}
     </main>
   );

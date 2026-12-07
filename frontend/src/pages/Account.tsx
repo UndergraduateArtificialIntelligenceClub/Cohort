@@ -1,12 +1,16 @@
 // Manage account: opened from the account menu (components/AccountMenu.tsx).
-// Your bio for study buddies, notifications, the people you've blocked, and deleting your account, in that order,
-// so the one you can't undo is last and set apart.
+// Your profile as classmates see it (look and pinned badges), your bio for study buddies, notifications, the people
+// you've blocked, and deleting your account, in that order, so the one you can't undo is last and set apart.
+// It isn't a tab, so it starts with a way back to whichever tab you came from (lib/lastTab.ts).
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import Avatar from "../components/Avatar";
 import AvatarPicker from "../components/AvatarPicker";
 import ConfirmDialog from "../components/ConfirmDialog";
 import DeleteAccount from "../components/DeleteAccount";
-import { IconChevronRight } from "../components/Icons";
+import { IconChevronLeft, IconChevronRight } from "../components/Icons";
+import ProfileCard from "../components/ProfileCard";
+import { lastTab } from "../lib/lastTab";
 import { NotificationOptions } from "../components/NotificationSettings";
 import { MAX_BIO_CHARS, MAX_BIO_WORDS, countWords, loadMyBio, saveBio } from "../lib/profile";
 import { loadBlocked, unblock, type BlockedPerson } from "../lib/studyBuddy";
@@ -14,9 +18,15 @@ import { supabaseConfigured } from "../lib/supabase";
 
 function Account({ email }: { email: string | undefined }) {
   const [deleting, setDeleting] = useState(false);
+  // Read once: where Back goes doesn't change while you're here
+  const [back] = useState(lastTab);
 
   return (
     <main className="page flex max-w-2xl flex-col gap-4">
+      <Link to={back.to} className="back-link">
+        <IconChevronLeft size={18} />
+        {back.label}
+      </Link>
       <div className="page-head mb-0 justify-start">
         {/* Your picture, as your study buddies see it. Pressing it opens the picker. */}
         <AvatarPicker email={email} />
@@ -25,6 +35,8 @@ function Account({ email }: { email: string | undefined }) {
           {email && <p className="page-sub">Signed in as {email}</p>}
         </div>
       </div>
+
+      {supabaseConfigured && <ProfileCard />}
 
       <section className="panel p-5" aria-labelledby="about-title">
         <h2 id="about-title" className="section-title">
