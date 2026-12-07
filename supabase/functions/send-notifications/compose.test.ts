@@ -20,7 +20,7 @@ test("a group push exposes only fixed copy and its conversation link", () => {
   assert.deepEqual(payload, {
     title: "Study Buddy",
     body: "New message in your study group.",
-    url: "/study-buddy?conversation=9223372036854775807",
+    url: "/classmates?conversation=9223372036854775807",
     tag: "conv-9223372036854775807",
     badge: 2,
   });
@@ -43,7 +43,7 @@ test("a group push names the course but not the group or the message", () => {
   assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
     title: "Study Buddy",
     body: "New message in your CMPUT 174 study group.",
-    url: "/study-buddy?conversation=41",
+    url: "/classmates?conversation=41",
     tag: "conv-41",
     badge: 2,
   });
@@ -61,7 +61,7 @@ test("a friend push says who joined from the invite link, never a course or the 
   assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
     title: "New friend on Cohort",
     body: "Ben joined from your invite link. Say hi!",
-    url: "/study-buddy?conversation=52&chat=8",
+    url: "/classmates?conversation=52&chat=8",
     tag: "conv-52",
     badge: 2,
   });
@@ -82,7 +82,7 @@ test("an invitation push says who and which course, and opens the inbox", () => 
   assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
     title: "Study group invitation",
     body: "Ada invited you to a CMPUT 174 study group.",
-    url: "/study-buddy",
+    url: "/classmates",
     tag: "invite-7",
     badge: 2,
   });
@@ -100,7 +100,7 @@ test("a friend request push says who asked and the course, never a message, and 
   assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
     title: "Friend request",
     body: "Ada, your CMPUT 174 study buddy, wants to add you as a friend.",
-    url: "/study-buddy?conversation=41&chat=13",
+    url: "/classmates?conversation=41&chat=13",
     tag: "friend-request-13",
     badge: 2,
   });
@@ -111,7 +111,7 @@ test("a legacy pair push keeps its original link and new-match copy", () => {
   assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
     title: "You have a study buddy",
     body: "You're matched with Priya in CMPUT 174. Say hi!",
-    url: "/study-buddy?chat=13",
+    url: "/classmates?chat=13",
     tag: "chat-13",
     badge: 2,
   });
@@ -130,7 +130,7 @@ test("a new pair push uses its conversation ID and leaves out message text", () 
   assert.deepEqual(composeNotification({ ...delivery, kind: "study_buddy", data }), {
     title: "New message from Priya",
     body: "Your CMPUT 174 study buddy chat",
-    url: "/study-buddy?conversation=35&chat=13",
+    url: "/classmates?conversation=35&chat=13",
     tag: "conv-35",
     badge: 2,
   });

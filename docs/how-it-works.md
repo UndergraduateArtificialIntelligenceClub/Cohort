@@ -284,7 +284,7 @@ To set it up, run that migration after the chat migrations above, since it repla
 The Privacy Policy and Terms now mention pictures.
 
 ### Friends and invite links
-The Study buddy page has a **Friends** section under the courses. It holds two kinds of chat, and nobody is matched there:
+The Classmates page (called Study buddy until Dec 2026) has a **Friends** section under the courses. It holds two kinds of chat, and nobody is matched there:
 - **Friends from an invite link.** "Add a friend" shows your QR code and your link (`mycohort.ca/i/<code>`), with Copy and, on phones, Send my link, plus "Scan a friend's code", which opens the camera. Opening a link (or scanning a code) shows the inviter's first name and picture and a Connect button ([frontend/src/pages/Invite.tsx](../frontend/src/pages/Invite.tsx)). Someone who isn't logged in sees the login page with "A friend invited you", and the link opens once they're in, after sign-up and the Terms too. Only @ualberta.ca accounts can sign up, so invites stay on campus.
 - **Chats from courses that are over.** A course with no upcoming deadlines (that you're not searching in) moves out of "Your courses", and its chats and group invitations move here, tagged with the course. They stay open, as before.
 
@@ -315,7 +315,7 @@ The rules are in [supabase/migrations/20261214110000_befriend_study_buddy.sql](.
 **One chat per person.** Study buddy matching skips anyone you already have an active chat with, as a buddy in another course or as a friend, so it never opens a second chat with the same person; a friend link already opened the existing chat instead. Someone you unmatched or unfriended counts again once that chat has ended (the 1-day wait after an unmatch still applies in the same course). The cost: two buddies in CMPUT 174 who also share MATH 100 can't invite each other to a MATH 100 study group, since an invitation needs a buddy match in that course. It's in `find_study_buddy_in_course()`, newest copy in [supabase/migrations/20261214120000_one_chat_per_person.sql](../supabase/migrations/20261214120000_one_chat_per_person.sql). Chats that already existed twice are left alone.
 
 ### Pinned chats
-The pin in a chat's header (pair chats, friends and groups) keeps that chat in a **Pinned** list at the top of the Study buddy page, out of its course or Friends list, until it's unpinned. Pins are your own; nobody else, including the people in the chat, can see them. They're in `study_chat_pins`, saved only through `pin_study_conversation`, which only pins a chat you're in ([supabase/migrations/20261214100000_chat_pins.sql](../supabase/migrations/20261214100000_chat_pins.sql)).
+The pin in a chat's header (pair chats, friends and groups) keeps that chat in a **Pinned** list at the top of the Classmates page, out of its course or Friends list, until it's unpinned. Pins are your own; nobody else, including the people in the chat, can see them. They're in `study_chat_pins`, saved only through `pin_study_conversation`, which only pins a chat you're in ([supabase/migrations/20261214100000_chat_pins.sql](../supabase/migrations/20261214100000_chat_pins.sql)).
 
 To set up pins, Add as friend, its push and one chat per person:
 1. Redeploy the `send-notifications` Edge Function (`supabase functions deploy send-notifications --no-verify-jwt`), so it knows how to word a friend request. It has to go before step 2: an older copy would word one as a chat message.

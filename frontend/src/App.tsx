@@ -50,7 +50,7 @@ rememberSource();
 const links = [
   { to: "/", label: "Calendar", icon: IconCalendar, load: loadCalendar },
   { to: "/upload", label: "Upload", icon: IconUpload, load: loadUpload },
-  { to: "/study-buddy", label: "Study buddy", icon: IconUsers, load: loadStudyBuddy },
+  { to: "/classmates", label: "Classmates", icon: IconUsers, load: loadStudyBuddy },
 ];
 
 // Start downloading a tab's page early. A failure is ignored here; opening the tab shows it with a way to try again.
@@ -60,7 +60,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   // True until Supabase tells us whether someone is already logged in (skipped when there are no keys)
   const [checking, setChecking] = useState(supabaseConfigured);
-  // Unread study buddy chats (#67), shown on the Study buddy tab
+  // Unread chats (#67), shown on the Classmates tab
 
   // Desktop: the Notifications sheet, opened from the bell in the nav (phones find it on the Manage account page)
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -201,7 +201,7 @@ function App() {
             {links.map((link) => (
               <NavLink key={link.to} to={link.to} end className="tab" onPointerEnter={preload(link.load)} onFocus={preload(link.load)}>
                 {link.label}
-                {link.to === "/study-buddy" && <StudyBuddyBadge count={unread} />}
+                {link.to === "/classmates" && <StudyBuddyBadge count={unread} />}
                 {link.to === "/upload" && <UploadBadge />}
               </NavLink>
             ))}
@@ -233,7 +233,7 @@ function App() {
           <NavLink key={to} to={to} end className="btab" onTouchStart={preload(load)}>
             <Icon size={22} />
             {label}
-            {to === "/study-buddy" && <StudyBuddyBadge count={unread} />}
+            {to === "/classmates" && <StudyBuddyBadge count={unread} />}
             {to === "/upload" && <UploadBadge />}
           </NavLink>
         ))}
@@ -245,7 +245,10 @@ function App() {
             <Routes>
               <Route path="/" element={<Calendar />} />
               <Route path="/upload" element={<Upload />} />
-              <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
+              <Route path="/classmates" element={<StudyBuddy key={userId} userId={userId} />} />
+              {/* The tab was called Study buddy until Dec 2026: old pushes, installed apps and links still open
+                  /study-buddy, so send them on with their ?conversation= and ?chat= */}
+              <Route path="/study-buddy" element={<ToClassmates />} />
               {/* Not a tab: opened from the account menu */}
               <Route path="/account" element={<Account email={session?.user.email} />} />
               {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
@@ -272,6 +275,12 @@ function App() {
       <Footer inApp />
     </BrowserRouter>
   );
+}
+
+// /study-buddy (the tab's old address) to /classmates, keeping which chat to open
+function ToClassmates() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/classmates", search }} replace />;
 }
 
 // The app's pages, reset on each new address so a page that couldn't download doesn't block the other tabs.

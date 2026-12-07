@@ -69,7 +69,7 @@ export function StudyGroupInvitePane({ invite, open, showBack, onBack, onChanged
         <span className="icon-tile"><IconCalendar /></span>
         <h2 className="page-title text-2xl">{endedText[gone].title}</h2>
         <p className="muted mt-2">{endedText[gone].text(invite.inviter_name)}</p>
-        <button type="button" className="btn mt-4" onClick={onBack}>Back to Study buddy</button>
+        <button type="button" className="btn mt-4" onClick={onBack}>Back to Classmates</button>
       </div>
     );
   }
