@@ -3,7 +3,7 @@
 /* Tailwind's dark: follows the same switch as everything else (lib/theme.ts) */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* The look is ported from CalendarAI Mini: warm neutrals, one green accent, serif headings.
+/* The look is ported from CalendarAI Mini: warm neutrals and one green accent.
    Colors live here once as CSS variables. Use them in Tailwind as text-ink-2, bg-subtle, border-border,
    text-accent, font-heading and so on, or through the shared classes below (.btn, .input, .panel, ...).
    Dark mode: the same names, redefined after this block for <html data-theme="dark">. lib/theme.ts sets that from
@@ -238,10 +238,13 @@
   mix-blend-mode: normal;
 }
 
-/* Fonts are loaded in index.html. Defined here so Tailwind also makes font-heading, font-body and font-mono. */
+/* Fonts are loaded in index.html. Defined here so Tailwind also makes font-heading, font-body and font-mono.
+   One family, Figtree, for headings and text. Headings used to be a serif (Source Serif 4) over IBM Plex Sans,
+   a pairing that had started to read as "made by AI". font-heading stays its own token so headings can still be
+   told apart later without touching every rule that uses it. */
 @theme {
-  --font-heading: "Source Serif 4", Georgia, serif;
-  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -1740,7 +1743,7 @@
     white-space: nowrap;
   }
 
-  /* The logo's name: the serif, a little bigger than the text around it */
+  /* The logo's name: the heading font, a little bigger than the text around it */
   .brand-name {
     font: 600 20px / 1 var(--font-heading);
     letter-spacing: -0.01em;
