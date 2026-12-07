@@ -34,6 +34,47 @@ function unlockScroll() {
   root.style.scrollbarGutter = lockedGutter;
 }
 
+const REDUCE_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+// How long a closed popup takes to leave: a bit quicker than it took to arrive. Matches .overlay.is-leaving in
+// index.css, plus a little so the animation always finishes first.
+const LEAVE_MS = 260;
+
+// Popups close from many places (Escape, the background, Cancel, a menu item that opens something else), and each
+// one just stops rendering it, so it vanished in one frame. Instead, a copy of it is left in its place that slides
+// down (phones) or fades (computers) and then removes itself, so closing matches opening without every caller
+// waiting for an animation. The copy can't be clicked, focused or read out, and it's gone in a quarter second.
+function leaveBehind(overlay: HTMLElement) {
+  if (REDUCE_MOTION.matches) return;
+  const ghost = overlay.cloneNode(true) as HTMLElement;
+  // A copy has the fields' starting values, not what was typed, so carry those over, and the scroll position
+  const fields = overlay.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select");
+  const copies = ghost.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select");
+  fields.forEach((field, i) => {
+    const copy = copies[i];
+    if (!copy) return;
+    if (field instanceof HTMLInputElement && copy instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) {
+      copy.checked = field.checked;
+    } else if (!(field instanceof HTMLInputElement && field.type === "file")) {
+      copy.value = field.value;
+    }
+  });
+  const scrolled = [...overlay.querySelectorAll<HTMLElement>("*")].map((el) => el.scrollTop);
+  // React removes the popup right after this. In development, StrictMode also runs a pretend close on opening and
+  // keeps the popup, so only leave a copy if it really went.
+  queueMicrotask(() => {
+    if (overlay.isConnected) return;
+    ghost.classList.add("is-leaving");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.inert = true;
+    for (const el of ghost.querySelectorAll("[id]")) el.removeAttribute("id");
+    document.body.appendChild(ghost);
+    ghost.querySelectorAll<HTMLElement>("*").forEach((el, i) => {
+      if (scrolled[i]) el.scrollTop = scrolled[i];
+    });
+    setTimeout(() => ghost.remove(), LEAVE_MS);
+  });
+}
+
 type Options = {
   // Escape. Popups that ask before closing (DeadlineModal's delete) handle it themselves.
   onEscape: () => void;
@@ -54,6 +95,14 @@ export function useDialog({ onEscape, onBackdrop }: Options) {
     handlers.current = { onEscape, onBackdrop };
   });
   const pressedBackdrop = useRef(false);
+
+  // On closing, leave a copy that animates out (leaveBehind above). A layout effect, so its cleanup runs before
+  // the popup is taken off the page and the copy can be made from it.
+  useLayoutEffect(() => {
+    const overlay = ref.current?.parentElement;
+    if (!overlay?.classList.contains("overlay")) return;
+    return () => leaveBehind(overlay);
+  }, []);
 
   useEffect(() => {
     const dialog = ref.current;

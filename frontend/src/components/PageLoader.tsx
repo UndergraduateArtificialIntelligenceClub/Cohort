@@ -1,5 +1,6 @@
 import { Component, Suspense, type ReactNode } from "react";
 import { PageLoadError } from "../lib/lazyPage";
+import { SkeletonPage } from "./Skeleton";
 
 // Pages download when they're opened (#24), so a page can be waiting for its code, or fail to get it (offline, or
 // a deploy replaced its file). This shows "Loading…" for the first and a way to try again for the second, instead
@@ -8,7 +9,7 @@ import { PageLoadError } from "../lib/lazyPage";
 export default function PageLoader({ children, resetKey }: { children: ReactNode; resetKey?: string }) {
   return (
     <LoadBoundary resetKey={resetKey}>
-      <Suspense fallback={<p className="muted p-8 text-center">Loading…</p>}>{children}</Suspense>
+      <Suspense fallback={<SkeletonPage label="Loading…" />}>{children}</Suspense>
     </LoadBoundary>
   );
 }

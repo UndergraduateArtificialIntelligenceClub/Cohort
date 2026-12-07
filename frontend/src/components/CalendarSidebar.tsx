@@ -20,6 +20,8 @@ type Props = {
   popping?: ReadonlySet<string>; // just ticked: shown ticked, with the pop, before leaving (Calendar.tsx)
   progress?: ReactNode; // the term bar (components/TermProgress.tsx), under the date
   clearedToday?: boolean; // everything due today was ticked: Today says "You're clear today"
+  // "Tick all" on the late list: everything late this term, for catching up after joining partway through
+  onTickAll?: (late: Deadline[]) => void;
 };
 
 // How many rows show before "N more by ...". One extra row is shown instead of a "1 more" link.
@@ -43,7 +45,18 @@ function summary(leftToday: number, later: number): string {
   return `${leftToday} left today · ${later === 0 ? "nothing else" : `${later} more`} in the next 7 days`;
 }
 
-function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone, onHoverDate, popping, progress, clearedToday }: Props) {
+function CalendarSidebar({
+  deadlines,
+  courseColors,
+  today,
+  onOpen,
+  onToggleDone,
+  onHoverDate,
+  popping,
+  progress,
+  clearedToday,
+  onTickAll,
+}: Props) {
   // "No" answers to "Did you finish?" on the phone list also hide those from Overdue here
   const [dismissed] = useState(loadDismissed);
   const [showAll, setShowAll] = useState(false);
@@ -199,9 +212,17 @@ function CalendarSidebar({ deadlines, courseColors, today, onOpen, onToggleDone,
         </footer>
       )}
       {showLate && late.length > 0 && (
-        <ul id="side-late" className="rows side-done" aria-label="Late this term">
-          {late.map((d) => row(d, { withDay: true }))}
-        </ul>
+        <>
+          <ul id="side-late" className="rows side-done" aria-label="Late this term">
+            {late.map((d) => row(d, { withDay: true }))}
+          </ul>
+          {/* Everything late, the Overdue rows at the top included */}
+          {onTickAll && (
+            <button type="button" className="btn btn-sm mt-3" onClick={() => onTickAll(lateThisTerm(deadlines, today))}>
+              Tick all as done
+            </button>
+          )}
+        </>
       )}
       {showDone && agenda.done.length > 0 && (
         <ul id="side-done" className="rows side-done" aria-label="Done in the next 7 days">

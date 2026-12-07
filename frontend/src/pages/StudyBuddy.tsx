@@ -7,6 +7,7 @@ import NotificationPrompt from "../components/NotificationPrompt";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
+import { useCachedState } from "../lib/cache";
 import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/messageText";
 import { normalizeCourse } from "../lib/courses";
@@ -36,6 +37,7 @@ import {
 } from "../lib/studyBuddy";
 import { supabaseConfigured } from "../lib/supabase";
 import { useIsPhone } from "../lib/useIsPhone";
+import { SkeletonChats } from "../components/Skeleton";
 
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -78,18 +80,20 @@ function previewText(chat: StudyConversation) {
 type Pane = { kind: "create"; course: string } | { kind: "invite"; invite: StudyGroupInvite };
 
 function StudyBuddy({ userId }: { userId?: string }) {
-  const [myCourses, setMyCourses] = useState<string[] | null>(null);
+  // What the inbox needs is cached between visits (lib/cache.ts): coming back to this tab shows the list at once
+  // and loads it again behind it. The page is keyed on the account, and the cache is cleared when it changes.
+  const [myCourses, setMyCourses] = useCachedState<string[] | null>("classmates:courses", null);
   const [coursesFailed, setCoursesFailed] = useState(false);
-  const [chats, setChats] = useState<StudyConversation[]>([]);
-  const [requests, setRequests] = useState<Awaited<ReturnType<typeof loadRequests>>>([]);
-  const [invites, setInvites] = useState<Awaited<ReturnType<typeof loadGroupInvites>>>([]);
-  const [matches, setMatches] = useState<Awaited<ReturnType<typeof loadPairMatches>>>([]);
+  const [chats, setChats, chatsCached] = useCachedState<StudyConversation[]>("classmates:chats", []);
+  const [requests, setRequests] = useCachedState<Awaited<ReturnType<typeof loadRequests>>>("classmates:requests", []);
+  const [invites, setInvites] = useCachedState<Awaited<ReturnType<typeof loadGroupInvites>>>("classmates:invites", []);
+  const [matches, setMatches] = useCachedState<Awaited<ReturnType<typeof loadPairMatches>>>("classmates:matches", []);
   // Chats I pinned to the top (by conversation id), and "Add as friend" requests in my course chats (by match id)
-  const [pins, setPins] = useState<Set<number>>(() => new Set());
-  const [friendRequests, setFriendRequests] = useState<FriendRequests>({});
+  const [pins, setPins] = useCachedState<Set<number>>("classmates:pins", new Set());
+  const [friendRequests, setFriendRequests] = useCachedState<FriendRequests>("classmates:friend-requests", {});
   // Each pair chat's buddy picture (lib/avatar.ts), by match id. Missing means their grey letter.
-  const [avatars, setAvatars] = useState<Record<number, AvatarLook>>({});
-  const [inboxLoaded, setInboxLoaded] = useState(false);
+  const [avatars, setAvatars] = useCachedState<Record<number, AvatarLook>>("classmates:avatars", {});
+  const [inboxLoaded, setInboxLoaded] = useCachedState("classmates:inbox-loaded", false);
   const [stateRevision, setStateRevision] = useState(0);
   const [checkedLocation, setCheckedLocation] = useState<string>();
   const [openedPane, setPane] = useState<Pane | null>(null);
@@ -159,7 +163,10 @@ function StudyBuddy({ userId }: { userId?: string }) {
         return newChats;
       })
       .catch((e) => {
-        if (mounted.current && version >= conversationVersion.current) setLoadError(errorText(e, "Couldn't load your inbox."));
+        // Started from the cached inbox: it's still on screen, so a failed refresh says nothing, like the calendar
+        if (mounted.current && version >= conversationVersion.current && !chatsCached) {
+          setLoadError(errorText(e, "Couldn't load your inbox."));
+        }
         return null;
       });
     if (stateChanged) {
@@ -190,7 +197,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return conversations.finally(() => {
       if (mounted.current && stateChanged) setStateRevision((current) => current + 1);
     });
-  }, [userId, announceEnded]);
+  }, [userId, announceEnded, chatsCached, setChats, setFriendRequests, setInboxLoaded, setInvites, setMatches, setPins, setRequests]);
 
   const refreshState = useCallback(async () => { await refresh(true); }, [refresh]);
 
@@ -264,7 +271,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
         setError(errorText(e, "Couldn't load your courses."));
       });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, setMyCourses]);
 
   useEffect(() => {
     if (!userId) return;
@@ -313,7 +320,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
     return () => {
       active = false;
     };
-  }, [pairIds]);
+  }, [pairIds, setAvatars]);
 
   const coursesLoaded = myCourses !== null;
   useEffect(() => {
@@ -555,7 +562,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
             <span className="muted text-xs">Up to {MAX_BUDDIES_PER_COURSE} per course, {MAX_NEW_PER_DAY} new a day</span>
           </div>
 
-          {(!coursesLoaded || !inboxLoaded) && <p className="muted">Loading.</p>}
+          {(!coursesLoaded || !inboxLoaded) && <SkeletonChats label="Loading your chats." />}
           {coursesLoaded && inboxLoaded && !courses.length && (
             <p className="muted">
               No upcoming deadlines yet. <Link to="/upload" className="link">Upload a syllabus</Link> and your courses show up here.

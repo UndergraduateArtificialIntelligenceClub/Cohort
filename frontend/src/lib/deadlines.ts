@@ -1,3 +1,4 @@
+import { forget } from "./cache";
 import { supabase } from "./supabase";
 import { normalizeCourse } from "./courses";
 import { cancelRequest } from "./studyBuddy";
@@ -10,7 +11,7 @@ const DUPLICATE = "23505";
 // The deadlines table and its row-level security come from supabase/migrations (#30).
 
 // Only the columns that make up a Deadline, so loaded rows match the type
-const COLUMNS = "id, done, course, title, date, time, category, source_text, weight, done_at";
+const COLUMNS = "id, done, course, title, date, time, category, source_text, weight, done_at, created_at";
 
 // Postgres sends a TIME back as "23:59:00"; the app uses "23:59" everywhere (types.ts)
 function fromRow(row: Deadline): Deadline {
@@ -41,6 +42,9 @@ function percentOrNull(weight: number | null | undefined): number | null {
 // Returns the ids of the ones that were new: how many for the "added" popup (components/SavedPopup.tsx), and
 // which ones drop onto the calendar one by one (Calendar.tsx).
 export async function saveDeadlines(deadlines: Deadline[]): Promise<string[]> {
+  // The calendar's cached list (lib/cache.ts) doesn't have these, so its next visit waits for the real list.
+  // Otherwise it would show the old one, and the upload's reveal of the new dates would play before they're there.
+  forget("calendar:deadlines");
   if (deadlines.length === 0) return [];
   const user_id = await currentUserId();
   // Every row needs user_id, or the insert policy rejects it
@@ -187,6 +191,16 @@ export async function deleteCourse(course: string): Promise<void> {
 export async function classmatesDone(id: string): Promise<number> {
   const { data, error } = await supabase.rpc("classmates_done", { p_deadline: id });
   return error || typeof data !== "number" ? 0 : data;
+}
+
+// "Tick all" on the late list: many at once, for catching up after joining partway through a term. Returns each
+// one's done time as the database set it (null for ones added after they were due, which count as on time:
+// 20261215100000_tick_late_on_time.sql).
+export async function setManyDone(ids: string[]): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase.from("deadlines").update({ done: true }).in("id", ids).select("id, done_at");
+  if (error) throw new Error(`Couldn't tick them off: ${error.message}`);
+  return new Map((data as { id: string; done_at: string | null }[]).map((row) => [row.id, row.done_at]));
 }
 
 // Mark a deadline as done or not done

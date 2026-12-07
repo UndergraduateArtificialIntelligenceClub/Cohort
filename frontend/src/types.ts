@@ -25,6 +25,9 @@ export type Deadline = {
   // When it was ticked done, set by the database (supabase/migrations/20261203130000_done_at.sql). Saved
   // deadlines only, never sent by the parser. null when not done, or ticked before this was recorded.
   done_at?: string | null;
+  // When it was added to Cohort, set by the database. Saved deadlines only. One added after its due day was ticked
+  // by someone who joined late, which counts as on time (addedAfterDue in lib/rewards.ts).
+  created_at?: string;
 };
 
 // A graded item the syllabus gives no date for (a final exam scheduled later, participation, "TBA").

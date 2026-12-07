@@ -8,6 +8,7 @@ import {
   sendMessage,
   type ChatMessage as StudyMessage,
   type Draft,
+  type PendingMessage,
 } from "../lib/chatMessages";
 import { closeNotifications } from "../lib/notifications";
 import {
@@ -72,6 +73,12 @@ function StudyChatThread({
 }: Props) {
   const { conversation_id: conversationId, kind, match_id: matchId } = chat;
   const [{ messages, truncated }, setHistory] = useState(EMPTY_HISTORY);
+  // My messages on their way: shown at once, faded, until the chat loads the real ones (lib/chatMessages.ts)
+  const [pending, setPending] = useState<PendingMessage[]>([]);
+  const pendingKey = useRef(0);
+  // A sent one stops showing as soon as the history has it, so it's never there twice
+  const loadedIds = new Set(messages.map((m) => m.id));
+  const shownPending = pending.filter((p) => p.sentId === undefined || !loadedIds.has(p.sentId));
   const [details, setDetails] = useState<GroupDetails | null>(null);
   const [historyReady, setHistoryReady] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -307,7 +314,7 @@ function StudyChatThread({
       list.scrollTop = scrollTopBeforeVerification.current;
       scrollTopBeforeVerification.current = null;
     } else if (stickToBottom.current) list.scrollTop = list.scrollHeight;
-  }, [historyReady, joinMarkers, messages]);
+  }, [historyReady, joinMarkers, messages, shownPending.length]);
 
   useEffect(() => {
     acknowledgeLatest();
@@ -360,19 +367,46 @@ function StudyChatThread({
   }
 
   const canSend = chat.kind === "pair" ? chat.can_send : Boolean(details?.can_send);
-  // The composer keeps the text and shows the error when this throws
+  // The message shows straight away and the composer clears, like a messaging app; it's sent behind that. Only
+  // a chat that can't take messages at all throws here, and then the composer keeps the text and shows why.
   async function send(draft: Draft) {
     if (!canSend || !historyReady) throw new Error("This chat can't take messages right now.");
     setActionError("");
+    const key = ++pendingKey.current;
+    setPending((current) => [...current, { key, draft }]);
+    stickToBottom.current = true;
+    void deliver(key, draft);
+  }
+
+  async function deliver(key: number, draft: Draft) {
     try {
-      await sendMessage(conversationId, draft);
+      const sent = await sendMessage(conversationId, draft);
+      setPending((current) => current.map((p) => (p.key === key ? { ...p, sentId: sent.id } : p)));
       stickToBottom.current = true;
       scheduleHistory.current();
     } catch (e) {
+      // Stays at the bottom with Retry and Remove, so nothing typed is lost
+      setPending((current) => current.map((p) => (p.key === key ? { ...p, failed: errorText(e, "Couldn't send.") } : p)));
       scheduleHistory.current(true);
-      throw e;
     }
   }
+
+  function retry(key: number) {
+    const message = pending.find((p) => p.key === key);
+    if (!message || !canSend) return;
+    setPending((current) => current.map((p) => (p.key === key ? { ...p, failed: undefined } : p)));
+    void deliver(key, message.draft);
+  }
+
+  // Ones the history has loaded aren't needed anymore
+  useEffect(() => {
+    setPending((current) => {
+      const left = current.filter((p) => p.sentId === undefined || !loadedIds.has(p.sentId));
+      return left.length === current.length ? current : left;
+    });
+    // loadedIds is made from messages on each render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages]);
 
   function peerMatch(userId: string) {
     const peers = matches.filter((match) => match.user_a === userId || match.user_b === userId);
@@ -512,6 +546,9 @@ function StudyChatThread({
           </>
         }
         onSend={send}
+        pending={shownPending}
+        onRetry={retry}
+        onRemovePending={(key) => setPending((current) => current.filter((p) => p.key !== key))}
         onMessageChanged={(message) =>
           setHistory((current) => ({
             messages: current.messages.map((m) => (m.id === message.id ? message : m)),

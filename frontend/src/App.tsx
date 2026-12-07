@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, use
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
+import { clearCache } from "./lib/cache";
 import { afterLogout, logOut } from "./lib/logout";
 import { logEvent, logSignupSource, rememberSource } from "./lib/metrics";
 import { rememberResetting, resettingPassword } from "./lib/recovery";
@@ -97,6 +98,8 @@ function App() {
       if (event === "SIGNED_OUT") setRecovering(false);
       // Logged out by any route, including one that happened while Cohort was closed (#66)
       if (!newSession && (event === "SIGNED_OUT" || event === "INITIAL_SESSION")) afterLogout(lastUserId);
+      // Another account logged in without a logout here (in another tab): the tabs' cached data was the old one's
+      if (newSession && lastUserId && newSession.user.id !== lastUserId) clearCache();
       lastUserId = newSession?.user.id;
     });
     return () => listener.subscription.unsubscribe();

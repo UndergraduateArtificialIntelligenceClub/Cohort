@@ -22,7 +22,8 @@ type Props = {
   popping?: ReadonlySet<string>; // just ticked: shown ticked, with the pop (Calendar.tsx)
   progress?: ReactNode; // the term bar (components/TermProgress.tsx), first thing in the list
   // Right after an upload: when each new row drops in (Calendar.tsx, dropOrder). Undefined for the others.
-  dropStyle?: (d: Deadline) => CSSProperties | undefined;
+  dropStyle?: (d: Deadline) => CSSProperties | undefined;  // "Tick all" on the late list: everything late this term, for catching up after joining partway through
+  onTickAll?: (late: Deadline[]) => void;
 };
 
 // Deadlines further out than this wait behind "Show later deadlines", so the list stays short
@@ -88,7 +89,19 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = 
   );
 }
 
-function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onShowWeek, polled, popping, progress, dropStyle }: Props) {
+function AgendaList({
+  deadlines,
+  courseColors,
+  today,
+  onOpen,
+  onToggleDone,
+  onShowWeek,
+  polled,
+  popping,
+  progress,
+  dropStyle,
+  onTickAll,
+}: Props) {
   const [dismissed, setDismissed] = useState(loadDismissed);
   const [showLater, setShowLater] = useState(false);
   const [showLate, setShowLate] = useState(false);
@@ -284,6 +297,16 @@ function AgendaList({ deadlines, courseColors, today, onOpen, onToggleDone, onSh
               Late this term
             </h2>
             <ul className="ag-list">{late.map((d) => row(d, true))}</ul>
+            {/* Everything late, "Did you finish?" ones included */}
+            {onTickAll && (
+              <button
+                type="button"
+                className="btn btn-lg btn-block mb-2"
+                onClick={() => onTickAll(lateThisTerm(deadlines, today))}
+              >
+                Tick all as done
+              </button>
+            )}
             <button type="button" className="btn btn-lg btn-block" onClick={() => setShowLate(false)}>
               Hide late
             </button>
