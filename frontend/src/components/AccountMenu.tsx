@@ -66,7 +66,7 @@ function AccountMenu({ email }: { email: string | undefined }) {
           aria-pressed={theme === t.value}
           aria-label={t.title}
           title={t.title}
-          onClick={() => setTheme(t.value)}
+          onClick={(e) => setTheme(t.value, e.currentTarget)}
         >
           {t.icon}
         </button>

@@ -307,6 +307,16 @@ To set it up:
 
 [supabase/scripts/test_friends.sql](../supabase/scripts/test_friends.sql) checks it. The Privacy Policy and Terms now mention friends and the scanner.
 
+### Add as friend from a study buddy chat
+A course study buddy chat has **Add as friend** (in the chat's options on phones, beside Unmatch on a computer). Both people have to ask: the first one sees a confirm that explains what changes, and the other sees "Ada wants to add you as a friend" at the top of the chat and in the chat list, with Add friend and Not now. When the second one says yes, the same chat (messages, reads, pins) gets `course` NULL, so it becomes a friend chat for both: it moves to Friends and stays open after the course ends, it frees one of the 5 buddy slots in that course, and, like every friend, it no longer counts for that course's study groups. Groups they're already in together aren't touched. It counts toward the 50 friends, checked when the second person says yes. If they're already friends from an invite link, it opens that chat instead. There's no push for a request yet, only the line in the chat and the chat list. The team chose moving the chat over keeping them in both places (2026-12-07), which would have needed a second friend marker besides `course IS NULL`.
+
+The rules are in [supabase/migrations/20261214110000_befriend_study_buddy.sql](../supabase/migrations/20261214110000_befriend_study_buddy.sql) (`befriend_study_buddy`, `cancel_study_friend_request`, `my_study_friend_requests`). Matching only skips people you're matched with in that course, so two friends who both search in the course can still be matched there again, as with invite-link friends.
+
+### Pinned chats
+The pin in a chat's header (pair chats, friends and groups) keeps that chat in a **Pinned** list at the top of the Study buddy page, out of its course or Friends list, until it's unpinned. Pins are your own; nobody else, including the people in the chat, can see them. They're in `study_chat_pins`, saved only through `pin_study_conversation`, which only pins a chat you're in ([supabase/migrations/20261214100000_chat_pins.sql](../supabase/migrations/20261214100000_chat_pins.sql)).
+
+To set up both: run `20261214100000_chat_pins.sql`, then `20261214110000_befriend_study_buddy.sql`. They can go before or after the frontend deploys: until they run, the pin and Add as friend show an error and everything else works. [supabase/scripts/test_chat_pins.sql](../supabase/scripts/test_chat_pins.sql) and [supabase/scripts/test_befriend_study_buddy.sql](../supabase/scripts/test_befriend_study_buddy.sql) check them.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

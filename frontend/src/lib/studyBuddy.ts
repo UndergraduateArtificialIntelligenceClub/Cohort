@@ -402,6 +402,19 @@ export async function markRead(conversationId: ChatKey, messageId: number | null
   if (error) throw new Error(error.message);
 }
 
+// The chats I pinned to the top of my list (20261214100000_chat_pins.sql). Only my own pins; nobody else sees them.
+// May name chats I've left since, so only ones in the inbox are shown.
+export async function loadPins(): Promise<Set<ChatKey>> {
+  const { data, error } = await supabase.from("study_chat_pins").select("conversation_id");
+  if (error) throw new Error(`Couldn't load your pinned chats: ${error.message}`);
+  return new Set((data as { conversation_id: number }[]).map((row) => row.conversation_id));
+}
+
+export async function setPinned(conversationId: ChatKey, pinned: boolean): Promise<void> {
+  const { error } = await supabase.rpc("pin_study_conversation", { p_conversation_id: conversationId, p_pinned: pinned });
+  if (error) throw new Error(error.message);
+}
+
 // Active chats with a new match or a message I haven't seen
 export async function unreadCount(): Promise<number> {
   const { data, error } = await supabase.rpc("study_buddy_unread_count");

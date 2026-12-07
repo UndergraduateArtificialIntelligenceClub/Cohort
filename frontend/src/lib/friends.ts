@@ -90,3 +90,36 @@ export async function acceptInvite(code: string): Promise<number> {
   if (error) throw new Error(error.message);
   return data as number;
 }
+
+// "Add as friend" in a course study buddy chat (20261214110000_befriend_study_buddy.sql). Both people ask, then the
+// same chat becomes a friend chat (course null) and moves to Friends. By match id: "sent" when I asked and I'm
+// waiting, "received" when they asked me.
+export type FriendRequests = Record<number, "sent" | "received">;
+
+export async function loadFriendRequests(): Promise<FriendRequests> {
+  const { data, error } = await supabase.rpc("my_study_friend_requests");
+  if (error) throw new Error(`Couldn't load friend requests: ${error.message}`);
+  const requests: FriendRequests = {};
+  for (const row of (data as { match_id: number; from_me: boolean }[] | null) ?? []) {
+    // Both asked can't last (the second ask makes them friends), but "received" is the one to act on
+    if (requests[row.match_id] !== "received") requests[row.match_id] = row.from_me ? "sent" : "received";
+  }
+  return requests;
+}
+
+// asked: waiting for them. friends: this chat is a friend chat now. already: we're friends in another chat,
+// conversationId is that one.
+export type BefriendResult = { status: "asked" | "friends" | "already"; conversationId: number | null };
+
+export async function befriendBuddy(matchId: number): Promise<BefriendResult> {
+  const { data, error } = await supabase.rpc("befriend_study_buddy", { p_match_id: matchId });
+  if (error) throw new Error(error.message);
+  const row = (data as { status: BefriendResult["status"]; conversation_id: number | null }[] | null)?.[0];
+  if (!row) throw new Error("Couldn't add your buddy as a friend. Please try again.");
+  return { status: row.status, conversationId: row.conversation_id };
+}
+
+export async function cancelFriendRequest(matchId: number): Promise<void> {
+  const { error } = await supabase.rpc("cancel_study_friend_request", { p_match_id: matchId });
+  if (error) throw new Error(error.message);
+}

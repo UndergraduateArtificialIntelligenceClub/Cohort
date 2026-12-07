@@ -224,6 +224,14 @@
   transition: none !important;
 }
 
+/* Light/dark switch (lib/theme.ts): the browser's own cross-fade is turned off, because theme.ts runs its own
+   animation on the new page (a circle from the switch, or a fade) over the old one */
+:root[data-theme-reveal]::view-transition-old(root),
+:root[data-theme-reveal]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* Fonts are loaded in index.html. Defined here so Tailwind also makes font-heading, font-body and font-mono. */
 @theme {
   --font-heading: "Source Serif 4", Georgia, serif;
@@ -255,6 +263,17 @@
     display: flex;
     flex-direction: column;
     min-height: 100svh;
+    /* A page sliding in from the side (.page-slot below) never makes the window scroll sideways. clip, not
+       hidden, so sticky bars still stick. */
+    overflow-x: clip;
+  }
+
+  /* No grey flash over whatever was tapped on iPhone; buttons have their own pressed look */
+  a,
+  button,
+  summary,
+  label {
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -312,6 +331,21 @@
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+/* Switching tabs: the new page glides in from the side of the tab it came from (App.tsx's AppPages) */
+@keyframes page-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+
+@keyframes page-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
   }
 }
 
@@ -463,6 +497,25 @@
     margin: 0 auto;
     padding: var(--space-6) var(--space-5) var(--space-7);
     animation: rise-in 200ms var(--ease);
+  }
+
+  /* Holds the page without a box of its own (App.tsx). Its direction says which way the page came from. */
+  .page-slot {
+    display: contents;
+  }
+
+  .page-slot[data-direction="right"] > .page {
+    animation: page-from-right 280ms var(--ease);
+  }
+
+  .page-slot[data-direction="left"] > .page {
+    animation: page-from-left 280ms var(--ease);
+  }
+
+  /* An open chat on a phone is position: fixed, and a moving page would carry it along for a moment, so a page
+     that opens straight into a chat (from a push) doesn't move */
+  .page-slot > .page:has(> .chat-screen) {
+    animation: none;
   }
 
   .page-head {
@@ -1217,6 +1270,29 @@
     border-top: 1px solid var(--border);
   }
 
+  /* Pinned chats, above the courses: ruled off below like Friends is above */
+  .buddy-pinned {
+    margin-bottom: var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* "Add as friend" asked in a course chat (PairStudyChatHeader.tsx): under the header, with the answer buttons */
+  .friend-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    background: var(--accent-subtle);
+    font-size: var(--text-sm);
+  }
+
+  .friend-ask p {
+    flex: 1 1 16rem;
+  }
+
   /* An invite QR code (components/FriendInvite.tsx). Always dark squares on white, in dark mode too: many
      phone cameras can't read a light-on-dark code. */
   .qr-code {
@@ -1318,6 +1394,21 @@
   .chat-row.is-unread .chat-row-preview {
     color: var(--ink);
     font-weight: 600;
+  }
+
+  /* Pin button in a chat's header (PinButton in PairStudyChatHeader.tsx): the pin fills in while pinned */
+  .pin-btn.is-pinned {
+    color: var(--accent);
+  }
+
+  .pin-btn.is-pinned svg {
+    fill: currentColor;
+  }
+
+  /* "Wants to add you as a friend" in place of the last message */
+  .chat-row .chat-row-preview.is-ask {
+    color: var(--accent);
+    font-weight: 500;
   }
 
   .unread-dot {
@@ -1512,9 +1603,35 @@
   }
 
   .tabs {
+    position: relative;
     display: flex;
     align-self: stretch;
     gap: var(--space-4);
+  }
+
+  /* The current tab's line, one element that glides to the tab you pick (TabGlider in App.tsx) */
+  .tab-glider {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: var(--glide-w, 0);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+    opacity: 0;
+    transform: translateX(var(--glide-x, 0));
+    pointer-events: none;
+  }
+
+  .tab-glider.is-shown {
+    opacity: 1;
+  }
+
+  .tab-glider.is-ready {
+    transition:
+      transform 320ms var(--ease),
+      width 320ms var(--ease),
+      opacity var(--duration) var(--ease);
   }
 
   .tab {
@@ -1534,8 +1651,8 @@
     color: var(--ink);
   }
 
+  /* Its line is .tab-glider */
   .tab.active {
-    border-bottom-color: var(--accent);
     color: var(--ink);
   }
 
@@ -2834,6 +2951,31 @@
   .canvas-sub {
     margin-top: var(--space-1);
     font-size: var(--text-sm);
+  }
+
+  /* The Canvas and Google Calendar panels: side by side on wider screens, the same height, so neither sits under
+     the other on a computer. Phones keep them stacked. */
+  .import-pair {
+    display: grid;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .import-pair > .canvas {
+    margin-top: 0;
+  }
+
+  @media (min-width: 721px) {
+    .import-pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Half a page is too narrow for the words and the button in one row, so the button goes under them like
+       Canvas's Import */
+    .import-pair .calendar-import {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 
   /* Import from Google Calendar: the same panel as Canvas, with the button beside the words (CalendarFileImport.tsx) */
@@ -4739,8 +4881,40 @@
     backdrop-filter: var(--glass-blur);
   }
 
+  /* The pill behind the current tab's icon, gliding between tabs (TabGlider in App.tsx) */
+  .btab-glider {
+    position: absolute;
+    top: 4px;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    width: var(--glide-w, 0);
+    height: 30px;
+    opacity: 0;
+    transform: translateX(var(--glide-x, 0));
+    pointer-events: none;
+  }
+
+  .btab-glider::before {
+    content: "";
+    width: 56px;
+    border-radius: 15px;
+    background: var(--accent-subtle);
+  }
+
+  .btab-glider.is-shown {
+    opacity: 1;
+  }
+
+  .btab-glider.is-ready {
+    transition:
+      transform 340ms var(--ease),
+      opacity var(--duration) var(--ease);
+  }
+
   .btab {
     position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4752,6 +4926,7 @@
     font-weight: 500;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
+    transition: color 200ms var(--ease);
   }
 
   .btab.active {

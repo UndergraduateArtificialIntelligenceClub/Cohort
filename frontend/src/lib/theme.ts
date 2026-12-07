@@ -27,7 +27,14 @@ function readTheme(): Theme {
 
 let theme = readTheme();
 
-function apply() {
+const REDUCE_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+// How long the new colors take to spread over the page
+const REVEAL_MS = 520;
+
+// Where on screen the switch was pressed, so the new colors spread out from there. Null: fade the whole page.
+type Origin = { x: number; y: number } | null;
+
+function apply(origin: Origin = null) {
   const resolved = theme === "system" ? (DARK.matches ? "dark" : "light") : theme;
   const root = document.documentElement;
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
@@ -37,32 +44,72 @@ function apply() {
   if (root.dataset.theme === resolved) return;
   // Switch in one step: buttons with color transitions would otherwise fade over late and flash pale on dark for a
   // moment. index.css turns transitions off while this is set; it's cleared once the new colors have painted.
-  root.dataset.themeSwitching = "";
-  root.dataset.theme = resolved;
-  requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.themeSwitching));
+  const swap = () => {
+    root.dataset.themeSwitching = "";
+    root.dataset.theme = resolved;
+  };
+  const done = () => requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.themeSwitching));
+
+  // Browsers with view transitions (recent Safari, Chrome and Edge) glide from one look to the other: a picture of
+  // the old page stays underneath while the new one spreads out in a circle from the switch, or fades in when the
+  // phone or computer changed mode on its own. Other browsers, a hidden tab and Reduce motion switch at once.
+  if (!document.startViewTransition || REDUCE_MOTION.matches || document.visibilityState !== "visible") {
+    swap();
+    done();
+    return;
+  }
+  root.dataset.themeReveal = "";
+  const transition = document.startViewTransition(swap);
+  transition.ready
+    .then(() => {
+      const keyframes = origin
+        ? {
+            clipPath: [
+              `circle(0px at ${origin.x}px ${origin.y}px)`,
+              // Far enough to reach the corner furthest from the switch
+              `circle(${Math.hypot(
+                Math.max(origin.x, window.innerWidth - origin.x),
+                Math.max(origin.y, window.innerHeight - origin.y),
+              )}px at ${origin.x}px ${origin.y}px)`,
+            ],
+          }
+        : { opacity: [0, 1] };
+      root.animate(keyframes, {
+        duration: origin ? REVEAL_MS : 320,
+        easing: "cubic-bezier(0.2, 0, 0, 1)",
+        pseudoElement: "::view-transition-new(root)",
+      });
+    })
+    .catch(() => {});
+  transition.finished.finally(() => {
+    delete root.dataset.themeReveal;
+    done();
+  });
 }
 
-function update(next: Theme) {
+function update(next: Theme, origin: Origin = null) {
   theme = next;
-  apply();
+  apply(origin);
   for (const listener of listeners) listener();
 }
 
 apply();
-DARK.addEventListener("change", apply);
+DARK.addEventListener("change", () => apply());
 // Picked in another tab of Cohort: switch this one too
 window.addEventListener("storage", (e) => {
   if (e.key === KEY || e.key === null) update(readTheme());
 });
 
-export function setTheme(next: Theme) {
+// `from`: the button that was pressed, so the new colors spread out from it
+export function setTheme(next: Theme, from?: Element) {
   try {
     if (next === "system") localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, next);
   } catch {
     // Storage blocked: the choice lasts until the page closes
   }
-  update(next);
+  const box = from?.getBoundingClientRect();
+  update(next, box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null);
 }
 
 function subscribe(listener: () => void) {

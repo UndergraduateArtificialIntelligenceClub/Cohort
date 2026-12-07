@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
@@ -26,7 +26,8 @@ import Login from "./pages/Login";
 const AcceptTerms = lazyPage(() => import("./pages/AcceptTerms"));
 const Account = lazyPage(() => import("./pages/Account"));
 const Admin = lazyPage(() => import("./pages/Admin"));
-const Calendar = lazyPage(() => import("./pages/Calendar"));
+const loadCalendar = () => import("./pages/Calendar");
+const Calendar = lazyPage(loadCalendar);
 const Invite = lazyPage(() => import("./pages/Invite"));
 const NotFound = lazyPage(() => import("./pages/NotFound"));
 const Privacy = lazyPage(() => import("./pages/Privacy"));
@@ -44,11 +45,15 @@ rememberSource();
 // Each page lives in its own file in src/pages so pairs don't edit the same file.
 // Popups (like the review step after upload) live in src/components.
 // Add new pages here and in the routes below. Phones show them as bottom tabs with these icons.
+// `load` fetches the page's code; pointing at or touching a tab starts it, so the page is usually there by the tap.
 const links = [
-  { to: "/", label: "Calendar", icon: IconCalendar },
-  { to: "/upload", label: "Upload", icon: IconUpload },
-  { to: "/study-buddy", label: "Study buddy", icon: IconUsers },
+  { to: "/", label: "Calendar", icon: IconCalendar, load: loadCalendar },
+  { to: "/upload", label: "Upload", icon: IconUpload, load: loadUpload },
+  { to: "/study-buddy", label: "Study buddy", icon: IconUsers, load: loadStudyBuddy },
 ];
+
+// Start downloading a tab's page early. A failure is ignored here; opening the tab shows it with a way to try again.
+const preload = (load: () => Promise<unknown>) => () => void load().catch(() => {});
 
 function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -191,8 +196,9 @@ function App() {
             <span className="brand-name">{APP_NAME}</span>
           </NavLink>
           <div className="tabs">
+            <TabGlider className="tab-glider" />
             {links.map((link) => (
-              <NavLink key={link.to} to={link.to} end className="tab">
+              <NavLink key={link.to} to={link.to} end className="tab" onPointerEnter={preload(link.load)} onFocus={preload(link.load)}>
                 {link.label}
                 {link.to === "/study-buddy" && <StudyBuddyBadge count={unread} />}
                 {link.to === "/upload" && <UploadBadge />}
@@ -221,8 +227,9 @@ function App() {
       {notificationsOpen && <NotificationSettings onClose={() => setNotificationsOpen(false)} />}
       {/* Phones: the pages as tabs along the bottom, where thumbs reach (hidden on desktop in index.css) */}
       <nav className="bottom-tabs" aria-label="Pages">
-        {links.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end className="btab">
+        <TabGlider className="btab-glider" />
+        {links.map(({ to, label, icon: Icon, load }) => (
+          <NavLink key={to} to={to} end className="btab" onTouchStart={preload(load)}>
             <Icon size={22} />
             {label}
             {to === "/study-buddy" && <StudyBuddyBadge count={unread} />}
@@ -231,33 +238,35 @@ function App() {
         ))}
       </nav>
       {/* Only the page waits for its code, or crashes; the nav and tabs stay put */}
-      <PageErrorBoundary>
-        <AppPages>
-          <Routes>
-            <Route path="/" element={<Calendar />} />
-            <Route path="/upload" element={<Upload />} />
-            <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
-            {/* Not a tab: opened from the account menu */}
-            <Route path="/account" element={<Account email={session?.user.email} />} />
-            {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
-            <Route path="/wrapped" element={<Wrapped />} />
-            {/* Not a tab: a friend's invite link or scanned QR code (lib/friends.ts). Logged out, the login page
-                keeps this address, so it opens after signing in or up. */}
-            <Route path="/i/:code" element={<Invite key={userId} />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/privacy" element={<Privacy />} />
-            {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
-            <Route path="/admin" element={<Admin />} />
-            {/* A logged-out visitor's address is kept so it opens after login, so typing /login and signing in
-                lands here. Send that, Forgot password's address (Login.tsx) and addresses people guess for the
-                calendar, to the calendar. */}
-            {["/login", "/signup", "/forgot-password", "/calendar", "/home"].map((path) => (
-              <Route key={path} path={path} element={<Navigate to="/" replace />} />
-            ))}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AppPages>
-      </PageErrorBoundary>
+      <PageSlot>
+        <PageErrorBoundary>
+          <AppPages>
+            <Routes>
+              <Route path="/" element={<Calendar />} />
+              <Route path="/upload" element={<Upload />} />
+              <Route path="/study-buddy" element={<StudyBuddy key={userId} userId={userId} />} />
+              {/* Not a tab: opened from the account menu */}
+              <Route path="/account" element={<Account email={session?.user.email} />} />
+              {/* Not a tab: the end-of-term summary, opened from the calendar's card or its notification */}
+              <Route path="/wrapped" element={<Wrapped />} />
+              {/* Not a tab: a friend's invite link or scanned QR code (lib/friends.ts). Logged out, the login page
+                  keeps this address, so it opens after signing in or up. */}
+              <Route path="/i/:code" element={<Invite key={userId} />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/privacy" element={<Privacy />} />
+              {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
+              <Route path="/admin" element={<Admin />} />
+              {/* A logged-out visitor's address is kept so it opens after login, so typing /login and signing in
+                  lands here. Send that, Forgot password's address (Login.tsx) and addresses people guess for the
+                  calendar, to the calendar. */}
+              {["/login", "/signup", "/forgot-password", "/calendar", "/home"].map((path) => (
+                <Route key={path} path={path} element={<Navigate to="/" replace />} />
+              ))}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AppPages>
+        </PageErrorBoundary>
+      </PageSlot>
       {/* Small Terms and Privacy links at the bottom of every page, so they're always reachable (#61) */}
       <Footer inApp />
     </BrowserRouter>
@@ -269,15 +278,86 @@ function App() {
 function AppPages({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   // Once the first page has had a moment, fetch the other two tabs in the background so switching to them doesn't
-  // wait on campus data. A failure is ignored here; opening the tab shows it with a way to try again.
+  // wait on campus data
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadUpload().catch(() => {});
-      loadStudyBuddy().catch(() => {});
+      preload(loadUpload)();
+      preload(loadStudyBuddy)();
     }, 2000);
     return () => clearTimeout(timer);
   }, []);
   return <PageLoader resetKey={pathname}>{children}</PageLoader>;
+}
+
+// Around the pages, outside PageErrorBoundary (which starts over on every address), so it remembers the last tab.
+// display: contents, so it doesn't change the layout; index.css slides the page in by data-direction.
+function PageSlot({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  // Which way the new page slides in: from the right when moving to a tab further along the bar, from the left
+  // when going back toward Calendar, and the usual small rise for anything else (Manage account, Wrapped).
+  // Worked out while rendering, so the page's first frame already has it.
+  const [seen, setSeen] = useState({ pathname, direction: "" });
+  if (seen.pathname !== pathname) {
+    const from = links.findIndex((link) => link.to === seen.pathname);
+    const to = links.findIndex((link) => link.to === pathname);
+    setSeen({ pathname, direction: from < 0 || to < 0 ? "" : to > from ? "right" : "left" });
+  }
+
+  // Each tab opens at its top, like an app's tabs, instead of wherever the last page was scrolled to. The back
+  // button keeps the browser's own scroll.
+  useLayoutEffect(() => {
+    if (navigationType !== "POP") window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+
+  return (
+    <div className="page-slot" data-direction={seen.direction || undefined}>
+      {children}
+    </div>
+  );
+}
+
+// The line under the current tab (desktop) or the pill behind its icon (phones), gliding to the next tab instead of
+// jumping. Placed by measuring the active tab, since the desktop tabs have different widths. Hidden on pages that
+// aren't tabs.
+function TabGlider({ className }: { className: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const { pathname } = useLocation();
+  const [place, setPlace] = useState<{ left: number; width: number } | null>(null);
+  // No glide on the first placement, so the line doesn't fly in from the left edge when the app opens
+  const [ready, setReady] = useState(false);
+
+  useLayoutEffect(() => {
+    const bar = ref.current?.parentElement;
+    if (!bar) return;
+    const measure = () => {
+      const active = bar.querySelector<HTMLElement>("a.active");
+      setPlace(active ? { left: active.offsetLeft, width: active.offsetWidth } : null);
+    };
+    measure();
+    // The tabs change width when the fonts load or the window is resized
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!place || ready) return;
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, [place, ready]);
+
+  const style = place
+    ? ({ "--glide-x": `${place.left}px`, "--glide-w": `${place.width}px` } as CSSProperties)
+    : undefined;
+  return (
+    <span
+      ref={ref}
+      aria-hidden="true"
+      className={`${className}${place ? " is-shown" : ""}${ready ? " is-ready" : ""}`}
+      style={style}
+    />
+  );
 }
 
 // The Terms check failed (#69), so we don't know yet whether this account has agreed
