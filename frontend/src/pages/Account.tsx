@@ -58,7 +58,7 @@ function Account({ email }: { email: string | undefined }) {
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <p className="muted max-w-[52ch] text-sm">
             Permanently delete your account, your deadlines, the syllabi you've shared, your study buddy chats and
-            the messages you sent in study groups.
+            the messages you sent in group chats.
           </p>
           <button type="button" className="btn btn-danger" onClick={() => setDeleting(true)}>
             Delete account

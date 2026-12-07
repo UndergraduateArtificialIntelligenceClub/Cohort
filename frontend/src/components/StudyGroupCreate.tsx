@@ -70,7 +70,7 @@ export function StudyGroupCreate({ course, onClose, onCreated }: Props) {
       const conversationId = await createStudyGroup(course, name.trim() || null, selected, requestId.current);
       onCreated(conversationId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't start the group.");
+      setError(err instanceof Error ? err.message : "Couldn't create the group chat.");
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -81,7 +81,7 @@ export function StudyGroupCreate({ course, onClose, onCreated }: Props) {
     <form onSubmit={submit} aria-busy={busy} className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         <div className="border-b border-border pb-3">
-          <h2 className="page-title text-2xl">Start a study group</h2>
+          <h2 className="page-title text-2xl">Create a group chat</h2>
           <p className="muted mt-1">{course}</p>
         </div>
         <label className="field">
@@ -105,7 +105,7 @@ export function StudyGroupCreate({ course, onClose, onCreated }: Props) {
               }}>Try again</button>
             </div>
           ) : !canChoose ? (
-            <p className="muted mt-2 text-sm">You need at least {MIN_INVITEES} buddies in {course} to start a group.</p>
+            <p className="muted mt-2 text-sm">You need at least {MIN_INVITEES} buddies in {course} to create a group chat.</p>
           ) : null}
           {buddies && buddies.length > 0 && (
             <ul className="mt-2 space-y-1">
@@ -144,7 +144,7 @@ export function StudyGroupCreate({ course, onClose, onCreated }: Props) {
       <div className="flex justify-end gap-2 border-t border-border p-4 pb-[calc(var(--space-4)+env(safe-area-inset-bottom))]">
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
         <button type="submit" className="btn btn-primary" disabled={busy || !canChoose || selected.length < MIN_INVITEES}>
-          {busy ? "Starting the group." : "Create group and send invites"}
+          {busy ? "Creating the group chat." : "Create and send invites"}
         </button>
       </div>
     </form>

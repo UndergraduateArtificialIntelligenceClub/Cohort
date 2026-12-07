@@ -511,7 +511,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
         <div>
           <h1 className="page-title">Classmates</h1>
           <p className="page-sub">
-            Find a classmate in one of your courses, make a group with your buddies, or add friends with your invite
+            Find a classmate in one of your courses, make a group chat with your buddies, or add friends with your invite
             link. Only your first name is shared.
           </p>
         </div>
@@ -591,7 +591,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
                         className="btn btn-sm btn-start-group"
                       >
                         <IconUsers size={14} />
-                        Start a study group
+                        Create a group chat
                       </button>
                     )}
                   </div>

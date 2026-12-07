@@ -57,7 +57,7 @@ function BuddyProfile({ matchId, name, look, course, onClose, onBlock, onReport 
           <p className="modal-title">{name}</p>
           <p className="muted text-sm">
             {matchId === undefined
-              ? `In your study group for ${course}`
+              ? `In your group chat for ${course}`
               : course === null ? "Your friend on Cohort" : `Your study buddy in ${course}`}
           </p>
         </div>

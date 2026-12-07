@@ -405,7 +405,7 @@ function StudyChatThread({
     setActionError("");
     try {
       await blockGroupMember(conversationId, target.user_id);
-      leave(`You blocked ${target.first_name} and left every study group you shared.`);
+      leave(`You blocked ${target.first_name} and left every group chat you shared.`);
     } catch (e) {
       setActionError(errorText(e, "Couldn't block this classmate."));
       scheduleHistory.current(true);
@@ -527,7 +527,7 @@ function StudyChatThread({
           me={me}
           onClose={() => setDetailsOpen(false)}
           onChanged={onChanged}
-          onLeft={() => leave("You left the study group.")}
+          onLeft={() => leave("You left the group chat.")}
           onMemberClick={(member) => {
             setDetailsOpen(false);
             setProfile({ userId: member.user_id });
@@ -560,7 +560,7 @@ function StudyChatThread({
           onCancel={() => { if (!blocking) setBlockTarget(null); }}
           onConfirm={() => { if (!blocking) void blockPeer(blockTarget); }}
         >
-          You'll leave every study group you share with {blockTarget.first_name}. Your pair chats with them will end
+          You'll leave every group chat you share with {blockTarget.first_name}. Your pair chats with them will end
           and you won't be paired with them again unless you unblock them in Manage account.
         </ConfirmDialog>
       )}
