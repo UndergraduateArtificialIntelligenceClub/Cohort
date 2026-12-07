@@ -34,6 +34,9 @@ WHERE user_id = '00000000-0000-4000-8000-0000000007a0' AND title IN ('Lab 1', 'L
 UPDATE public.deadlines SET done = true
 WHERE user_id = '00000000-0000-4000-8000-0000000007a0' AND title = 'Lab 4';
 
+-- Checked as the owner: on_time() is only for the database's own functions, not the app
+RESET ROLE;
+
 DO $$
 DECLARE
     d RECORD;
@@ -54,8 +57,10 @@ END;
 $$;
 
 -- Unticking and ticking again: still no time for the late joiner's ones
+SET LOCAL ROLE authenticated;
 UPDATE public.deadlines SET done = false WHERE user_id = '00000000-0000-4000-8000-0000000007a0' AND title = 'Lab 1';
 UPDATE public.deadlines SET done = true WHERE user_id = '00000000-0000-4000-8000-0000000007a0' AND title = 'Lab 1';
+RESET ROLE;
 
 DO $$
 BEGIN
@@ -65,8 +70,6 @@ BEGIN
     RAISE NOTICE 'ok: ticking again';
 END;
 $$;
-
-RESET ROLE;
 
 SELECT 'ALL TESTS PASSED' AS result;
 
