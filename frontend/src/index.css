@@ -2842,6 +2842,155 @@
     white-space: pre-wrap;
   }
 
+  /* ---------- Search (components/SearchPalette.tsx) ----------
+     A search box over the page with results under it, from the search button in the top bar or ⌘K / Ctrl+K.
+     Looks like the other popups; the highlighted row is the same grey as a hovered button. */
+  .search {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 600px;
+    max-height: min(520px, 76vh);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+    animation: rise-in var(--duration) var(--ease);
+  }
+
+  .search:focus {
+    outline: none;
+  }
+
+  .search-field {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    color: var(--ink-3);
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    height: var(--control);
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 15px;
+  }
+
+  .search-input::placeholder {
+    color: var(--ink-3);
+  }
+
+  /* Always focused while open, and the caret already says so */
+  .search-input:focus-visible {
+    outline: none;
+  }
+
+  /* Phones only (no Escape key there) */
+  .search-cancel {
+    display: none;
+  }
+
+  .search-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--space-2) var(--space-2);
+  }
+
+  .search-heading {
+    padding: var(--space-3) var(--space-2) var(--space-1);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 36px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius);
+    color: var(--ink);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    /* Arrowing up to a group's first row shows its heading too */
+    scroll-margin-block: var(--space-6) var(--space-2);
+  }
+
+  .search-row[aria-selected="true"] {
+    background: var(--subtle);
+  }
+
+  .search-icon {
+    display: grid;
+    flex: none;
+    width: 16px;
+    place-items: center;
+    color: var(--ink-3);
+  }
+
+  /* The course's own color, so a row matches the calendar */
+  .search-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-inline: 4px;
+    border-radius: 50%;
+    background: var(--dot, var(--border-strong));
+  }
+
+  .search-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .search-label[data-done] {
+    color: var(--ink-3);
+    text-decoration: line-through;
+  }
+
+  /* inline-block: a done title's line-through doesn't carry into it */
+  .search-sub {
+    display: inline-block;
+    margin-left: var(--space-2);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+
+  .search-meta {
+    flex: none;
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .search-note {
+    padding: var(--space-4);
+    color: var(--ink-2);
+    text-align: center;
+  }
+
+  /* High contrast drops the grey: outline the highlighted row instead */
+  @media (forced-colors: active) {
+    .search-row[aria-selected="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   /* ---------- Review popup (components/ReviewPopup.tsx) ---------- */
   /* One block per course, split by a line */
   .review-course + .review-course {
@@ -5051,6 +5200,50 @@
   /* flex: 1 would squash the field's height once the form is a column */
   .canvas-form .input {
     flex: none;
+  }
+
+  /* Search drops from the top on phones, with the keyboard under it, instead of rising from the bottom */
+  .overlay.search-overlay {
+    align-items: flex-start;
+  }
+
+  .search {
+    max-width: none;
+    max-height: 85dvh;
+    padding-top: env(safe-area-inset-top);
+    border: 0;
+    border-radius: 0 0 16px 16px;
+  }
+
+  .search-field {
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  }
+
+  /* 16px so iPhones don't zoom in when it's tapped */
+  .search-input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .search-cancel {
+    display: inline-flex;
+  }
+
+  .search-row {
+    min-height: 48px;
+  }
+
+  /* The course goes under the title, so neither gets cut short */
+  .search-sub {
+    display: block;
+    margin-left: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-search {
+    width: 44px;
+    height: 44px;
   }
 
   /* ----- Every popup becomes a bottom sheet, buttons in thumb reach ----- */

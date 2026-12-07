@@ -489,6 +489,15 @@ Ticking a deadline done is meant to feel like a small win, so people come back t
 
 **Setup:** run [20261207100000_rewards.sql](../supabase/migrations/20261207100000_rewards.sql) in the SQL Editor, then redeploy the `send-notifications` function (`supabase functions deploy send-notifications --no-verify-jwt`) so the Sunday summary uses the new line. Until the migration runs, the classmates line just doesn't appear and the summary goes out as before.
 
+## Search and quick add
+The search button in the top bar, or ⌘K (Ctrl+K on Windows), opens one box for finding things and adding them. The rules are in [frontend/src/lib/search.ts](../frontend/src/lib/search.ts) and the box is [SearchPalette.tsx](../frontend/src/components/SearchPalette.tsx). It needs no setup: it reads the same deadlines the calendar does.
+
+- **Nothing typed:** the next 5 things due, and every page.
+- **Searching:** every word typed has to match a deadline's title, course or category ("cmput174" finds "CMPUT 174", "exam" finds midterms and finals), a page, or Log out. Picking a deadline opens its popup on the calendar, from any page.
+- **Quick add:** a line with a date or time in it, like "cmput 174 quiz 4 fri 2pm" or "dentist tomorrow 3:30", is offered first as "Add". It reads dates (today, tomorrow, fri, next fri, dec 12, 12th of january, in 2 weeks), times (2pm, 2:30, 14:00, noon, midnight as 11:59 PM), a course code, a weight (15%) and the kind of item (quiz, lab, midterm, final, assignment). Whatever's left is the title. With a course or a school word it's a school item; anything else is personal. A clock time with no am or pm from 1:00 to 7:59 is read as the afternoon.
+- **Nothing is saved from the box.** Picking "Add" opens the usual Add popup filled in, so the student checks it and presses Add. A misread costs a correction, never a wrong date on the calendar.
+- ⌘K does nothing while another popup is open, so what search opens never lands behind it.
+
 ## U of A dates, and moving a deadline
 **U of A dates.** The university's own dates (classes start, add/drop, fees, the refund and withdrawal deadlines, reading week, the last day of classes, finals) show on everyone's calendar in grey with a dashed outline. Clicking one says what it means. Unticking "U of A dates" at the bottom of the calendar's Courses dropdown hides them. On phones they're listed under the month grid for the tapped day, and the list view names the ones in the next two weeks.
 

@@ -44,6 +44,7 @@ import CalendarSidebar from "../components/CalendarSidebar";
 import CalendarFilters from "../components/CalendarFilters";
 import DateChangeCard, { FinalDateCard } from "../components/DateChangeCard";
 import DeadlineModal from "../components/DeadlineModal";
+import type { CalendarRequest } from "../components/SearchPalette";
 import SavedPopup, { type SavedSummary } from "../components/SavedPopup";
 import TermProgress from "../components/TermProgress";
 import LastWeekCard from "../components/LastWeekCard";
@@ -99,8 +100,11 @@ function Calendar() {
   const clearReward = useCallback(() => setReward(null), []);
   const [popping, setPopping] = useState<ReadonlySet<string>>(new Set());
   const poppingNow = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  // Sent by the Upload page right after a save: what was added, for the popup that offers the next course
-  const saved = (useLocation().state as { saved?: SavedSummary } | null)?.saved;
+  // Sent by the Upload page right after a save: what was added, for the popup that offers the next course.
+  // Or sent by search (components/SearchPalette.tsx): a deadline to open, or one to add, already filled in.
+  const location = useLocation();
+  const saved = (location.state as { saved?: SavedSummary } | null)?.saved;
+  const searched = location.state && ("open" in location.state || "add" in location.state) ? (location.state as CalendarRequest) : null;
   const navigate = useNavigate();
   // The upload reveal (dropOrder above): the popup waits until the new deadlines have landed
   const dropIds = saved?.newIds ?? [];
@@ -147,6 +151,27 @@ function Calendar() {
   const [pickedDay, setPickedDay] = useState(todayISO);
   // Where the month grid opens (it remounts each time Month is picked)
   const [gridDate, setGridDate] = useState(todayISO);
+  // What search asked for, once the deadlines are here to find it in. Answered while drawing, not in an effect,
+  // so the popup is there in the same frame as the calendar.
+  const [searchHandled, setSearchHandled] = useState<CalendarRequest | null>(null);
+  if (searched && searched !== searchHandled && deadlines) {
+    setSearchHandled(searched);
+    if ("add" in searched) setSelectedDeadline(searched.add);
+    else {
+      // Gone (deleted on another device since search loaded): there's nothing to open
+      const found = deadlines.find((d) => d.id === searched.open);
+      if (found) setSelectedDeadline(found);
+      // Phones on the month grid: go to its day too
+      if (found && isPhone) {
+        setGridDate(found.date);
+        setPickedDay(found.date);
+      }
+    }
+  }
+  // Then forget it, so a refresh or Back doesn't open it again
+  useEffect(() => {
+    if (searched && searched === searchHandled) navigate("/", { replace: true, state: null });
+  }, [searched, searchHandled, navigate]);
   // Saved course colors (lib/courseColors.ts). null when they couldn't be loaded, e.g. before the
   // course_colors migration is run: colors are then worked out the old way and nothing is saved.
   const [savedColors, setSavedColors] = useState<ColorChoices | null>(null);
@@ -881,7 +906,8 @@ function Calendar() {
       )}
       {selectedDeadline && !selectedDeadline.id && (
         <DeadlineModal
-          key={`new-${selectedDeadline.date}`}
+          // A fresh popup for each day, and for each line typed in search
+          key={`new-${selectedDeadline.date}-${selectedDeadline.title}`}
           deadline={selectedDeadline}
           courses={myCourses}
           onClose={() => setSelectedDeadline(null)}
