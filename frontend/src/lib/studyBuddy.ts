@@ -123,7 +123,7 @@ const MATCH_COLUMNS = "id, course, user_a, user_b, user_a_name, user_b_name, end
 // A link to the Study buddy page that scrolls to one course and outlines it, so "Find a study buddy in
 // CMPUT 174" lands on CMPUT 174. It doesn't start a search: that stays a button the person presses.
 export function buddyLink(course: string): string {
-  return `/study-buddy?course=${encodeURIComponent(normalizeCourse(course))}`;
+  return `/classmates?course=${encodeURIComponent(normalizeCourse(course))}`;
 }
 
 export function partnerName(match: StudyMatch, me: string): string {

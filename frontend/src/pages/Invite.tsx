@@ -10,7 +10,7 @@ import { supabaseConfigured } from "../lib/supabase";
 // Shows the inviter's first name and picture only while the link works for you (friend_link_preview in
 // supabase/migrations/20261211100000_friends.sql).
 
-const chatLink = (conversationId: number) => `/study-buddy?conversation=${conversationId}`;
+const chatLink = (conversationId: number) => `/classmates?conversation=${conversationId}`;
 
 function Invite() {
   const { code = "" } = useParams();
@@ -58,7 +58,7 @@ function Invite() {
           <button type="button" className="btn btn-primary btn-lg btn-block" disabled={busy} onClick={connect}>
             {busy ? "Connecting…" : `Connect with ${name}`}
           </button>
-          <Link to="/study-buddy" className="btn btn-quiet btn-block">Not now</Link>
+          <Link to="/classmates" className="btn btn-quiet btn-block">Not now</Link>
         </div>
       </>
     );
@@ -77,8 +77,8 @@ function Invite() {
       <>
         <span className="icon-tile"><IconUsers /></span>
         <h1 className="page-title">This is your invite link</h1>
-        <p className="muted">Send it to a friend, or show them your QR code from Add a friend on the Study buddy page.</p>
-        <Link to="/study-buddy" className="btn btn-block">Go to Study buddy</Link>
+        <p className="muted">Send it to a friend, or show them your QR code from Add a friend on the Classmates page.</p>
+        <Link to="/classmates" className="btn btn-block">Go to Classmates</Link>
       </>
     );
   } else if (preview.status === "you_full" || preview.status === "they_full") {
@@ -88,10 +88,10 @@ function Invite() {
         <h1 className="page-title">Can't add {name} right now</h1>
         <p className="muted">
           {preview.status === "you_full"
-            ? `You have ${MAX_FRIENDS} friends, the most at once. Remove one from Study buddy to add ${name}.`
+            ? `You have ${MAX_FRIENDS} friends, the most at once. Remove one from Classmates to add ${name}.`
             : `${name} has ${MAX_FRIENDS} friends, the most at once.`}
         </p>
-        <Link to="/study-buddy" className="btn btn-block">Go to Study buddy</Link>
+        <Link to="/classmates" className="btn btn-block">Go to Classmates</Link>
       </>
     );
   } else {
@@ -100,7 +100,7 @@ function Invite() {
         <span className="icon-tile"><IconUsers /></span>
         <h1 className="page-title">This invite link doesn't work</h1>
         <p className="muted">It may have been replaced with a new one. Ask your friend to send you their link again.</p>
-        <Link to="/study-buddy" className="btn btn-block">Go to Study buddy</Link>
+        <Link to="/classmates" className="btn btn-block">Go to Classmates</Link>
       </>
     );
   }

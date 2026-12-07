@@ -258,7 +258,7 @@ export function composeNotification(row: DueRow): PushPayload {
         return {
           title: "Study Buddy",
           body: data.course ? `New message in your ${data.course} study group.` : "New message in your study group.",
-          url: `/study-buddy?conversation=${data.conversation_id}`,
+          url: `/classmates?conversation=${data.conversation_id}`,
           tag: `conv-${data.conversation_id}`,
           badge: row.badge,
         };
@@ -268,7 +268,7 @@ export function composeNotification(row: DueRow): PushPayload {
         return {
           title: "Study group invitation",
           body: `${data.inviter_name} invited you to a ${data.course} study group.`,
-          url: "/study-buddy",
+          url: "/classmates",
           tag: `invite-${data.invite_id}`,
           badge: row.badge,
         };
@@ -278,7 +278,7 @@ export function composeNotification(row: DueRow): PushPayload {
         return {
           title: "Friend request",
           body: `${data.partner_name}, your ${data.course} study buddy, wants to add you as a friend.`,
-          url: `/study-buddy?conversation=${data.conversation_id}&chat=${data.match_id}`,
+          url: `/classmates?conversation=${data.conversation_id}&chat=${data.match_id}`,
           tag: `friend-request-${data.match_id}`,
           badge: row.badge,
         };
@@ -289,7 +289,7 @@ export function composeNotification(row: DueRow): PushPayload {
         return {
           title: new_match ? "New friend on Cohort" : `New message from ${partner_name}`,
           body: new_match ? `${partner_name} joined from your invite link. Say hi!` : "Your friend chat",
-          url: conversation_id ? `/study-buddy?conversation=${conversation_id}&chat=${match_id}` : `/study-buddy?chat=${match_id}`,
+          url: conversation_id ? `/classmates?conversation=${conversation_id}&chat=${match_id}` : `/classmates?chat=${match_id}`,
           tag: conversation_id ? `conv-${conversation_id}` : `chat-${match_id}`,
           badge: row.badge,
         };
@@ -297,7 +297,7 @@ export function composeNotification(row: DueRow): PushPayload {
       return {
         title: new_match ? "You have a study buddy" : `New message from ${partner_name}`,
         body: new_match ? `You're matched with ${partner_name} in ${course}. Say hi!` : `Your ${course} study buddy chat`,
-        url: conversation_id ? `/study-buddy?conversation=${conversation_id}&chat=${match_id}` : `/study-buddy?chat=${match_id}`,
+        url: conversation_id ? `/classmates?conversation=${conversation_id}&chat=${match_id}` : `/classmates?chat=${match_id}`,
         tag: conversation_id ? `conv-${conversation_id}` : `chat-${match_id}`,
         badge: row.badge,
       };

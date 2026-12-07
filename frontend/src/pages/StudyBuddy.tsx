@@ -324,7 +324,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
   if (!supabaseConfigured) {
     return (
       <main className="page">
-        <h1 className="page-title">Study buddy</h1>
+        <h1 className="page-title">Classmates</h1>
         <p className="page-sub">Study buddy needs login. Add the Supabase keys to frontend/.env (see the README).</p>
       </main>
     );
@@ -509,7 +509,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
     <main className="page">
       <div className="page-head buddy-head">
         <div>
-          <h1 className="page-title">Study buddy</h1>
+          <h1 className="page-title">Classmates</h1>
           <p className="page-sub">
             Find a classmate in one of your courses, make a group with your buddies, or add friends with your invite
             link. Only your first name is shared.

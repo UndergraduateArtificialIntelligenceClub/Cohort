@@ -5,7 +5,7 @@ import { syncNotifications } from "../lib/notifications";
 // Renders nothing. App.tsx mounts it once you're logged in.
 // - Keeps this device's push subscription current on the server (lib/notifications.ts).
 // - Tapping a notification while Cohort is already open: public/sw.js asks us to go to the right page
-//   (e.g. /study-buddy?chat=42), and we switch page without reloading.
+//   (e.g. /classmates?chat=42), and we switch page without reloading.
 function NotificationListener() {
   const navigate = useNavigate();
 
