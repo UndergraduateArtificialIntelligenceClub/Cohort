@@ -327,6 +327,85 @@ export const IconCalendar = (p: IconProps) => (
   </Icon>
 );
 
+// A coin, for the shop and the nav (Cohort 2)
+export const IconCoin = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M14.5 9.2a3 3 0 0 0-2.5-1.2c-1.7 0-3 1.1-3 2.6 0 3 5.5 1.6 5.5 4.3 0 1.4-1.3 2.4-3 2.4a3.2 3.2 0 0 1-2.7-1.3M12 6.5v1.5M12 16.5V18" />
+  </Icon>
+);
+
+// A sticker with its corner peeling
+export const IconSticker = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M15.5 3H8a5 5 0 0 0-5 5v8a5 5 0 0 0 5 5h5.5L21 13.5V8.5a5.5 5.5 0 0 0-5.5-5.5Z" />
+    <path d="M13.5 21v-3.5a4 4 0 0 1 4-4H21" />
+    <path d="M8.5 10h.01M14.5 10h.01M9 14.5a4 4 0 0 0 5 0" />
+  </Icon>
+);
+
+// A trophy, for the Rewards tab
+export const IconTrophy = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+    <path d="M17 5h2.5a1.5 1.5 0 0 1 1.5 1.5c0 2.5-2 4.5-4.4 4.5M7 5H4.5A1.5 1.5 0 0 0 3 6.5C3 9 5 11 7.4 11" />
+  </Icon>
+);
+
+// A map pin, for study sessions
+export const IconMapPin = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z" />
+    <circle cx="12" cy="10" r="3" />
+  </Icon>
+);
+
+// A clock
+export const IconClock = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+);
+
+// A sparkle, for suggestions and quests
+export const IconSparkle = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8L12 3ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
+  </Icon>
+);
+
+// A list with a tick, for the planner
+export const IconListCheck = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M11 6h10M11 12h10M11 18h10M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17" />
+  </Icon>
+);
+
+// A camera, for making a sticker from a new photo
+export const IconCamera = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-1.5-2Z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </Icon>
+);
+
+// Turn a quarter
+export const IconRotate = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+    <path d="M21 3v5h-5" />
+  </Icon>
+);
+
+// A lock, for shop items that need a badge
+export const IconLock = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </Icon>
+);
+
 export const IconSearch = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="11" cy="11" r="8" />

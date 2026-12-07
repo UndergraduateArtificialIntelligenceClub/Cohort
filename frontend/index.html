@@ -9,8 +9,8 @@
     <!-- The phone's status bar color. One per mode, so an installed app opened in dark mode gets a dark bar straight
          away instead of a light one until the app code loads. The script below fixes both when a choice is saved
          in the account menu. -->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f7" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f1" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0c" />
     <!-- Light or dark before anything paints, so a reload in dark mode doesn't flash light first: the choice saved
          in the account menu, else the system's (src/lib/theme.ts keeps it up to date after this). The two colors are
          --bg in src/index.css, and the key is KEY in lib/theme.ts; keep them the same. The security policy in
@@ -28,13 +28,13 @@
         // A saved choice can differ from the phone's mode, so both status bar colors follow it
         if (saved === "dark" || saved === "light") {
           var metas = document.querySelectorAll('meta[name="theme-color"]');
-          for (var i = 0; i < metas.length; i++) metas[i].content = dark ? "#131313" : "#faf9f7";
+          for (var i = 0; i < metas.length; i++) metas[i].content = dark ? "#0d0d0c" : "#f5f5f1";
         }
       })();
     </script>
     <style>
-      html { background: #faf9f7; color-scheme: light; }
-      html[data-theme="dark"] { background: #131313; color-scheme: dark; }
+      html { background: #f5f5f1; color-scheme: light; }
+      html[data-theme="dark"] { background: #0d0d0c; color-scheme: dark; }
     </style>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -46,7 +46,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap"
     />
     <title>Cohort</title>
   </head>

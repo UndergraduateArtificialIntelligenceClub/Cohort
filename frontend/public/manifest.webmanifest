@@ -5,9 +5,9 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#faf9f7",
-  "background_color": "#faf9f7",
-  "color_scheme_dark": { "theme_color": "#131313", "background_color": "#131313" },
+  "theme_color": "#f5f5f1",
+  "background_color": "#f5f5f1",
+  "color_scheme_dark": { "theme_color": "#0d0d0c", "background_color": "#0d0d0c" },
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

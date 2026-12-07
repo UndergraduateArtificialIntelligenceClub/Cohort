@@ -24,7 +24,9 @@ import {
   type StudyGroupMember,
   type StudyMatch,
 } from "../lib/studyBuddy";
+import { loadChatFlair, type Flair } from "../lib/shop";
 import BuddyProfile from "./BuddyProfile";
+import { ChatUpNext, PlanSession } from "./ChatPlanning";
 import ChatThread from "./ChatThread";
 import ConfirmDialog from "./ConfirmDialog";
 import { IconChevronLeft, IconUsers } from "./Icons";
@@ -87,6 +89,18 @@ function StudyChatThread({
   // Goes up when I rejoin a group, so the composer's text and reply start fresh
   const [membership, setMembership] = useState(0);
   const [pairProfileOpen, setPairProfileOpen] = useState(false);
+  // Everyone's looks from the shop in this chat (lib/shop.ts), by user id
+  const [flair, setFlair] = useState<Record<string, Flair>>({});
+  // "Plan a study session", from the + menu (no topic) or an Up next chip (its deadline)
+  const [planning, setPlanning] = useState<{ topic?: string; before?: string } | null>(null);
+  const [sessionRevision, setSessionRevision] = useState(0);
+  useEffect(() => {
+    let live = true;
+    loadChatFlair(conversationId).then((loaded) => live && setFlair(loaded));
+    return () => {
+      live = false;
+    };
+  }, [conversationId, stateRevision]);
   const [pairReporting, setPairReporting] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [profile, setProfile] = useState<{ userId: string; message?: StudyMessage } | null>(null);
@@ -424,6 +438,10 @@ function StudyChatThread({
     return match.user_a === userId ? match.user_a_name : match.user_b_name;
   }
 
+  // Partner's id in a pair chat, for their looks
+  const pair = chat.kind === "pair" ? matches.find((match) => match.id === chat.match_id) : undefined;
+  const partnerId = pair ? (pair.user_a === me ? pair.user_b : pair.user_a) : undefined;
+
   // Someone's picture. In a group, only a member you also have an active pair match with, since only they can be
   // in study_buddy_avatars(); everyone else is their grey letter.
   function lookOf(userId: string): AvatarLook | undefined {
@@ -461,6 +479,7 @@ function StudyChatThread({
           name={chat.label}
           look={avatars[chat.match_id]}
           course={chat.course}
+          flair={partnerId ? flair[partnerId] : undefined}
           pinned={pinned}
           onPin={onPin}
           friendRequest={friendRequest}
@@ -505,6 +524,15 @@ function StudyChatThread({
         Meet somewhere public on campus, and don't share personal details until you're comfortable.
       </p>
 
+      {/* My next deadlines in this course, to share or plan a session for (nothing in a friend chat) */}
+      {canSend && (
+        <ChatUpNext
+          course={chat.course}
+          onShare={(card) => void send({ deadline_card: card })}
+          onPlan={(topic, before) => setPlanning({ topic, before })}
+        />
+      )}
+
       <ChatThread
         key={membership}
         me={me}
@@ -520,6 +548,10 @@ function StudyChatThread({
         onScroll={scrollMessages}
         nameOf={(userId) => senderName(userId) ?? FORMER_MEMBER}
         lookOf={lookOf}
+        flairOf={(userId) => flair[userId]}
+        course={chat.course}
+        onPlanSession={() => setPlanning({})}
+        sessionRevision={sessionRevision}
         avatarAction={(message) => {
           if (chat.kind === "pair") return () => setPairProfileOpen(true);
           if (!details?.members.some((member) => member.user_id === message.sender)) return undefined;
@@ -577,6 +609,7 @@ function StudyChatThread({
           matchId={profileMatch?.id}
           name={profileMember.first_name}
           look={lookOf(profileMember.user_id)}
+          flair={flair[profileMember.user_id]}
           course={profileMatch ? profileMatch.course : chat.course}
           onClose={() => setProfile(null)}
           onBlock={() => {
@@ -587,6 +620,19 @@ function StudyChatThread({
             setReportMessage(profile.message ?? null);
             setProfile(null);
           } : undefined}
+        />
+      )}
+      {planning && (
+        <PlanSession
+          conversationId={conversationId}
+          initialTopic={planning.topic}
+          before={planning.before}
+          onClose={() => setPlanning(null)}
+          onPlanned={() => {
+            setPlanning(null);
+            setSessionRevision((n) => n + 1);
+            scheduleHistory.current(true);
+          }}
         />
       )}
       {historyReady && blockTarget && (

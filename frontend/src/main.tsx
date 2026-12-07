@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 // Light or dark mode, set before the first render
 import './lib/theme'
+// The theme bought in the shop, from this device, so it's there from the first frame (lib/shop.ts)
+import { applySavedSkin } from './lib/shop'
+applySavedSkin()
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary'
 import { registerServiceWorker } from './lib/notifications'

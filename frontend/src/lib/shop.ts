@@ -1,0 +1,291 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { setBalance } from "./coins";
+import { supabase, supabaseConfigured } from "./supabase";
+
+// The shop: app themes, avatar frames, name colors, titles, name fonts and tick confetti, bought with coins
+// (lib/coins.ts). No UI here; pages/Rewards.tsx draws it. Prices, and which badge unlocks an item, are in the
+// database (shop_items in supabase/migrations/20261216130000_coins_quests_badges.sql, same ids as ITEMS); what
+// each item looks like is here and in index.css (.skin-*, .frame-*, .name-*).
+//
+// Theme and confetti are only for you. Frame, name color, title, font and pinned badges show to the people you share
+// an active chat with (conversation_flair()), next to your first name.
+
+export type ItemKind = "theme" | "frame" | "name_color" | "title" | "font" | "confetti";
+
+export const KINDS: { kind: ItemKind; label: string; blurb: string }[] = [
+  { kind: "theme", label: "Themes", blurb: "Reskin the whole app. Only you see it." },
+  { kind: "frame", label: "Frames", blurb: "A ring around your picture in chats." },
+  { kind: "name_color", label: "Name colors", blurb: "Your name in chats and on your profile." },
+  { kind: "title", label: "Titles", blurb: "A line under your name." },
+  { kind: "font", label: "Fonts", blurb: "The font your name and title show in." },
+  { kind: "confetti", label: "Confetti", blurb: "What flies when a big tick lands. Only you see it." },
+];
+
+export type Item = {
+  id: string;
+  kind: ItemKind;
+  name: string;
+  // theme: [page, surface, accent, second accent] for the swatch. font: the CSS font-family. title: the words.
+  swatch?: string[];
+  family?: string;
+  // Google Fonts family to load before showing a font
+  load?: string;
+  text?: string;
+};
+
+export const ITEMS: Item[] = [
+  { id: "theme-matcha", kind: "theme", name: "Matcha", swatch: ["#f3f5ec", "#ffffff", "#4d7c0f", "#a3c45a"] },
+  { id: "theme-ocean", kind: "theme", name: "Ocean", swatch: ["#eef4f8", "#ffffff", "#0b6aa2", "#5bb4e5"] },
+  { id: "theme-sakura", kind: "theme", name: "Sakura", swatch: ["#fbf1f3", "#ffffff", "#be3a62", "#f4a6bd"] },
+  { id: "theme-lavender", kind: "theme", name: "Lavender", swatch: ["#f4f2fb", "#ffffff", "#6d4fc2", "#b6a4f0"] },
+  { id: "theme-sunset", kind: "theme", name: "Sunset", swatch: ["#fdf3ec", "#ffffff", "#c2410c", "#f6a55e"] },
+  { id: "theme-mono", kind: "theme", name: "Mono", swatch: ["#f4f4f4", "#ffffff", "#111111", "#8a8a8a"] },
+  { id: "theme-gold", kind: "theme", name: "Gilded", swatch: ["#f8f4ea", "#fffdf7", "#8a6510", "#e3bf5a"] },
+
+  { id: "frame-ring", kind: "frame", name: "Ring" },
+  { id: "frame-dashed", kind: "frame", name: "Stitched" },
+  { id: "frame-double", kind: "frame", name: "Double" },
+  { id: "frame-glow", kind: "frame", name: "Glow" },
+  { id: "frame-gold", kind: "frame", name: "Gold" },
+  { id: "frame-flame", kind: "frame", name: "Flame" },
+  { id: "frame-rainbow", kind: "frame", name: "Prism" },
+  { id: "frame-orbit", kind: "frame", name: "Orbit" },
+
+  { id: "name-coral", kind: "name_color", name: "Coral" },
+  { id: "name-ocean", kind: "name_color", name: "Ocean" },
+  { id: "name-violet", kind: "name_color", name: "Violet" },
+  { id: "name-gold", kind: "name_color", name: "Gold" },
+  { id: "name-mint", kind: "name_color", name: "Mint" },
+  { id: "name-aurora", kind: "name_color", name: "Aurora" },
+
+  { id: "title-locked-in", kind: "title", name: "Locked in", text: "Locked in" },
+  { id: "title-night-owl", kind: "title", name: "Night owl", text: "Night owl" },
+  { id: "title-main-character", kind: "title", name: "Main character", text: "Main character" },
+  { id: "title-certified-cooked", kind: "title", name: "Certified cooked", text: "Certified cooked" },
+  { id: "title-syllabus-whisperer", kind: "title", name: "Syllabus whisperer", text: "Syllabus whisperer" },
+  { id: "title-group-chat-mvp", kind: "title", name: "Group chat MVP", text: "Group chat MVP" },
+  { id: "title-pro-procrastinator", kind: "title", name: "Pro procrastinator", text: "Professional procrastinator" },
+  { id: "title-early-bird", kind: "title", name: "Early bird", text: "Early bird" },
+  { id: "title-deadline-slayer", kind: "title", name: "Deadline slayer", text: "Deadline slayer" },
+  { id: "title-sticker-artist", kind: "title", name: "Sticker artist", text: "Sticker artist" },
+  { id: "title-unstoppable", kind: "title", name: "Unstoppable", text: "Unstoppable" },
+
+  { id: "font-serif", kind: "font", name: "Editorial", family: "'Instrument Serif', Georgia, serif", load: "Instrument+Serif:ital@0;1" },
+  { id: "font-grotesk", kind: "font", name: "Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@500;700" },
+  { id: "font-mono", kind: "font", name: "Terminal", family: "'JetBrains Mono', ui-monospace, monospace", load: "JetBrains+Mono:wght@500;700" },
+  { id: "font-hand", kind: "font", name: "Handwritten", family: "'Caveat', cursive", load: "Caveat:wght@600;700" },
+  { id: "font-display", kind: "font", name: "Poster", family: "'Unbounded', system-ui, sans-serif", load: "Unbounded:wght@500;700" },
+  { id: "font-pixel", kind: "font", name: "Pixel", family: "'Silkscreen', monospace", load: "Silkscreen" },
+
+  { id: "confetti-hearts", kind: "confetti", name: "Hearts", text: "♥" },
+  { id: "confetti-stars", kind: "confetti", name: "Stars", text: "★" },
+  { id: "confetti-petals", kind: "confetti", name: "Petals", text: "❀" },
+  { id: "confetti-coins", kind: "confetti", name: "Coins", text: "●" },
+  { id: "confetti-fire", kind: "confetti", name: "Fire", text: "🔥" },
+];
+
+export const itemById = (id: string | null | undefined) => (id ? ITEMS.find((i) => i.id === id) : undefined);
+
+export type Price = { id: string; kind: ItemKind; price: number; needs_badge: string | null };
+
+export type Look = {
+  theme: string | null;
+  frame: string | null;
+  name_color: string | null;
+  title: string | null;
+  font: string | null;
+  confetti: string | null;
+  pinned_badges: string[];
+};
+
+export const DEFAULT_LOOK: Look = {
+  theme: null, frame: null, name_color: null, title: null, font: null, confetti: null, pinned_badges: [],
+};
+
+// ---------- My look, shared by the whole app ----------
+
+const SKIN_KEY = "cohort:skin";
+const CONFETTI_KEY = "cohort:confetti";
+let look: Look | null = null;
+const listeners = new Set<() => void>();
+
+// Another login on this tab: forget the last person's look and theme
+let lookUser: string | undefined;
+if (supabaseConfigured) {
+  supabase.auth.onAuthStateChange((_event, session) => {
+    const id = session?.user.id;
+    if (id === lookUser) return;
+    const changed = lookUser !== undefined;
+    lookUser = id;
+    if (!changed) return;
+    setTimeout(() => {
+      look = null;
+      applySkin(null);
+      listeners.forEach((l) => l());
+      if (id) loadLook().catch(() => {});
+    }, 0);
+  });
+}
+
+function setLook(next: Look) {
+  look = next;
+  applySkin(next.theme);
+  try {
+    localStorage.setItem(CONFETTI_KEY, next.confetti ?? "");
+  } catch {
+    // Storage blocked: the confetti just stays the default until the look loads
+  }
+  listeners.forEach((l) => l());
+}
+
+// The theme goes on <html data-skin>, which index.css's .skin rules key on. Remembered on this device so the next
+// load paints in it straight away (main.tsx calls applySavedSkin before the first render).
+export function applySkin(theme: string | null) {
+  const skin = theme?.replace(/^theme-/, "") ?? "";
+  if (skin) document.documentElement.dataset.skin = skin;
+  else delete document.documentElement.dataset.skin;
+  try {
+    if (skin) localStorage.setItem(SKIN_KEY, skin);
+    else localStorage.removeItem(SKIN_KEY);
+  } catch {
+    // Storage blocked: the theme still applies once the look loads
+  }
+}
+
+export function applySavedSkin() {
+  try {
+    const skin = localStorage.getItem(SKIN_KEY);
+    if (skin) document.documentElement.dataset.skin = skin;
+  } catch {
+    // Storage blocked
+  }
+}
+
+// The confetti I'm wearing, for components/DoneToast.tsx. Read from this device first so it works before the look
+// has loaded.
+export function myConfetti(): Item | undefined {
+  if (look) return itemById(look.confetti);
+  try {
+    return itemById(localStorage.getItem(CONFETTI_KEY));
+  } catch {
+    return undefined;
+  }
+}
+
+export async function loadLook(): Promise<Look> {
+  if (!supabaseConfigured) return DEFAULT_LOOK;
+  const { data, error } = await supabase
+    .from("equipped_items")
+    .select("theme, frame, name_color, title, font, confetti, pinned_badges")
+    .maybeSingle();
+  if (error) throw new Error(`Couldn't load your look: ${error.message}`);
+  const loaded = { ...DEFAULT_LOOK, ...(data ?? {}) } as Look;
+  setLook(loaded);
+  return loaded;
+}
+
+export function useLook(): Look | null {
+  const value = useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => look,
+  );
+  useEffect(() => {
+    if (look === null) loadLook().catch(() => {});
+  }, []);
+  return value;
+}
+
+// ---------- The shop ----------
+
+export async function loadShop(): Promise<{ prices: Price[]; owned: Set<string> }> {
+  const [prices, owned] = await Promise.all([
+    supabase.from("shop_items").select("id, kind, price, needs_badge"),
+    supabase.from("owned_items").select("item_id"),
+  ]);
+  if (prices.error) throw new Error(`Couldn't load the shop: ${prices.error.message}`);
+  if (owned.error) throw new Error(`Couldn't load your items: ${owned.error.message}`);
+  return {
+    prices: prices.data as Price[],
+    owned: new Set((owned.data as { item_id: string }[]).map((o) => o.item_id)),
+  };
+}
+
+export async function buyItem(id: string): Promise<void> {
+  const { data, error } = await supabase.rpc("buy_item", { p_item: id });
+  if (error) throw new Error(error.message);
+  setBalance(data as number);
+}
+
+export async function equipItem(kind: ItemKind, id: string | null): Promise<void> {
+  const before = look ?? DEFAULT_LOOK;
+  // Shown at once; put back if saving fails
+  setLook({ ...before, [kind]: id });
+  const { error } = await supabase.rpc("equip_item", { p_kind: kind, p_item: id });
+  if (error) {
+    setLook(before);
+    throw new Error(error.message);
+  }
+}
+
+export async function pinBadges(badges: string[]): Promise<void> {
+  const before = look ?? DEFAULT_LOOK;
+  setLook({ ...before, pinned_badges: badges });
+  const { error } = await supabase.rpc("pin_badges", { p_badges: badges });
+  if (error) {
+    setLook(before);
+    throw new Error(error.message);
+  }
+}
+
+// ---------- Fonts ----------
+
+const loadedFonts = new Set<string>();
+
+// Add a Google Fonts stylesheet for a name font the first time it's shown (the security policy already allows
+// fonts.googleapis.com and fonts.gstatic.com, for the app's own font)
+export function loadFont(item: Item | undefined) {
+  if (!item?.load || loadedFonts.has(item.load)) return;
+  loadedFonts.add(item.load);
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = `https://fonts.googleapis.com/css2?family=${item.load}&display=swap`;
+  document.head.appendChild(link);
+}
+
+// ---------- Other people's looks, in a chat ----------
+
+export type Flair = {
+  user_id: string;
+  frame: string | null;
+  name_color: string | null;
+  title: string | null;
+  font: string | null;
+  badges: string[];
+};
+
+export async function loadChatFlair(conversationId: number): Promise<Record<string, Flair>> {
+  const { data, error } = await supabase.rpc("conversation_flair", { p_conversation: conversationId });
+  // Before the migration runs, chats just show the default look
+  if (error) return {};
+  const out: Record<string, Flair> = {};
+  for (const row of data as Flair[]) {
+    out[row.user_id] = row;
+    loadFont(itemById(row.font));
+  }
+  return out;
+}
+
+// My own flair, in the same shape, for previews of how others see me
+export function flairOf(l: Look | null, userId = "me"): Flair {
+  return {
+    user_id: userId,
+    frame: l?.frame ?? null,
+    name_color: l?.name_color ?? null,
+    title: l?.title ?? null,
+    font: l?.font ?? null,
+    badges: l?.pinned_badges ?? [],
+  };
+}

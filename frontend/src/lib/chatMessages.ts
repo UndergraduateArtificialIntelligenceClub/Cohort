@@ -46,10 +46,28 @@ export type ChatMessage = {
   file_name: string | null;
   file_size: number | null; // bytes, read from storage by the database
   file_type: string | null; // MIME type, from storage
+  // Cards (supabase/migrations/20261216120000_chat_cards.sql): a sticker, a shared deadline or a study session.
+  // For these, body is a plain line the database writes ("Sticker", "📅 CMPUT 174 · Lab 4 · Thu, Dec 10"), used by
+  // previews and reports; the chat draws the card instead. Missing before that migration has run.
+  content_kind?: "sticker" | "deadline" | "session" | null;
+  sticker_id?: string | null; // null once its maker deleted their account
+  deadline_card?: DeadlineCard | null;
+  session_id?: number | null;
 };
 
-// One person's reaction. emoji is null once they've taken it back (the row stays, see the migration).
-export type MessageReaction = { message_id: number; user_id: string; emoji: Reaction | null };
+// A copy of a deadline shared in a chat (the sender's, at the time they sent it)
+export type DeadlineCard = {
+  course: string | null;
+  title: string;
+  date: string; // "YYYY-MM-DD"
+  time: string | null; // "HH:MM"
+  category: string;
+  weight: number | null;
+};
+
+// One person's reaction: an emoji or one of their stickers. Both null once they've taken it back (the row stays,
+// see the migration).
+export type MessageReaction = { message_id: number; user_id: string; emoji: Reaction | null; sticker_id?: string | null };
 
 // The database's limit (study_messages_body_check). Higher than before so pasted code fits.
 export const MAX_MESSAGE = 4000;
@@ -62,14 +80,34 @@ const FILE_BUCKET = "chat-files";
 // Long enough to read or download a file after opening the chat; signed again after that
 const LINK_SECONDS = 60 * 60;
 
-const MESSAGE_COLUMNS =
+const BASE_COLUMNS =
   "id, conversation_id, match_id, position, sender, body, created_at, reply_to, forwarded, edited_at, deleted_at, gif_id, file_path, file_name, file_size, file_type";
+const CARD_COLUMNS = ", content_kind, sticker_id, deadline_card, session_id";
+// With the card columns, until the database says it doesn't have them yet (the chat cards migration hasn't run, as on
+// a preview deploy ahead of it): then without, so chats keep working and cards show as their plain line.
+let MESSAGE_COLUMNS = BASE_COLUMNS + CARD_COLUMNS;
+let REACTION_COLUMNS = "message_id, user_id, emoji, sticker_id";
+let cardsMissing = false;
+
+// Postgres's "undefined column"
+function noCardColumns(error: { code?: string } | null): boolean {
+  if (error?.code !== "42703" || cardsMissing) return false;
+  cardsMissing = true;
+  MESSAGE_COLUMNS = BASE_COLUMNS;
+  REACTION_COLUMNS = "message_id, user_id, emoji";
+  return true;
+}
+
+// Whether this database has stickers and cards (the chat cards migration has run)
+export const cardsAvailable = () => !cardsMissing;
 
 // What a message would send. Exactly one of body, gif_id or file is needed; a file can have a body as its caption.
 export type Draft = {
   body?: string;
   gif_id?: string;
   file?: { path: string; name: string };
+  sticker_id?: string;
+  deadline_card?: DeadlineCard;
   reply_to?: number | null;
 };
 
@@ -93,8 +131,9 @@ export async function loadMessages(
   const { data, error } = await history
     .order("position", { ascending: false })
     .limit(MAX_LOADED_MESSAGES + 1);
+  if (noCardColumns(error)) return loadMessages(chat, { after, before });
   if (error) throw new Error(`Couldn't load messages: ${error.message}`);
-  const rows = data as ChatMessage[];
+  const rows = data as unknown as ChatMessage[];
   return {
     messages: rows.slice(0, MAX_LOADED_MESSAGES).reverse(),
     truncated: rows.length > MAX_LOADED_MESSAGES,
@@ -110,19 +149,25 @@ function draftRow(chat: ChatKey, draft: Draft) {
     file_path: draft.file?.path ?? null,
     file_name: draft.file?.name ?? null,
     reply_to: draft.reply_to ?? null,
+    // Only sent when used, so plain messages still work before the chat cards migration has run
+    ...(draft.sticker_id ? { sticker_id: draft.sticker_id, content_kind: "sticker" } : {}),
+    ...(draft.deadline_card ? { deadline_card: draft.deadline_card, content_kind: "deadline" } : {}),
   };
 }
 
 // The sender is filled in by the database from the login, so it can't be faked
 export async function sendMessage(chat: ChatKey, draft: Draft): Promise<ChatMessage> {
-  if (!draft.body?.trim() && !draft.gif_id && !draft.file) throw new Error("Type a message first.");
+  if (!draft.body?.trim() && !draft.gif_id && !draft.file && !draft.sticker_id && !draft.deadline_card) {
+    throw new Error("Type a message first.");
+  }
   const { data, error } = await supabase
     .from("study_messages")
     .insert(draftRow(chat, draft))
     .select(MESSAGE_COLUMNS)
     .single();
+  if (noCardColumns(error)) return sendMessage(chat, draft);
   if (error) throw new Error(`Couldn't send: ${error.message}`);
-  return data as ChatMessage;
+  return data as unknown as ChatMessage;
 }
 
 // Change the text of one of my messages, or a file's caption. The database marks it edited, and refuses it once the
@@ -142,9 +187,10 @@ export async function deleteMessage(message: ChatMessage): Promise<ChatMessage> 
 
 async function changeMessage(id: number, change: { body?: string | null; deleted_at?: string }, failure: string) {
   const { data, error } = await supabase.from("study_messages").update(change).eq("id", id).select(MESSAGE_COLUMNS);
+  if (noCardColumns(error)) return changeMessage(id, change, failure);
   if (error) throw new Error(`${failure}: ${error.message}`);
   // The update policy found nothing: not my message, or the chat has ended or I've left the group
-  const row = (data as ChatMessage[])[0];
+  const row = (data as unknown as ChatMessage[])[0];
   if (!row) throw new Error(`${failure}. This chat can't take changes anymore.`);
   return row;
 }
@@ -159,8 +205,9 @@ export async function loadChangedMessages(chat: ChatKey, from: number): Promise<
     .gte("position", from)
     .or("edited_at.not.is.null,deleted_at.not.is.null")
     .limit(MAX_LOADED_MESSAGES);
+  if (noCardColumns(error)) return loadChangedMessages(chat, from);
   if (error) throw new Error(`Couldn't load messages: ${error.message}`);
-  return data as ChatMessage[];
+  return data as unknown as ChatMessage[];
 }
 
 // The GIFs I've sent, most recently used first, for the top of the GIF picker. Read from my own messages, so
@@ -188,10 +235,11 @@ export async function loadReactions(messageIds: number[]): Promise<MessageReacti
   if (messageIds.length === 0) return [];
   const { data, error } = await supabase
     .from("study_message_reactions")
-    .select("message_id, user_id, emoji")
+    .select(REACTION_COLUMNS)
     .in("message_id", messageIds);
+  if (noCardColumns(error)) return loadReactions(messageIds);
   if (error) throw new Error(`Couldn't load reactions: ${error.message}`);
-  return data as MessageReaction[];
+  return data as unknown as MessageReaction[];
 }
 
 // The reactions I use most, most used first, for the message toolbar: counted from my own reactions (one per message,
@@ -226,12 +274,26 @@ export async function markUnread(messageId: number): Promise<void> {
 // change my own), and added if not. Two taps racing to add it: the loser changes the winner's row instead.
 export async function react(messageId: number, emoji: Reaction | null): Promise<void> {
   const table = supabase.from("study_message_reactions");
-  const updated = await table.update({ emoji }).eq("message_id", messageId).select("id");
+  // Taking it back clears a sticker reaction too (the database clears the sticker when an emoji is picked)
+  const change = emoji === null && !cardsMissing ? { emoji, sticker_id: null } : { emoji };
+  const updated = await table.update(change).eq("message_id", messageId).select("id");
   if (updated.error) throw new Error(`Couldn't react: ${updated.error.message}`);
   if (updated.data.length > 0 || emoji === null) return;
   const inserted = await supabase.from("study_message_reactions").insert({ message_id: messageId, emoji });
   // 23505: a row appeared since the update looked
   if (inserted.error?.code === "23505") return react(messageId, emoji);
+  if (inserted.error) throw new Error(`Couldn't react: ${inserted.error.message}`);
+}
+
+// React with one of my stickers (own or saved), or take it back with null
+export async function reactSticker(messageId: number, stickerId: string | null): Promise<void> {
+  if (stickerId === null) return react(messageId, null);
+  const table = supabase.from("study_message_reactions");
+  const updated = await table.update({ emoji: null, sticker_id: stickerId }).eq("message_id", messageId).select("id");
+  if (updated.error) throw new Error(`Couldn't react: ${updated.error.message}`);
+  if (updated.data.length > 0) return;
+  const inserted = await supabase.from("study_message_reactions").insert({ message_id: messageId, sticker_id: stickerId });
+  if (inserted.error?.code === "23505") return reactSticker(messageId, stickerId);
   if (inserted.error) throw new Error(`Couldn't react: ${inserted.error.message}`);
 }
 
@@ -297,8 +359,11 @@ export async function deleteMyChatFiles(): Promise<void> {
 }
 
 // What a message is, in a few words, for a reply's quote
-export function messageSummary(message: Pick<ChatMessage, "body" | "gif_id" | "file_name" | "deleted_at">): string {
+export function messageSummary(
+  message: Pick<ChatMessage, "body" | "gif_id" | "file_name" | "deleted_at" | "content_kind">,
+): string {
   if (message.deleted_at) return "Message deleted";
+  if (message.content_kind === "sticker") return "Sticker";
   if (message.body) return oneLine(message.body);
   return message.gif_id ? "GIF" : `📎 ${message.file_name ?? "File"}`;
 }

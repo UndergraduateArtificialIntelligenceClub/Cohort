@@ -2,7 +2,9 @@ import { useState, type FormEvent } from "react";
 import type { AvatarLook } from "../lib/avatar";
 import { befriendBuddy, cancelFriendRequest } from "../lib/friends";
 import { MAX_BUDDIES_PER_COURSE, MAX_REPORT, block, report, unmatch } from "../lib/studyBuddy";
+import type { Flair } from "../lib/shop";
 import Avatar from "./Avatar";
+import { FlairName, Framed } from "./Flair";
 import BuddyProfile from "./BuddyProfile";
 import ConfirmDialog from "./ConfirmDialog";
 import { IconChevronLeft, IconMore, IconPin } from "./Icons";
@@ -15,6 +17,8 @@ type Props = {
   look: AvatarLook | undefined;
   // null for a friend (lib/friends.ts): "Remove friend" instead of Unmatch, with no course rules
   course: string | null;
+  // Their looks from the shop (lib/shop.ts)
+  flair?: Flair;
   // Pinned to the top of my chat list
   pinned: boolean;
   onPin: (pinned: boolean) => void;
@@ -39,6 +43,7 @@ function PairStudyChatHeader({
   name,
   look,
   course,
+  flair,
   pinned,
   onPin,
   friendRequest,
@@ -137,9 +142,13 @@ function PairStudyChatHeader({
             <IconChevronLeft size={22} />
           </button>
           <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
-            <Avatar name={name} look={look} size="lg" />
+            <Framed frame={flair?.frame}>
+              <Avatar name={name} look={look} size="lg" />
+            </Framed>
             <span className="row-text">
-              <span className="row-title">{name}</span>
+              <span className="row-title">
+                <FlairName name={name} flair={flair} />
+              </span>
               <span className="row-meta">{meta}</span>
             </span>
             <span className="sr-only">View profile</span>
@@ -152,9 +161,13 @@ function PairStudyChatHeader({
       ) : (
         <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-3">
           <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
-            <Avatar name={name} look={look} size="lg" />
+            <Framed frame={flair?.frame}>
+              <Avatar name={name} look={look} size="lg" />
+            </Framed>
             <span className="row-text">
-              <span className="row-title">{name}</span>
+              <span className="row-title">
+                <FlairName name={name} flair={flair} />
+              </span>
               <span className="row-meta">{meta}</span>
             </span>
             <span className="sr-only">View profile</span>
@@ -263,6 +276,7 @@ function PairStudyChatHeader({
           name={name}
           look={look}
           course={course}
+          flair={flair}
           onClose={() => setProfileOpen(false)}
           onBlock={() => {
             setProfileOpen(false);

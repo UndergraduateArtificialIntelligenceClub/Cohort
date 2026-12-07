@@ -8,11 +8,13 @@ type Props = {
   title: string;
   // Shown as a heading, or only read out by screen readers when the sheet is a plain menu
   showTitle?: boolean;
+  // Room for more, like the sticker maker (index.css: .modal-wide)
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
 
-function Sheet({ title, showTitle = true, onClose, children }: Props) {
+function Sheet({ title, showTitle = true, wide = false, onClose, children }: Props) {
   const id = useId();
   // Escape closes it, like tapping outside
   const { ref, backdrop } = useDialog({ onEscape: onClose, onBackdrop: onClose });
@@ -27,7 +29,7 @@ function Sheet({ title, showTitle = true, onClose, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className="modal sheet"
+        className={`modal sheet${wide ? " modal-wide" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id={id} className={showTitle ? "modal-title mb-3" : "sr-only"}>

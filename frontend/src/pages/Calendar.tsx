@@ -53,6 +53,9 @@ import LastWeekCard from "../components/LastWeekCard";
 import DoneToast from "../components/DoneToast";
 import { addedAfterDue, rewardFor, type Reward } from "../lib/rewards";
 import { IconPlus, IconX } from "../components/Icons";
+import PlannerPanel from "../components/PlannerPanel";
+import { coinsAfter, syncRewards, BADGES } from "../lib/coins";
+import { loadMySessions, sessionWhen, type MySession } from "../lib/sessions";
 import { addDays, bySchedule, courseCount, edmontonNowISO, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
 import { useIsPhone } from "../lib/useIsPhone";
 import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped";
@@ -99,7 +102,7 @@ function Calendar() {
   const [deadlines, setDeadlines, deadlinesCached] = useCachedState<Deadline[] | null>("calendar:deadlines", null);
   const [error, setError] = useState("");
   // Ticking something done: the line that pops up, the term bar's newest bar, and rows that are popping (see celebrate)
-  const [reward, setReward] = useState<(Reward & { id: number; detail?: string }) | null>(null);
+  const [reward, setReward] = useState<(Reward & { id: number; detail?: string; coins?: number }) | null>(null);
   const [justDone, setJustDone] = useState<string | null>(null);
   const clearReward = useCallback(() => setReward(null), []);
   const [popping, setPopping] = useState<ReadonlySet<string>>(new Set());
@@ -151,7 +154,20 @@ function Calendar() {
   // Phones: a list of what's coming (components/AgendaList.tsx) or the month grid with the tapped day's
   // deadlines under it. Desktop always shows the grid with the sidebar.
   const isPhone = useIsPhone();
-  const [view, setView] = useState<"list" | "month">("list");
+  // "plan": the day planner (components/PlannerPanel.tsx), which computers show next to the grid. A quest's link
+  // can open it with ?view=plan.
+  const [view, setView] = useState<"list" | "month" | "plan">(() =>
+    new URLSearchParams(window.location.search).get("view") === "plan" ? "plan" : "list",
+  );
+  // Study sessions I'm going to (lib/sessions.ts), on the grid like U of A dates: not deadlines, never counted
+  const [sessions, setSessions] = useState<MySession[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadMySessions(addDays(todayISO(), -31)).then((loaded) => live && setSessions(loaded));
+    return () => {
+      live = false;
+    };
+  }, []);
   const [pickedDay, setPickedDay] = useState(todayISO);
   // Where the month grid opens (it remounts each time Month is picked)
   const [gridDate, setGridDate] = useState(todayISO);
@@ -316,7 +332,7 @@ function Calendar() {
 
   // Ticking something done should feel good: the line that pops up (lib/rewards.ts), the term bar's new bar and
   // a short buzz on phones that can. Unticking is quiet.
-  function celebrate(ticked: Deadline) {
+  function celebrate(ticked: Deadline): number {
     // Read now, not from render: the page may have been open since yesterday
     const next = rewardFor(deadlines ?? [], ticked, todayISO());
     const id = Date.now();
@@ -333,6 +349,23 @@ function Calendar() {
         setReward((current) => (current?.id === id ? { ...current, detail } : current));
       });
     }
+    return id;
+  }
+
+  // After a tick has saved: the coins it paid go on the line (the database decides, lib/coins.ts), and a badge it
+  // earned takes the second line
+  function payOut(id: number) {
+    coinsAfter()
+      .then((gained) => {
+        if (gained > 0) setReward((current) => (current?.id === id ? { ...current, coins: gained } : current));
+        return syncRewards();
+      })
+      .then((badges) => {
+        if (badges.length === 0) return;
+        const detail = `New badge: ${BADGES[badges[0]].name}. See it in Rewards.`;
+        setReward((current) => (current?.id === id ? { ...current, detail, big: true } : current));
+      })
+      .catch(() => {});
   }
 
   // A ticked row stays where it is, crossed out, then slides out of the list (the lists get it as not done until
@@ -409,12 +442,16 @@ function Calendar() {
     const apply = (value: boolean, at: string | null) =>
       setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, done: value, done_at: at } : d)) ?? null);
     apply(done, doneAt);
+    let rewardId = 0;
     if (done) {
       if (deadline.id) startPop(deadline.id);
-      celebrate({ ...deadline, done: true, done_at: doneAt });
+      rewardId = celebrate({ ...deadline, done: true, done_at: doneAt });
     }
     try {
       await setDone(deadline.id!, done);
+      if (done) payOut(rewardId);
+      // Unticking takes its coins back: the pill shows the new balance
+      else coinsAfter().catch(() => {});
     } catch (e) {
       // Not done after all: stop the cross-off now, or the row stays crossed out (and Next up's button stays
       // on "Done") for the rest of the pop, under the error saying it didn't save
@@ -515,6 +552,7 @@ function Calendar() {
     const inCourse = (deadlines ?? []).filter((d) => d.course !== null && normalizeCourse(d.course) === s.course);
     return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
   });
+  const showPlan = isPhone && view === "plan";
   const showList = isPhone && view === "list" && hasDeadlines;
   // First load with nothing cached (lib/cache.ts): placeholders in the shape of what's coming (components/Skeleton.tsx)
   const loading = !deadlines && !error;
@@ -523,7 +561,7 @@ function Calendar() {
   // Phones show the grid in Month view, and also while there's nothing to list yet. Either way the tapped day's
   // section sits under it and "+" adds on that day, or an empty calendar's tapped day would do nothing.
   // Not while loading: the section would say nothing is due.
-  const phoneGrid = isPhone && !showList && !!deadlines;
+  const phoneGrid = isPhone && !showList && !showPlan && !!deadlines;
   // Something was due today and it's all ticked (and done popping): the sidebar's Today says so
   const dueToday = (deadlines ?? []).filter((d) => d.date === today);
   const clearedToday = dueToday.length > 0 && dueToday.every((d) => d.done && !(d.id && popping.has(d.id)));
@@ -547,6 +585,17 @@ function Calendar() {
       // Above the day's deadlines
       extendedProps: { campus, timeOrder: "" },
     })),
+    ...sessions.map((session) => {
+      const when = sessionWhen(session.starts_at);
+      return {
+        id: `session-${session.id}`,
+        title: session.topic ?? "Study session",
+        start: when.date,
+        allDay: true,
+        editable: false,
+        extendedProps: { session, timeOrder: "00" },
+      };
+    }),
     ...shown.map((deadline) => ({
       id: deadline.id,
       title: deadline.title,
@@ -601,9 +650,12 @@ function Calendar() {
       <div className="page-head">
         <h1 className="page-title">Calendar</h1>
         <div className="page-actions">
-          {isPhone && hasDeadlines && (
+          {isPhone && (
             <div className="seg" role="group" aria-label="Calendar view">
               <Glider className="seg-glider" selector='[aria-pressed="true"]' />
+              <button type="button" aria-pressed={view === "plan"} onClick={() => setView("plan")}>
+                Plan
+              </button>
               <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
                 List
               </button>
@@ -756,7 +808,9 @@ function Calendar() {
           ))}
         </ul>
       )}
-      {loadingList ? (
+      {showPlan ? (
+        <PlannerPanel deadlines={deadlines ?? []} courseColors={courseColors} bare />
+      ) : loadingList ? (
         <SkeletonDeadlines label="Loading deadlines." rows={6} />
       ) : showList ? (
         <AgendaList
@@ -799,8 +853,9 @@ function Calendar() {
               height="auto"
               borderless
               eventClick={(info) => {
-                const { campus, deadline } = info.event.extendedProps;
+                const { campus, deadline, session } = info.event.extendedProps;
                 if (campus) setCampusInfo(campus);
+                else if (session) navigate(`/classmates?conversation=${(session as MySession).conversation_id}`);
                 else setSelectedDeadline(deadline);
               }}
               // Desktop: drag a deadline to another day to move it. Phones change the date in its popup: their
@@ -844,6 +899,17 @@ function Calendar() {
                     </span>
                   );
                 }
+                const session: MySession | undefined = info.event.extendedProps.session;
+                if (session) {
+                  return (
+                    <span className="ev-pill ev-session" title={`Study session with ${session.label}`}>
+                      <span className="ev-text">
+                        <span className="ev-time">{sessionWhen(session.starts_at).time}</span>
+                        {info.event.title}
+                      </span>
+                    </span>
+                  );
+                }
                 const deadline: Deadline = info.event.extendedProps.deadline;
                 // A tinted bar in the course color; done ones are grey and crossed out (.ev-pill in index.css)
                 const drop = dropStyle(deadline);
@@ -879,14 +945,18 @@ function Calendar() {
               headerToolbar={{ start: isPhone ? "title" : "title courses", center: "", end: "hideDone today prev,next" }}
             />
           </section>
-          {!isPhone && emptyCard}
+          {/* Computers: the planner, then the 7-day agenda, in one column next to the month */}
+          {!isPhone && (
+          <div className="planner-side">
+          {emptyCard}
+          <PlannerPanel deadlines={deadlines ?? []} courseColors={courseColors} />
           {/* Where the sidebar goes, so the month doesn't change size when the deadlines arrive */}
-          {loading && !isPhone && (
+          {loading && (
             <aside className="side panel">
               <SkeletonDeadlines label="Loading deadlines." />
             </aside>
           )}
-          {hasDeadlines && !isPhone && (
+          {hasDeadlines && (
             <CalendarSidebar
               deadlines={listed}
               courseColors={courseColors}
@@ -899,6 +969,8 @@ function Calendar() {
               onHoverDate={setHoveredDate}
               onTickAll={setTickingAll}
             />
+          )}
+          </div>
           )}
         </div>
       )}

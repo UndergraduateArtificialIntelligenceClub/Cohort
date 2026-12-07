@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { failureMessage, responseError } from "../lib/apiErrors";
 import { deleteMyChatFiles } from "../lib/chatMessages";
+import { deleteMyStickerFiles } from "../lib/stickers";
 import { API } from "../lib/config";
 import { logOut } from "../lib/logout";
 import { authHeaders } from "../lib/supabase";
@@ -39,6 +40,8 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
     const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
     try {
       await deleteMyChatFiles();
+      // Sticker pictures too, since storage keeps files after the account is gone
+      await deleteMyStickerFiles();
       const res = await fetch(`${API}/account`, {
         method: "DELETE",
         headers: await authHeaders(),

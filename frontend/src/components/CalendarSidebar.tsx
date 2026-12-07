@@ -5,6 +5,7 @@ import { courseLabel, itemName } from "../lib/courses";
 import { buddyLink } from "../lib/studyBuddy";
 import { dayLabel, fullDate, isSatExam, longDate, makeAgenda, timeLabel } from "../lib/planner";
 import { lateThisTerm, loadDismissed } from "../lib/finishAsk";
+import AddToToday from "./AddToToday";
 import { IconCheck } from "./Icons";
 
 // The panel next to the calendar: one 7-day agenda, grouped by day. The rules live in
@@ -111,6 +112,7 @@ function CalendarSidebar({
           {(overdue || withDay) && <span>{dayLabel(d.date, today)}</span>}
           {d.time && <span>{isSatExam(d) ? `Starts ${timeLabel(d.time)}` : timeLabel(d.time)}</span>}
           {d.weight != null && <span className={isHeavy(d) ? "side-heavy" : undefined}>{d.weight}% of grade</span>}
+          {!ticked && <AddToToday deadline={d} />}
         </p>
         {/* Heavy ones are where a study partner helps most. The link lands on this course's row. */}
         {isHeavy(d) && !d.done && d.course !== null && (

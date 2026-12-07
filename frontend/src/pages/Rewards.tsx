@@ -1,0 +1,471 @@
+import { useEffect, useState, type CSSProperties } from "react";
+import { Link } from "react-router";
+import {
+  BADGES,
+  COIN_RULES,
+  QUESTS,
+  claimQuest,
+  ledgerLabel,
+  loadBadges,
+  loadLedger,
+  loadQuests,
+  questsResetIn,
+  refreshCoins,
+  syncRewards,
+  useCoins,
+  type Badge,
+  type BadgeKey,
+  type LedgerRow,
+  type Quest,
+} from "../lib/coins";
+import { useMe } from "../lib/avatar";
+import { todayISO } from "../lib/planner";
+import {
+  ITEMS,
+  KINDS,
+  buyItem,
+  equipItem,
+  flairOf,
+  loadFont,
+  loadShop,
+  pinBadges,
+  useLook,
+  type Item,
+  type ItemKind,
+  type Look,
+  type Price,
+} from "../lib/shop";
+import Avatar from "../components/Avatar";
+import { BadgeMark, Coin, FlairName, Framed, PinnedBadges } from "../components/Flair";
+import { IconArrowRight, IconCheck, IconLock, IconPin } from "../components/Icons";
+
+// Rewards (Cohort 2): coins, this week's quests, badges, and the shop. Everything that pays is decided by the
+// database (lib/coins.ts); this page shows it and lets people claim, buy, wear and pin.
+
+function Rewards() {
+  const coins = useCoins();
+  const look = useLook();
+  const me = useMe();
+  const [quests, setQuests] = useState<Quest[] | null>(null);
+  const [badges, setBadges] = useState<Badge[] | null>(null);
+  const [newBadges, setNewBadges] = useState<Set<string>>(new Set());
+  const [shop, setShop] = useState<{ prices: Price[]; owned: Set<string> } | null>(null);
+  const [ledger, setLedger] = useState<LedgerRow[] | null>(null);
+  const [kind, setKind] = useState<ItemKind>("theme");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [setupNeeded, setSetupNeeded] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    // New badges first, so the list below already has them
+    syncRewards()
+      .then((earned) => live && setNewBadges(new Set(earned)))
+      .catch((e: Error) => {
+        // The coins migration hasn't run on this database yet
+        if (live && /function|schema cache|does not exist/i.test(e.message)) setSetupNeeded(true);
+      })
+      .finally(() => {
+        if (!live) return;
+        loadQuests().then((q) => live && setQuests(q)).catch(() => live && setQuests([]));
+        loadBadges().then((b) => live && setBadges(b)).catch(() => live && setBadges([]));
+        loadShop().then((s) => live && setShop(s)).catch(() => {});
+        loadLedger().then((l) => live && setLedger(l)).catch(() => {});
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function run(key: string, work: () => Promise<void>) {
+    setBusy(key);
+    setError("");
+    try {
+      await work();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const claim = (q: Quest) =>
+    run(`quest-${q.key}`, async () => {
+      await claimQuest(q.key);
+      setQuests((current) => current?.map((x) => (x.key === q.key ? { ...x, claimed: true } : x)) ?? null);
+      loadLedger().then(setLedger).catch(() => {});
+      // A quest might complete a badge
+      syncRewards()
+        .then((earned) => {
+          if (earned.length === 0) return;
+          setNewBadges((s) => new Set([...s, ...earned]));
+          loadBadges().then(setBadges);
+        })
+        .catch(() => {});
+    });
+
+  const buy = (item: Item) =>
+    run(item.id, async () => {
+      await buyItem(item.id);
+      setShop((s) => (s ? { ...s, owned: new Set([...s.owned, item.id]) } : s));
+      // Wear it straight away
+      await equipItem(item.kind, item.id);
+      loadLedger().then(setLedger).catch(() => {});
+      syncRewards()
+        .then((earned) => {
+          if (earned.length) loadBadges().then(setBadges);
+        })
+        .catch(() => {});
+    });
+
+  const wear = (item: Item, on: boolean) => run(item.id, () => equipItem(item.kind, on ? item.id : null));
+
+  const togglePin = (badge: BadgeKey) => {
+    const pinned = look?.pinned_badges ?? [];
+    const next = pinned.includes(badge) ? pinned.filter((b) => b !== badge) : [...pinned, badge].slice(-3);
+    return run(`pin-${badge}`, () => pinBadges(next));
+  };
+
+  if (setupNeeded) {
+    return (
+      <main className="page">
+        <div className="page-head">
+          <h1 className="page-title">Rewards</h1>
+        </div>
+        <p className="notice notice-info">Rewards aren't switched on for this site yet. Check back soon.</p>
+      </main>
+    );
+  }
+
+  const earned = (badges ?? []).filter((b) => b.earned_at);
+  // Until they load (or if they can't), every badge shows locked, so the page never looks empty
+  const shownBadges: Badge[] =
+    badges && badges.length > 0
+      ? badges
+      : (Object.keys(BADGES) as BadgeKey[]).map((badge) => ({ badge, goal: 0, progress: 0, earned_at: null }));
+  const today = todayISO();
+  const name = me?.name ?? "You";
+  const myFlair = flairOf(look);
+
+  return (
+    <main className="page">
+      <section className="rw-hero" aria-label="Your coins">
+        <div>
+          <span className="eyebrow">Rewards</span>
+          <div className="rw-balance">
+            <Coin large />
+            <span className="tabular">{coins === null ? "—" : coins.toLocaleString()}</span>
+          </div>
+          <p className="mt-3 max-w-[46ch]">
+            Coins come from staying on top of school. Spend them on themes, frames, titles and more. Nothing here can be
+            bought with money.
+          </p>
+        </div>
+        <div className="rw-earn" aria-label="How to earn coins">
+          {COIN_RULES.map((rule) => (
+            <div key={rule.label}>
+              <span>{rule.label}</span>
+              <b>{rule.coins}</b>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {error && (
+        <p className="notice notice-error mt-4" role="alert">
+          {error}
+        </p>
+      )}
+
+      {/* ---------- Quests ---------- */}
+      <section className="rw-section" aria-labelledby="quests-title">
+        <div className="rw-section-head">
+          <div>
+            <span className="eyebrow">This week</span>
+            <h2 id="quests-title" className="rw-section-title">
+              Quests
+            </h2>
+          </div>
+          {quests?.[0] && (
+            <span className="eyebrow">New ones in {questsResetIn(quests[0].week_start, today)} days</span>
+          )}
+        </div>
+        <div className="quest-grid">
+          {quests === null
+            ? [0, 1, 2].map((i) => <div key={i} className="panel skel" style={{ height: 168 }} />)
+            : quests.map((q) => {
+                const meta = QUESTS[q.key];
+                const done = q.progress >= q.goal;
+                return (
+                  <article key={q.key} className={`panel quest${done ? " is-done" : ""}`}>
+                    <div className="quest-top">
+                      <span className="eyebrow">{q.kind === "school" ? "School" : q.kind === "plan" ? "Planning" : "Classmates"}</span>
+                      <span className="quest-reward">
+                        <Coin />+{q.reward}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="quest-title">{meta.title}</h3>
+                      <p className="quest-hint">{meta.hint}</p>
+                    </div>
+                    <div className="quest-bar" aria-hidden="true">
+                      <i style={{ width: `${(q.progress / q.goal) * 100}%` }} />
+                    </div>
+                    <div className="quest-foot">
+                      <span>
+                        {q.progress}/{q.goal}
+                      </span>
+                      {q.claimed ? (
+                        <span className="inline-flex items-center gap-1 text-accent">
+                          <IconCheck size={14} /> Claimed
+                        </span>
+                      ) : done ? (
+                        <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => claim(q)}>
+                          Claim {q.reward}
+                        </button>
+                      ) : (
+                        <Link to={meta.to} className="btn btn-sm">
+                          Go <IconArrowRight size={14} />
+                        </Link>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+        </div>
+      </section>
+
+      {/* ---------- Badges ---------- */}
+      <section className="rw-section" aria-labelledby="badges-title">
+        <div className="rw-section-head">
+          <div>
+            <span className="eyebrow">
+              {earned.length} of {shownBadges.length} earned
+            </span>
+            <h2 id="badges-title" className="rw-section-title">
+              Badges
+            </h2>
+          </div>
+          <span className="eyebrow">Pin up to 3 to show on your profile</span>
+        </div>
+        <div className="badge-grid">
+          {shownBadges.map((b) => {
+            const meta = BADGES[b.badge];
+            const pinned = look?.pinned_badges.includes(b.badge) ?? false;
+            return (
+              <div key={b.badge} className={`badge-tile${newBadges.has(b.badge) ? " badge-new" : ""}`}>
+                {b.earned_at && (
+                  <button
+                    type="button"
+                    className="icon-btn badge-pin"
+                    aria-pressed={pinned}
+                    aria-label={pinned ? `Unpin ${meta.name}` : `Pin ${meta.name} to your profile`}
+                    title={pinned ? "Pinned to your profile" : "Pin to your profile"}
+                    disabled={busy !== null}
+                    onClick={() => togglePin(b.badge)}
+                  >
+                    <IconPin size={14} />
+                  </button>
+                )}
+                <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} />
+                <span className="name">{meta.name}</span>
+                <span className="how">{meta.how}</span>
+                {!b.earned_at && b.goal > 0 && (
+                  <span className="progress">
+                    {b.progress}/{b.goal}
+                  </span>
+                )}
+                {newBadges.has(b.badge) && <span className="eyebrow text-accent">New</span>}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ---------- Shop ---------- */}
+      <section className="rw-section" aria-labelledby="shop-title">
+        <div className="rw-section-head">
+          <div>
+            <span className="eyebrow">Spend your coins</span>
+            <h2 id="shop-title" className="rw-section-title">
+              Shop
+            </h2>
+          </div>
+        </div>
+        <div className="shop-layout">
+          <div>
+            <div className="shop-tabs" role="group" aria-label="What to show">
+              {KINDS.map((k) => (
+                <button key={k.kind} type="button" aria-pressed={kind === k.kind} onClick={() => setKind(k.kind)}>
+                  {k.label}
+                </button>
+              ))}
+            </div>
+            <p className="muted mb-3 text-sm">{KINDS.find((k) => k.kind === kind)?.blurb}</p>
+            <div className="shop-grid">
+              {ITEMS.filter((i) => i.kind === kind).map((item) => {
+                const price = shop?.prices.find((p) => p.id === item.id);
+                const owned = shop?.owned.has(item.id) ?? false;
+                const wearing = look?.[item.kind] === item.id;
+                const needs = price?.needs_badge as BadgeKey | null | undefined;
+                const locked = !!needs && !earned.some((b) => b.badge === needs);
+                const short = !owned && price !== undefined && coins !== null && coins < price.price;
+                return (
+                  <article key={item.id} className={`shop-item${wearing ? " is-wearing" : ""}`}>
+                    <div className="shop-preview">
+                      <ItemPreview item={item} name={name} look={look} />
+                    </div>
+                    <span className="shop-item-name">{item.name}</span>
+                    <div className="shop-item-foot">
+                      {owned ? (
+                        <span className="shop-price">{wearing ? "Wearing" : "Owned"}</span>
+                      ) : (
+                        <span className="shop-price">
+                          <Coin />
+                          {price?.price ?? "…"}
+                        </span>
+                      )}
+                      {owned ? (
+                        <button
+                          type="button"
+                          className={`btn btn-sm${wearing ? "" : " btn-primary"}`}
+                          disabled={busy !== null}
+                          onClick={() => wear(item, !wearing)}
+                        >
+                          {wearing ? "Take off" : "Wear"}
+                        </button>
+                      ) : locked ? (
+                        <span className="shop-price" title={`Earn the ${BADGES[needs!].name} badge first`}>
+                          <IconLock size={13} /> {BADGES[needs!].name}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          disabled={busy !== null || !price || short}
+                          title={short ? "Not enough coins yet" : undefined}
+                          onClick={() => buy(item)}
+                        >
+                          {busy === item.id && <span className="spinner" />}
+                          Buy
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+
+          <aside className="panel preview-card" aria-label="How classmates see you">
+            <span className="eyebrow">How classmates see you</span>
+            <Framed frame={myFlair.frame}>
+              <Avatar name={name} look={me?.look} size="xl" />
+            </Framed>
+            <div>
+              <div className="preview-name">
+                <FlairName name={name} flair={myFlair} withTitle />
+              </div>
+              <div className="mt-2">
+                <PinnedBadges badges={myFlair.badges} size={26} />
+              </div>
+            </div>
+            <div className="preview-bubble">
+              <FlairName name={name} flair={myFlair} className="font-semibold" />
+              <div>library at 7? bringing snacks</div>
+            </div>
+            <p className="muted text-xs">Only people you share a chat with see this. Your theme and confetti are just for you.</p>
+          </aside>
+        </div>
+      </section>
+
+      {/* ---------- History ---------- */}
+      {ledger && ledger.length > 0 && (
+        <section className="rw-section" aria-labelledby="history-title">
+          <div className="rw-section-head">
+            <h2 id="history-title" className="rw-section-title">
+              History
+            </h2>
+            <button type="button" className="btn btn-sm btn-quiet" onClick={() => refreshCoins().then(() => loadLedger().then(setLedger))}>
+              Refresh
+            </button>
+          </div>
+          <ul className="ledger panel px-4">
+            {ledger.map((row) => (
+              <li key={row.id}>
+                <span>{ledgerLabel(row)}</span>
+                <span className={row.amount > 0 ? "plus" : "minus"}>
+                  {row.amount > 0 ? "+" : ""}
+                  {row.amount}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
+  );
+}
+
+// What an item looks like, on its shop card
+function ItemPreview({ item, name, look }: { item: Item; name: string; look: Look | null }) {
+  const me = useMe();
+  switch (item.kind) {
+    case "theme": {
+      const [page, surface, accent, second] = item.swatch ?? [];
+      return (
+        <span className="theme-swatch" style={{ background: page }}>
+          <i style={{ background: surface, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.05)" }} />
+          <i style={{ background: accent }} />
+          <i style={{ background: second }} />
+        </span>
+      );
+    }
+    case "frame":
+      return (
+        <Framed frame={item.id}>
+          <Avatar name={name} look={me?.look} size="lg" />
+        </Framed>
+      );
+    case "name_color":
+      return <FlairName name={name} flair={{ ...flairOf(look), name_color: item.id }} className="text-2xl font-bold tracking-tight" />;
+    case "title":
+      return (
+        <span className="text-center">
+          <FlairName name={name} flair={{ ...flairOf(look), title: item.id }} withTitle className="block text-lg font-bold" />
+        </span>
+      );
+    case "font": {
+      loadFont(item);
+      return (
+        <span className="text-[26px] leading-none" style={{ fontFamily: item.family }}>
+          {name}
+        </span>
+      );
+    }
+    case "confetti":
+      return (
+        <span className="relative block h-full w-full" aria-hidden="true">
+          {Array.from({ length: 9 }, (_, i) => (
+            <span
+              key={i}
+              className="absolute"
+              style={
+                {
+                  left: `${10 + ((i * 37) % 80)}%`,
+                  top: `${12 + ((i * 53) % 70)}%`,
+                  transform: `rotate(${(i * 47) % 360}deg)`,
+                  color: ["#e69f00", "#17734f", "#0072b2", "#cc79a7"][i % 4],
+                  fontSize: 14 + (i % 3) * 5,
+                } as CSSProperties
+              }
+            >
+              {item.text}
+            </span>
+          ))}
+        </span>
+      );
+  }
+}
+
+export default Rewards;

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type
 import { flushSync } from "react-dom";
 import {
   MAX_MESSAGE,
+  cardsAvailable,
   fileSize,
   messageSummary,
   removeChatFile,
@@ -12,7 +13,23 @@ import {
 import { gifsEnabled } from "../lib/gifs";
 import { toggleFormat, type Format } from "../lib/messageText";
 import GifPicker from "./GifPicker";
-import { IconBold, IconCheck, IconCode, IconEyeOff, IconFile, IconItalic, IconPaperclip, IconPencil, IconSend, IconX } from "./Icons";
+import { ShareDeadline } from "./ChatPlanning";
+import StickerTray from "./StickerTray";
+import {
+  IconBold,
+  IconCalendar,
+  IconCheck,
+  IconCode,
+  IconEyeOff,
+  IconFile,
+  IconItalic,
+  IconPaperclip,
+  IconPencil,
+  IconPlus,
+  IconSend,
+  IconSticker,
+  IconX,
+} from "./Icons";
 
 // The box at the bottom of a study buddy chat. One row: attach, the message, GIF, Send. Above it, only while
 // they apply: the message being replied to or edited, and the file being attached.
@@ -40,6 +57,10 @@ type Props = {
   onCancelEdit: () => void;
   onSaveEdit: (message: ChatMessage, body: string) => Promise<void>;
   onSend: (draft: Draft) => Promise<void>;
+  // The chat's course, so Share a deadline lists its deadlines first (null for a friend chat)
+  course?: string | null;
+  // Plan a study session: opened by the chat, which knows the conversation
+  onPlanSession?: () => void;
 };
 
 // Touch keyboards have no Shift+Enter, so Enter is a new line there and the Send button sends
@@ -63,7 +84,15 @@ export default function ChatComposer({
   onCancelEdit,
   onSaveEdit,
   onSend,
+  course = null,
+  onPlanSession,
 }: Props) {
+  // The + menu (attach, share a deadline, plan a session), the sticker tray and the deadline picker
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [stickersOpen, setStickersOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const plusRef = useRef<HTMLDivElement>(null);
+  const cards = cardsAvailable();
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
@@ -91,6 +120,22 @@ export default function ChatComposer({
       setDraftBeforeEdit(null);
     }
   }
+
+  useEffect(() => {
+    if (!plusOpen) return;
+    function onDown(e: PointerEvent) {
+      if (!plusRef.current?.contains(e.target as Node)) setPlusOpen(false);
+    }
+    function onKey(e: globalThis.KeyboardEvent) {
+      if (e.key === "Escape") setPlusOpen(false);
+    }
+    document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [plusOpen]);
 
   // And the cursor goes to the end of it
   useEffect(() => {
@@ -263,6 +308,27 @@ export default function ChatComposer({
         />
       )}
 
+      {stickersOpen && (
+        <StickerTray
+          onClose={() => setStickersOpen(false)}
+          onPick={(id) => {
+            setStickersOpen(false);
+            send({ sticker_id: id }, () => {});
+          }}
+        />
+      )}
+
+      {sharing && (
+        <ShareDeadline
+          course={course}
+          onClose={() => setSharing(false)}
+          onShare={(card) => {
+            setSharing(false);
+            send({ deadline_card: card }, () => {});
+          }}
+        />
+      )}
+
       {editing && (
         <div className="composer-reply">
           <span className="msg-quote">
@@ -329,16 +395,87 @@ export default function ChatComposer({
             if (file) attach(file);
           }}
         />
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Attach a file"
-          title="Attach a file"
-          disabled={disabled || attachment !== null || editing !== null}
-          onClick={() => fileRef.current?.click()}
-        >
-          <IconPaperclip size={18} />
-        </button>
+        {cards ? (
+          <div ref={plusRef} className="composer-plus">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="More: attach, share a deadline, plan a session"
+              aria-expanded={plusOpen}
+              title="Attach, share or plan"
+              disabled={disabled || editing !== null}
+              onClick={() => setPlusOpen((v) => !v)}
+            >
+              <IconPlus size={20} className={`transition-transform ${plusOpen ? "rotate-45" : ""}`} />
+            </button>
+            {plusOpen && (
+              <div className="plus-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={attachment !== null}
+                  onClick={() => {
+                    setPlusOpen(false);
+                    fileRef.current?.click();
+                  }}
+                >
+                  <span className="menu-icon">
+                    <IconPaperclip size={16} />
+                  </span>
+                  <span>
+                    Attach a file
+                    <small>Photos, PDFs, anything up to 25 MB</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setPlusOpen(false);
+                    setSharing(true);
+                  }}
+                >
+                  <span className="menu-icon">
+                    <IconFile size={16} />
+                  </span>
+                  <span>
+                    Share a deadline
+                    <small>They can add it to their calendar</small>
+                  </span>
+                </button>
+                {onPlanSession && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setPlusOpen(false);
+                      onPlanSession();
+                    }}
+                  >
+                    <span className="menu-icon">
+                      <IconCalendar size={16} />
+                    </span>
+                    <span>
+                      Plan a study session
+                      <small>Pick a time, see who's going</small>
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Attach a file"
+            title="Attach a file"
+            disabled={disabled || attachment !== null || editing !== null}
+            onClick={() => fileRef.current?.click()}
+          >
+            <IconPaperclip size={18} />
+          </button>
+        )}
         <textarea
           ref={textRef}
           value={text}
@@ -384,6 +521,18 @@ export default function ChatComposer({
               </button>
             ))}
           </div>
+        )}
+        {cards && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Send a sticker"
+            title="Stickers"
+            disabled={disabled || editing !== null}
+            onClick={() => setStickersOpen(true)}
+          >
+            <IconSticker size={20} />
+          </button>
         )}
         {gifsEnabled && (
           <button

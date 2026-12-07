@@ -184,3 +184,27 @@ test("reminders say how long the on-time streak is, from 3 and only for schoolwo
   const today = composeNotification({ ...delivery, kind: "today", data: { today: [lab, dentist], streak: 4 } } as DueRow);
   assert.match(today.body, /Keep your 4 in a row going\.$/);
 });
+
+test("a study session reminder says the course and time, never the place or topic", () => {
+  const payload = composeNotification({
+    ...delivery,
+    kind: "session",
+    data: { session_id: "12", conversation_id: "34", course: "CMPUT 174", time: "7:00 PM", place: "private place", topic: "private topic" } as never,
+  });
+  assert.deepEqual(payload, {
+    title: "Study session in an hour",
+    body: "Your CMPUT 174 study session starts at 7:00 PM.",
+    url: "/classmates?conversation=34",
+    tag: "session-12",
+    badge: 2,
+  });
+});
+
+test("a friend chat's study session reminder has no course", () => {
+  const payload = composeNotification({
+    ...delivery,
+    kind: "session",
+    data: { session_id: "1", conversation_id: "2", course: null, time: "9:30 AM" },
+  });
+  assert.equal(payload.body, "Your study session starts at 9:30 AM.");
+});
