@@ -72,15 +72,13 @@ export const LOOKS: Look[] = [
   },
 ];
 
-// The card's fonts: the app's own two, with the heading serif in its heavy display weights, which the rest of
-// the app doesn't use. Only wrapped needs them, so they're loaded when wrapped opens instead of with the app, under
-// names of their own so they can't change the app's headings. Google serves each in a few files, one per
-// alphabet; the latin ones have every character the card uses.
-export const CARD_SERIF = "Wrapped Serif";
-export const CARD_SANS = "Wrapped Sans";
-const FONT_CSS =
-  "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..900&display=swap";
-const ALIAS: Record<string, string> = { "Source Serif 4": CARD_SERIF, "IBM Plex Sans": CARD_SANS };
+// The card's font: the app's own, Figtree, with its heavy display weights (800 for the big numbers), which the
+// rest of the app doesn't use. Only wrapped needs them, so it's loaded when wrapped opens instead of with the app,
+// under a name of its own so it can't change the app's text. Google serves it in a few files, one per alphabet;
+// the latin one has every character the card uses.
+export const CARD_FONT = "Wrapped Figtree";
+const FONT_CSS = "https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&display=swap";
+const ALIAS: Record<string, string> = { Figtree: CARD_FONT };
 
 type FontFile = { family: string; url: string; weight: string };
 let fontFiles: Promise<FontFile[]> | null = null;
@@ -92,9 +90,15 @@ function latinFonts(): Promise<FontFile[]> {
       const url = block.match(/url\((https:[^)]+)\)/)?.[1];
       const family = ALIAS[block.match(/font-family:\s*'([^']+)'/)?.[1] ?? ""];
       const weight = block.match(/font-weight:\s*([\d ]+);/)?.[1].trim();
-      if (url && family && weight) files.set(url, { family, url, weight });
+      if (!url || !family || !weight) continue;
+      // Figtree is one file for every weight. Some browsers are sent one block per weight, all pointing at that
+      // file: merge them into one range, or the last block's weight would be the only one the card gets.
+      const seen = files.get(url)?.weight.split(" ").map(Number) ?? [];
+      const all = [...seen, ...weight.split(" ").map(Number)];
+      const [min, max] = [Math.min(...all), Math.max(...all)];
+      files.set(url, { family, url, weight: min === max ? String(min) : `${min} ${max}` });
     }
-    if (files.size < 2) throw new Error("no latin fonts");
+    if (files.size === 0) throw new Error("no latin fonts");
     return [...files.values()];
   })();
   // A failed try (offline) shouldn't stick: the next one tries again

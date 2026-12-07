@@ -1,11 +1,11 @@
 import { useId, type ReactNode, type Ref } from "react";
 import { longDate, weekLabel } from "../lib/planner";
 import { STREAK_MIN, type Wrapped } from "../lib/wrapped";
-import { CARD_H, CARD_SANS, CARD_SERIF, CARD_W, LOOKS, type Look, type Pattern } from "../lib/wrappedImage";
+import { CARD_FONT, CARD_H, CARD_W, LOOKS, type Look, type Pattern } from "../lib/wrappedImage";
 
 // Term wrapped as one loud poster, drawn as an SVG, made from Cohort's own pieces so it's fun to post and still
 // looks like the app: a bold color from the app, a pattern behind the big number made from something in the app
-// (see LOOKS in lib/wrappedImage.ts), the number in the heading serif at its heaviest with a hard shadow, and a
+// (see LOOKS in lib/wrappedImage.ts), the number in the app's font at its heaviest with a hard shadow, and a
 // tilted sticker that's a ticked deadline from the calendar. Then the rest of the numbers in big type, and the
 // person's own course codes with their calendar colors. Nothing about anyone else, because this gets posted.
 // Without `screen` it's the story-sized picture that's shared (lib/wrappedImage.ts). With `screen` it's drawn to
@@ -13,8 +13,7 @@ import { CARD_H, CARD_SANS, CARD_SERIF, CARD_W, LOOKS, type Look, type Pattern }
 // height, wide ones (computers) put the pattern on the left and the numbers on the right.
 
 const PAD = 72;
-const SERIF = `'${CARD_SERIF}', Georgia, serif`;
-const SANS = `'${CARD_SANS}', system-ui, sans-serif`;
+const FONT = `'${CARD_FONT}', system-ui, sans-serif`;
 // The story layout's column, and the room it needs under the pattern for the sticker, numbers and footer
 const COLUMN = CARD_W;
 const BELOW_ART = 976;
@@ -115,7 +114,7 @@ const COURSE_LINE = 70;
 const COURSE_GAP = 36;
 const DOT = 30;
 const courseWidth = (name: string, size: number) =>
-  name.startsWith("+") ? textWidth(name, SANS, 700, size) : (DOT + 14) * (size / COURSE_SIZE) + textWidth(name, SANS, 700, size);
+  name.startsWith("+") ? textWidth(name, FONT, 700, size) : (DOT + 14) * (size / COURSE_SIZE) + textWidth(name, FONT, 700, size);
 function courseLines(names: string[], width: number): string[][] {
   const lines: string[][] = [];
   const lineWidth = (line: string[]) => line.reduce((sum, name) => sum + courseWidth(name, COURSE_SIZE) + COURSE_GAP, -COURSE_GAP);
@@ -199,13 +198,13 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
   const ink = color("--wrap-ink");
 
   const heroText = String(w.survived);
-  const heroSize = fit(heroText, SERIF, 800, Math.min(640, art.h * 0.74), art.w * 0.78, -0.03);
+  const heroSize = fit(heroText, FONT, 800, Math.min(640, art.h * 0.74), art.w * 0.78, -0.03);
   const halo = Math.max(14, heroSize * 0.05);
   const drop = Math.max(10, heroSize * 0.035);
 
   const sticker = w.survived === 1 ? "deadline survived" : "deadlines survived";
-  const stickerSize = fit(sticker, SANS, 700, 58, art.w * 0.85 - 180);
-  const stickerW = 32 + 68 + 28 + textWidth(sticker, SANS, 700, stickerSize) + 44;
+  const stickerSize = fit(sticker, FONT, 700, 58, art.w * 0.85 - 180);
+  const stickerW = 32 + 68 + 28 + textWidth(sticker, FONT, 700, stickerSize) + 44;
   const stickerX = cx - stickerW / 2;
   const stickerY = art.y + art.h - 62;
 
@@ -230,7 +229,7 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
 
   // On a narrow phone the buttons sit where the footer goes; the footer is still on the shared picture
   const footRoom = screen ? (screen.buttonsLeft * W) / screen.w - 24 : Infinity;
-  const showFoot = foot.x + textWidth("mycohort.ca", SANS, 700, 40) <= footRoom;
+  const showFoot = foot.x + textWidth("mycohort.ca", FONT, 700, 40) <= footRoom;
 
   const summary = [`${w.term.label}, wrapped: ${w.survived} ${sticker}`, ...items.map((s) => `${s.label}: ${s.value}`)].join(". ");
 
@@ -248,10 +247,10 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
 
       {/* The logo and name, and the term */}
       <Mark x={head.left} y={78} size={68} ink={c.ink} pop={c.pop} clip={`${clip}-mark`} />
-      <text x={head.left + 86} y={132} fontFamily={SERIF} fontSize="60" fontWeight="700" fill={c.ink}>
+      <text x={head.left + 86} y={132} fontFamily={FONT} fontSize="60" fontWeight="700" fill={c.ink}>
         Cohort
       </text>
-      <text x={head.right} y={130} fontFamily={SANS} fontSize="44" fontWeight="600" fill={c.ink} textAnchor="end">
+      <text x={head.right} y={130} fontFamily={FONT} fontSize="44" fontWeight="600" fill={c.ink} textAnchor="end">
         {w.term.label}
       </text>
 
@@ -266,7 +265,7 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
               key={String(shadow)}
               x={cx + (shadow ? drop : 0)}
               y={cy + heroSize * 0.35 + (shadow ? drop : 0)}
-              fontFamily={SERIF}
+              fontFamily={FONT}
               fontSize={heroSize}
               fontWeight="800"
               letterSpacing={-heroSize * 0.03}
@@ -296,7 +295,7 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <text x={stickerX + 128} y={stickerY + 62 + stickerSize * 0.35} fontFamily={SANS} fontSize={stickerSize} fontWeight="700" fill={ink}>
+        <text x={stickerX + 128} y={stickerY + 62 + stickerSize * 0.35} fontFamily={FONT} fontSize={stickerSize} fontWeight="700" fill={ink}>
           {sticker}
         </text>
       </g>
@@ -308,7 +307,7 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
           const width = s.wide ? area.w : colW;
           return (
             <g key={s.label}>
-              <text x={x} y={y + 36 * k} fontFamily={SANS} fontSize={fit(s.label, SANS, 600, 34 * k, width)} fontWeight="600" fill={c.ink} opacity="0.8">
+              <text x={x} y={y + 36 * k} fontFamily={FONT} fontSize={fit(s.label, FONT, 600, 34 * k, width)} fontWeight="600" fill={c.ink} opacity="0.8">
                 {s.label}
               </text>
               {s.courses ? (
@@ -332,7 +331,7 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
                             strokeWidth={3 * k}
                           />
                         )}
-                        <text x={isMore ? at : at + (DOT + 14) * k} y={base} fontFamily={SANS} fontSize={size} fontWeight="700" fill={c.ink}>
+                        <text x={isMore ? at : at + (DOT + 14) * k} y={base} fontFamily={FONT} fontSize={size} fontWeight="700" fill={c.ink}>
                           {name}
                         </text>
                       </g>
@@ -340,7 +339,7 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
                   });
                 })
               ) : (
-                <text x={x} y={y + 112 * k} fontFamily={SERIF} fontSize={fit(s.value, SERIF, 800, 84 * k, width)} fontWeight="800" fill={c.ink}>
+                <text x={x} y={y + 112 * k} fontFamily={FONT} fontSize={fit(s.value, FONT, 800, 84 * k, width)} fontWeight="800" fill={c.ink}>
                   {s.value}
                 </text>
               )}
@@ -350,7 +349,7 @@ export default function WrappedCard({ stats: w, colors: courseColors, look: look
       )}
 
       {showFoot && (
-        <text x={foot.x} y={foot.y} fontFamily={SANS} fontSize="40" fontWeight="700" fill={c.ink}>
+        <text x={foot.x} y={foot.y} fontFamily={FONT} fontSize="40" fontWeight="700" fill={c.ink}>
           mycohort.ca
         </text>
       )}
@@ -436,7 +435,7 @@ function PatternArt({ pattern, art, c, names, courseColors, month }: PatternProp
     const gy = art.y + pad + headH;
     WEEKDAYS.forEach((d, i) =>
       shapes.push(
-        <text key={`wd${i}`} x={gx + i * cellW + 14} y={art.y + pad + 34} fontFamily={SANS} fontSize="28" fontWeight="600" fill={c.ink} opacity="0.4">
+        <text key={`wd${i}`} x={gx + i * cellW + 14} y={art.y + pad + 34} fontFamily={FONT} fontSize="28" fontWeight="600" fill={c.ink} opacity="0.4">
           {d}
         </text>
       )
@@ -454,7 +453,7 @@ function PatternArt({ pattern, art, c, names, courseColors, month }: PatternProp
       const y = gy + Math.floor(slot / 7) * cellH;
       const due = month?.days[`${start.slice(0, 8)}${String(day).padStart(2, "0")}`] ?? [];
       shapes.push(
-        <text key={`d${day}`} x={x + 12} y={y + 34} fontFamily={SANS} fontSize="26" fontWeight="500" fill={c.ink} opacity="0.45">
+        <text key={`d${day}`} x={x + 12} y={y + 34} fontFamily={FONT} fontSize="26" fontWeight="500" fill={c.ink} opacity="0.45">
           {day}
         </text>
       );
