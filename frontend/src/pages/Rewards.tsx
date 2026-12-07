@@ -10,7 +10,6 @@ import {
   loadLedger,
   loadQuests,
   questsResetIn,
-  refreshCoins,
   syncRewards,
   useCoins,
   useQuestsReady,
@@ -39,6 +38,7 @@ import {
 import Avatar from "../components/Avatar";
 import { BadgeMark, Coin, FlairName, Framed, PinnedBadges } from "../components/Flair";
 import Glider from "../components/Glider";
+import Sheet from "../components/Sheet";
 import { IconArrowRight, IconCheck, IconLock, IconPin } from "../components/Icons";
 
 // Rewards (Cohort 2): coins, this week's quests, badges, and the shop. Everything that pays is decided by the
@@ -58,6 +58,8 @@ function Rewards() {
   // Quests first: they change every week, so they're the reason to come back
   const tab: RewardsTab = TABS.some((t) => t.tab === params.get("tab")) ? (params.get("tab") as RewardsTab) : "quests";
   const [showEarn, setShowEarn] = useState(false);
+  // Coin history: out of the way, but there for "where did my coins go?" (unticking takes them back)
+  const [showHistory, setShowHistory] = useState(false);
   const look = useLook();
   const me = useMe();
   const [quests, setQuests] = useState<Quest[] | null>(null);
@@ -172,9 +174,22 @@ function Rewards() {
               <span className="tabular">{coins === null ? "—" : coins.toLocaleString()}</span>
             </div>
           </div>
-          <button type="button" className="rw-earn-toggle" aria-expanded={showEarn} onClick={() => setShowEarn((v) => !v)}>
-            How to earn <span aria-hidden="true">{showEarn ? "−" : "+"}</span>
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="rw-earn-toggle"
+              onClick={() => {
+                setShowHistory(true);
+                // Fresh each time it opens, so it includes what just paid
+                loadLedger().then(setLedger).catch(() => {});
+              }}
+            >
+              History
+            </button>
+            <button type="button" className="rw-earn-toggle" aria-expanded={showEarn} onClick={() => setShowEarn((v) => !v)}>
+              How to earn <span aria-hidden="true">{showEarn ? "−" : "+"}</span>
+            </button>
+          </div>
         </div>
         {showEarn && (
           <div className="rw-earn" aria-label="How to earn coins">
@@ -275,30 +290,6 @@ function Rewards() {
         </div>
       </section>
 
-      {/* ---------- History ---------- */}
-      {ledger && ledger.length > 0 && (
-        <section className="rw-section" aria-labelledby="history-title">
-          <div className="rw-section-head">
-            <h2 id="history-title" className="rw-section-title">
-              History
-            </h2>
-            <button type="button" className="btn btn-sm btn-quiet" onClick={() => refreshCoins().then(() => loadLedger().then(setLedger))}>
-              Refresh
-            </button>
-          </div>
-          <ul className="ledger panel px-4">
-            {ledger.map((row) => (
-              <li key={row.id}>
-                <span>{ledgerLabel(row)}</span>
-                <span className={row.amount > 0 ? "plus" : "minus"}>
-                  {row.amount > 0 ? "+" : ""}
-                  {row.amount}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
         </>
       )}
 
@@ -455,6 +446,33 @@ function Rewards() {
 
         </>
       )}
+      {showHistory && (
+        <Sheet title="Coin history" onClose={() => setShowHistory(false)}>
+          {ledger === null ? (
+            <div className="skel" style={{ height: 120 }} />
+          ) : ledger.length === 0 ? (
+            <p className="muted">Nothing yet. Tick a deadline on time to earn your first coins.</p>
+          ) : (
+            <ul className="ledger max-h-[60dvh] overflow-y-auto">
+              {ledger.map((row) => (
+                <li key={row.id}>
+                  <span>
+                    {ledgerLabel(row)}
+                    <span className="muted block text-xs">
+                      {new Date(row.created_at).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}
+                    </span>
+                  </span>
+                  <span className={row.amount > 0 ? "plus" : "minus"}>
+                    {row.amount > 0 ? "+" : ""}
+                    {row.amount}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="muted mt-3 text-xs">Your last 30. Unticking a deadline takes back what it paid.</p>
+        </Sheet>
+      )}
     </main>
   );
 }
@@ -466,7 +484,7 @@ function ItemPreview({ item, name, look }: { item: Item; name: string; look: Loo
     case "theme": {
       const [page, surface, accent, second] = item.swatch ?? [];
       return (
-        <span className="theme-swatch" style={{ background: page }}>
+        <span className={`theme-swatch${item.pattern ? " is-floral" : ""}`} style={{ background: page }}>
           <i style={{ background: surface, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.05)" }} />
           <i style={{ background: accent }} />
           <i style={{ background: second }} />
@@ -487,6 +505,15 @@ function ItemPreview({ item, name, look }: { item: Item; name: string; look: Loo
           <FlairName name={name} flair={{ ...flairOf(look), title: item.id }} withTitle className="block text-lg font-bold" />
         </span>
       );
+    case "app_font": {
+      loadFont(item);
+      return (
+        <span className="flex flex-col items-center gap-1 text-center" style={{ fontFamily: item.family }}>
+          <span className="text-[30px] font-semibold leading-none tracking-tight">Aa</span>
+          <span className="text-xs text-ink-2">Lab 4 · due Thu 11:59 PM</span>
+        </span>
+      );
+    }
     case "font": {
       loadFont(item);
       return (

@@ -10,14 +10,15 @@ import { supabase, supabaseConfigured } from "./supabase";
 // Theme and confetti are only for you. Frame, name color, title, font and pinned badges show to the people you share
 // an active chat with (conversation_flair()), next to your first name.
 
-export type ItemKind = "theme" | "frame" | "name_color" | "title" | "font" | "confetti";
+export type ItemKind = "theme" | "app_font" | "frame" | "name_color" | "title" | "font" | "confetti";
 
 export const KINDS: { kind: ItemKind; label: string; blurb: string }[] = [
   { kind: "theme", label: "Themes", blurb: "Reskin the whole app. Only you see it." },
+  { kind: "app_font", label: "App fonts", blurb: "Change the whole app's font. Only you see it." },
   { kind: "frame", label: "Frames", blurb: "A ring around your picture in chats." },
   { kind: "name_color", label: "Name colors", blurb: "Your name in chats and on your profile." },
   { kind: "title", label: "Titles", blurb: "A line under your name." },
-  { kind: "font", label: "Fonts", blurb: "The font your name and title show in." },
+  { kind: "font", label: "Name fonts", blurb: "The font your name shows in, in chats and on your profile." },
   { kind: "confetti", label: "Confetti", blurb: "What flies when a big tick lands. Only you see it." },
 ];
 
@@ -25,8 +26,11 @@ export type Item = {
   id: string;
   kind: ItemKind;
   name: string;
-  // theme: [page, surface, accent, second accent] for the swatch. font: the CSS font-family. title: the words.
+  // theme: [page, surface, accent, second accent] for the swatch. font and app_font: the CSS font-family.
+  // title: the words.
   swatch?: string[];
+  // A theme with a pattern rather than flat colors (its preview shows the pattern)
+  pattern?: boolean;
   family?: string;
   // Google Fonts family to load before showing a font
   load?: string;
@@ -41,6 +45,15 @@ export const ITEMS: Item[] = [
   { id: "theme-sunset", kind: "theme", name: "Sunset", swatch: ["#fdf3ec", "#ffffff", "#c2410c", "#f6a55e"] },
   { id: "theme-mono", kind: "theme", name: "Mono", swatch: ["#f4f4f4", "#ffffff", "#111111", "#8a8a8a"] },
   { id: "theme-gold", kind: "theme", name: "Gilded", swatch: ["#f8f4ea", "#fffdf7", "#8a6510", "#e3bf5a"] },
+  { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#fbf3f1", "#ffffff", "#a33a63", "#f1a9c0"], pattern: true },
+
+  // App fonts: only ones that stay easy to read in a calendar and a chat at small sizes. The louder fonts are name
+  // fonts only.
+  { id: "app-font-inter", kind: "app_font", name: "Inter", family: "'Inter', system-ui, sans-serif", load: "Inter:wght@400..700" },
+  { id: "app-font-plex", kind: "app_font", name: "IBM Plex Sans", family: "'IBM Plex Sans', system-ui, sans-serif", load: "IBM+Plex+Sans:wght@400;500;600;700" },
+  { id: "app-font-grotesk", kind: "app_font", name: "Space Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@400..700" },
+  { id: "app-font-atkinson", kind: "app_font", name: "Atkinson Hyperlegible", family: "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif", load: "Atkinson+Hyperlegible+Next:wght@400..700" },
+  { id: "app-font-literata", kind: "app_font", name: "Literata", family: "'Literata', Georgia, serif", load: "Literata:opsz,wght@7..72,400..700" },
 
   { id: "frame-ring", kind: "frame", name: "Ring" },
   { id: "frame-dashed", kind: "frame", name: "Stitched" },
@@ -90,6 +103,7 @@ export type Price = { id: string; kind: ItemKind; price: number; needs_badge: st
 
 export type Look = {
   theme: string | null;
+  app_font: string | null;
   frame: string | null;
   name_color: string | null;
   title: string | null;
@@ -99,7 +113,7 @@ export type Look = {
 };
 
 export const DEFAULT_LOOK: Look = {
-  theme: null, frame: null, name_color: null, title: null, font: null, confetti: null, pinned_badges: [],
+  theme: null, app_font: null, frame: null, name_color: null, title: null, font: null, confetti: null, pinned_badges: [],
 };
 
 // ---------- My look, shared by the whole app ----------
@@ -121,6 +135,7 @@ if (supabaseConfigured) {
     setTimeout(() => {
       look = null;
       applySkin(null);
+      applyAppFont(null);
       listeners.forEach((l) => l());
       if (id) loadLook().catch(() => {});
     }, 0);
@@ -130,6 +145,7 @@ if (supabaseConfigured) {
 function setLook(next: Look) {
   look = next;
   applySkin(next.theme);
+  applyAppFont(next.app_font);
   try {
     localStorage.setItem(CONFETTI_KEY, next.confetti ?? "");
   } catch {
@@ -156,8 +172,33 @@ export function applySavedSkin() {
   try {
     const skin = localStorage.getItem(SKIN_KEY);
     if (skin) document.documentElement.dataset.skin = skin;
+    applyAppFont(localStorage.getItem(APP_FONT_KEY), false);
   } catch {
     // Storage blocked
+  }
+}
+
+// The app font goes in place of Geist for headings and text (the --font-body and --font-heading tokens), set on
+// <html> so it wins over index.css. Name fonts still win on names, since they're set on the name itself.
+const APP_FONT_KEY = "cohort:app-font";
+
+export function applyAppFont(id: string | null, remember = true) {
+  const item = itemById(id);
+  const root = document.documentElement.style;
+  if (item?.kind === "app_font" && item.family) {
+    loadFont(item);
+    root.setProperty("--font-body", item.family);
+    root.setProperty("--font-heading", item.family);
+  } else {
+    root.removeProperty("--font-body");
+    root.removeProperty("--font-heading");
+  }
+  if (!remember) return;
+  try {
+    if (item) localStorage.setItem(APP_FONT_KEY, item.id);
+    else localStorage.removeItem(APP_FONT_KEY);
+  } catch {
+    // Storage blocked: it still applies once the look loads
   }
 }
 
@@ -174,10 +215,17 @@ export function myConfetti(): Item | undefined {
 
 export async function loadLook(): Promise<Look> {
   if (!supabaseConfigured) return DEFAULT_LOOK;
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("equipped_items")
-    .select("theme, frame, name_color, title, font, confetti, pinned_badges")
+    .select("theme, app_font, frame, name_color, title, font, confetti, pinned_badges")
     .maybeSingle();
+  // Before 20261217100000_app_fonts_floral.sql has run there's no app_font column: load the rest
+  if (error?.code === "42703") {
+    ({ data, error } = await supabase
+      .from("equipped_items")
+      .select("theme, frame, name_color, title, font, confetti, pinned_badges")
+      .maybeSingle());
+  }
   if (error) throw new Error(`Couldn't load your look: ${error.message}`);
   const loaded = { ...DEFAULT_LOOK, ...(data ?? {}) } as Look;
   setLook(loaded);

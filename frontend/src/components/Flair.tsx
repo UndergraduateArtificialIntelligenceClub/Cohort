@@ -12,7 +12,8 @@ export function Framed({ frame, children }: { frame: string | null | undefined; 
   return <span className={`framed ${frame}`}>{children}</span>;
 }
 
-// Someone's first name in their color and font, with their title under it when `withTitle`
+// Someone's first name in their color and font, with their title under it when `withTitle`. The font is only for
+// the name: titles always use the app's own font, so they stay readable.
 export function FlairName({
   name,
   flair,
@@ -35,9 +36,7 @@ export function FlairName({
         {name}
       </span>
       {withTitle && title && (
-        <span className="flair-title" style={style}>
-          {title}
-        </span>
+        <span className="flair-title">{title}</span>
       )}
     </>
   );
