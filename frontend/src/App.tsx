@@ -25,6 +25,8 @@ import NotificationSettings from "./components/NotificationSettings";
 import PageLoader from "./components/PageLoader";
 import SearchPalette from "./components/SearchPalette";
 import { lazyPage } from "./lib/lazyPage";
+import { rememberTab } from "./lib/lastTab";
+import { useQuestsReady } from "./lib/coins";
 import Login from "./pages/Login";
 
 // Every other page downloads only when it's opened, so the login page doesn't wait for the calendar library,
@@ -218,6 +220,7 @@ function App() {
                 {link.label}
                 {link.to === "/classmates" && <StudyBuddyBadge count={unread} />}
                 {link.to === "/upload" && <UploadBadge />}
+                {link.to === "/rewards" && <QuestsReadyDot />}
               </NavLink>
             ))}
           </div>
@@ -261,6 +264,7 @@ function App() {
             {label}
             {to === "/classmates" && <StudyBuddyBadge count={unread} />}
             {to === "/upload" && <UploadBadge />}
+            {to === "/rewards" && <QuestsReadyDot />}
           </NavLink>
         ))}
       </nav>
@@ -304,6 +308,15 @@ function App() {
   );
 }
 
+// A dot on the Rewards tab while a weekly quest is done and waiting to be claimed
+function QuestsReadyDot() {
+  const ready = useQuestsReady();
+  if (ready === 0) return null;
+  return (
+    <span className="ready-dot" aria-label={`${ready} quest${ready === 1 ? "" : "s"} ready to claim`} />
+  );
+}
+
 // Loads my look from the shop once I'm logged in, which puts my theme on the page (lib/shop.ts)
 function LookLoader() {
   useLook();
@@ -335,7 +348,9 @@ function AppPages({ children }: { children: ReactNode }) {
 // Around the pages, outside PageErrorBoundary (which starts over on every address), so it remembers the last tab.
 // display: contents, so it doesn't change the layout; index.css slides the page in by data-direction.
 function PageSlot({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // Where Manage account's Back goes (lib/lastTab.ts)
+  useEffect(() => rememberTab(pathname, search), [pathname, search]);
   const navigationType = useNavigationType();
   // Which way the new page slides in: from the right when moving to a tab further along the bar, from the left
   // when going back toward Calendar, and the usual small rise for anything else (Manage account, Wrapped).

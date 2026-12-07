@@ -90,6 +90,9 @@ if (supabaseConfigured) {
     setTimeout(() => {
       balance = null;
       emit();
+      ready = 0;
+      readyLoaded = false;
+      readyListeners.forEach((l) => l());
       if (id && listeners.size > 0) refreshCoins().catch(() => {});
     }, 0);
   });
@@ -124,8 +127,41 @@ export function useCoins(): number | null {
   return value;
 }
 
-// After something that might have paid (a tick, a planner tick): fetch the new balance and say how much it went up
+// ---------- Quests ready to claim, for the dot on the Rewards tab ----------
+
+let ready = 0;
+let readyLoaded = false;
+const readyListeners = new Set<() => void>();
+
+export function refreshQuestsReady(): Promise<void> {
+  if (!supabaseConfigured) return Promise.resolve();
+  readyLoaded = true;
+  return loadQuests()
+    .then((quests) => {
+      ready = quests.filter((q) => q.progress >= q.goal && !q.claimed).length;
+      readyListeners.forEach((l) => l());
+    })
+    .catch(() => {});
+}
+
+export function useQuestsReady(): number {
+  const value = useSyncExternalStore(
+    (l) => {
+      readyListeners.add(l);
+      return () => readyListeners.delete(l);
+    },
+    () => ready,
+  );
+  useEffect(() => {
+    if (!readyLoaded) refreshQuestsReady();
+  }, []);
+  return value;
+}
+
+// After something that might have paid (a tick, a planner tick): fetch the new balance and say how much it went up.
+// A quest may have finished too, so the Rewards tab's dot is checked again.
 export async function coinsAfter(): Promise<number> {
+  refreshQuestsReady();
   const before = balance;
   const after = await refreshCoins().catch(() => before ?? 0);
   return before === null ? 0 : after - before;
@@ -143,6 +179,7 @@ export async function claimQuest(key: QuestKey): Promise<void> {
   const { data, error } = await supabase.rpc("claim_quest", { p_key: key });
   if (error) throw new Error(error.message);
   setBalance(data as number);
+  refreshQuestsReady();
 }
 
 // Earn any badges reached since last time; returns the new ones so the page can celebrate them
