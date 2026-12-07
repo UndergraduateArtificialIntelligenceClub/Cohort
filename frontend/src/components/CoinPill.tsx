@@ -38,9 +38,9 @@ function CoinPill() {
     <Link
       ref={ref}
       key={bump}
-      to="/rewards"
+      to="/rewards?tab=shop"
       className={`coin-pill${bump ? " is-bumped" : ""}`}
-      aria-label={`${coins} coins. Open Rewards`}
+      aria-label={`${coins} coins. Open the shop`}
       title="Your coins"
     >
       <Coin />
