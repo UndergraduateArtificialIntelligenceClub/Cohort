@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import WrappedScreen from "../components/WrappedScreen";
+import WrappedView from "../components/WrappedView";
+import { assignColors, loadCourseColors, PALETTE } from "../lib/courseColors";
 import { longDate, todayISO } from "../lib/planner";
 import { supabaseConfigured } from "../lib/supabase";
 import {
@@ -13,14 +14,14 @@ import {
   WRAPPED_MIN,
   type Wrapped as WrappedStats,
 } from "../lib/wrapped";
-import { loadCardFont } from "../lib/wrappedImage";
+import { loadCardFonts } from "../lib/wrappedImage";
 
 // Term wrapped: your term in a few numbers, once it's over, with a picture to share. Not a tab: the calendar
 // shows a card when it's ready, and so does a notification. The rules and numbers are in lib/wrapped.ts.
 // /wrapped?preview shows the current term so far, for trying it out before a term has ended.
-// The look: one loud poster covering the whole screen (components/WrappedScreen.tsx).
+// The look: a page like the others, with the picture to share beside it (components/WrappedView.tsx).
 
-type Loaded = { stats: WrappedStats; preview: boolean } | "not-yet";
+type Loaded = { stats: WrappedStats; colors: Record<string, string>; preview: boolean } | "not-yet";
 
 function Wrapped() {
   const [params] = useSearchParams();
@@ -33,13 +34,21 @@ function Wrapped() {
     let stale = false;
     (async () => {
       const today = todayISO();
-      // The card's font loads alongside, so the card opens already in it. Without it the card uses the system font.
-      const [deadlines] = await Promise.all([loadWrappedDeadlines(), loadCardFont().catch(() => {})]);
+      // The picture's fonts load alongside, so it's measured in them. Without them it uses the fallback fonts.
+      // Course colors are the calendar's; if they can't load, each course gets its usual default.
+      const [deadlines, saved] = await Promise.all([
+        loadWrappedDeadlines(),
+        loadCourseColors().catch(() => ({})),
+        loadCardFonts().catch(() => {}),
+      ]);
       const term = wrappedTerm(deadlines, today) ?? (preview ? termOf(today) : null);
       if (!term) return "not-yet" as const;
       const stats = makeWrapped(deadlines, term, today, await loadWrappedExtras(term));
       // A preview of a term with nothing in it yet isn't worth showing
-      return stats.survived === 0 ? ("not-yet" as const) : { stats, preview: wrappedTerm(deadlines, today) === null };
+      if (stats.survived === 0) return "not-yet" as const;
+      const { choices } = assignColors(deadlines, saved);
+      const colors = Object.fromEntries(Object.entries(choices).map(([course, i]) => [course, PALETTE[i].hex]));
+      return { stats, colors, preview: wrappedTerm(deadlines, today) === null };
     })()
       .then((loaded) => !stale && setState(loaded))
       .catch((e: Error) => !stale && setError(e.message));
@@ -92,7 +101,7 @@ function Wrapped() {
     );
   }
 
-  return <WrappedScreen stats={state.stats} preview={state.preview} />;
+  return <WrappedView stats={state.stats} colors={state.colors} preview={state.preview} />;
 }
 
 export default Wrapped;

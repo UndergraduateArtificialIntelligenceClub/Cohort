@@ -12,8 +12,8 @@
 /* =========================================================
    Tokens
    ========================================================= */
-/* [data-theme="light"] also gives one element the light colors inside a dark page: the shared term wrapped
-   picture (lib/wrappedImage.ts) is always light. */
+/* [data-theme="light"] also gives one element the light colors inside a dark page: term wrapped's shared
+   picture (components/WrappedCard.tsx) reads its colors from one, so it's always light. */
 :root,
 [data-theme="light"] {
   color-scheme: light;
@@ -102,18 +102,6 @@
   /* Overshoots a little and settles: for things that should feel alive, like a tick popping */
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease: cubic-bezier(0.2, 0, 0, 1);
-
-  /* Term wrapped's card (components/WrappedCard.tsx). It's a picture people post, so it looks the same in both
-     themes and isn't redefined for dark mode. Text is --wrap-ink on every light color (7:1 or more) and
-     --wrap-paper on --wrap-ink. */
-  --wrap-ink: #141414;
-  --wrap-paper: #fffaf0;
-  --wrap-lime: #99f45c;
-  --wrap-purple: #b49dff;
-  --wrap-butter: #ffd23f;
-  --wrap-orange: #ff7a45;
-  --wrap-sky: #7fd0ff;
-  --wrap-pink: #ff8fcf;
 }
 
 /* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
@@ -1939,138 +1927,220 @@
     font-weight: 600;
   }
 
-  /* ---------- Term wrapped (pages/Wrapped.tsx, components/WrappedScreen.tsx and WrappedCard.tsx) ----------
-     One loud poster over the whole screen, the one place the app isn't a page: it's the picture people share, so
-     it's drawn as an SVG, and its colors are the --wrap ones in the tokens. The buttons float on it in the card's
-     own style: paper pills with a thick black edge and a hard shadow, like the sticker. */
-  .wrap-screen {
-    /* The buttons' height: bigger on a computer, where the poster is bigger */
-    --wrap-btn: 44px;
-    position: fixed;
-    inset: 0;
-    z-index: 45;
-    overflow: hidden;
-    background: var(--wrap-bg);
-    animation: fade-in 240ms var(--ease);
+  /* ---------- Term wrapped (pages/Wrapped.tsx, components/WrappedView.tsx and WrappedCard.tsx) ----------
+     A page like the others: panels, the heading serif for the numbers, course colors from the calendar. One
+     column on a phone; on a computer the picture to share sits on the right and stays in view. */
+  .wrapped {
+    display: grid;
+    /* minmax(0, ...), or the column grows to fit the widest chip row or chart and the page scrolls sideways */
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    max-width: 1040px;
+    align-items: start;
   }
 
-  .wrap-card {
-    display: block;
-    width: 100%;
-    height: 100%;
+  @media (min-width: 900px) {
+    .wrapped {
+      grid-template-columns: minmax(0, 1fr) 280px;
+      column-gap: var(--space-5);
+    }
+
+    .wrapped > * {
+      grid-column: 1;
+    }
+
+    .wrapped > .wrapped-wide {
+      grid-column: 1 / -1;
+    }
+
+    /* Beside everything else, from the top, so its rows don't push the others apart */
+    .wrapped > .wrapped-share {
+      position: sticky;
+      top: var(--space-5);
+      grid-column: 2;
+      grid-row: 1 / span 4;
+    }
+
+    /* With the preview notice above, the picture starts beside the hero, not beside the notice */
+    .wrapped:has(> .wrapped-wide) > .wrapped-share {
+      grid-row: 2 / span 4;
+    }
   }
 
-  /* The pattern's hop when the look changes, around its own middle */
-  .wrap-art {
-    transform-box: fill-box;
-    transform-origin: center;
+  .wrapped-hero {
+    padding: var(--space-5);
   }
 
-  .wrap-buttons {
-    position: absolute;
-    right: max(var(--space-4), env(safe-area-inset-right));
-    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  .wrapped-eyebrow {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-  }
-
-  .wrap-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    height: var(--wrap-btn);
-    padding: 0;
-    border: 3px solid var(--wrap-ink);
-    border-radius: 999px;
-    background: var(--wrap-paper);
-    box-shadow: 3px 3px 0 var(--wrap-ink);
-    color: var(--wrap-ink);
-    font: 800 17px / 1 "Baloo 2", system-ui, sans-serif;
-    cursor: pointer;
-    transition-property: translate, box-shadow;
-    transition-duration: var(--duration);
-    transition-timing-function: var(--ease);
-  }
-
-  .wrap-btn:hover:not(:disabled) {
-    translate: -1px -1px;
-    box-shadow: 4px 4px 0 var(--wrap-ink);
-  }
-
-  .wrap-btn:active:not(:disabled) {
-    translate: 2px 2px;
-    box-shadow: 1px 1px 0 var(--wrap-ink);
-  }
-
-  .wrap-btn:focus-visible {
-    outline: 3px solid var(--wrap-paper);
-    outline-offset: 3px;
-  }
-
-  .wrap-btn:disabled {
-    cursor: progress;
-  }
-
-  .wrap-btn-round {
-    width: var(--wrap-btn);
-  }
-
-  /* Share, in the look's bright color */
-  .wrap-btn-main {
-    padding: 0 var(--space-4) 0 14px;
-    background: var(--wrap-pop);
-  }
-
-  @media (min-width: 1024px) and (min-height: 640px) {
-    .wrap-screen {
-      --wrap-btn: 56px;
-    }
-
-    .wrap-btn-main {
-      padding: 0 var(--space-5) 0 var(--space-4);
-      font-size: 20px;
-    }
-
-    .wrap-buttons {
-      right: var(--space-6);
-      bottom: var(--space-6);
-      gap: var(--space-3);
-    }
-
-    .wrap-note {
-      right: var(--space-6);
-      bottom: calc(var(--space-6) + var(--wrap-btn) + var(--space-3));
-    }
-  }
-
-  .wrap-btn .spinner {
-    width: 16px;
-    height: 16px;
-    border-width: 2px;
-  }
-
-  /* "Saved to your downloads", or why the picture couldn't be made, just above the buttons */
-  .wrap-note {
-    position: absolute;
-    right: max(var(--space-4), env(safe-area-inset-right));
-    bottom: calc(var(--space-4) + var(--wrap-btn) + var(--space-3) + env(safe-area-inset-bottom));
-    max-width: min(360px, calc(100vw - 2 * var(--space-4)));
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-    border: 3px solid var(--wrap-ink);
-    border-radius: 14px;
-    background: var(--wrap-paper);
-    box-shadow: 3px 3px 0 var(--wrap-ink);
-    color: var(--wrap-ink);
-    font-size: var(--text-md);
+    color: var(--ink-2);
     font-weight: 500;
-    animation: fade-in var(--duration) var(--ease);
   }
 
-  .wrap-note.is-error {
-    background: var(--wrap-butter);
+  .wrapped-title {
+    margin-top: var(--space-4);
+    font: 600 var(--text-xl) / 1.15 var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+
+  .wrapped-number {
+    display: block;
+    margin-bottom: var(--space-1);
+    font-size: clamp(96px, 22vw, 168px);
+    line-height: 0.9;
+    letter-spacing: -0.035em;
+  }
+
+  .wrapped-courses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+  }
+
+  .wrapped-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+    gap: var(--space-3);
+  }
+
+  .wrapped-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-4);
+    animation: rise-in 320ms var(--ease) backwards;
+  }
+
+  .wrapped-stat:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .wrapped-stat:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .wrapped-stat:nth-child(n + 4) {
+    animation-delay: 120ms;
+  }
+
+  .wrapped-stat-label {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  .wrapped-stat-value {
+    font: 600 24px / 1.25 var(--font-heading);
+  }
+
+  .wrapped-stat-detail {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+
+  /* How you get things done: the one named result, across the whole row in the accent */
+  .wrapped-style {
+    grid-column: 1 / -1;
+    border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+    background: var(--accent-subtle);
+  }
+
+  .wrapped-style .wrapped-stat-value {
+    color: var(--accent);
+    font-size: var(--text-xl);
+  }
+
+  /* How much was ticked, under "Ticked done" */
+  .wrapped-bar {
+    display: block;
+    height: 6px;
+    margin-top: var(--space-2);
+    border-radius: 3px;
+    background: var(--subtle);
+    overflow: hidden;
+  }
+
+  .wrapped-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+
+  /* A column for every week, a dot for every deadline stacked from the bottom, the biggest week shaded */
+  .wrapped-weeks {
+    padding: var(--space-4);
+  }
+
+  .wrapped-chart {
+    --dot: clamp(6px, calc(120px / var(--most)), 12px);
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    min-height: calc(var(--most) * var(--dot) * 1.3 + var(--space-3));
+  }
+
+  .wrapped-chart > li {
+    display: flex;
+    flex: 1;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: calc(var(--dot) * 0.3);
+    min-width: 0;
+    padding: var(--space-1) 0;
+    border-radius: var(--radius);
+  }
+
+  .wrapped-chart > li.is-biggest {
+    background: var(--accent-subtle);
+  }
+
+  .wrapped-chart .dot {
+    width: min(var(--dot), 100%);
+    height: auto;
+    aspect-ratio: 1;
+    animation: wrapped-dot-in 360ms var(--spring) backwards;
+    animation-delay: calc(var(--i) * 30ms);
+  }
+
+  @keyframes wrapped-dot-in {
+    from {
+      opacity: 0;
+      scale: 0.3;
+    }
+  }
+
+  .wrapped-axis {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+
+  .wrapped-share {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  /* The picture, small. It's always in the light colors, so in dark mode its edge keeps it from glaring. */
+  .wrapped-preview {
+    display: block;
+    width: 100%;
+    max-width: 260px;
+    height: auto;
+    margin: 0 auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-float);
   }
 
   /* ---------- "How ready are you?" and "How cooked are you?" (components/ExamPollCard.tsx) ---------- */
