@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { addDeadline, classmatesDone, deleteCourse, deleteDeadline, loadDeadlines, setDone, updateDeadline } from "../lib/deadlines";
+import { useCachedState } from "../lib/cache";
+import { addDeadline, classmatesDone, deleteCourse, deleteDeadline, loadDeadlines, setDone, setManyDone, updateDeadline } from "../lib/deadlines";
 import {
   castExamVote,
   closePoll,
@@ -38,6 +39,7 @@ import FullCalendar from "@fullcalendar/react";
 import themePlugin from "@fullcalendar/react/themes/monarch";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
+import ConfirmDialog from "../components/ConfirmDialog";
 import AgendaList, { AgendaRow } from "../components/AgendaList";
 import ExamPollCard, { PollSummary } from "../components/ExamPollCard";
 import CalendarSidebar from "../components/CalendarSidebar";
@@ -49,7 +51,7 @@ import SavedPopup, { type SavedSummary } from "../components/SavedPopup";
 import TermProgress from "../components/TermProgress";
 import LastWeekCard from "../components/LastWeekCard";
 import DoneToast from "../components/DoneToast";
-import { rewardFor, type Reward } from "../lib/rewards";
+import { addedAfterDue, rewardFor, type Reward } from "../lib/rewards";
 import { IconPlus, IconX } from "../components/Icons";
 import { addDays, bySchedule, courseCount, edmontonNowISO, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
 import { useIsPhone } from "../lib/useIsPhone";
@@ -59,6 +61,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/monarch/theme.css";
 import "@fullcalendar/react/themes/monarch/palettes/purple.css";
 import Glider from "../components/Glider";
+import { SkeletonDeadlines } from "../components/Skeleton";
 
 // Lets a course color be passed to CSS as --c (used by .dot and .ev-pill in index.css)
 const courseVar = (color: string) => ({ "--c": color }) as CSSProperties;
@@ -92,7 +95,8 @@ function draft(date: string): Deadline {
 }
 
 function Calendar() {
-  const [deadlines, setDeadlines] = useState<Deadline[] | null>(null);
+  // Cached between visits (lib/cache.ts), so coming back to this tab shows the calendar at once while it loads again
+  const [deadlines, setDeadlines, deadlinesCached] = useCachedState<Deadline[] | null>("calendar:deadlines", null);
   const [error, setError] = useState("");
   // Ticking something done: the line that pops up, the term bar's newest bar, and rows that are popping (see celebrate)
   const [reward, setReward] = useState<(Reward & { id: number; detail?: string }) | null>(null);
@@ -174,7 +178,7 @@ function Calendar() {
   }, [searched, searchHandled, navigate]);
   // Saved course colors (lib/courseColors.ts). null when they couldn't be loaded, e.g. before the
   // course_colors migration is run: colors are then worked out the old way and nothing is saved.
-  const [savedColors, setSavedColors] = useState<ColorChoices | null>(null);
+  const [savedColors, setSavedColors] = useCachedState<ColorChoices | null>("calendar:colors", null);
   // Courses switched off and Hide done (#79), kept in this browser
   const [filters, setFilters] = useState(() => {
     const kept = loadFilters();
@@ -191,7 +195,7 @@ function Calendar() {
   // "How ready are you?" before an exam and "How cooked are you?" after it (lib/examPoll.ts). My answers so far;
   // null until they load, and it stays null if they can't (before the poll migrations are run), which just
   // means no cards.
-  const [examVotes, setExamVotes] = useState<ExamVote[] | null>(null);
+  const [examVotes, setExamVotes] = useCachedState<ExamVote[] | null>("calendar:exam-votes", null);
   // Cards that were skipped or closed, kept in this browser
   const [closedPolls, setClosedPolls] = useState(loadClosed);
   // "Your wrapped is ready" was closed just now (closing is remembered per term, lib/wrapped.ts)
@@ -200,33 +204,33 @@ function Calendar() {
     loadExamVotes()
       .then(setExamVotes)
       .catch(() => setExamVotes(null));
-  }, [fresh]);
+  }, [fresh, setExamVotes]);
   // The courses "How cooked are you?" is switched on for, while the team tries it on one course first. None until
   // they load, and none if they can't: then nobody is asked, which is the same as off.
-  const [cookedCourses, setCookedCourses] = useState<ReadonlySet<string>>(new Set());
+  const [cookedCourses, setCookedCourses] = useCachedState<ReadonlySet<string>>("calendar:cooked-courses", new Set());
   useEffect(() => {
     loadCookedCourses()
       .then(setCookedCourses)
       .catch(() => setCookedCourses(new Set()));
-  }, [fresh]);
+  }, [fresh, setCookedCourses]);
 
   // Dates that classmates moved and I haven't (lib/dateChanges.ts). Empty if they can't be loaded, e.g. before
   // the date changes migration is run: then nobody is asked anything.
-  const [dateSuggestions, setDateSuggestions] = useState<DateSuggestion[]>([]);
+  const [dateSuggestions, setDateSuggestions] = useCachedState<DateSuggestion[]>("calendar:date-suggestions", []);
   useEffect(() => {
     loadDateSuggestions()
       .then(setDateSuggestions)
       .catch(() => setDateSuggestions([]));
-  }, [fresh]);
+  }, [fresh, setDateSuggestions]);
   // "Move mine" or "Keep mine" was pressed: either way that question is answered
   const answered = (s: DateSuggestion) => setDateSuggestions((current) => current.filter((other) => other !== s));
   // The same for a final exam date classmates added, in a course where I have no final yet
-  const [finalSuggestions, setFinalSuggestions] = useState<FinalSuggestion[]>([]);
+  const [finalSuggestions, setFinalSuggestions] = useCachedState<FinalSuggestion[]>("calendar:final-suggestions", []);
   useEffect(() => {
     loadFinalSuggestions()
       .then(setFinalSuggestions)
       .catch(() => setFinalSuggestions([]));
-  }, [fresh]);
+  }, [fresh, setFinalSuggestions]);
   const finalAnswered = (s: FinalSuggestion) => setFinalSuggestions((current) => current.filter((other) => other !== s));
   // A card can outlive its suggestion (classmates moved back since it loaded). The database then refuses the
   // "yes" button; the card just goes, since there's nothing left to answer.
@@ -242,11 +246,12 @@ function Calendar() {
         setDeadlines(loaded);
         setError("");
       })
-      // A refresh in the background that fails says nothing: what's on screen is still right, just not new
+      // A refresh in the background that fails says nothing: what's on screen is still right, just not new. The
+      // same when this visit started from the cached calendar.
       .catch((e: Error) => {
-        if (fresh === 0) setError(e.message);
+        if (fresh === 0 && !deadlinesCached) setError(e.message);
       });
-  }, [fresh]);
+  }, [fresh, deadlinesCached, setDeadlines, setSavedColors]);
 
   // A course that's new to the calendar (first load, an upload, a typed-in course) gets its color saved,
   // so adding or removing other courses never changes it. Saved colors win over these.
@@ -257,7 +262,7 @@ function Calendar() {
     rememberCourseColors(added)
       .then(() => setSavedColors((current) => current && { ...added, ...current }))
       .catch(() => {}); // tried again next time; until then the colors are the same, just not saved
-  }, [deadlines, savedColors]);
+  }, [deadlines, savedColors, setSavedColors]);
 
   // Picked in the color picker. Shown at once, put back if saving fails. The other courses keep the colors
   // on screen right now: any that weren't saved yet are saved with it, so none of them can shift afterwards.
@@ -364,6 +369,28 @@ function Calendar() {
   // on the same row that close together are one. Only the same row: a ticked row stays put while it pops, so a
   // quick click on the next row down is meant for that row and ticks it.
   // 300ms: long enough to swallow a double-click's second click, short enough that a quick undo isn't ignored.
+  // "Tick all" on the late list: the ones waiting for "Tick them all?", then ticking them in one go. For someone who
+  // joined partway through a term, ones added after they were due count as on time (addedAfterDue in lib/rewards.ts).
+  const [tickingAll, setTickingAll] = useState<Deadline[] | null>(null);
+  async function tickAll(late: Deadline[]) {
+    const ids = new Set(late.flatMap((d) => (d.id ? [d.id] : [])));
+    const now = new Date().toISOString();
+    setError("");
+    setDeadlines(
+      (current) =>
+        current?.map((d) => (d.id && ids.has(d.id) ? { ...d, done: true, done_at: addedAfterDue(d) ? null : now } : d)) ?? null,
+    );
+    try {
+      const saved = await setManyDone([...ids]);
+      // The database's own times, in case this device's clock is off
+      setDeadlines((current) => current?.map((d) => (d.id && saved.has(d.id) ? { ...d, done_at: saved.get(d.id) } : d)) ?? null);
+    } catch (e) {
+      const before = new Map(late.map((d) => [d.id, d]));
+      setDeadlines((current) => current?.map((d) => (d.id && before.has(d.id) ? before.get(d.id)! : d)) ?? null);
+      setError((e as Error).message);
+    }
+  }
+
   const lastToggle = useRef({ id: "", at: 0 });
   async function toggleDone(deadline: Deadline) {
     const id = deadline.id ?? "";
@@ -376,8 +403,9 @@ function Calendar() {
       setReward(null);
     }
     const done = undoing ? false : !deadline.done;
-    // The database stamps the real time (done_at); this is the same moment, for the streak right away
-    const doneAt = done ? new Date().toISOString() : null;
+    // The database stamps the real time (done_at); this is the same moment, for the streak right away. Nothing for
+    // one added after it was due, which counts as on time (addedAfterDue in lib/rewards.ts).
+    const doneAt = done && !addedAfterDue(deadline) ? new Date().toISOString() : null;
     const apply = (value: boolean, at: string | null) =>
       setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, done: value, done_at: at } : d)) ?? null);
     apply(done, doneAt);
@@ -488,6 +516,10 @@ function Calendar() {
     return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
   });
   const showList = isPhone && view === "list" && hasDeadlines;
+  // First load with nothing cached (lib/cache.ts): placeholders in the shape of what's coming (components/Skeleton.tsx)
+  const loading = !deadlines && !error;
+  // A phone set to List: the placeholder list, not the month, which would otherwise show first and then jump
+  const loadingList = loading && isPhone && view === "list";
   // Phones show the grid in Month view, and also while there's nothing to list yet. Either way the tapped day's
   // section sits under it and "+" adds on that day, or an empty calendar's tapped day would do nothing.
   // Not while loading: the section would say nothing is due.
@@ -602,7 +634,6 @@ function Calendar() {
       </div>
       {isPhone && filterBar && <div className="cal-courses-row">{filterBar}</div>}
       {error && <p className="notice notice-error mb-4">{error}</p>}
-      {!deadlines && !error && <p className="muted mb-4">Loading deadlines...</p>}
       {deadlines && <LastWeekCard deadlines={deadlines} courseColors={courseColors} today={today} />}
       {wrapped && showWrapped && (
         <div className="notice notice-info mb-4 items-center" role="status">
@@ -725,7 +756,9 @@ function Calendar() {
           ))}
         </ul>
       )}
-      {showList ? (
+      {loadingList ? (
+        <SkeletonDeadlines label="Loading deadlines." rows={6} />
+      ) : showList ? (
         <AgendaList
           deadlines={settle(deadlines!)}
           courseColors={courseColors}
@@ -737,6 +770,7 @@ function Calendar() {
           onToggleDone={toggleDone}
           onShowWeek={showWeek}
           polled={pollsOpen}
+          onTickAll={setTickingAll}
         />
       ) : (
         <div className={isPhone ? undefined : "cal-layout"}>
@@ -846,6 +880,12 @@ function Calendar() {
             />
           </section>
           {!isPhone && emptyCard}
+          {/* Where the sidebar goes, so the month doesn't change size when the deadlines arrive */}
+          {loading && !isPhone && (
+            <aside className="side panel">
+              <SkeletonDeadlines label="Loading deadlines." />
+            </aside>
+          )}
           {hasDeadlines && !isPhone && (
             <CalendarSidebar
               deadlines={listed}
@@ -857,6 +897,7 @@ function Calendar() {
               onOpen={openDeadline}
               onToggleDone={toggleDone}
               onHoverDate={setHoveredDate}
+              onTickAll={setTickingAll}
             />
           )}
         </div>
@@ -984,6 +1025,21 @@ function Calendar() {
           colors={Object.values(courseColors)}
           onGone={clearReward}
         />
+      )}
+      {tickingAll && (
+        <ConfirmDialog
+          title={tickingAll.length === 1 ? "Tick off the late one?" : `Tick off all ${tickingAll.length} late?`}
+          confirmLabel="Tick all"
+          onCancel={() => setTickingAll(null)}
+          onConfirm={() => {
+            const late = tickingAll;
+            setTickingAll(null);
+            void tickAll(late);
+          }}
+        >
+          For catching up when you join partway through a term. Ones you added after they were due count as on time,
+          since they couldn't have been ticked here. You can untick any of them afterwards.
+        </ConfirmDialog>
       )}
     </main>
   );

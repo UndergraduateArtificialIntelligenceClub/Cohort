@@ -13,15 +13,18 @@ import {
   type Draft,
   type MessageReaction,
   type Reaction,
+  type PendingMessage,
 } from "../lib/chatMessages";
 import type { StudyGroupJoinMarker } from "../lib/studyBuddy";
 import { supabase } from "../lib/supabase";
 import ChatComposer from "./ChatComposer";
 import ChatMessage from "./ChatMessage";
+import MessageText from "./MessageText";
 import ConfirmDialog from "./ConfirmDialog";
 import EmojiPicker, { CustomizeReactions } from "./EmojiPicker";
 import Sheet from "./Sheet";
 import { IconAlert, IconCopy, IconEyeOff, IconPencil, IconPlus, IconReply, IconTrash } from "./Icons";
+import { SkeletonMessages } from "./Skeleton";
 
 // The messages and composer of one study buddy chat, pair or group: laying out the messages and join notices,
 // replies, reactions, editing and deleting my own messages, and the phone menu. StudyChatThread around it owns loading the messages, their live
@@ -89,6 +92,10 @@ type Props = {
   // Errors and notices, between the messages and the composer
   notices: ReactNode;
   onSend: (draft: Draft) => Promise<void>;
+  // My messages on their way (lib/chatMessages.ts), under the loaded ones, and what to do with one that failed
+  pending: PendingMessage[];
+  onRetry: (key: number) => void;
+  onRemovePending: (key: number) => void;
   // An edit or delete went through: the saved message, to show straight away (Realtime brings it to everyone else)
   onMessageChanged: (message: Message) => void;
 };
@@ -117,6 +124,9 @@ export default function ChatThread({
   closedText,
   notices,
   onSend,
+  pending,
+  onRetry,
+  onRemovePending,
   onMessageChanged,
 }: Props) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -282,13 +292,13 @@ export default function ChatThread({
   return (
     <>
       <div ref={listRef} onScroll={onScroll} role="log" aria-label="Messages" className="chat-list">
-        {loading && <p className="muted m-auto text-xs">Loading messages.</p>}
+        {loading && <SkeletonMessages label="Loading messages." />}
         {ready && truncated && (
           <button type="button" className="btn btn-quiet btn-sm shrink-0 self-center" disabled={loadingOlder} onClick={onShowOlder}>
             {loadingOlder ? "Loading older messages." : "Show older messages"}
           </button>
         )}
-        {ready && rows.length === 0 && <p className="muted m-auto text-center text-xs">{emptyText}</p>}
+        {ready && rows.length === 0 && pending.length === 0 && <p className="muted m-auto text-center text-xs">{emptyText}</p>}
         {ready &&
           rows.map((row, i) => {
             if (row.type === "join") {
@@ -328,6 +338,38 @@ export default function ChatThread({
               />
             );
           })}
+        {ready &&
+          pending.map((p) => (
+            <div key={`pending-${p.key}`} className={`msg is-mine is-pending${p.failed ? " is-failed" : ""}`}>
+              <div className="msg-main">
+                <div className="msg-line">
+                  <div className="bubble mine">
+                    {p.draft.body?.trim() ? (
+                      <MessageText body={p.draft.body.trim()} />
+                    ) : p.draft.file ? (
+                      <span>📎 {p.draft.file.name}</span>
+                    ) : (
+                      <span>GIF</span>
+                    )}
+                  </div>
+                </div>
+                {p.failed ? (
+                  <p className="msg-status" role="alert">
+                    <IconAlert size={14} />
+                    Not sent.
+                    <button type="button" className="link" onClick={() => onRetry(p.key)}>
+                      Retry
+                    </button>
+                    <button type="button" className="link" onClick={() => onRemovePending(p.key)}>
+                      Remove
+                    </button>
+                  </p>
+                ) : (
+                  <p className="msg-status">Sending…</p>
+                )}
+              </div>
+            </div>
+          ))}
       </div>
 
       {notices}

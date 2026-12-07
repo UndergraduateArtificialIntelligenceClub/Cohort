@@ -12,6 +12,14 @@ import { examsOverOn, termOf, WRAPPED_MIN, type Term } from "./wrapped";
 // Ticked on or before the day it was due, in Edmonton. An exam you sit counts whenever it's ticked: "How cooked are you?"
 // opens 3 hours after it starts, so it's often ticked the day after. A deadline ticked before done times were
 // recorded (done_at null) gets the benefit of the doubt.
+// Added to Cohort after its due day (Edmonton): it couldn't have been ticked on time here, so ticking it records no
+// time, which onTime() counts as on time. Someone who joins in week 6 can tick off weeks 1 to 5 without breaking
+// their streak. The database decides this for the saved copy (stamp_done_at() in
+// 20261215100000_tick_late_on_time.sql); this is the same rule for what's shown the moment it's ticked.
+export function addedAfterDue(d: Deadline): boolean {
+  return !!d.created_at && inEdmonton(d.created_at).date > d.date;
+}
+
 export function onTime(d: Deadline): boolean {
   if (!d.done) return false;
   if (!d.done_at || isSatExam(d)) return true;

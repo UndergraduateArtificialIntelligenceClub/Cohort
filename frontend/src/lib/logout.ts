@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { clearCache } from "./cache";
 import { clearFilters } from "./filters";
 import { clearParseJob } from "./parseJob";
 import { rememberNotificationsFor, turnOffNotifications, turnOffNotificationsAfterLogout } from "./notifications";
@@ -38,6 +39,8 @@ export function afterLogout(userId: string | undefined): void {
   clearParseJob();
   // Nor should the calendar filters, which name this person's courses
   clearFilters();
+  // Or anything the tabs kept from this account's last visit (lib/cache.ts)
+  clearCache();
 }
 
 // For a Log out button: whether this button's logout is still running (up to 3 seconds while notifications

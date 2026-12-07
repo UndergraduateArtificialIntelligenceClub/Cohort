@@ -73,6 +73,11 @@ export type Draft = {
   reply_to?: number | null;
 };
 
+// A message I sent that the chat hasn't loaded yet, shown straight away at the bottom, faded, until the real one
+// arrives (components/StudyChatThread.tsx). failed: why it didn't send, with Retry and Remove under it.
+// sentId: saved, waiting for the chat's next load to bring it in.
+export type PendingMessage = { key: number; draft: Draft; failed?: string; sentId?: number };
+
 // The newest messages after `after` (or in the whole chat), or with `before`, the ones just older than it.
 // truncated: there are older messages than the ones returned.
 export async function loadMessages(

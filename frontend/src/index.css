@@ -325,6 +325,11 @@
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }
+
+  /* At 1ms the placeholders' endless pulse would flicker, so they stay still */
+  .skel {
+    animation-name: none !important;
+  }
 }
 
 @keyframes fade-in {
@@ -358,6 +363,36 @@
 /* Phones: popups slide up from the bottom */
 @keyframes sheet-up {
   from {
+    transform: translateY(100%);
+  }
+}
+
+/* Placeholders while something loads (components/Skeleton.tsx): a slow, soft pulse */
+@keyframes skel-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* A popup closing (lib/useDialog.ts leaves a copy that plays these): the dark background clears, and the popup
+   sinks and fades on a computer or slides back down on a phone */
+@keyframes scrim-out {
+  to {
+    background-color: transparent;
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+
+@keyframes sink-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes sheet-down {
+  to {
     transform: translateY(100%);
   }
 }
@@ -503,6 +538,99 @@
     margin: 0 auto;
     padding: var(--space-6) var(--space-5) var(--space-7);
     animation: rise-in 200ms var(--ease);
+  }
+
+  /* ---------- Placeholders (components/Skeleton.tsx) ---------- */
+  .skel {
+    display: block;
+    border-radius: 6px;
+    background: var(--subtle);
+    animation: skel-pulse 1.6s ease-in-out infinite;
+  }
+
+  .skel-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .skel-heading {
+    width: 40%;
+    height: 18px;
+  }
+
+  .skel-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .skel-dot {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+  }
+
+  .skel-avatar {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+  }
+
+  .skel-lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .skel-line {
+    height: 12px;
+  }
+
+  .skel-line.is-short {
+    width: 30%;
+    height: 10px;
+  }
+
+  .skel-line.is-sub {
+    width: min(420px, 70%);
+    margin-top: var(--space-2);
+  }
+
+  .skel-title {
+    width: 180px;
+    height: 30px;
+  }
+
+  .skel-panel {
+    height: 320px;
+    margin-top: var(--space-5);
+    border-radius: var(--radius);
+  }
+
+  .skel-messages {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: auto;
+  }
+
+  .skel-bubble {
+    height: 34px;
+    border-radius: var(--radius);
+  }
+
+  .skel-bubble.is-mine {
+    align-self: flex-end;
+  }
+
+  /* A placeholder page appears in place; the real page slides in when its code arrives */
+  .page-slot > .page[role="status"] {
+    animation: none;
   }
 
   /* Holds the page without a box of its own (App.tsx). Its direction says which way the page came from. */
@@ -2796,6 +2924,16 @@
     animation: rise-in var(--duration) var(--ease);
   }
 
+  /* The copy left behind by a closed popup (lib/useDialog.ts): quicker than opening, speeding up as it goes */
+  .overlay.is-leaving {
+    pointer-events: none;
+    animation: scrim-out 200ms cubic-bezier(0.3, 0, 1, 1) forwards;
+  }
+
+  .overlay.is-leaving > .modal {
+    animation: sink-out 160ms cubic-bezier(0.3, 0, 1, 1) forwards;
+  }
+
   /* A popup takes focus itself when it opens (lib/useDialog.ts), so the ring would go round the whole popup */
   .modal:focus {
     outline: none;
@@ -3518,6 +3656,27 @@
   }
 
   /* The message a reply jumped to */
+  /* My message on its way (ChatThread.tsx): shown at once, faded until it's saved. A failed one says so in red,
+     with Retry and Remove. */
+  .msg.is-pending .bubble {
+    opacity: 0.6;
+    transition: opacity 200ms var(--ease);
+  }
+
+  .msg-status {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-top: 2px;
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+
+  .msg.is-failed .msg-status {
+    color: var(--danger);
+  }
+
   .msg.is-flashing .bubble {
     animation: msg-flash 1.2s var(--ease);
   }
@@ -5263,6 +5422,11 @@
     border: 0;
     border-radius: 16px 16px 0 0;
     animation: sheet-up 220ms var(--ease);
+  }
+
+  /* Closing: back down the way it came */
+  .overlay.is-leaving > .modal {
+    animation: sheet-down 220ms cubic-bezier(0.3, 0, 1, 1) forwards;
   }
 
   /* Grab handle */
