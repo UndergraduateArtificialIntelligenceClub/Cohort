@@ -8,6 +8,8 @@ import {
   topReactions,
   loadReactions,
   react,
+  reactSticker,
+  cardsAvailable,
   saveQuickReactions,
   type ChatMessage as Message,
   type Draft,
@@ -17,13 +19,19 @@ import {
 } from "../lib/chatMessages";
 import type { StudyGroupJoinMarker } from "../lib/studyBuddy";
 import { supabase } from "../lib/supabase";
+import type { Flair } from "../lib/shop";
+import { loadSessions, type Rsvp, type StudySession } from "../lib/sessions";
+import { loadHiddenStickers, reportSticker, saveSticker } from "../lib/stickers";
+import { DeadlineCardView, SessionCard } from "./ChatCards";
+import ChatSticker from "./ChatSticker";
+import StickerTray from "./StickerTray";
 import ChatComposer from "./ChatComposer";
 import ChatMessage from "./ChatMessage";
 import MessageText from "./MessageText";
 import ConfirmDialog from "./ConfirmDialog";
 import EmojiPicker, { CustomizeReactions } from "./EmojiPicker";
 import Sheet from "./Sheet";
-import { IconAlert, IconCopy, IconEyeOff, IconPencil, IconPlus, IconReply, IconTrash } from "./Icons";
+import { IconAlert, IconCopy, IconEyeOff, IconPencil, IconPlus, IconReply, IconSticker, IconTrash } from "./Icons";
 import { SkeletonMessages } from "./Skeleton";
 
 // The messages and composer of one study buddy chat, pair or group: laying out the messages and join notices,
@@ -98,6 +106,14 @@ type Props = {
   onRemovePending: (key: number) => void;
   // An edit or delete went through: the saved message, to show straight away (Realtime brings it to everyone else)
   onMessageChanged: (message: Message) => void;
+  // Someone's looks from the shop (lib/shop.ts), for their frame and name
+  flairOf?: (userId: string) => Flair | undefined;
+  // The chat's course (null for a friend chat), for sharing deadlines from it first
+  course?: string | null;
+  // Opens "Plan a study session" (StudyChatThread owns it, since it needs the conversation)
+  onPlanSession?: () => void;
+  // Bumped by StudyChatThread after a session is planned, so the cards load again
+  sessionRevision?: number;
 };
 
 export default function ChatThread({
@@ -128,6 +144,10 @@ export default function ChatThread({
   onRetry,
   onRemovePending,
   onMessageChanged,
+  flairOf,
+  course = null,
+  onPlanSession,
+  sessionRevision = 0,
 }: Props) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   // My message being edited in the composer, and the one waiting for "Delete it?"
@@ -150,6 +170,33 @@ export default function ChatThread({
   // reconnecting)
   const reactionsAskedFor = useRef(new Set<number>());
   const shownIds = useRef<number[]>([]);
+  // Stickers: which message I'm reacting to with one, the sticker opened for Save / Report, and the ones I reported
+  const [stickerReactFor, setStickerReactFor] = useState<Message | null>(null);
+  const [stickerOpen, setStickerOpen] = useState<{ id: string; mine: boolean } | null>(null);
+  const [hiddenStickers, setHiddenStickers] = useState<Set<string>>(new Set());
+  // Study sessions planned in this chat, and who's going
+  const [sessions, setSessions] = useState<{ byId: Map<number, StudySession>; rsvps: Rsvp[] }>({ byId: new Map(), rsvps: [] });
+  const [sessionLoads, setSessionLoads] = useState(0);
+  const sessionIds = messages.flatMap((m) => (m.session_id ? [m.session_id] : [])).join(",");
+
+  useEffect(() => {
+    if (!cardsAvailable()) return;
+    loadHiddenStickers().then(setHiddenStickers);
+  }, []);
+
+  useEffect(() => {
+    const ids = sessionIds ? sessionIds.split(",").map(Number) : [];
+    if (ids.length === 0) return;
+    let live = true;
+    loadSessions(ids)
+      .then(({ sessions: loaded, rsvps }) => {
+        if (live) setSessions({ byId: new Map(loaded.map((x) => [x.id, x])), rsvps });
+      })
+      .catch((e: Error) => live && setError(e.message));
+    return () => {
+      live = false;
+    };
+  }, [sessionIds, sessionLoads, sessionRevision]);
 
   const putReactions = useCallback((rows: MessageReaction[]) => {
     setReactions((current) => {
@@ -219,6 +266,8 @@ export default function ChatThread({
   // Tap the same reaction again to take it back; tap another to switch
   async function toggleReaction(message: Message, emoji: Reaction) {
     const mineNow = reactions.get(message.id)?.find((r) => r.user_id === me);
+    // A sticker chip (ChatMessage names them "sticker:<id>"): only mine can be taken back
+    if (emoji.startsWith("sticker:")) return setStickerReaction(message, null);
     const next = mineNow?.emoji === emoji ? null : emoji;
     putReactions([{ message_id: message.id, user_id: me, emoji: next }]);
     setError("");
@@ -228,6 +277,47 @@ export default function ChatThread({
       putReactions([mineNow ?? { message_id: message.id, user_id: me, emoji: null }]);
       setError(e instanceof Error ? e.message : "Couldn't react.");
     }
+  }
+
+  // React with one of my stickers, or take mine back with null
+  async function setStickerReaction(message: Message, stickerId: string | null) {
+    const mineNow = reactions.get(message.id)?.find((r) => r.user_id === me);
+    putReactions([{ message_id: message.id, user_id: me, emoji: null, sticker_id: stickerId }]);
+    setError("");
+    try {
+      await reactSticker(message.id, stickerId);
+    } catch (e) {
+      putReactions([mineNow ?? { message_id: message.id, user_id: me, emoji: null, sticker_id: null }]);
+      setError(e instanceof Error ? e.message : "Couldn't react.");
+    }
+  }
+
+  // What a card message shows instead of a bubble
+  function cardFor(m: Message): ReactNode {
+    if (m.content_kind === "sticker") {
+      return (
+        <ChatSticker
+          id={m.sticker_id}
+          seed={m.id}
+          hidden={!!m.sticker_id && hiddenStickers.has(m.sticker_id)}
+          onOpen={m.sticker_id ? () => setStickerOpen({ id: m.sticker_id!, mine: m.sender === me }) : undefined}
+        />
+      );
+    }
+    if (m.content_kind === "deadline" && m.deadline_card) return <DeadlineCardView card={m.deadline_card} mine={m.sender === me} />;
+    if (m.content_kind === "session" && m.session_id) {
+      return (
+        <SessionCard
+          session={sessions.byId.get(m.session_id)}
+          rsvps={sessions.rsvps}
+          me={me}
+          nameOf={nameOf}
+          canAnswer={canSend}
+          onChanged={() => setSessionLoads((n) => n + 1)}
+        />
+      );
+    }
+    return undefined;
   }
 
   function jumpTo(messageId: number) {
@@ -264,7 +354,7 @@ export default function ChatThread({
   const reportable = (m: Message) => (onReport && m.sender !== me ? () => onReport(m) : undefined);
   // Only my own messages, while the chat can take messages (the database's rule too). A GIF has no text to edit;
   // a file's caption can be edited.
-  const editable = (m: Message) => canSend && m.sender === me && !m.deleted_at && !m.gif_id;
+  const editable = (m: Message) => canSend && m.sender === me && !m.deleted_at && !m.gif_id && !m.content_kind;
   const deletable = (m: Message) => canSend && m.sender === me && !m.deleted_at;
   const startEdit = (m: Message) => {
     setReplyTo(null);
@@ -282,7 +372,7 @@ export default function ChatThread({
     return [
       editable(m) && { label: "Edit", Icon: IconPencil, run: () => startEdit(m) },
       canSend && { label: "Reply", Icon: IconReply, run: () => reply(m) },
-      m.body && { label: "Copy text", Icon: IconCopy, run: () => void navigator.clipboard.writeText(m.body ?? "").catch(console.error) },
+      m.body && !m.content_kind && { label: "Copy text", Icon: IconCopy, run: () => void navigator.clipboard.writeText(m.body ?? "").catch(console.error) },
       onMarkUnread && m.sender !== me && { label: "Mark unread", Icon: IconEyeOff, run: () => onMarkUnread(m) },
       report && { label: "Report message", Icon: IconAlert, run: report, danger: true },
       deletable(m) && { label: "Delete message", Icon: IconTrash, run: () => setDeleting(m), danger: true },
@@ -320,6 +410,9 @@ export default function ChatThread({
                 me={me}
                 nameOf={nameOf}
                 look={lookOf?.(m.sender)}
+                flair={flairOf?.(m.sender)}
+                card={m.content_kind ? cardFor(m) : undefined}
+                onStickerReact={canSend && cardsAvailable() ? () => setStickerReactFor(m) : undefined}
                 original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
                 reactions={reactions.get(m.id) ?? []}
                 top={top}
@@ -348,6 +441,10 @@ export default function ChatThread({
                       <MessageText body={p.draft.body.trim()} />
                     ) : p.draft.file ? (
                       <span>📎 {p.draft.file.name}</span>
+                    ) : p.draft.sticker_id ? (
+                      <span>Sticker</span>
+                    ) : p.draft.deadline_card ? (
+                      <span>📅 {p.draft.deadline_card.title}</span>
                     ) : (
                       <span>GIF</span>
                     )}
@@ -386,6 +483,8 @@ export default function ChatThread({
           onCancelEdit={() => setEditing(null)}
           onSaveEdit={saveEdit}
           onSend={onSend}
+          course={course}
+          onPlanSession={onPlanSession}
         />
       ) : (
         <p className="chat-bottom muted border-t border-border px-4 py-3 text-sm">{closedText}</p>
@@ -408,6 +507,19 @@ export default function ChatThread({
                   {emoji}
                 </button>
               ))}
+              {cardsAvailable() && (
+                <button
+                  type="button"
+                  className="reaction-more"
+                  aria-label="React with a sticker"
+                  onClick={() => {
+                    setStickerReactFor(menuFor);
+                    setMenuFor(null);
+                  }}
+                >
+                  <IconSticker size={20} />
+                </button>
+              )}
               <button
                 type="button"
                 className="reaction-more"
@@ -459,6 +571,25 @@ export default function ChatThread({
         />
       )}
 
+      {stickerReactFor && (
+        <StickerTray
+          title="React with a sticker"
+          onClose={() => setStickerReactFor(null)}
+          onPick={(id) => {
+            setStickerReaction(stickerReactFor, id);
+            setStickerReactFor(null);
+          }}
+        />
+      )}
+
+      {stickerOpen && (
+        <StickerActions
+          sticker={stickerOpen}
+          onClose={() => setStickerOpen(null)}
+          onHidden={(id) => setHiddenStickers((h) => new Set([...h, id]))}
+        />
+      )}
+
       {customizing && (
         <CustomizeReactions
           quick={quick}
@@ -483,5 +614,95 @@ export default function ChatThread({
         </ConfirmDialog>
       )}
     </>
+  );
+}
+
+// Tapping a sticker: save it to my tray, or report it (which hides it for me at once)
+function StickerActions({
+  sticker,
+  onClose,
+  onHidden,
+}: {
+  sticker: { id: string; mine: boolean };
+  onClose: () => void;
+  onHidden: (id: string) => void;
+}) {
+  const [state, setState] = useState<"idle" | "busy" | "saved" | "reporting">("idle");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+
+  async function run(work: () => Promise<void>, after: () => void) {
+    setError("");
+    const before = state;
+    setState("busy");
+    try {
+      await work();
+      after();
+    } catch (e) {
+      setError((e as Error).message);
+      setState(before);
+    }
+  }
+
+  return (
+    <Sheet title="Sticker" onClose={onClose}>
+      <div className="flex flex-col items-center gap-4">
+        <div className="h-40 w-40">
+          <ChatSticker id={sticker.id} seed={0} />
+        </div>
+        {state === "reporting" ? (
+          <form
+            className="flex w-full flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!reason.trim()) return;
+              run(() => reportSticker(sticker.id, reason), () => {
+                onHidden(sticker.id);
+                onClose();
+              });
+            }}
+          >
+            <textarea
+              className="input min-h-20 py-2"
+              value={reason}
+              maxLength={1000}
+              placeholder="What's wrong with it?"
+              aria-label="What's wrong with it?"
+              onChange={(e) => setReason(e.target.value)}
+              autoFocus
+            />
+            <p className="muted text-xs">The Cohort team sees the sticker and your reason. It's hidden for you right away.</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn btn-quiet" onClick={() => setState("idle")}>
+                Back
+              </button>
+              <button type="submit" className="btn btn-danger" disabled={!reason.trim()}>
+                Report
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex w-full flex-col gap-2">
+            {!sticker.mine && (
+              <button
+                type="button"
+                className="btn btn-primary btn-lg btn-block"
+                disabled={state !== "idle"}
+                onClick={() => run(() => saveSticker(sticker.id), () => setState("saved"))}
+              >
+                {state === "saved" ? "Saved to your stickers" : "Save sticker"}
+              </button>
+            )}
+            {!sticker.mine && (
+              <button type="button" className="btn btn-quiet btn-block text-danger" onClick={() => setState("reporting")}>
+                Report sticker
+              </button>
+            )}
+            {sticker.mine && <p className="muted text-center text-sm">Your sticker. Manage your stickers from the sticker button in any chat.</p>}
+          </div>
+        )}
+        {error && <p className="error-text">{error}</p>}
+      </div>
+    </Sheet>
   );
 }

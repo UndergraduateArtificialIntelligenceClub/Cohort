@@ -35,6 +35,22 @@ function Privacy() {
           block or report.
         </li>
         <li>
+          <strong>Planner:</strong> the things you add to Today and Later, their times, and when you tick them off.
+          Ticked ones are deleted after the day they were ticked.
+        </li>
+        <li>
+          <strong>Stickers:</strong> the stickers you make (a small picture, made on your device from a photo you
+          pick; the photo itself is never uploaded), the ones you save, and stickers you report.
+        </li>
+        <li>
+          <strong>Study sessions:</strong> sessions you plan in a chat (the time, and the place and topic if you add
+          them) and whether you're going to ones others plan.
+        </li>
+        <li>
+          <strong>Rewards:</strong> your coins and what earned them, your badges, quests, what you buy in the shop and
+          what you're wearing. Coins can't be bought with money.
+        </li>
+        <li>
           <strong>Course library:</strong> syllabi you share and mistakes you report.
         </li>
         <li>
@@ -109,6 +125,18 @@ function Privacy() {
           joined, and the person who started it sees who they invited and whether they've answered. You only see
           messages sent after you joined, and once you leave, you can't open the group anymore. Members see your
           reactions, and you can edit or delete your messages in the group the same way.
+        </li>
+        <li>
+          <strong>In a chat:</strong> stickers, deadlines you share and study sessions you plan are messages like any
+          other, seen by whoever can see the chat. A shared deadline shows its course, title, day, time and weight,
+          and the other person can add a copy to their own calendar. Anyone you send a sticker to can save it and use
+          it in their own chats, but nobody is ever shown who made a sticker. If you delete your account, your
+          stickers are deleted everywhere, including copies others saved.
+        </li>
+        <li>
+          <strong>Your look:</strong> the people you share an active chat with (pair, friend or group) see your avatar
+          frame, name color, name font, title and up to 3 badges you pin. Never your coins, your other badges, your
+          quests or your theme.
         </li>
         <li>
           <strong>Exam poll:</strong> other students only ever see totals, like "62% said cooked", and only once

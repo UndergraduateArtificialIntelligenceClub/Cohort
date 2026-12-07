@@ -1,3 +1,4 @@
+import AddToToday from "./AddToToday";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Deadline } from "../types";
 import { courseLabel, itemName } from "../lib/courses";
@@ -85,6 +86,10 @@ export function AgendaRow({ deadline: d, color, onOpen, onToggleDone, popping = 
           {d.weight != null && ` · ${d.weight}%`}
         </span>
       </button>
+      {/* On the planner's Today list in one tap (components/PlannerPanel.tsx) */}
+      <span className="ag-plan">
+        <AddToToday deadline={d} />
+      </span>
     </li>
   );
 }

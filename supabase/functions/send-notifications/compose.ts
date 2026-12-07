@@ -51,7 +51,10 @@ export type DueRow =
   // A new term has started and none of its courses are on the calendar (20261203180000_new_term.sql)
   | Row<"new_term", { term: string; label: string }>
   // Classmates changed a date and this person hasn't (20261203190000_date_changes.sql)
-  | Row<"date_change", { changes: DateChange[] }>;
+  | Row<"date_change", { changes: DateChange[] }>
+  // A study session someone's going to starts within the hour (20261216140000_session_reminders.sql). course is
+  // null for a friend chat. time is Edmonton's, already worded ("7:00 PM").
+  | Row<"session", { session_id: string; conversation_id: string; course: string | null; time: string }>;
 
 // One suggestion. "move": classmates moved the deadline `title` from `from` to `to`. "final": classmates added
 // the course's final exam on `to`, and title and from are null.
@@ -334,6 +337,17 @@ export function composeNotification(row: DueRow): PushPayload {
         // Straight to where a syllabus goes in
         url: "/upload",
         tag: "new-term",
+        badge: row.badge,
+      };
+    case "session":
+      // The course and the time only. The place and topic are typed by people and would show on a lock screen.
+      return {
+        title: "Study session in an hour",
+        body: row.data.course
+          ? `Your ${row.data.course} study session starts at ${row.data.time}.`
+          : `Your study session starts at ${row.data.time}.`,
+        url: `/classmates?conversation=${row.data.conversation_id}`,
+        tag: `session-${row.data.session_id}`,
         badge: row.badge,
       };
     case "deadlines":

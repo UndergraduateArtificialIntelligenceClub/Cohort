@@ -17,7 +17,9 @@ import Footer from "./components/Footer";
 import Glider from "./components/Glider";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
 import UploadBadge from "./components/UploadBadge";
-import { IconBell, IconCalendar, IconSearch, IconUpload, IconUsers, Logo } from "./components/Icons";
+import { IconBell, IconCalendar, IconSearch, IconTrophy, IconUpload, IconUsers, Logo } from "./components/Icons";
+import CoinPill from "./components/CoinPill";
+import { useLook } from "./lib/shop";
 import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
 import PageLoader from "./components/PageLoader";
@@ -38,6 +40,8 @@ const Privacy = lazyPage(() => import("./pages/Privacy"));
 const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
 const loadStudyBuddy = () => import("./pages/StudyBuddy");
 const StudyBuddy = lazyPage(loadStudyBuddy);
+const loadRewards = () => import("./pages/Rewards");
+const Rewards = lazyPage(loadRewards);
 const Terms = lazyPage(() => import("./pages/Terms"));
 const loadUpload = () => import("./pages/Upload");
 const Upload = lazyPage(loadUpload);
@@ -54,6 +58,8 @@ const links = [
   { to: "/", label: "Calendar", icon: IconCalendar, load: loadCalendar },
   { to: "/upload", label: "Upload", icon: IconUpload, load: loadUpload },
   { to: "/classmates", label: "Classmates", icon: IconUsers, load: loadStudyBuddy },
+  // Coins, quests, badges and the shop (Cohort 2)
+  { to: "/rewards", label: "Rewards", icon: IconTrophy, load: loadRewards },
 ];
 
 // Start downloading a tab's page early. A failure is ignored here; opening the tab shows it with a way to try again.
@@ -192,6 +198,7 @@ function App() {
   return (
     <BrowserRouter>
       {session && <NotificationListener />}
+      {session && <LookLoader />}
       {!supabaseConfigured && (
         <p className="border-b border-border bg-subtle px-6 py-2 text-xs text-ink-2">
           Supabase isn't set up, so login is off. Add the keys to frontend/.env (see the README) to use login.
@@ -216,6 +223,7 @@ function App() {
           </div>
           {session && (
             <div className="nav-right">
+              <CoinPill />
               <button
                 type="button"
                 className="icon-btn nav-search"
@@ -264,6 +272,7 @@ function App() {
               <Route path="/" element={<Calendar />} />
               <Route path="/upload" element={<Upload />} />
               <Route path="/classmates" element={<StudyBuddy key={userId} userId={userId} />} />
+              <Route path="/rewards" element={<Rewards key={userId} />} />
               {/* The tab was called Study buddy until Dec 2026: old pushes, installed apps and links still open
                   /study-buddy, so send them on with their ?conversation= and ?chat= */}
               <Route path="/study-buddy" element={<ToClassmates />} />
@@ -293,6 +302,12 @@ function App() {
       <Footer inApp />
     </BrowserRouter>
   );
+}
+
+// Loads my look from the shop once I'm logged in, which puts my theme on the page (lib/shop.ts)
+function LookLoader() {
+  useLook();
+  return null;
 }
 
 // /study-buddy (the tab's old address) to /classmates, keeping which chat to open

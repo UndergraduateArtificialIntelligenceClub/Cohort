@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   fileLink,
   fileSize,
@@ -10,10 +10,13 @@ import {
 } from "../lib/chatMessages";
 import { knownGif, loadGif, type GifLook } from "../lib/gifs";
 import type { AvatarLook } from "../lib/avatar";
+import type { Flair } from "../lib/shop";
 import Avatar from "./Avatar";
+import { StickerThumb } from "./ChatSticker";
+import { FlairName, Framed } from "./Flair";
 import MessageText from "./MessageText";
 import ImageViewer from "./ImageViewer";
-import { IconAlert, IconCopy, IconDownload, IconEyeOff, IconFile, IconForward, IconMore, IconPencil, IconReply, IconSmile, IconTrash } from "./Icons";
+import { IconAlert, IconCopy, IconDownload, IconEyeOff, IconFile, IconForward, IconMore, IconPencil, IconReply, IconSmile, IconSticker, IconTrash } from "./Icons";
 
 // One message in a study buddy chat (components/ChatThread.tsx lays them out).
 // Desktop: hovering (or tabbing into) a message shows a small toolbar, like Discord. First the three reactions I use
@@ -45,6 +48,12 @@ type Props = {
   nameOf: (userId: string) => string;
   // The sender's picture, or undefined for their grey letter
   look?: AvatarLook;
+  // The sender's looks from the shop (frame, name color and font), or undefined for the default
+  flair?: Flair;
+  // A card message (a sticker, a shared deadline or a study session), drawn by the chat instead of a bubble
+  card?: ReactNode;
+  // React with one of my stickers
+  onStickerReact?: () => void;
   // The message this one replies to, if it's loaded. Undefined when it isn't (older than the loaded ones).
   original: Message | undefined;
   reactions: MessageReaction[];
@@ -78,6 +87,9 @@ export default function ChatMessage({
   me,
   nameOf,
   look,
+  flair,
+  card,
+  onStickerReact,
   original,
   reactions,
   top,
@@ -123,18 +135,19 @@ export default function ChatMessage({
   }, [open]);
   const name = mine ? "You" : nameOf(message.sender);
 
-  // Each emoji once, in the order they were first used, with who picked it
-  const counts: { emoji: string; people: MessageReaction[] }[] = [];
+  // Each emoji or sticker once, in the order they were first used, with who picked it
+  const counts: { emoji: string; sticker: string | null; people: MessageReaction[] }[] = [];
   for (const r of reactions) {
-    if (!r.emoji) continue;
-    const same = counts.find((c) => c.emoji === r.emoji);
+    const key = r.emoji ?? (r.sticker_id ? `sticker:${r.sticker_id}` : null);
+    if (!key) continue;
+    const same = counts.find((c) => c.emoji === key);
     if (same) same.people.push(r);
-    else counts.push({ emoji: r.emoji, people: [r] });
+    else counts.push({ emoji: key, sticker: r.emoji ? null : r.sticker_id ?? null, people: [r] });
   }
 
   // On my own message the toolbar's button is Edit, and Reply moves into ⋯. A GIF can't be edited, so Reply stays.
   const replyInMenu = mine && onEdit !== undefined;
-  const copy = message.body
+  const copy = message.body && !message.content_kind
     ? () => navigator.clipboard.writeText(message.body ?? "").catch(console.error)
     : undefined;
   // The ⋯ menu's items; with none, there's no ⋯
@@ -209,10 +222,14 @@ export default function ChatMessage({
             title={`${name}'s profile`}
             onClick={onAvatar}
           >
-            <Avatar name={name} look={look} size="lg" />
+            <Framed frame={flair?.frame}>
+              <Avatar name={name} look={look} size="lg" />
+            </Framed>
           </button>
         ) : startsRun ? (
-          <Avatar name={name} look={look} size="lg" />
+          <Framed frame={flair?.frame}>
+            <Avatar name={name} look={look} size="lg" />
+          </Framed>
         ) : (
           <span className="w-8 flex-none" />
         ))}
@@ -224,8 +241,15 @@ export default function ChatMessage({
           </span>
         )}
         <div className="msg-line">
+          {card && !deleted ? (
+            <div className={`msg-card${mine ? " mine" : ""}`}>
+              {group && !mine && startsRun && <FlairName name={name} flair={flair} className="block text-xs font-semibold" />}
+              {card}
+              <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
+            </div>
+          ) : (
           <div className={`bubble${mine ? " mine" : ""}${media ? " is-media" : ""}`}>
-            {group && !mine && startsRun && <span className="block text-xs font-semibold">{name}</span>}
+            {group && !mine && startsRun && <FlairName name={name} flair={flair} className="block text-xs font-semibold" />}
             {message.forwarded && (
               <span className="msg-forwarded">
                 <IconForward size={12} />
@@ -262,6 +286,7 @@ export default function ChatMessage({
               )}
             </time>
           </div>
+          )}
 
           {!deleted && (
           <div ref={tools} className={`msg-tools${open ? " is-open" : ""}`} role="toolbar" aria-label="Message actions">
@@ -289,6 +314,11 @@ export default function ChatMessage({
                 >
                   <IconSmile size={16} />
                 </button>
+                {onStickerReact && (
+                  <button type="button" className="icon-btn" aria-label="React with a sticker" title="React with a sticker" onClick={onStickerReact}>
+                    <IconSticker size={16} />
+                  </button>
+                )}
               </>
             )}
             {replyInMenu && onEdit ? (
@@ -344,7 +374,7 @@ export default function ChatMessage({
 
         {counts.length > 0 && !deleted && (
           <div className="msg-reactions">
-            {counts.map(({ emoji, people }) => {
+            {counts.map(({ emoji, sticker, people }) => {
               const minePicked = people.some((r) => r.user_id === me);
               const who = people.map((r) => (r.user_id === me ? "You" : nameOf(r.user_id))).join(", ");
               return (
@@ -353,11 +383,18 @@ export default function ChatMessage({
                   type="button"
                   className={`reaction-chip${minePicked ? " is-mine" : ""}`}
                   title={who}
-                  aria-label={onReact ? `${emoji} from ${who}. ${minePicked ? "Take back yours" : "Add yours"}` : `${emoji} from ${who}`}
-                  disabled={!onReact}
+                  aria-label={
+                    sticker
+                      ? `A sticker from ${who}`
+                      : onReact
+                        ? `${emoji} from ${who}. ${minePicked ? "Take back yours" : "Add yours"}`
+                        : `${emoji} from ${who}`
+                  }
+                  // A sticker chip can only take back my own (others' stickers aren't in my tray)
+                  disabled={!onReact || (!!sticker && !minePicked)}
                   onClick={() => onReact?.(emoji)}
                 >
-                  {emoji}
+                  {sticker ? <StickerThumb id={sticker} className="reaction-sticker" /> : emoji}
                   {people.length > 1 && <span>{people.length}</span>}
                 </button>
               );

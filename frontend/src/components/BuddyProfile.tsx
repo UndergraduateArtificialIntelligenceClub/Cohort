@@ -3,7 +3,9 @@ import type { AvatarLook } from "../lib/avatar";
 import { loadCourseColors, PALETTE, type ColorChoices } from "../lib/courseColors";
 import { loadBuddyBio } from "../lib/profile";
 import { loadMutualCourses } from "../lib/studyBuddy";
+import type { Flair } from "../lib/shop";
 import Avatar from "./Avatar";
+import { FlairName, Framed, PinnedBadges } from "./Flair";
 import Sheet from "./Sheet";
 
 type Props = {
@@ -13,6 +15,8 @@ type Props = {
   look: AvatarLook | undefined;
   // null for a friend (lib/friends.ts)
   course: string | null;
+  // Their looks from the shop: frame, name color and font, title and pinned badges (lib/shop.ts)
+  flair?: Flair;
   onClose: () => void;
   onBlock?: () => void;
   onReport?: () => void;
@@ -22,7 +26,7 @@ type Props = {
 // the course you matched in, their bio and the classes you share. Only ever the first name (#67); the bio and
 // shared classes are only readable while the match is active (study_buddy_bio in 20261201120000_profiles_bio.sql,
 // mutual_courses in 20261205130000_mutual_courses.sql).
-function BuddyProfile({ matchId, name, look, course, onClose, onBlock, onReport }: Props) {
+function BuddyProfile({ matchId, name, look, course, flair, onClose, onBlock, onReport }: Props) {
   // undefined while loading, null if the chat has ended, "" if they haven't written a bio
   const [bio, setBio] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState("");
@@ -52,9 +56,18 @@ function BuddyProfile({ matchId, name, look, course, onClose, onBlock, onReport 
   return (
     <Sheet title={`${name}'s profile`} showTitle={false} onClose={onClose}>
       <div className="flex flex-col items-center gap-2 pt-2 text-center">
-        <Avatar name={name} look={look} size="xl" />
+        <Framed frame={flair?.frame}>
+          <Avatar name={name} look={look} size="xl" />
+        </Framed>
         <div>
-          <p className="modal-title">{name}</p>
+          <p className="modal-title">
+            <FlairName name={name} flair={flair} withTitle />
+          </p>
+          {flair && flair.badges.length > 0 && (
+            <div className="my-2 flex justify-center">
+              <PinnedBadges badges={flair.badges} size={30} />
+            </div>
+          )}
           <p className="muted text-sm">
             {matchId === undefined
               ? `In your group chat for ${course}`
