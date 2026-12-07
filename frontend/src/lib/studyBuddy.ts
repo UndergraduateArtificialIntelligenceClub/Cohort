@@ -246,7 +246,7 @@ export async function createStudyGroup(
     p_invitee_ids: inviteeIds,
     p_request_id: requestId,
   });
-  if (error) throw new Error(`Couldn't create the study group: ${error.message}`);
+  if (error) throw new Error(`Couldn't create the group chat: ${error.message}`);
   return data as ChatKey;
 }
 
@@ -282,7 +282,7 @@ export async function renameStudyGroup(conversationId: ChatKey, title: string | 
     p_conversation_id: conversationId,
     p_title: title,
   });
-  if (error) throw new Error(`Couldn't rename the study group: ${error.message}`);
+  if (error) throw new Error(`Couldn't rename the group chat: ${error.message}`);
   return data as string;
 }
 
@@ -294,7 +294,7 @@ export async function revokeGroupInvite(inviteId: number): Promise<Exclude<Study
 
 export async function leaveStudyGroup(conversationId: ChatKey): Promise<boolean> {
   const { data, error } = await supabase.rpc("leave_study_group", { p_conversation_id: conversationId });
-  if (error) throw new Error(`Couldn't leave the study group: ${error.message}`);
+  if (error) throw new Error(`Couldn't leave the group chat: ${error.message}`);
   return data as boolean;
 }
 

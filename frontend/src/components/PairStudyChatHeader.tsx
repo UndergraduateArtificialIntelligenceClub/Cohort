@@ -236,7 +236,7 @@ function PairStudyChatHeader({
           }}
         >
           Once {name} says yes, this chat moves to Friends and stays open after {course} ends. It frees one of your{" "}
-          {MAX_BUDDIES_PER_COURSE} buddy spots in {course}, and you can't invite each other to {course} study groups
+          {MAX_BUDDIES_PER_COURSE} buddy spots in {course}, and you can't invite each other to {course} group chats
           anymore. Your messages stay.
         </ConfirmDialog>
       )}
@@ -252,7 +252,7 @@ function PairStudyChatHeader({
             run(() => block(matchId), `You blocked ${name}. You won't be paired with them again. You can undo this on the Manage account page.`);
           }}
         >
-          Your chats with {name} will end and you’ll leave every study group you share. You won't be paired with them
+          Your chats with {name} will end and you’ll leave every group chat you share. You won't be paired with them
           again unless you unblock them from Manage account.
         </ConfirmDialog>
       )}
@@ -371,7 +371,7 @@ function PairStudyChatHeader({
           <label className="field">
             <span className="field-label">
               What happened? The Cohort team receives your reason and a copy of this chat. Reporting blocks {name}
-              and removes you from every study group you share.
+              and removes you from every group chat you share.
             </span>
             <textarea
               value={reason}
