@@ -6,7 +6,9 @@ import { IconShare, IconShuffle, IconX } from "./Icons";
 import WrappedCard, { type Screen } from "./WrappedCard";
 
 // The card over the whole screen, and floating on it the three things to do: close, change its look, share it
-export default function WrappedScreen({ stats: w, preview }: { stats: Wrapped; preview: boolean }) {
+type Props = { stats: Wrapped; colors: Record<string, string>; preview: boolean };
+
+export default function WrappedScreen({ stats: w, colors: courseColors, preview }: Props) {
   const navigate = useNavigate();
   const stage = useRef<HTMLDivElement>(null);
   const buttons = useRef<HTMLDivElement>(null);
@@ -77,13 +79,19 @@ export default function WrappedScreen({ stats: w, preview }: { stats: Wrapped; p
     <main
       ref={stage}
       className="wrap-screen"
-      style={{ "--wrap-bg": `var(${colors.bg})`, "--wrap-pop": `var(${colors.pop})` } as CSSProperties}
+      style={
+        {
+          "--wrap-bg": `var(${colors.bg})`,
+          "--wrap-pop": `var(${colors.pop})`,
+          "--wrap-on-pop": `var(${colors.onPop})`,
+        } as CSSProperties
+      }
     >
       {/* The card says the term and "wrapped" for itself; the heading is for screen readers */}
       <h1 className="sr-only">{preview ? `${w.term.label} so far` : `${w.term.label}, wrapped`}</h1>
-      {screen && <WrappedCard stats={w} look={look} shown={shown} screen={screen} className="wrap-card" />}
+      {screen && <WrappedCard stats={w} colors={courseColors} look={look} shown={shown} screen={screen} className="wrap-card" />}
       <div hidden>
-        <WrappedCard ref={picture} stats={w} look={look} shown={w.survived} />
+        <WrappedCard ref={picture} stats={w} colors={courseColors} look={look} shown={w.survived} />
       </div>
 
       {note && (

@@ -1,6 +1,6 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
-import { addDays, courseCount, daysUntil, inEdmonton, isFinalExam, isSatExam, weekStart, weightOf } from "./planner";
+import { addDays, bySchedule, courseCount, daysUntil, inEdmonton, isFinalExam, isSatExam, weekStart, weightOf } from "./planner";
 import { streakOf } from "./rewards";
 import { loadChats } from "./studyBuddy";
 import { supabase } from "./supabase";
@@ -95,6 +95,9 @@ export type Wrapped = {
   exams: number; // midterms and finals you sat, not a "Final project" or a take-home (isSatExam in lib/planner.ts)
   heaviest: { start: string; due: number; courses: number } | null; // the week with the most weight due
   busiestDay: { date: string; due: number } | null; // only when 3 or more landed on one day
+  // The month with the most deadlines (the earliest on a tie), with each day's courses in due order: one of the
+  // card's looks draws it as a calendar page
+  month: { start: string; days: Record<string, string[]> } | null;
   ticked: number;
   // The next four only count deadlines whose done time is known
   timed: number;
@@ -132,6 +135,16 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
   const [heavyStart, heavy] = [...weeks.entries()].sort((a, b) => b[1].load - a[1].load || a[0].localeCompare(b[0]))[0] ?? [];
   const [busyDate, busyCount] = [...days.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ?? [];
 
+  const months = new Map<string, Record<string, string[]>>();
+  for (const d of [...mine].sort(bySchedule)) {
+    if (d.course === null) continue;
+    const days = months.get(d.date.slice(0, 7)) ?? {};
+    (days[d.date] ??= []).push(d.course);
+    months.set(d.date.slice(0, 7), days);
+  }
+  const size = (days: Record<string, string[]>) => Object.values(days).reduce((n, list) => n + list.length, 0);
+  const [busyMonth, busyDays] = [...months.entries()].sort((a, b) => size(b[1]) - size(a[1]) || a[0].localeCompare(b[0]))[0] ?? [];
+
   const timed = mine.filter((d) => d.done && d.done_at);
   let lastMinute = 0;
   let early = 0;
@@ -163,6 +176,7 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
         ? { start: heavyStart, due: heavy.items.length, courses: courseCount(heavy.items) }
         : null,
     busiestDay: busyDate && busyCount && busyCount >= 3 ? { date: busyDate, due: busyCount } : null,
+    month: busyMonth && busyDays ? { start: `${busyMonth}-01`, days: busyDays } : null,
     ticked: mine.filter((d) => d.done).length,
     timed: timed.length,
     lastMinute,

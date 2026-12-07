@@ -12,8 +12,7 @@
 /* =========================================================
    Tokens
    ========================================================= */
-/* [data-theme="light"] also gives one element the light colors inside a dark page: the shared term wrapped
-   picture (lib/wrappedImage.ts) is always light. */
+/* [data-theme="light"] also gives one element the light colors inside a dark page */
 :root,
 [data-theme="light"] {
   color-scheme: light;
@@ -104,16 +103,21 @@
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* Term wrapped's card (components/WrappedCard.tsx). It's a picture people post, so it looks the same in both
-     themes and isn't redefined for dark mode. Text is --wrap-ink on every light color (7:1 or more) and
-     --wrap-paper on --wrap-ink. */
-  --wrap-ink: #141414;
-  --wrap-paper: #fffaf0;
-  --wrap-lime: #99f45c;
-  --wrap-purple: #b49dff;
-  --wrap-butter: #ffd23f;
-  --wrap-orange: #ff7a45;
-  --wrap-sky: #7fd0ff;
-  --wrap-pink: #ff8fcf;
+     themes and isn't redefined for dark mode. Every color is one the app already uses, so a posted card looks
+     like Cohort: the warm page and ink, the green accent (and dark mode's mint), and course colors from PALETTE
+     (lib/courseColors.ts: Gold and Blue). Text: --wrap-paper on green (5.0:1), blue (4.9:1) and ink; --wrap-ink
+     on gold (7.9:1), mint and paper. */
+  --wrap-paper: #faf9f7;
+  --wrap-white: #ffffff;
+  --wrap-ink: #1c1a17;
+  --wrap-black: #0b0a09;
+  --wrap-night: #2a2925;
+  --wrap-line: #e7e5e0;
+  --wrap-green: #1f7a5a;
+  --wrap-mint: #63b892;
+  --wrap-gold: #e69f00;
+  --wrap-blue: #0072b2;
+  --wrap-red: #b42318;
 }
 
 /* Dark mode: a near-neutral black with only a trace of the light theme's warmth (a brown-tinted black looks
@@ -1941,8 +1945,9 @@
 
   /* ---------- Term wrapped (pages/Wrapped.tsx, components/WrappedScreen.tsx and WrappedCard.tsx) ----------
      One loud poster over the whole screen, the one place the app isn't a page: it's the picture people share, so
-     it's drawn as an SVG, and its colors are the --wrap ones in the tokens. The buttons float on it in the card's
-     own style: paper pills with a thick black edge and a hard shadow, like the sticker. */
+     it's drawn as an SVG, and its colors are the --wrap ones in the tokens. The buttons float on it as the app's
+     own buttons, a size up: white pills in the app's font with a soft shadow, and Share in the look's bright
+     color. */
   .wrap-screen {
     /* The buttons' height: bigger on a computer, where the poster is bigger */
     --wrap-btn: 44px;
@@ -1982,30 +1987,28 @@
     gap: var(--space-2);
     height: var(--wrap-btn);
     padding: 0;
-    border: 3px solid var(--wrap-ink);
+    border: 0;
     border-radius: 999px;
-    background: var(--wrap-paper);
-    box-shadow: 3px 3px 0 var(--wrap-ink);
+    background: var(--wrap-white);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.18);
     color: var(--wrap-ink);
-    font: 800 17px / 1 "Baloo 2", system-ui, sans-serif;
+    font: 600 16px / 1 var(--font-body);
     cursor: pointer;
-    transition-property: translate, box-shadow;
+    transition-property: scale, box-shadow;
     transition-duration: var(--duration);
     transition-timing-function: var(--ease);
   }
 
   .wrap-btn:hover:not(:disabled) {
-    translate: -1px -1px;
-    box-shadow: 4px 4px 0 var(--wrap-ink);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.14), 0 12px 32px rgba(0, 0, 0, 0.22);
   }
 
   .wrap-btn:active:not(:disabled) {
-    translate: 2px 2px;
-    box-shadow: 1px 1px 0 var(--wrap-ink);
+    scale: 0.94;
   }
 
   .wrap-btn:focus-visible {
-    outline: 3px solid var(--wrap-paper);
+    outline: 3px solid var(--wrap-white);
     outline-offset: 3px;
   }
 
@@ -2019,8 +2022,9 @@
 
   /* Share, in the look's bright color */
   .wrap-btn-main {
-    padding: 0 var(--space-4) 0 14px;
+    padding: 0 var(--space-5) 0 var(--space-4);
     background: var(--wrap-pop);
+    color: var(--wrap-on-pop);
   }
 
   @media (min-width: 1024px) and (min-height: 640px) {
@@ -2029,8 +2033,8 @@
     }
 
     .wrap-btn-main {
-      padding: 0 var(--space-5) 0 var(--space-4);
-      font-size: 20px;
+      padding: 0 var(--space-6) 0 var(--space-5);
+      font-size: 18px;
     }
 
     .wrap-buttons {
@@ -2059,10 +2063,9 @@
     max-width: min(360px, calc(100vw - 2 * var(--space-4)));
     margin: 0;
     padding: var(--space-2) var(--space-3);
-    border: 3px solid var(--wrap-ink);
-    border-radius: 14px;
-    background: var(--wrap-paper);
-    box-shadow: 3px 3px 0 var(--wrap-ink);
+    border-radius: 12px;
+    background: var(--wrap-white);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.18);
     color: var(--wrap-ink);
     font-size: var(--text-md);
     font-weight: 500;
@@ -2070,7 +2073,7 @@
   }
 
   .wrap-note.is-error {
-    background: var(--wrap-butter);
+    color: var(--wrap-red);
   }
 
   /* ---------- "How ready are you?" and "How cooked are you?" (components/ExamPollCard.tsx) ---------- */
