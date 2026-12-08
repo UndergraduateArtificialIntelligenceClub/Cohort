@@ -26,16 +26,15 @@ import { IconAlert, IconCopy, IconDownload, IconEyeOff, IconFile, IconForward, I
 // WhatsApp. Reactions sit just under the bubble; tapping one adds or takes back yours.
 // A deleted message keeps its place as "Message deleted", with no actions or reactions.
 
-// "Nov 19"
-function shortDate(timestamp: string) {
-  return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+// "3:05 PM". The day is on the divider above (ChatThread.tsx), so only the time goes on a message.
+function messageTime(timestamp: string) {
+  return new Date(timestamp).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-// "3:05 PM" today, "Nov 19, 3:05 PM" on other days
-function messageTime(timestamp: string) {
+// "Monday, November 19 at 3:05 PM", for hovering any message in a run, since only the last one shows its time
+function fullTime(timestamp: string) {
   const date = new Date(timestamp);
-  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return date.toDateString() === new Date().toDateString() ? time : `${shortDate(timestamp)}, ${time}`;
+  return `${date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })} at ${messageTime(timestamp)}`;
 }
 
 // How far a swipe has to go before letting go replies, and how long a press counts as press and hold
@@ -61,6 +60,8 @@ type Props = {
   top: string[];
   // Their first message after a pause gets their avatar, like Discord
   startsRun: boolean;
+  // The last of a run: it shows the time, and its bubble's corner points at the sender
+  endsRun: boolean;
   // A group chat: their name shows on the first of a run, and their avatar is a button for screen readers too,
   // since there's no single header that opens everyone's profile
   group: boolean;
@@ -94,6 +95,7 @@ export default function ChatMessage({
   reactions,
   top,
   startsRun,
+  endsRun,
   group,
   onReact,
   onMoreReactions,
@@ -114,6 +116,9 @@ export default function ChatMessage({
   const [menuBelow, setMenuBelow] = useState(false);
   const [swipe, setSwipe] = useState(0);
   const press = useRef<{ x: number; y: number; timer: number; held: boolean } | null>(null);
+  // Letting go after press and hold still "clicks" what was under the finger (a sticker opens its own sheet), so
+  // that one click is swallowed
+  const swallowClick = useRef(false);
   const tools = useRef<HTMLDivElement>(null);
 
   // The ⋯ menu stays open until something else is pressed or Escape. Not on mouse leave: the way up from the
@@ -162,6 +167,7 @@ export default function ChatMessage({
   // Touch only: press and hold for the menu, swipe right to reply. A mouse uses the toolbar instead.
   function onPointerDown(e: ReactPointerEvent) {
     if (e.pointerType !== "touch" || deleted) return;
+    swallowClick.current = false;
     const timer = window.setTimeout(() => {
       if (press.current) press.current.held = true;
       setSwipe(0);
@@ -188,6 +194,7 @@ export default function ChatMessage({
     const p = press.current;
     if (!p) return;
     window.clearTimeout(p.timer);
+    if (p.held) swallowClick.current = true;
     if (!p.held && swipe >= SWIPE_REPLY_PX) onReply?.();
     press.current = null;
     setSwipe(0);
@@ -198,11 +205,17 @@ export default function ChatMessage({
   return (
     <div
       id={`msg-${message.id}`}
-      className={`msg${mine ? " is-mine" : ""}${startsRun ? " starts-run" : ""}${group ? " group-msg-row" : ""}`}
+      className={`msg${mine ? " is-mine" : ""}${startsRun ? " starts-run" : ""}${endsRun ? " ends-run" : ""}${group ? " group-msg-row" : ""}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onClickCapture={(e) => {
+        if (!swallowClick.current) return;
+        swallowClick.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       // A long press on Android also opens the browser's own menu; ours replaces it
       onContextMenu={(e) => {
         if (press.current) e.preventDefault();
@@ -240,12 +253,12 @@ export default function ChatMessage({
             <IconReply size={16} />
           </span>
         )}
-        <div className="msg-line">
+        <div className="msg-line" title={fullTime(message.created_at)}>
           {card && !deleted ? (
             <div className={`msg-card${mine ? " mine" : ""}`}>
               {group && !mine && startsRun && <FlairName name={name} flair={flair} className="block text-xs font-semibold" />}
               {card}
-              <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
+              {endsRun && <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>}
             </div>
           ) : (
           <div className={`bubble${mine ? " mine" : ""}${media ? " is-media" : ""}`}>
@@ -277,14 +290,17 @@ export default function ChatMessage({
             {message.file_path && message.file_name && <FileContent message={message} />}
             {message.body && <MessageText body={message.body} />}
             {deleted && <span className="msg-deleted">Message deleted</span>}
-            <time dateTime={message.created_at}>
-              {messageTime(message.created_at)}
-              {message.edited_at && (
-                <span className="msg-edited" title={`Edited ${messageTime(message.edited_at)}`}>
-                  {" "}· Edited
-                </span>
-              )}
-            </time>
+            {/* Only the last of a run shows its time; an edited one always says so */}
+            {(endsRun || message.edited_at) && (
+              <time dateTime={message.created_at}>
+                {endsRun && messageTime(message.created_at)}
+                {message.edited_at && (
+                  <span className="msg-edited" title={`Edited ${fullTime(message.edited_at)}`}>
+                    {endsRun ? " · Edited" : "Edited"}
+                  </span>
+                )}
+              </time>
+            )}
           </div>
           )}
 

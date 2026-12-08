@@ -48,6 +48,34 @@ const RUN_GAP_MS = 10 * 60 * 1000;
 
 type TimelineRow = { type: "message"; message: Message } | { type: "join"; marker: StudyGroupJoinMarker };
 
+// The day a message was sent, on this device's clock like the times on the messages, for the dividers between days
+function dayOf(timestamp: string): string {
+  return new Date(timestamp).toDateString();
+}
+
+// "Today", "Yesterday", "Monday, December 7", or with the year once it isn't this year
+function dayLabel(timestamp: string): string {
+  const date = new Date(timestamp);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return "Today";
+  if (date.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString()) return "Yesterday";
+  return date.toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+}
+
+// Two messages in a row from the same person, close together on the same day, share a run: one avatar and name at
+// the top, one time at the bottom
+function sameRun(a: Message | undefined, b: Message | undefined): boolean {
+  return (
+    !!a && !!b && a.sender === b.sender && dayOf(a.created_at) === dayOf(b.created_at) &&
+    Math.abs(Date.parse(b.created_at) - Date.parse(a.created_at)) <= RUN_GAP_MS
+  );
+}
+
 // Messages in order, with each "Ada joined the group" line where it happened. When older messages were cut off,
 // join lines from before the oldest loaded message are left out too.
 function timelineRows(messages: Message[], markers: StudyGroupJoinMarker[], truncated: boolean): TimelineRow[] {
@@ -172,7 +200,7 @@ export default function ChatThread({
   const shownIds = useRef<number[]>([]);
   // Stickers: which message I'm reacting to with one, the sticker opened for Save / Report, and the ones I reported
   const [stickerReactFor, setStickerReactFor] = useState<Message | null>(null);
-  const [stickerOpen, setStickerOpen] = useState<{ id: string; mine: boolean } | null>(null);
+  const [stickerOpen, setStickerOpen] = useState<{ id: string; mine: boolean; message: Message } | null>(null);
   const [hiddenStickers, setHiddenStickers] = useState<Set<string>>(new Set());
   // Study sessions planned in this chat, and who's going
   const [sessions, setSessions] = useState<{ byId: Map<number, StudySession>; rsvps: Rsvp[] }>({ byId: new Map(), rsvps: [] });
@@ -300,7 +328,7 @@ export default function ChatThread({
           id={m.sticker_id}
           seed={m.id}
           hidden={!!m.sticker_id && hiddenStickers.has(m.sticker_id)}
-          onOpen={m.sticker_id ? () => setStickerOpen({ id: m.sticker_id!, mine: m.sender === me }) : undefined}
+          onOpen={m.sticker_id ? () => setStickerOpen({ id: m.sticker_id!, mine: m.sender === me, message: m }) : undefined}
         />
       );
     }
@@ -350,6 +378,8 @@ export default function ChatThread({
   }
 
   const rows = timelineRows(messages, joinMarkers, truncated);
+  // The day of the last message drawn, while drawing them, for the dividers between days
+  let shownDay: string | undefined;
   const byId = new Map(messages.map((m) => [m.id, m]));
   const reportable = (m: Message) => (onReport && m.sender !== me ? () => onReport(m) : undefined);
   // Only my own messages, while the chat can take messages (the database's rule too). A GIF has no text to edit;
@@ -400,10 +430,24 @@ export default function ChatThread({
             }
             const m = row.message;
             const prevRow = rows[i - 1];
+            const nextRow = rows[i + 1];
             const prev = prevRow?.type === "message" ? prevRow.message : undefined;
-            const startsRun =
-              !prev || prev.sender !== m.sender || Date.parse(m.created_at) - Date.parse(prev.created_at) > RUN_GAP_MS;
-            return (
+            const next = nextRow?.type === "message" ? nextRow.message : undefined;
+            const startsRun = !sameRun(prev, m);
+            // My last loaded message still ends its run when one of mine is on its way under it
+            const endsRun = !sameRun(m, next);
+            // The first message of each day gets the day above it. Not before the oldest one loaded when older ones
+            // weren't, since that day may have started further up.
+            const day = dayOf(m.created_at);
+            const newDay = shownDay === undefined ? !truncated : shownDay !== day;
+            shownDay = day;
+            const divider = newDay && (
+              <p key={`day-${m.id}`} className="chat-day" role="separator">
+                <span>{dayLabel(m.created_at)}</span>
+              </p>
+            );
+            return [
+              divider,
               <ChatMessage
                 key={m.id}
                 message={m}
@@ -417,6 +461,7 @@ export default function ChatThread({
                 reactions={reactions.get(m.id) ?? []}
                 top={top}
                 startsRun={startsRun}
+                endsRun={endsRun}
                 group={group}
                 onReact={canSend ? (emoji) => toggleReaction(m, emoji) : undefined}
                 onMoreReactions={(anchor) => setEmojiFor({ message: m, anchor })}
@@ -428,8 +473,8 @@ export default function ChatThread({
                 onAvatar={avatarAction(m)}
                 onReport={reportable(m)}
                 onMarkUnread={onMarkUnread && m.sender !== me ? () => onMarkUnread(m) : undefined}
-              />
-            );
+              />,
+            ];
           })}
         {ready &&
           pending.map((p) => (
@@ -587,6 +632,7 @@ export default function ChatThread({
           sticker={stickerOpen}
           onClose={() => setStickerOpen(null)}
           onHidden={(id) => setHiddenStickers((h) => new Set([...h, id]))}
+          onDelete={deletable(stickerOpen.message) ? () => setDeleting(stickerOpen.message) : undefined}
         />
       )}
 
@@ -617,15 +663,18 @@ export default function ChatThread({
   );
 }
 
-// Tapping a sticker: save it to my tray, or report it (which hides it for me at once)
+// Tapping a sticker: save it to my tray, or report it (which hides it for me at once). One I sent can be deleted
+// from here too, since tapping it is what people try first (press and hold works as well).
 function StickerActions({
   sticker,
   onClose,
   onHidden,
+  onDelete,
 }: {
   sticker: { id: string; mine: boolean };
   onClose: () => void;
   onHidden: (id: string) => void;
+  onDelete?: () => void;
 }) {
   const [state, setState] = useState<"idle" | "busy" | "saved" | "reporting">("idle");
   const [reason, setReason] = useState("");
@@ -698,7 +747,24 @@ function StickerActions({
                 Report sticker
               </button>
             )}
-            {sticker.mine && <p className="muted text-center text-sm">Your sticker. Manage your stickers from the sticker button in any chat.</p>}
+            {onDelete && (
+              <button
+                type="button"
+                className="btn btn-quiet btn-block text-danger"
+                onClick={() => {
+                  onClose();
+                  onDelete();
+                }}
+              >
+                <IconTrash size={16} />
+                Delete message
+              </button>
+            )}
+            {sticker.mine && (
+              <p className="muted text-center text-sm">
+                To take it out of your stickers, open the sticker button in any chat and press Edit.
+              </p>
+            )}
           </div>
         )}
         {error && <p className="error-text">{error}</p>}

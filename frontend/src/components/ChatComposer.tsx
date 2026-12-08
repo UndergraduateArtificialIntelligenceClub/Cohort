@@ -31,8 +31,9 @@ import {
   IconX,
 } from "./Icons";
 
-// The box at the bottom of a study buddy chat. One row: attach, the message, GIF, Send. Above it, only while
-// they apply: the message being replied to or edited, and the file being attached.
+// The box at the bottom of a study buddy chat. One row: + (attach, share, plan), one rounded field with the message,
+// stickers and GIF, and a round Send. Above it, only while they apply: the message being replied to or edited, and
+// the file being attached.
 // Editing one of my messages puts its text in the box, like WhatsApp: Send becomes Save and Escape cancels. Whatever
 // I'd typed before comes back after.
 // Enter sends and Shift+Enter starts a new line. On phones, and inside an unfinished ``` code block, Enter
@@ -476,21 +477,50 @@ export default function ChatComposer({
             <IconPaperclip size={18} />
           </button>
         )}
-        <textarea
-          ref={textRef}
-          value={text}
-          rows={1}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKeyDown}
-          onBlur={onBlur}
-          onPaste={onPaste}
-          maxLength={MAX_MESSAGE}
-          placeholder={placeholder}
-          aria-label="Message"
-          className="input composer-input"
-          disabled={disabled}
-          autoFocus={autoFocus}
-        />
+        {/* One rounded field: the message, then stickers and GIFs. On phones those two step aside while there's
+            text, so the message gets the whole width (index.css .composer-field.has-text). */}
+        <div className={`composer-field${text.trim() ? " has-text" : ""}`}>
+          <textarea
+            ref={textRef}
+            value={text}
+            rows={1}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            onBlur={onBlur}
+            onPaste={onPaste}
+            maxLength={MAX_MESSAGE}
+            placeholder={placeholder}
+            aria-label="Message"
+            className="input composer-input"
+            disabled={disabled}
+            autoFocus={autoFocus}
+          />
+          {cards && (
+            <button
+              type="button"
+              className="icon-btn composer-extra"
+              aria-label="Send a sticker"
+              title="Stickers"
+              disabled={disabled || editing !== null}
+              onClick={() => setStickersOpen(true)}
+            >
+              <IconSticker size={20} />
+            </button>
+          )}
+          {gifsEnabled && (
+            <button
+              type="button"
+              className={`composer-gif composer-extra${gifOpen ? " is-open" : ""}`}
+              aria-label="Send a GIF"
+              aria-expanded={gifOpen}
+              disabled={disabled || editing !== null}
+              data-gif-toggle
+              onClick={() => setGifOpen(!gifOpen)}
+            >
+              GIF
+            </button>
+          )}
+        </div>
         {selection && text && !disabled && (
           <div
             ref={toolbarRef}
@@ -522,43 +552,19 @@ export default function ChatComposer({
             ))}
           </div>
         )}
-        {cards && (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Send a sticker"
-            title="Stickers"
-            disabled={disabled || editing !== null}
-            onClick={() => setStickersOpen(true)}
-          >
-            <IconSticker size={20} />
-          </button>
-        )}
-        {gifsEnabled && (
-          <button
-            type="button"
-            className={`composer-gif${gifOpen ? " is-open" : ""}`}
-            aria-label="Send a GIF"
-            aria-expanded={gifOpen}
-            disabled={disabled || editing !== null}
-            data-gif-toggle
-            onClick={() => setGifOpen(!gifOpen)}
-          >
-            GIF
-          </button>
-        )}
         {/* Pressing Send leaves focus in the box. Otherwise, on a phone, the box losing focus hides the formatting
             row under it mid-tap, Send moves up out from under the finger and the first tap does nothing. */}
         <button
           type="submit"
           disabled={!canSend}
-          className="btn btn-primary"
+          className="composer-send"
+          aria-label={editing ? "Save" : "Send"}
+          title={editing ? "Save" : "Send"}
           onMouseDown={(e) => {
             if (document.activeElement === textRef.current) e.preventDefault();
           }}
         >
-          {editing ? <IconCheck /> : <IconSend />}
-          {editing ? "Save" : "Send"}
+          {editing ? <IconCheck size={18} /> : <IconSend size={18} />}
         </button>
       </form>
     </div>

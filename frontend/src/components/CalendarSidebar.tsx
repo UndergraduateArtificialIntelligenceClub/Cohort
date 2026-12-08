@@ -215,15 +215,16 @@ function CalendarSidebar({
       )}
       {showLate && late.length > 0 && (
         <>
-          <ul id="side-late" className="rows side-done" aria-label="Late this term">
-            {late.map((d) => row(d, { withDay: true }))}
-          </ul>
-          {/* Everything late, the Overdue rows at the top included */}
+          {/* Everything late, the Overdue rows at the top included. Above the list, so it's there without scrolling
+              past every late item. */}
           {onTickAll && (
             <button type="button" className="btn btn-sm mt-3" onClick={() => onTickAll(lateThisTerm(deadlines, today))}>
               Tick all as done
             </button>
           )}
+          <ul id="side-late" className="rows side-done" aria-label="Late this term">
+            {late.map((d) => row(d, { withDay: true }))}
+          </ul>
         </>
       )}
       {showDone && agenda.done.length > 0 && (
