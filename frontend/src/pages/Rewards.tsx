@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   BADGES,
+  COIN_FINE_PRINT,
   COIN_RULES,
   QUESTS,
   STARTER_QUESTS,
@@ -30,6 +31,7 @@ import {
   KINDS,
   RARITY_LABEL,
   buyItem,
+  endTryOn,
   equipItem,
   flairOf,
   itemById,
@@ -38,13 +40,16 @@ import {
   pinBadges,
   saleOf,
   timeLeft,
+  tryOn,
   useLook,
+  useTrying,
   type DropId,
   type Item,
   type ItemKind,
   type Look,
   type Price,
 } from "../lib/shop";
+import { burstFrom } from "../lib/confetti";
 import Avatar from "../components/Avatar";
 import { BadgeMark, Coin, FlairName, Framed, PinnedBadges } from "../components/Flair";
 import Glider from "../components/Glider";
@@ -69,11 +74,23 @@ function Rewards() {
   const tab: RewardsTab = TABS.some((t) => t.tab === params.get("tab")) ? (params.get("tab") as RewardsTab) : "quests";
   const [showEarn, setShowEarn] = useState(false);
   // Coin history: out of the way, but there for "where did my coins go?" (unticking takes them back)
-  const [showHistory, setShowHistory] = useState(false);
+  // (search's "Coin history" opens it with ?history=1)
+  const [showHistory, setShowHistory] = useState(() => params.get("history") === "1");
+  const wantsHistory = params.get("history") === "1";
+  const [historyAsked, setHistoryAsked] = useState(wantsHistory);
+  if (wantsHistory !== historyAsked) {
+    setHistoryAsked(wantsHistory);
+    if (wantsHistory) setShowHistory(true);
+  }
   const look = useLook();
+  const trying = useTrying();
   const me = useMe();
   const [quests, setQuests] = useState<Quest[] | null>(null);
   const [starters, setStarters] = useState<StarterQuest[] | null>(null);
+  // The last starter quest claimed: "finishing" (every check pops in turn and some confetti), then "leaving" (the
+  // section fades and folds away), then gone
+  const [startersEnd, setStartersEnd] = useState<"finishing" | "leaving" | null>(null);
+  const starterBox = useRef<HTMLElement>(null);
   const [badges, setBadges] = useState<Badge[] | null>(null);
   const [newBadges, setNewBadges] = useState<Set<string>>(new Set());
   const [shop, setShop] = useState<{ prices: Price[]; owned: Set<string> } | null>(null);
@@ -110,6 +127,12 @@ function Rewards() {
     };
   }, []);
 
+  // Whatever is being tried on comes off when the Shop tab is left, or the page is
+  useEffect(() => {
+    if (tab !== "shop") endTryOn();
+  }, [tab]);
+  useEffect(() => endTryOn, []);
+
   async function run(key: string, work: () => Promise<void>) {
     setBusy(key);
     setError("");
@@ -125,9 +148,20 @@ function Rewards() {
   const claimStarter = (q: StarterQuest) =>
     run(`starter-${q.key}`, async () => {
       await claimStarterQuest(q.key);
-      setStarters((current) => current?.map((x) => (x.key === q.key ? { ...x, claimed: true } : x)) ?? null);
+      const next = starters?.map((x) => (x.key === q.key ? { ...x, claimed: true } : x)) ?? null;
+      setStarters(next);
+      if (next && next.every((x) => x.claimed)) finishStarters();
       loadLedger().then(setLedger).catch(() => {});
     });
+
+  // All six done: a moment to see them all ticked, then the section goes. Short, so it never holds anyone up.
+  function finishStarters() {
+    setStartersEnd("finishing");
+    requestAnimationFrame(() => burstFrom(starterBox.current, ["#e69f00", "#17734f", "#0072b2", "#cc79a7"], { count: 22 }));
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => setStartersEnd("leaving"), reduce ? 600 : 1300);
+    setTimeout(() => setStartersEnd(null), reduce ? 700 : 1800);
+  }
 
   const claim = (q: Quest) =>
     run(`quest-${q.key}`, async () => {
@@ -148,8 +182,9 @@ function Rewards() {
     run(item.id, async () => {
       await buyItem(item.id);
       setShop((s) => (s ? { ...s, owned: new Set([...s.owned, item.id]) } : s));
-      // Wear it straight away
+      // Wear it straight away (it's yours now, so it's no longer just being tried)
       await equipItem(item.kind, item.id);
+      if (trying?.id === item.id) endTryOn();
       loadLedger().then(setLedger).catch(() => {});
       syncRewards()
         .then((earned) => {
@@ -157,6 +192,15 @@ function Rewards() {
         })
         .catch(() => {});
     });
+
+  // Confetti is tried by throwing some; everything else is put on until it's taken off or the tab is left
+  const tryItem = (item: Item, from: HTMLElement) => {
+    if (item.kind === "confetti") {
+      burstFrom(from, ["#e69f00", "#17734f", "#0072b2", "#cc79a7"], { glyph: item.text ?? null });
+      return;
+    }
+    tryOn(trying?.id === item.id ? null : item);
+  };
 
   const wear = (item: Item, on: boolean) => run(item.id, () => equipItem(item.kind, on ? item.id : null));
 
@@ -186,6 +230,11 @@ function Rewards() {
   const today = todayISO();
   const name = me?.name ?? "You";
   const myFlair = flairOf(look);
+  // What the preview card shows: my look, with whatever is being tried on in place of what I'm wearing
+  const shownFlair =
+    trying && (["frame", "name_color", "title", "font"] as ItemKind[]).includes(trying.kind)
+      ? { ...myFlair, [trying.kind]: trying.id }
+      : myFlair;
 
   // ---------- What the shop shows ----------
   const priceOf = (id: string) => shop?.prices.find((p) => p.id === id);
@@ -211,6 +260,55 @@ function Rewards() {
   // Earned-only items each badge comes with, for the Badges tab
   const unlocksOf = (badge: string) =>
     (shop?.prices ?? []).filter((p) => p.earned_only && p.needs_badge === badge).map((p) => itemById(p.id)).filter((i): i is Item => !!i);
+
+  // Badges: the ones you have first (newest first), then the rest, closest to done first
+  const earnedTiles = shownBadges
+    .filter((b) => b.earned_at)
+    .sort((a, b) => (b.earned_at ?? "").localeCompare(a.earned_at ?? ""));
+  const lockedTiles = shownBadges
+    .filter((b) => !b.earned_at)
+    .sort((a, b) => (b.goal ? b.progress / b.goal : 0) - (a.goal ? a.progress / a.goal : 0));
+  const badgeTile = (b: Badge) => {
+    const meta = BADGES[b.badge];
+    const pinned = look?.pinned_badges.includes(b.badge) ?? false;
+    return (
+      <div key={b.badge} className={`badge-tile${b.earned_at ? "" : " is-locked"}${newBadges.has(b.badge) ? " badge-new" : ""}`}>
+        {b.earned_at && (
+          <button
+            type="button"
+            className="icon-btn badge-pin"
+            aria-pressed={pinned}
+            aria-label={pinned ? `Unpin ${meta.name}` : `Pin ${meta.name} to your profile`}
+            title={pinned ? "Pinned to your profile" : "Pin to your profile"}
+            disabled={busy !== null}
+            onClick={() => togglePin(b.badge)}
+          >
+            <IconPin size={14} />
+          </button>
+        )}
+        <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} />
+        <span className="name">{meta.name}</span>
+        <span className="how">{meta.how}</span>
+        {unlocksOf(b.badge).map((item) => (
+          <span key={item.id} className="badge-unlocks">
+            {b.earned_at ? <IconCheck size={11} /> : <IconLock size={11} />}
+            {b.earned_at ? "Came with" : "Unlocks"} the {item.name} {KINDS.find((k) => k.kind === item.kind)?.label.replace(/s$/, "").toLowerCase()}
+          </span>
+        ))}
+        {!b.earned_at && b.goal > 0 && (
+          <>
+            <span className="badge-bar" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, (b.progress / b.goal) * 100)}%` }} />
+            </span>
+            <span className="progress">
+              {b.progress}/{b.goal}
+            </span>
+          </>
+        )}
+        {newBadges.has(b.badge) && <span className="eyebrow text-accent">New</span>}
+      </div>
+    );
+  };
 
   return (
     <main className="page">
@@ -248,7 +346,9 @@ function Rewards() {
                 <b>{rule.coins}</b>
               </div>
             ))}
-            <p className="px-2.5 pt-1 pb-2 text-xs text-white/60">Coins come from staying on top of school. They can't be bought with money.</p>
+            <p className="px-2.5 pt-1 pb-2 text-xs text-white/60">
+              Coins come from staying on top of school. They can't be bought with money. {COIN_FINE_PRINT}
+            </p>
           </div>
         )}
       </section>
@@ -282,8 +382,13 @@ function Rewards() {
       {tab === "quests" && (
         <>
       {/* ---------- Starter quests: once each, until they're all claimed ---------- */}
-      {starters && starters.some((q) => !q.claimed) && (
-        <section className="rw-section" aria-labelledby="starter-title">
+      {starters && (starters.some((q) => !q.claimed) || startersEnd) && (
+        <section
+          ref={starterBox}
+          className={`rw-section starter-section${startersEnd ? ` is-${startersEnd}` : ""}`}
+          aria-labelledby="starter-title"
+        >
+          <div className="starter-fold">
           <div className="rw-section-head">
             <div>
               <span className="eyebrow">Getting started</span>
@@ -292,15 +397,19 @@ function Rewards() {
               </h2>
             </div>
             <span className="eyebrow">
-              {starters.filter((q) => q.claimed).length}/{starters.length} done
+              {startersEnd ? "All done" : `${starters.filter((q) => q.claimed).length}/${starters.length} done`}
             </span>
           </div>
           <ol className="panel starter-list">
-            {starters.map((q) => {
+            {starters.map((q, i) => {
               const meta = STARTER_QUESTS[q.key];
               const done = q.progress >= q.goal;
               return (
-                <li key={q.key} className={`starter${q.claimed ? " is-claimed" : done ? " is-done" : ""}`}>
+                <li
+                  key={q.key}
+                  className={`starter${q.claimed ? " is-claimed" : done ? " is-done" : ""}`}
+                  style={{ "--i": i } as CSSProperties}
+                >
                   <span className="starter-check" aria-hidden="true">
                     {(done || q.claimed) && <IconCheck size={14} />}
                   </span>
@@ -326,6 +435,7 @@ function Rewards() {
               );
             })}
           </ol>
+          </div>
         </section>
       )}
 
@@ -444,7 +554,11 @@ function Rewards() {
                 const short = !owned && price !== undefined && coins !== null && coins < price.price;
                 const sale = price ? saleOf(price, now) : "always";
                 return (
-                  <article key={item.id} className={`shop-item${wearing ? " is-wearing" : ""}`} data-rarity={price?.rarity}>
+                  <article
+                    key={item.id}
+                    className={`shop-item${wearing ? " is-wearing" : ""}${trying?.id === item.id ? " is-trying" : ""}`}
+                    data-rarity={price?.rarity}
+                  >
                     <div className="shop-preview looks-live">
                       {price && <span className={`rarity rarity-${price.rarity}`}>{RARITY_LABEL[price.rarity]}</span>}
                       {item.drop && price && (
@@ -475,7 +589,18 @@ function Rewards() {
                         >
                           {wearing ? "Take off" : "Wear"}
                         </button>
-                      ) : locked ? (
+                      ) : (
+                        <span className="shop-actions">
+                          <button
+                            type="button"
+                            className="btn btn-sm shop-try"
+                            aria-pressed={item.kind === "confetti" ? undefined : trying?.id === item.id}
+                            title={item.kind === "theme" || item.kind === "app_font" ? "See the whole app in it until you leave the shop" : undefined}
+                            onClick={(e) => tryItem(item, e.currentTarget)}
+                          >
+                            {trying?.id === item.id ? "Trying" : "Try"}
+                          </button>
+                          {locked ? (
                         <span
                           className="shop-price"
                           title={earnedOnly ? `Comes with the ${BADGES[needs!]?.name} badge` : `Earn the ${BADGES[needs!]?.name} badge first`}
@@ -493,6 +618,8 @@ function Rewards() {
                           {busy === item.id && <span className="spinner" />}
                           Buy
                         </button>
+                          )}
+                        </span>
                       )}
                     </div>
                   </article>
@@ -503,19 +630,19 @@ function Rewards() {
 
           <aside className="panel preview-card looks-live" aria-label="How classmates see you">
             <span className="eyebrow">How classmates see you</span>
-            <Framed frame={myFlair.frame}>
+            <Framed frame={shownFlair.frame}>
               <Avatar name={name} look={me?.look} size="xl" />
             </Framed>
             <div>
               <div className="preview-name">
-                <FlairName name={name} flair={myFlair} withTitle />
+                <FlairName name={name} flair={shownFlair} withTitle />
               </div>
               <div className="mt-2">
-                <PinnedBadges badges={myFlair.badges} size={26} />
+                <PinnedBadges badges={shownFlair.badges} size={26} />
               </div>
             </div>
             <div className="preview-bubble">
-              <FlairName name={name} flair={myFlair} className="font-semibold" />
+              <FlairName name={name} flair={shownFlair} className="font-semibold" />
               <div>library at 7? bringing snacks</div>
             </div>
             <p className="muted text-xs">Only people you share a chat with see this. Your theme and confetti are just for you.</p>
@@ -524,6 +651,24 @@ function Rewards() {
       </section>
 
         </>
+      )}
+
+      {tab === "shop" && trying && (
+        <TryBar
+          item={trying}
+          name={name}
+          flair={shownFlair}
+          price={priceOf(trying.id)}
+          coins={coins}
+          locked={(() => {
+            const p = priceOf(trying.id);
+            const needs = p?.needs_badge;
+            return !!p?.earned_only || (!!needs && !earned.some((b) => b.badge === needs));
+          })()}
+          busy={busy !== null}
+          onBuy={() => buy(trying)}
+          onStop={endTryOn}
+        />
       )}
 
       {tab === "badges" && (
@@ -541,44 +686,22 @@ function Rewards() {
           </div>
           <span className="eyebrow">Pin up to 3 to show on your profile</span>
         </div>
-        <div className="badge-grid looks-live">
-          {shownBadges.map((b) => {
-            const meta = BADGES[b.badge];
-            const pinned = look?.pinned_badges.includes(b.badge) ?? false;
-            return (
-              <div key={b.badge} className={`badge-tile${newBadges.has(b.badge) ? " badge-new" : ""}`}>
-                {b.earned_at && (
-                  <button
-                    type="button"
-                    className="icon-btn badge-pin"
-                    aria-pressed={pinned}
-                    aria-label={pinned ? `Unpin ${meta.name}` : `Pin ${meta.name} to your profile`}
-                    title={pinned ? "Pinned to your profile" : "Pin to your profile"}
-                    disabled={busy !== null}
-                    onClick={() => togglePin(b.badge)}
-                  >
-                    <IconPin size={14} />
-                  </button>
-                )}
-                <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} />
-                <span className="name">{meta.name}</span>
-                <span className="how">{meta.how}</span>
-                {unlocksOf(b.badge).map((item) => (
-                  <span key={item.id} className="badge-unlocks">
-                    {b.earned_at ? <IconCheck size={11} /> : <IconLock size={11} />}
-                    {b.earned_at ? "Came with" : "Unlocks"} the {item.name} {KINDS.find((k) => k.kind === item.kind)?.label.replace(/s$/, "").toLowerCase()}
-                  </span>
-                ))}
-                {!b.earned_at && b.goal > 0 && (
-                  <span className="progress">
-                    {b.progress}/{b.goal}
-                  </span>
-                )}
-                {newBadges.has(b.badge) && <span className="eyebrow text-accent">New</span>}
-              </div>
-            );
-          })}
-        </div>
+        {earnedTiles.length > 0 && (
+          <>
+            <h3 className="badge-group-title">
+              Earned <span>{earnedTiles.length}</span>
+            </h3>
+            <div className="badge-grid looks-live">{earnedTiles.map(badgeTile)}</div>
+          </>
+        )}
+        {lockedTiles.length > 0 && (
+          <>
+            <h3 className="badge-group-title">
+              Still to earn <span>{lockedTiles.length}</span>
+            </h3>
+            <div className="badge-grid is-locked">{lockedTiles.map(badgeTile)}</div>
+          </>
+        )}
       </section>
 
         </>
@@ -607,10 +730,56 @@ function Rewards() {
               ))}
             </ul>
           )}
-          <p className="muted mt-3 text-xs">Your last 30. Unticking a deadline takes back what it paid.</p>
+          <p className="muted mt-3 text-xs">Your last 30. Unticking or deleting a deadline takes back what it paid.</p>
         </Sheet>
       )}
     </main>
+  );
+}
+
+// The bar along the bottom while something is being tried on: what it is, a look at it, Buy, and Take off
+function TryBar(props: {
+  item: Item;
+  name: string;
+  flair: ReturnType<typeof flairOf>;
+  price: Price | undefined;
+  coins: number | null;
+  locked: boolean;
+  busy: boolean;
+  onBuy: () => void;
+  onStop: () => void;
+}) {
+  const { item, name, flair, price, coins, locked, busy, onBuy, onStop } = props;
+  const me = useMe();
+  const whole = item.kind === "theme" || item.kind === "app_font";
+  const short = price !== undefined && coins !== null && coins < price.price;
+  return (
+    <div className="try-bar looks-live" role="status">
+      {!whole && (
+        <span className="try-bar-look">
+          {item.kind === "frame" ? (
+            <Framed frame={flair.frame}>
+              <Avatar name={name} look={me?.look} size="sm" />
+            </Framed>
+          ) : (
+            <FlairName name={name} flair={flair} withTitle={item.kind === "title"} className="font-semibold" />
+          )}
+        </span>
+      )}
+      <span className="try-bar-text">
+        <b>Trying {item.name}</b>
+        <span>{whole ? "Comes off when you leave the shop" : "Only you see this"}</span>
+      </span>
+      {!locked && price && !price.earned_only && (
+        <button type="button" className="btn btn-sm btn-primary" disabled={busy || short} title={short ? "Not enough coins yet" : undefined} onClick={onBuy}>
+          <Coin />
+          {price.price}
+        </button>
+      )}
+      <button type="button" className="btn btn-sm" onClick={onStop}>
+        Take off
+      </button>
+    </div>
   );
 }
 
@@ -619,12 +788,22 @@ function ItemPreview({ item, name, look }: { item: Item; name: string; look: Loo
   const me = useMe();
   switch (item.kind) {
     case "theme": {
+      // A little copy of the app in it: the nav, a card and a button on the page, with a pattern theme's art framing
+      // the card the way it frames the page. Try shows the real thing.
       const [page, surface, accent, second] = item.swatch ?? [];
+      const colors = { "--m-bg": page, "--m-surface": surface, "--m-accent": accent, "--m-second": second } as CSSProperties;
       return (
-        <span className={`theme-swatch${item.pattern ? ` is-${item.pattern}` : ""}`} style={{ background: page }}>
-          <i style={{ background: surface, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.05)" }} />
-          <i style={{ background: accent }} />
-          <i style={{ background: second }} />
+        <span className={`theme-mock${item.pattern ? ` is-${item.pattern}` : ""}`} style={colors} aria-hidden="true">
+          <i className="m-nav">
+            <b />
+            <b />
+            <b />
+          </i>
+          <i className="m-panel">
+            <b className="m-line" />
+            <b className="m-line is-short" />
+            <b className="m-chip" />
+          </i>
         </span>
       );
     }

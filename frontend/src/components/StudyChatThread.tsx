@@ -15,6 +15,7 @@ import {
   FORMER_MEMBER,
   blockGroupMember,
   loadConversations,
+  loadConversationsRecent,
   loadGroupDetails,
   markRead,
   subscribeStudyMessages,
@@ -207,7 +208,8 @@ function StudyChatThread({
               accessLostNotice.current = "";
               nextDetails = group;
             } else {
-              const conversations = await loadConversations();
+              // On opening, the list the page just showed will do; after something changed, ask again
+              const conversations = authorized ? await loadConversations() : await loadConversationsRecent(20_000);
               if (!active) return;
               if (!conversations.some((conversation) => conversation.conversation_id === conversationId)) {
                 endAccess();

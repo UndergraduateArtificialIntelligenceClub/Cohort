@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   fileLink,
   fileSize,
@@ -83,7 +83,7 @@ type Props = {
   onReport?: () => void;
 };
 
-export default function ChatMessage({
+function ChatMessage({
   message,
   me,
   nameOf,
@@ -518,3 +518,27 @@ function ChatGif({ id }: { id: string }) {
   if (look === undefined) return <span className="msg-gif is-checking" aria-label="GIF" />;
   return <img className="msg-gif" src={look.url} alt="GIF" loading="lazy" draggable={false} />;
 }
+
+// A chat re-draws when anything in it changes (a reaction arrives, the flair or sessions load, a menu opens), and
+// redrawing every message each time made opening and using a long chat feel slow on phones. A message only redraws
+// when something it shows changed. Its callbacks are made fresh on every draw, but they only set state or act on the
+// page, so the ones it already has do the same thing: only whether each is there is compared. Names come from
+// nameOf, which is also new each draw, so the names it shows are compared instead. A card (sticker, deadline,
+// session) is a new element each draw, so cards always redraw; there are few of them.
+function sameProps(a: Props, b: Props): boolean {
+  const keys = Object.keys(b) as (keyof Props)[];
+  if (keys.length !== Object.keys(a).length) return false;
+  for (const key of keys) {
+    const x = a[key];
+    const y = b[key];
+    if (typeof x === "function" || typeof y === "function") {
+      if (typeof x !== typeof y) return false;
+      continue;
+    }
+    if (x !== y) return false;
+  }
+  const shown = [b.message.sender, b.original?.sender, ...b.reactions.map((r) => r.user_id)];
+  return shown.every((id) => !id || a.nameOf(id) === b.nameOf(id));
+}
+
+export default memo(ChatMessage, sameProps);

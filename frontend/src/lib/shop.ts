@@ -33,7 +33,7 @@ export type Item = {
   // theme: [page, surface, accent, second accent] for the swatch. font and app_font: the CSS font-family.
   // title: the words.
   swatch?: string[];
-  // A theme with a pattern rather than flat colors (its preview shows the pattern, .theme-swatch.is-<pattern>)
+  // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
   pattern?: "floral" | "snowfall";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
@@ -51,7 +51,7 @@ export const ITEMS: Item[] = [
   { id: "theme-sunset", kind: "theme", name: "Sunset", swatch: ["#fdf3ec", "#ffffff", "#c2410c", "#f6a55e"] },
   { id: "theme-mono", kind: "theme", name: "Mono", swatch: ["#f4f4f4", "#ffffff", "#111111", "#8a8a8a"] },
   { id: "theme-gold", kind: "theme", name: "Gilded", swatch: ["#f8f4ea", "#fffdf7", "#8a6510", "#e3bf5a"] },
-  { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#fbf3f1", "#ffffff", "#a33a63", "#f1a9c0"], pattern: "floral" },
+  { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral" },
   { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
 
   // App fonts: only ones that stay easy to read in a calendar and a chat at small sizes. The louder fonts are name
@@ -205,8 +205,9 @@ if (supabaseConfigured) {
 
 function setLook(next: Look) {
   look = next;
-  applySkin(next.theme);
-  applyAppFont(next.app_font);
+  // Something being tried on in the shop stays on until it's taken off (endTryOn)
+  applySkin(trying?.kind === "theme" ? trying.id : next.theme, trying?.kind !== "theme");
+  applyAppFont(trying?.kind === "app_font" ? trying.id : next.app_font, trying?.kind !== "app_font");
   try {
     localStorage.setItem(CONFETTI_KEY, next.confetti ?? "");
   } catch {
@@ -217,10 +218,11 @@ function setLook(next: Look) {
 
 // The theme goes on <html data-skin>, which index.css's .skin rules key on. Remembered on this device so the next
 // load paints in it straight away (main.tsx calls applySavedSkin before the first render).
-export function applySkin(theme: string | null) {
+export function applySkin(theme: string | null, remember = true) {
   const skin = theme?.replace(/^theme-/, "") ?? "";
   if (skin) document.documentElement.dataset.skin = skin;
   else delete document.documentElement.dataset.skin;
+  if (!remember) return;
   try {
     if (skin) localStorage.setItem(SKIN_KEY, skin);
     else localStorage.removeItem(SKIN_KEY);
@@ -305,6 +307,55 @@ export function useLook(): Look | null {
     if (look === null) loadLook().catch(() => {});
   }, []);
   return value;
+}
+
+// ---------- Trying something on in the shop ----------
+// Try puts an item on for a look before buying, on this screen only: a theme or app font changes the whole app
+// (nothing is saved, so a reload or leaving the shop puts yours back), and a frame, name color, title or name font
+// shows in the shop's "How classmates see you" card. Nobody else ever sees something being tried. pages/Rewards.tsx
+// takes it off when the Shop tab is left.
+
+let trying: Item | null = null;
+const tryListeners = new Set<() => void>();
+
+export function tryOn(item: Item | null) {
+  trying = item;
+  if (item?.kind === "theme") applySkin(item.id, false);
+  else applySkin(look ? look.theme : savedSkin(), false);
+  if (item?.kind === "app_font") applyAppFont(item.id, false);
+  else applyAppFont(look ? look.app_font : savedAppFont(), false);
+  tryListeners.forEach((l) => l());
+}
+
+export const endTryOn = () => {
+  if (trying) tryOn(null);
+};
+
+export function useTrying(): Item | null {
+  return useSyncExternalStore(
+    (l) => {
+      tryListeners.add(l);
+      return () => tryListeners.delete(l);
+    },
+    () => trying,
+  );
+}
+
+function savedSkin(): string | null {
+  try {
+    const skin = localStorage.getItem(SKIN_KEY);
+    return skin ? `theme-${skin}` : null;
+  } catch {
+    return null;
+  }
+}
+
+function savedAppFont(): string | null {
+  try {
+    return localStorage.getItem(APP_FONT_KEY);
+  } catch {
+    return null;
+  }
 }
 
 // ---------- The shop ----------

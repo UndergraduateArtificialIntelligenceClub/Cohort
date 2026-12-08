@@ -18,19 +18,24 @@ export const COIN_RULES: { label: string; coins: string }[] = [
   { label: "A new badge", coins: "50" },
 ];
 
+// The fine print under COIN_RULES, the same rules as counts_for_rewards() and deadlines_take_back_coins() in
+// supabase/migrations/20261220100000_fair_quests_solid_rare.sql
+export const COIN_FINE_PRINT =
+  "A tick pays when the deadline was on your calendar before the day you tick it. Unticking or deleting it takes the coins back, and a quest it finished this week too.";
+
 export type QuestKey =
   | "on-time-3" | "on-time-5" | "early-1" | "exam-prep"
   | "plan-3-days" | "clear-plan" | "plan-5-things"
   | "send-stickers" | "make-sticker" | "share-deadline" | "plan-session" | "join-session";
 
 export const QUESTS: Record<QuestKey, { title: string; hint: string; to: string }> = {
-  "on-time-3": { title: "Finish 3 deadlines on time", hint: "Tick them on or before the day they're due.", to: "/" },
+  "on-time-3": { title: "Finish 3 deadlines on time", hint: "Tick them on or before the day they're due. Ones added today don't count.", to: "/" },
   "on-time-5": { title: "Finish 5 deadlines on time", hint: "A big week. Tick each one on time.", to: "/" },
   "early-1": { title: "Finish something 3 days early", hint: "Tick a deadline 3 or more days before it's due.", to: "/" },
   "exam-prep": { title: "Plan study time for an exam", hint: "Add a midterm or final to Today from the planner.", to: "/?view=plan" },
   "plan-3-days": { title: "Plan 3 days this week", hint: "Add to your Today list on 3 different days.", to: "/?view=plan" },
   "clear-plan": { title: "Clear your whole Today list", hint: "3 things or more, all ticked.", to: "/?view=plan" },
-  "plan-5-things": { title: "Tick off 5 things in your planner", hint: "Anything on Today or Later.", to: "/?view=plan" },
+  "plan-5-things": { title: "Tick off 5 things in your planner", hint: "Anything on Today or Later. Up to 3 a day count.", to: "/?view=plan" },
   "send-stickers": { title: "Send 3 stickers", hint: "Make your own from a photo in any chat.", to: "/classmates" },
   "make-sticker": { title: "Make a sticker", hint: "Chat → sticker button → Make one.", to: "/classmates" },
   "share-deadline": { title: "Share a deadline in a chat", hint: "Chat → + → Share a deadline.", to: "/classmates" },

@@ -16,15 +16,37 @@ export const DEFAULT_REACTIONS = ["❤️", "😂", "🥀", "😭", "💀", "�
 export type Reaction = string;
 
 // My six, or the defaults if I've never changed them
+// Kept for the session once loaded, so each chat that opens doesn't ask again. Per login: a new login starts over.
+let quickCache: { user: string | undefined; emojis: Promise<string[]> } | null = null;
+let topCache: { user: string | undefined; key: string; top: Promise<string[]> } | null = null;
+
+async function myId(): Promise<string | undefined> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id;
+}
+
 export async function loadQuickReactions(): Promise<string[]> {
-  const { data, error } = await supabase.from("quick_reactions").select("emojis").maybeSingle();
-  if (error) throw new Error(`Couldn't load your reactions: ${error.message}`);
-  return (data?.emojis as string[] | undefined) ?? DEFAULT_REACTIONS;
+  const user = await myId();
+  if (quickCache?.user !== user || !quickCache) {
+    const emojis = (async () => {
+      const { data, error } = await supabase.from("quick_reactions").select("emojis").maybeSingle();
+      if (error) throw new Error(`Couldn't load your reactions: ${error.message}`);
+      return (data?.emojis as string[] | undefined) ?? DEFAULT_REACTIONS;
+    })();
+    quickCache = { user, emojis };
+    // A failed load isn't kept, so the next chat tries again
+    emojis.catch(() => {
+      if (quickCache?.emojis === emojis) quickCache = null;
+    });
+  }
+  return quickCache.emojis;
 }
 
 export async function saveQuickReactions(emojis: string[]): Promise<void> {
   const { error } = await supabase.from("quick_reactions").upsert({ emojis }, { onConflict: "user_id" });
   if (error) throw new Error(`Couldn't save your reactions: ${error.message}`);
+  quickCache = { user: await myId(), emojis: Promise.resolve(emojis) };
+  topCache = null;
 }
 
 export type ChatMessage = {
@@ -249,9 +271,20 @@ export async function loadReactions(messageIds: number[]): Promise<MessageReacti
 // The reactions I use most, most used first, for the message toolbar: counted from my own reactions (one per message,
 // so it's how many messages I've reacted to with each). Topped up from `fallback` (my quick six) until there are
 // `count`, so someone who has never reacted still gets three.
+// Counted once a session (it reads up to 1000 rows), not every time a chat opens.
 export async function topReactions(fallback: string[], count = 3): Promise<string[]> {
-  const { data: session } = await supabase.auth.getSession();
-  const me = session.session?.user.id;
+  const user = await myId();
+  const key = `${fallback.join("")}:${count}`;
+  if (topCache && topCache.user === user && topCache.key === key) return topCache.top;
+  const top = countTopReactions(user, fallback, count);
+  topCache = { user, key, top };
+  top.catch(() => {
+    if (topCache?.top === top) topCache = null;
+  });
+  return top;
+}
+
+async function countTopReactions(me: string | undefined, fallback: string[], count: number): Promise<string[]> {
   const used: Map<string, number> = new Map();
   if (me) {
     const { data, error } = await supabase

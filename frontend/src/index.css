@@ -519,21 +519,6 @@
   }
 }
 
-@keyframes confetti {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0);
-  }
-  60% {
-    opacity: 1;
-    transform: translate(var(--x), var(--y)) rotate(var(--r));
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 60px)) rotate(calc(var(--r) * 2));
-  }
-}
-
 /* Login demo (components/LoginDemo.tsx): a deadline mark pops onto the calendar */
 @keyframes login-pop {
   0% {
@@ -3998,15 +3983,20 @@
     align-items: center;
     gap: var(--space-1);
     margin-bottom: 2px;
+    padding-right: 0.15em;
+    color: color-mix(in srgb, currentColor 70%, transparent);
     font-size: var(--text-sm);
     font-style: italic;
-    opacity: 0.7;
   }
 
-  /* Where a deleted message was (ChatMessage.tsx), in the bubble's own colour so it reads in mine and theirs */
+  /* Where a deleted message was (ChatMessage.tsx), in the bubble's own colour so it reads in mine and theirs.
+     Faded with its colour, not opacity: Geist has no italic, so it's slanted on the fly, and iPhone Safari draws a
+     see-through element in a layer the size of its text box, which cut the slanted last letter off ("deletea").
+     A hair of room on the right covers the slant too. Same for the other italic lines in a bubble. */
   .msg-deleted {
+    padding-right: 0.15em;
+    color: color-mix(in srgb, currentColor 70%, transparent);
     font-style: italic;
-    opacity: 0.7;
   }
 
   /* ⋯ on the message toolbar: edit, copy text, report and delete, in a small menu above the toolbar (below it
@@ -4106,9 +4096,9 @@
   .msg-gif-hidden {
     display: block;
     padding: var(--space-1) var(--space-2);
+    color: color-mix(in srgb, currentColor 75%, transparent);
     font-size: var(--text-sm);
     font-style: italic;
-    opacity: 0.75;
   }
 
   .msg-image {
@@ -5023,27 +5013,32 @@
     animation: toast-in 260ms var(--ease), bump 420ms 220ms var(--ease);
   }
 
-  .confetti {
-    position: absolute;
-    top: 50%;
-    left: 50%;
+  /* Confetti (lib/confetti.ts): one fixed layer over everything, pieces animated from script on transform and
+     opacity only, so the GPU runs them */
+  .confetti-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    overflow: hidden;
     pointer-events: none;
+    contain: strict;
   }
 
-  .confetti i {
+  .confetti-piece {
     position: absolute;
     width: 7px;
-    height: 10px;
+    height: 11px;
+    margin: -5px 0 0 -3px;
     border-radius: 2px;
-    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
-    opacity: 0;
-    animation: confetti 1000ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .confetti {
-      display: none;
-    }
+  .confetti-piece.is-glyph {
+    width: auto;
+    height: auto;
+    margin: -8px 0 0 -6px;
+    line-height: 1;
   }
 
   .side-row-text {
@@ -6559,6 +6554,38 @@ em-emoji-picker {
     min-width: 0;
   }
 
+  /* This week · Plan, over the column next to the month (pages/Calendar.tsx sideTab) */
+  .side-switch {
+    display: flex;
+    align-self: stretch;
+  }
+
+  .side-switch button {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+  }
+
+  .side-switch button[aria-selected="true"] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .side-switch-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--accent-subtle);
+    color: var(--accent);
+    font: 600 11px / 1 var(--font-mono);
+  }
+
   /* "Add to today" on a deadline row */
   .add-today {
     display: inline-flex;
@@ -7637,6 +7664,63 @@ em-emoji-picker {
     text-decoration: line-through;
   }
 
+  /* The last one claimed (pages/Rewards.tsx finishStarters): each check pops in turn, then the whole section fades
+     and folds up, so the weekly quests slide into its place instead of jumping */
+  .starter-section {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 460ms var(--ease),
+      margin 460ms var(--ease),
+      opacity 300ms var(--ease),
+      translate 300ms var(--ease);
+  }
+
+  /* Room for the panel's glow, which overflow would otherwise cut off */
+  .starter-fold {
+    min-height: 0;
+    margin: -4px;
+    padding: 4px;
+    overflow: hidden;
+  }
+
+  .starter-section.is-finishing .starter-check {
+    animation: starter-pop 420ms calc(var(--i) * 70ms) var(--spring) both;
+  }
+
+  .starter-section.is-finishing .panel {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+    transition: box-shadow 300ms var(--ease);
+  }
+
+  .rw-section.starter-section.is-leaving {
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    margin-bottom: 0;
+    opacity: 0;
+    translate: 0 -6px;
+  }
+
+  @keyframes starter-pop {
+    0% {
+      transform: scale(1);
+    }
+    45% {
+      transform: scale(1.28);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .starter-section,
+    .starter-section.is-finishing .starter-check {
+      transition: none;
+      animation: none;
+    }
+  }
+
   .quest-bar {
     height: 8px;
     overflow: hidden;
@@ -7700,6 +7784,53 @@ em-emoji-picker {
   .badge-tile .progress {
     color: var(--ink-3);
     font: 500 11px / 1 var(--font-mono);
+  }
+
+  /* "Earned" and "Still to earn", each over its own grid */
+  .badge-group-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 4px 0 12px;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .badge-group-title span {
+    color: var(--ink-3);
+    font: 500 12px / 1 var(--font-mono);
+  }
+
+  .badge-grid + .badge-group-title {
+    margin-top: 28px;
+  }
+
+  /* Ones not earned yet sit back a little, so the earned ones read as yours */
+  .badge-tile.is-locked {
+    border-style: dashed;
+    background: color-mix(in srgb, var(--surface) 60%, transparent);
+  }
+
+  .badge-tile.is-locked:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .badge-bar {
+    display: block;
+    width: 70%;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--subtle);
+  }
+
+  .badge-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
   }
 
   .badge-pin {
@@ -7800,6 +7931,83 @@ em-emoji-picker {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   }
 
+  .shop-item.is-trying {
+    border-color: var(--ink-2);
+    border-style: dashed;
+  }
+
+  .shop-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .shop-item-foot {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .shop-try {
+    border-color: transparent;
+    background: var(--subtle);
+  }
+
+  .shop-try[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--surface);
+  }
+
+  /* While something is tried on (pages/Rewards.tsx TryBar): along the bottom, above the tab bar on phones */
+  .try-bar {
+    position: fixed;
+    bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + var(--space-4));
+    left: 50%;
+    z-index: 55;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--space-3));
+    padding: 8px 8px 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    box-shadow: var(--shadow-float);
+    backdrop-filter: blur(14px);
+    animation: toast-in 320ms var(--spring);
+  }
+
+  .try-bar-look {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    max-width: 40vw;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .try-bar-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: var(--text-sm);
+    line-height: 1.25;
+  }
+
+  .try-bar-text span {
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+
+  .try-bar .btn .coin {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+  }
+
   .shop-preview {
     display: grid;
     place-items: center;
@@ -7837,23 +8045,90 @@ em-emoji-picker {
     font-size: 9px;
   }
 
-  .theme-swatch {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    width: 86%;
-    height: 78%;
-    padding: 8px;
+  /* A theme's shop card (pages/Rewards.tsx ItemPreview): a small copy of the app in its colors */
+  .theme-mock {
+    position: relative;
+    display: block;
+    width: 88%;
+    height: 84%;
+    overflow: hidden;
     border-radius: 12px;
+    background: var(--m-bg);
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
   }
 
-  .theme-swatch i {
-    border-radius: 8px;
+  .theme-mock.is-floral {
+    background:
+      radial-gradient(ellipse 58% 62% at 50% 62%, var(--m-bg) 20%, transparent 85%),
+      url("/skins/floral-light.svg") -40px -60px / 260px 260px,
+      var(--m-bg);
   }
 
-  .theme-swatch i:first-child {
-    grid-row: span 2;
+  .theme-mock.is-snowfall {
+    background:
+      radial-gradient(ellipse 58% 62% at 50% 62%, var(--m-bg) 20%, transparent 85%),
+      var(--snow-preview) 0 0 / 130px 130px,
+      var(--m-bg);
+  }
+
+  .theme-mock .m-nav {
+    position: absolute;
+    top: 7px;
+    right: 9px;
+    left: 9px;
+    display: flex;
+    gap: 4px;
+    height: 13px;
+    padding: 3.5px 5px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--m-surface) 78%, transparent);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+
+  .theme-mock .m-nav b {
+    width: 14px;
+    border-radius: 3px;
+    background: var(--m-second);
+    opacity: 0.55;
+  }
+
+  .theme-mock .m-nav b:first-child {
+    background: var(--m-accent);
+    opacity: 1;
+  }
+
+  .theme-mock .m-panel {
+    position: absolute;
+    top: 32%;
+    right: 17%;
+    bottom: 11%;
+    left: 17%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px;
+    border-radius: 9px;
+    background: var(--m-surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .theme-mock .m-line {
+    width: 80%;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.12);
+  }
+
+  .theme-mock .m-line.is-short {
+    width: 55%;
+  }
+
+  .theme-mock .m-chip {
+    width: 44%;
+    height: 9px;
+    margin-top: auto;
+    border-radius: 5px;
+    background: var(--m-accent);
   }
 
   .preview-card {
@@ -8101,20 +8376,6 @@ em-emoji-picker {
     color: var(--accent);
     font-size: 11px;
     font-weight: 600;
-  }
-
-  /* Confetti from the shop: shapes instead of the paper bits */
-  .confetti.is-glyph i {
-    width: auto;
-    height: auto;
-    background: none;
-    color: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
-    font-size: 15px;
-    line-height: 1;
-  }
-
-  .confetti.is-glyph i::before {
-    content: var(--glyph);
   }
 
   /* =========================================================
@@ -8904,56 +9165,56 @@ em-emoji-picker {
 }
 
 /* =========================================================
-   Floral: the first theme with a pattern instead of a flat color. A repeating tile of hand-placed flowers and
-   leaves (an SVG, drawn in the page, so nothing is downloaded), faded toward the middle of the page so it frames
-   the content without sitting under text. Panels stay solid, so everything reads the same as in other themes.
+   Floral: silver baroque filigree on pearl, with an icy cyan accent. The scrollwork is a repeating tile drawn by
+   frontend/scripts/make-floral.py (public/skins/floral-*.svg). It's a file rather than inline here because it's
+   detailed, and a background image is only downloaded when a rule using it applies, so only people wearing Floral
+   (or looking at it in the shop) fetch it. Faded toward the middle of the page so it frames the content without
+   sitting under text, with a faint pearly sheen across it. Panels stay solid, so everything reads the same as in
+   other themes.
    ========================================================= */
 :root[data-skin="floral"] {
-  --bg: #fbf3f1;
-  --subtle: #f6e8e8;
-  --accent: #a33a63;
-  --accent-subtle: #f9e2ea;
-  --accent-glow: #ee9ab8;
-  --floral: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22220%22 height=%22220%22 viewBox=%220 0 220 220%22%3E%3Cg opacity=%220.62%22%3E%3Cpath d=%22M40 62 Q48 90 36 112%22 fill=%22none%22 stroke=%22%23a9c7a2%22 stroke-width=%221.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M0 0 Q11.0 -7.0 22.0 0 Q11.0 7.0 0 0Z%22 transform=%22translate(40 88) rotate(-30)%22 fill=%22%239fc39a%22/%3E%3Cpath d=%22M0 0 Q9.0 -5.8 18.0 0 Q9.0 5.8 0 0Z%22 transform=%22translate(38 100) rotate(200)%22 fill=%22%239fc39a%22/%3E%3Cellipse cx=%2251.0%22 cy=%2251.9%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(10 51.0 51.9)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%2241.6%22 cy=%2261.1%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(82 41.6 61.1)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%2230.0%22 cy=%2254.9%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(154 30.0 54.9)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%2232.2%22 cy=%2242.0%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(226 32.2 42.0)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%2245.2%22 cy=%2240.1%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(298 45.2 40.1)%22 fill=%22%23f2a7bf%22/%3E%3Ccircle cx=%2240%22 cy=%2250%22 r=%225.0%22 fill=%22%23f2c35b%22/%3E%3Cellipse cx=%22163.2%22 cy=%2238.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(40 163.2 38.4)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%22155.4%22 cy=%2240.3%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(112 155.4 40.3)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%22151.2%22 cy=%2233.5%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(184 151.2 33.5)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%22156.4%22 cy=%2227.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(256 156.4 27.4)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%22163.8%22 cy=%2230.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(328 163.8 30.4)%22 fill=%22%23f7c9a3%22/%3E%3Ccircle cx=%22158%22 cy=%2234%22 r=%223.1%22 fill=%22%23f2c35b%22/%3E%3Cpath d=%22M0 0 Q8.0 -5.1 16.0 0 Q8.0 5.1 0 0Z%22 transform=%22translate(170 46) rotate(40)%22 fill=%22%239fc39a%22/%3E%3Cpath d=%22M128 156 Q120 182 132 204%22 fill=%22none%22 stroke=%22%23a9c7a2%22 stroke-width=%221.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M0 0 Q10.0 -6.4 20.0 0 Q10.0 6.4 0 0Z%22 transform=%22translate(126 178) rotate(150)%22 fill=%22%239fc39a%22/%3E%3Cpath d=%22M0 0 Q8.0 -5.1 16.0 0 Q8.0 5.1 0 0Z%22 transform=%22translate(128 190) rotate(-20)%22 fill=%22%239fc39a%22/%3E%3Cellipse cx=%22137.9%22 cy=%22142.0%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(0 137.9 142.0)%22 fill=%22%23cdb8f0%22/%3E%3Cellipse cx=%22131.1%22 cy=%22151.4%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(72 131.1 151.4)%22 fill=%22%23cdb8f0%22/%3E%3Cellipse cx=%22120.0%22 cy=%22147.8%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(144 120.0 147.8)%22 fill=%22%23cdb8f0%22/%3E%3Cellipse cx=%22120.0%22 cy=%22136.2%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(216 120.0 136.2)%22 fill=%22%23cdb8f0%22/%3E%3Cellipse cx=%22131.1%22 cy=%22132.6%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(288 131.1 132.6)%22 fill=%22%23cdb8f0%22/%3E%3Ccircle cx=%22128%22 cy=%22142%22 r=%224.5%22 fill=%22%23f2c35b%22/%3E%3Cellipse cx=%2235.2%22 cy=%22191.9%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(20 35.2 191.9)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%2229.8%22 cy=%22195.6%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(92 29.8 195.6)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%2224.6%22 cy=%22191.5%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(164 24.6 191.5)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%2226.9%22 cy=%22185.4%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(236 26.9 185.4)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%2233.4%22 cy=%22185.6%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(308 33.4 185.6)%22 fill=%22%23f7c9a3%22/%3E%3Ccircle cx=%2230%22 cy=%22190%22 r=%222.5%22 fill=%22%23f2c35b%22/%3E%3Cellipse cx=%22205.4%22 cy=%22123.1%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(30 205.4 123.1)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%22198.7%22 cy=%22126.1%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(102 198.7 126.1)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%22193.8%22 cy=%22120.6%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(174 193.8 120.6)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%22197.5%22 cy=%22114.3%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(246 197.5 114.3)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%22204.6%22 cy=%22115.9%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(318 204.6 115.9)%22 fill=%22%23f2a7bf%22/%3E%3Ccircle cx=%22200%22 cy=%22120%22 r=%222.8%22 fill=%22%23f2c35b%22/%3E%3Cpath d=%22M0 0 Q7.0 -4.5 14.0 0 Q7.0 4.5 0 0Z%22 transform=%22translate(190 132) rotate(110)%22 fill=%22%239fc39a%22/%3E%3Ccircle cx=%2292%22 cy=%2240%22 r=%222.4%22 fill=%22%23f2a7bf%22/%3E%3Ccircle cx=%2284%22 cy=%22200%22 r=%222%22 fill=%22%23cdb8f0%22/%3E%3Ccircle cx=%22196%22 cy=%22206%22 r=%222.2%22 fill=%22%23f7c9a3%22/%3E%3Ccircle cx=%2284%22 cy=%22112%22 r=%221.8%22 fill=%22%23f7c9a3%22/%3E%3C/g%3E%3C/svg%3E");
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --subtle: #e9edf1;
+  --accent: #1b6c86;
+  --accent-subtle: #e2f1f6;
+  --accent-glow: #8fd8ea;
+  --floral-art: url("/skins/floral-light.svg");
+  --floral-sheen-a: rgba(143, 216, 234, 0.16);
+  --floral-sheen-b: rgba(214, 196, 240, 0.12);
 }
 
 :root[data-skin="floral"][data-theme="dark"] {
-  --bg: #120c0f;
-  --surface: #1b1418;
-  --subtle: #261c21;
-  --accent: #f4a3c0;
-  --accent-subtle: #33181f;
-  --accent-glow: #c7517c;
-  --primary: #a33a63;
-  --primary-hover: #ae406b;
-  --bubble-mine: #45202f;
-  --floral: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22220%22 height=%22220%22 viewBox=%220 0 220 220%22%3E%3Cg opacity=%220.55%22%3E%3Cpath d=%22M40 62 Q48 90 36 112%22 fill=%22none%22 stroke=%22%233f5e43%22 stroke-width=%221.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M0 0 Q11.0 -7.0 22.0 0 Q11.0 7.0 0 0Z%22 transform=%22translate(40 88) rotate(-30)%22 fill=%22%233f5e43%22/%3E%3Cpath d=%22M0 0 Q9.0 -5.8 18.0 0 Q9.0 5.8 0 0Z%22 transform=%22translate(38 100) rotate(200)%22 fill=%22%233f5e43%22/%3E%3Cellipse cx=%2251.0%22 cy=%2251.9%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(10 51.0 51.9)%22 fill=%22%238f3d5d%22/%3E%3Cellipse cx=%2241.6%22 cy=%2261.1%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(82 41.6 61.1)%22 fill=%22%238f3d5d%22/%3E%3Cellipse cx=%2230.0%22 cy=%2254.9%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(154 30.0 54.9)%22 fill=%22%238f3d5d%22/%3E%3Cellipse cx=%2232.2%22 cy=%2242.0%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(226 32.2 42.0)%22 fill=%22%238f3d5d%22/%3E%3Cellipse cx=%2245.2%22 cy=%2240.1%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(298 45.2 40.1)%22 fill=%22%238f3d5d%22/%3E%3Ccircle cx=%2240%22 cy=%2250%22 r=%225.0%22 fill=%22%23a8832c%22/%3E%3Cellipse cx=%22163.2%22 cy=%2238.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(40 163.2 38.4)%22 fill=%22%238a5a3c%22/%3E%3Cellipse cx=%22155.4%22 cy=%2240.3%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(112 155.4 40.3)%22 fill=%22%238a5a3c%22/%3E%3Cellipse cx=%22151.2%22 cy=%2233.5%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(184 151.2 33.5)%22 fill=%22%238a5a3c%22/%3E%3Cellipse cx=%22156.4%22 cy=%2227.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(256 156.4 27.4)%22 fill=%22%238a5a3c%22/%3E%3Cellipse cx=%22163.8%22 cy=%2230.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(328 163.8 30.4)%22 fill=%22%238a5a3c%22/%3E%3Ccircle cx=%22158%22 cy=%2234%22 r=%223.1%22 fill=%22%23a8832c%22/%3E%3Cpath d=%22M0 0 Q8.0 -5.1 16.0 0 Q8.0 5.1 0 0Z%22 transform=%22translate(170 46) rotate(40)%22 fill=%22%233f5e43%22/%3E%3Cpath d=%22M128 156 Q120 182 132 204%22 fill=%22none%22 stroke=%22%233f5e43%22 stroke-width=%221.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M0 0 Q10.0 -6.4 20.0 0 Q10.0 6.4 0 0Z%22 transform=%22translate(126 178) rotate(150)%22 fill=%22%233f5e43%22/%3E%3Cpath d=%22M0 0 Q8.0 -5.1 16.0 0 Q8.0 5.1 0 0Z%22 transform=%22translate(128 190) rotate(-20)%22 fill=%22%233f5e43%22/%3E%3Cellipse cx=%22137.9%22 cy=%22142.0%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(0 137.9 142.0)%22 fill=%22%235a4a8a%22/%3E%3Cellipse cx=%22131.1%22 cy=%22151.4%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(72 131.1 151.4)%22 fill=%22%235a4a8a%22/%3E%3Cellipse cx=%22120.0%22 cy=%22147.8%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(144 120.0 147.8)%22 fill=%22%235a4a8a%22/%3E%3Cellipse cx=%22120.0%22 cy=%22136.2%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(216 120.0 136.2)%22 fill=%22%235a4a8a%22/%3E%3Cellipse cx=%22131.1%22 cy=%22132.6%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(288 131.1 132.6)%22 fill=%22%235a4a8a%22/%3E%3Ccircle cx=%22128%22 cy=%22142%22 r=%224.5%22 fill=%22%23a8832c%22/%3E%3Cellipse cx=%2235.2%22 cy=%22191.9%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(20 35.2 191.9)%22 fill=%22%238a5a3c%22/%3E%3Cellipse cx=%2229.8%22 cy=%22195.6%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(92 29.8 195.6)%22 fill=%22%238a5a3c%22/%3E%3Cellipse cx=%2224.6%22 cy=%22191.5%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(164 24.6 191.5)%22 fill=%22%238a5a3c%22/%3E%3Cellipse cx=%2226.9%22 cy=%22185.4%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(236 26.9 185.4)%22 fill=%22%238a5a3c%22/%3E%3Cellipse cx=%2233.4%22 cy=%22185.6%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(308 33.4 185.6)%22 fill=%22%238a5a3c%22/%3E%3Ccircle cx=%2230%22 cy=%22190%22 r=%222.5%22 fill=%22%23a8832c%22/%3E%3Cellipse cx=%22205.4%22 cy=%22123.1%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(30 205.4 123.1)%22 fill=%22%238f3d5d%22/%3E%3Cellipse cx=%22198.7%22 cy=%22126.1%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(102 198.7 126.1)%22 fill=%22%238f3d5d%22/%3E%3Cellipse cx=%22193.8%22 cy=%22120.6%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(174 193.8 120.6)%22 fill=%22%238f3d5d%22/%3E%3Cellipse cx=%22197.5%22 cy=%22114.3%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(246 197.5 114.3)%22 fill=%22%238f3d5d%22/%3E%3Cellipse cx=%22204.6%22 cy=%22115.9%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(318 204.6 115.9)%22 fill=%22%238f3d5d%22/%3E%3Ccircle cx=%22200%22 cy=%22120%22 r=%222.8%22 fill=%22%23a8832c%22/%3E%3Cpath d=%22M0 0 Q7.0 -4.5 14.0 0 Q7.0 4.5 0 0Z%22 transform=%22translate(190 132) rotate(110)%22 fill=%22%233f5e43%22/%3E%3Ccircle cx=%2292%22 cy=%2240%22 r=%222.4%22 fill=%22%238f3d5d%22/%3E%3Ccircle cx=%2284%22 cy=%22200%22 r=%222%22 fill=%22%235a4a8a%22/%3E%3Ccircle cx=%22196%22 cy=%22206%22 r=%222.2%22 fill=%22%238a5a3c%22/%3E%3Ccircle cx=%2284%22 cy=%22112%22 r=%221.8%22 fill=%22%238a5a3c%22/%3E%3C/g%3E%3C/svg%3E");
+  --bg: #0d1013;
+  --surface: #151a1f;
+  --subtle: #1d242b;
+  --accent: #8fdcef;
+  --accent-subtle: #12262e;
+  --accent-glow: #3aa7c4;
+  --primary: #1b6c86;
+  --primary-hover: #1f7894;
+  --bubble-mine: #183540;
+  --floral-art: url("/skins/floral-dark.svg");
+  --floral-sheen-a: rgba(58, 167, 196, 0.1);
+  --floral-sheen-b: rgba(150, 120, 210, 0.07);
 }
 
 @layer components {
   :root[data-skin="floral"] body::before {
     background:
-      radial-gradient(ellipse 62% 70% at 50% 42%, var(--bg) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 45%, transparent 100%),
-      radial-gradient(900px 480px at 15% -120px, color-mix(in srgb, var(--accent-glow) 22%, transparent), transparent 70%),
-      radial-gradient(800px 420px at 95% -80px, color-mix(in srgb, #f7c9a3 30%, transparent), transparent 70%),
-      var(--floral) 0 0 / 220px 220px,
+      radial-gradient(ellipse 60% 68% at 50% 44%, var(--bg) 0%, color-mix(in srgb, var(--bg) 74%, transparent) 46%, transparent 100%),
+      linear-gradient(115deg, transparent 18%, var(--floral-sheen-a) 38%, var(--floral-sheen-b) 52%, transparent 72%),
+      radial-gradient(900px 480px at 12% -120px, color-mix(in srgb, var(--accent-glow) 24%, transparent), transparent 70%),
+      radial-gradient(800px 420px at 95% -80px, var(--floral-sheen-b), transparent 70%),
+      var(--floral-art) 0 0 / 400px 400px,
       var(--bg);
   }
 
-  /* A softer, rosier glass on the nav and tab bar so the flowers show through a little */
+  /* A pearly glass on the nav and tab bar so the scrollwork shows through a little */
   :root[data-skin="floral"] .nav,
   :root[data-skin="floral"] .bottom-tabs {
-    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
   }
-
-  /* Its shop card shows the pattern */
-  .theme-swatch.is-floral {
-    background: var(--floral-preview) 0 0 / 110px 110px, #fbf3f1 !important;
-  }
-}
-
-:root {
-  --floral-preview: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22220%22 height=%22220%22 viewBox=%220 0 220 220%22%3E%3Cg opacity=%220.62%22%3E%3Cpath d=%22M40 62 Q48 90 36 112%22 fill=%22none%22 stroke=%22%23a9c7a2%22 stroke-width=%221.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M0 0 Q11.0 -7.0 22.0 0 Q11.0 7.0 0 0Z%22 transform=%22translate(40 88) rotate(-30)%22 fill=%22%239fc39a%22/%3E%3Cpath d=%22M0 0 Q9.0 -5.8 18.0 0 Q9.0 5.8 0 0Z%22 transform=%22translate(38 100) rotate(200)%22 fill=%22%239fc39a%22/%3E%3Cellipse cx=%2251.0%22 cy=%2251.9%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(10 51.0 51.9)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%2241.6%22 cy=%2261.1%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(82 41.6 61.1)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%2230.0%22 cy=%2254.9%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(154 30.0 54.9)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%2232.2%22 cy=%2242.0%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(226 32.2 42.0)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%2245.2%22 cy=%2240.1%22 rx=%2210.4%22 ry=%226.5%22 transform=%22rotate(298 45.2 40.1)%22 fill=%22%23f2a7bf%22/%3E%3Ccircle cx=%2240%22 cy=%2250%22 r=%225.0%22 fill=%22%23f2c35b%22/%3E%3Cellipse cx=%22163.2%22 cy=%2238.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(40 163.2 38.4)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%22155.4%22 cy=%2240.3%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(112 155.4 40.3)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%22151.2%22 cy=%2233.5%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(184 151.2 33.5)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%22156.4%22 cy=%2227.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(256 156.4 27.4)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%22163.8%22 cy=%2230.4%22 rx=%226.4%22 ry=%224.0%22 transform=%22rotate(328 163.8 30.4)%22 fill=%22%23f7c9a3%22/%3E%3Ccircle cx=%22158%22 cy=%2234%22 r=%223.1%22 fill=%22%23f2c35b%22/%3E%3Cpath d=%22M0 0 Q8.0 -5.1 16.0 0 Q8.0 5.1 0 0Z%22 transform=%22translate(170 46) rotate(40)%22 fill=%22%239fc39a%22/%3E%3Cpath d=%22M128 156 Q120 182 132 204%22 fill=%22none%22 stroke=%22%23a9c7a2%22 stroke-width=%221.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M0 0 Q10.0 -6.4 20.0 0 Q10.0 6.4 0 0Z%22 transform=%22translate(126 178) rotate(150)%22 fill=%22%239fc39a%22/%3E%3Cpath d=%22M0 0 Q8.0 -5.1 16.0 0 Q8.0 5.1 0 0Z%22 transform=%22translate(128 190) rotate(-20)%22 fill=%22%239fc39a%22/%3E%3Cellipse cx=%22137.9%22 cy=%22142.0%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(0 137.9 142.0)%22 fill=%22%23cdb8f0%22/%3E%3Cellipse cx=%22131.1%22 cy=%22151.4%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(72 131.1 151.4)%22 fill=%22%23cdb8f0%22/%3E%3Cellipse cx=%22120.0%22 cy=%22147.8%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(144 120.0 147.8)%22 fill=%22%23cdb8f0%22/%3E%3Cellipse cx=%22120.0%22 cy=%22136.2%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(216 120.0 136.2)%22 fill=%22%23cdb8f0%22/%3E%3Cellipse cx=%22131.1%22 cy=%22132.6%22 rx=%229.3%22 ry=%225.8%22 transform=%22rotate(288 131.1 132.6)%22 fill=%22%23cdb8f0%22/%3E%3Ccircle cx=%22128%22 cy=%22142%22 r=%224.5%22 fill=%22%23f2c35b%22/%3E%3Cellipse cx=%2235.2%22 cy=%22191.9%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(20 35.2 191.9)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%2229.8%22 cy=%22195.6%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(92 29.8 195.6)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%2224.6%22 cy=%22191.5%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(164 24.6 191.5)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%2226.9%22 cy=%22185.4%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(236 26.9 185.4)%22 fill=%22%23f7c9a3%22/%3E%3Cellipse cx=%2233.4%22 cy=%22185.6%22 rx=%225.2%22 ry=%223.2%22 transform=%22rotate(308 33.4 185.6)%22 fill=%22%23f7c9a3%22/%3E%3Ccircle cx=%2230%22 cy=%22190%22 r=%222.5%22 fill=%22%23f2c35b%22/%3E%3Cellipse cx=%22205.4%22 cy=%22123.1%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(30 205.4 123.1)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%22198.7%22 cy=%22126.1%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(102 198.7 126.1)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%22193.8%22 cy=%22120.6%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(174 193.8 120.6)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%22197.5%22 cy=%22114.3%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(246 197.5 114.3)%22 fill=%22%23f2a7bf%22/%3E%3Cellipse cx=%22204.6%22 cy=%22115.9%22 rx=%225.8%22 ry=%223.6%22 transform=%22rotate(318 204.6 115.9)%22 fill=%22%23f2a7bf%22/%3E%3Ccircle cx=%22200%22 cy=%22120%22 r=%222.8%22 fill=%22%23f2c35b%22/%3E%3Cpath d=%22M0 0 Q7.0 -4.5 14.0 0 Q7.0 4.5 0 0Z%22 transform=%22translate(190 132) rotate(110)%22 fill=%22%239fc39a%22/%3E%3Ccircle cx=%2292%22 cy=%2240%22 r=%222.4%22 fill=%22%23f2a7bf%22/%3E%3Ccircle cx=%2284%22 cy=%22200%22 r=%222%22 fill=%22%23cdb8f0%22/%3E%3Ccircle cx=%22196%22 cy=%22206%22 r=%222.2%22 fill=%22%23f7c9a3%22/%3E%3Ccircle cx=%2284%22 cy=%22112%22 r=%221.8%22 fill=%22%23f7c9a3%22/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /* =========================================================
@@ -8997,9 +9258,6 @@ em-emoji-picker {
     background: color-mix(in srgb, var(--surface) 70%, transparent);
   }
 
-  .theme-swatch.is-snowfall {
-    background: var(--snow-preview) 0 0 / 110px 110px, #f1f6fb !important;
-  }
 }
 
 /* Shop pictures that show whatever theme you're in: the Snowfall swatch, the drop banner's snow and the Laurel

@@ -149,10 +149,23 @@ export async function loadChats(): Promise<StudyChat[]> {
   return (data as StudyChat[] | null) ?? [];
 }
 
+// The last list loaded, so opening a chat right after the list was shown can check "is this chat still mine?"
+// without loading the whole list again (my_study_conversations works out every preview and unread count, so it's
+// the slowest thing a chat waits on). The database still decides who reads what; this only saves a round trip.
+let lastList: { at: number; chats: StudyConversation[] } | null = null;
+
 export async function loadConversations(): Promise<StudyConversation[]> {
   const { data, error } = await supabase.rpc("my_study_conversations");
   if (error) throw new Error(`Couldn't load your chats: ${error.message}`);
-  return (data as StudyConversation[] | null) ?? [];
+  const chats = (data as StudyConversation[] | null) ?? [];
+  lastList = { at: Date.now(), chats };
+  return chats;
+}
+
+// The list loaded in the last maxAgeMs if there is one, otherwise a fresh one
+export function loadConversationsRecent(maxAgeMs: number): Promise<StudyConversation[]> {
+  if (lastList && Date.now() - lastList.at < maxAgeMs) return Promise.resolve(lastList.chats);
+  return loadConversations();
 }
 
 export function resolveStudyConversation(
