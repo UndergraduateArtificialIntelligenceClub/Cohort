@@ -1837,6 +1837,12 @@
     color: var(--ink);
   }
 
+  /* Your frame from the shop (AccountMenu.tsx) is drawn up to 6px outside your picture without taking up room, so
+     the bigger ones (Double, Orbit, Frost) would touch your email */
+  .nav-account .framed {
+    margin-inline: var(--space-1);
+  }
+
   .nav-email {
     overflow: hidden;
     text-overflow: ellipsis;

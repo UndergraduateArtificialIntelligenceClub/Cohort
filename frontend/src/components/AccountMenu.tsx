@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useMe } from "../lib/avatar";
 import { useLogOut } from "../lib/logout";
+import { useLook } from "../lib/shop";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
 import Avatar from "./Avatar";
+import { Framed } from "./Flair";
 import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
 import Sheet from "./Sheet";
 import Glider from "./Glider";
@@ -15,13 +17,16 @@ const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
   { value: "dark", icon: <IconMoon />, title: "Dark" },
 ];
 
-// The account button at the right of the top bar: your picture, plus your email on desktop.
+// The account button at the right of the top bar: your picture in the frame you're wearing from the shop, plus your
+// email on desktop.
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
 // then Log out, and under them light or dark mode (System follows the device, and is the default). The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
 function AccountMenu({ email }: { email: string | undefined }) {
   const [open, setOpen] = useState(false);
   const me = useMe();
+  // Already loaded for the whole app (App.tsx), so the frame shows as soon as the look does
+  const look = useLook();
   const isPhone = useIsPhone();
   const navigate = useNavigate();
   const theme = useTheme();
@@ -87,8 +92,16 @@ function AccountMenu({ email }: { email: string | undefined }) {
         title={email}
         onClick={() => setOpen(!open)}
       >
-        {/* Your picture, as your study buddies see it. A person icon until it loads, or with no login. */}
-        {me ? <Avatar name={me.name} look={me.look} /> : <IconUserCircle size={isPhone ? 22 : 18} />}
+        {/* Your picture, as your study buddies see it, frame included. A person icon until it loads, or with no
+            login. The top bar isn't a .looks-live area, so a moving frame (Flame, Prism, Orbit, Frost) stays still
+            here instead of moving on every page. Trying a frame on in the shop doesn't change it. */}
+        {me ? (
+          <Framed frame={look?.frame}>
+            <Avatar name={me.name} look={me.look} />
+          </Framed>
+        ) : (
+          <IconUserCircle size={isPhone ? 22 : 18} />
+        )}
         <span className="nav-email">{email}</span>
       </button>
 
