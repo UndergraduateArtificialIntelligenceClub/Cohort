@@ -60,8 +60,9 @@ const links = [
   { to: "/", label: "Calendar", icon: IconCalendar, load: loadCalendar },
   { to: "/upload", label: "Upload", icon: IconUpload, load: loadUpload },
   { to: "/classmates", label: "Classmates", icon: IconUsers, load: loadStudyBuddy },
-  // Coins, quests, badges and the shop (Cohort 2)
-  { to: "/rewards", label: "Rewards", icon: IconTrophy, load: loadRewards },
+  // Coins, quests, badges and the shop (Cohort 2). Called the Locker, not "Rewards", which sounded like a
+  // gambling app; the page file is still pages/Rewards.tsx.
+  { to: "/locker", label: "Locker", icon: IconTrophy, load: loadRewards },
 ];
 
 // Start downloading a tab's page early. A failure is ignored here; opening the tab shows it with a way to try again.
@@ -220,7 +221,7 @@ function App() {
                 {link.label}
                 {link.to === "/classmates" && <StudyBuddyBadge count={unread} />}
                 {link.to === "/upload" && <UploadBadge />}
-                {link.to === "/rewards" && <QuestsReadyDot />}
+                {link.to === "/locker" && <QuestsReadyDot />}
               </NavLink>
             ))}
           </div>
@@ -264,7 +265,7 @@ function App() {
             {label}
             {to === "/classmates" && <StudyBuddyBadge count={unread} />}
             {to === "/upload" && <UploadBadge />}
-            {to === "/rewards" && <QuestsReadyDot />}
+            {to === "/locker" && <QuestsReadyDot />}
           </NavLink>
         ))}
       </nav>
@@ -276,7 +277,9 @@ function App() {
               <Route path="/" element={<Calendar />} />
               <Route path="/upload" element={<Upload />} />
               <Route path="/classmates" element={<StudyBuddy key={userId} userId={userId} />} />
-              <Route path="/rewards" element={<Rewards key={userId} />} />
+              <Route path="/locker" element={<Rewards key={userId} />} />
+              {/* Its old address, so links and bookmarks from before the rename still work */}
+              <Route path="/rewards" element={<ToLocker />} />
               {/* The tab was called Study buddy until Dec 2026: old pushes, installed apps and links still open
                   /study-buddy, so send them on with their ?conversation= and ?chat= */}
               <Route path="/study-buddy" element={<ToClassmates />} />
@@ -308,7 +311,7 @@ function App() {
   );
 }
 
-// A dot on the Rewards tab while a weekly quest is done and waiting to be claimed
+// A dot on the Locker tab while a weekly quest is done and waiting to be claimed
 function QuestsReadyDot() {
   const ready = useQuestsReady();
   if (ready === 0) return null;
@@ -324,6 +327,11 @@ function LookLoader() {
 }
 
 // /study-buddy (the tab's old address) to /classmates, keeping which chat to open
+function ToLocker() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/locker", search }} replace />;
+}
+
 function ToClassmates() {
   const { search } = useLocation();
   return <Navigate to={{ pathname: "/classmates", search }} replace />;

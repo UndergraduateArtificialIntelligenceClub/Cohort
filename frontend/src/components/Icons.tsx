@@ -344,7 +344,7 @@ export const IconSticker = (p: IconProps) => (
   </Icon>
 );
 
-// A trophy, for the Rewards tab
+// A trophy, for the Locker tab
 export const IconTrophy = (p: IconProps) => (
   <Icon {...p}>
     <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />

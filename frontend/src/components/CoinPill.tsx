@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useCoins } from "../lib/coins";
 import { Coin } from "./Flair";
 
-// The coin balance in the nav, opening Rewards. It bumps when coins come in, and a "+10" floats up from it.
+// The coin balance in the nav, opening the Locker. It bumps when coins come in, and a "+10" floats up from it.
 // Hidden until the balance is known (and before the coins migration has run).
 function CoinPill() {
   const coins = useCoins();
@@ -38,7 +38,7 @@ function CoinPill() {
     <Link
       ref={ref}
       key={bump}
-      to="/rewards?tab=shop"
+      to="/locker?tab=shop"
       className={`coin-pill${bump ? " is-bumped" : ""}`}
       aria-label={`${coins} coins. Open the shop`}
       title="Your coins"

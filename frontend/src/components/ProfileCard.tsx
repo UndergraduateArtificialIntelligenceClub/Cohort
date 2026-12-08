@@ -11,7 +11,7 @@ import Sheet from "./Sheet";
 
 // "Your profile" on Manage account: how classmates see you in a chat (your picture with its frame, your name in
 // its color and font, your title and pinned badges), with a way to change your name and which badges are pinned. The full badge
-// grid and the shop stay on Rewards; this links there.
+// grid and the shop stay in the Locker; this links there.
 export default function ProfileCard() {
   const me = useMe();
   const look = useLook();
@@ -78,10 +78,10 @@ export default function ProfileCard() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link to="/rewards?tab=shop" className="btn btn-sm">
+        <Link to="/locker?tab=shop" className="btn btn-sm">
           Edit your look <IconArrowRight size={14} />
         </Link>
-        <Link to="/rewards?tab=badges" className="btn btn-sm btn-quiet">
+        <Link to="/locker?tab=badges" className="btn btn-sm btn-quiet">
           All badges
         </Link>
       </div>

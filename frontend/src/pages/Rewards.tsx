@@ -214,9 +214,9 @@ function Rewards() {
     return (
       <main className="page">
         <div className="page-head">
-          <h1 className="page-title">Rewards</h1>
+          <h1 className="page-title">Locker</h1>
         </div>
-        <p className="notice notice-info">Rewards aren't switched on for this site yet. Check back soon.</p>
+        <p className="notice notice-info">The Locker isn't switched on for this site yet. Check back soon.</p>
       </main>
     );
   }
@@ -355,7 +355,7 @@ function Rewards() {
 
       {/* Quests · Shop · Badges, kept in the address (?tab=) so the coin pill and links can open one */}
       <div className="rw-tabs">
-        <div className="seg" role="tablist" aria-label="Rewards">
+        <div className="seg" role="tablist" aria-label="Locker">
           <Glider className="seg-glider" selector='[aria-selected="true"]' />
           {TABS.map((t) => (
             <button
