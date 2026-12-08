@@ -1,6 +1,6 @@
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
+import { burstFrom } from "../lib/confetti";
 import type { Reward } from "../lib/rewards";
-import { myConfetti } from "../lib/shop";
 import { Coin } from "./Flair";
 import { IconBolt } from "./Icons";
 
@@ -17,18 +17,25 @@ type Props = {
 
 // Long enough to read a sentence, short enough not to sit over the calendar
 const SHOW_MS = 2800;
-const CONFETTI = 18;
 
 function DoneToast({ reward, colors, onGone }: Props) {
-  // The confetti bought in the shop: its shape instead of paper bits
-  const glyph = myConfetti()?.text;
+  const box = useRef<HTMLDivElement>(null);
+  // Big moments: confetti (lib/confetti.ts), in the shop confetti's shape if one is worn. Once per toast.
+  const big = reward.big && colors.length > 0;
+  const colorKey = colors.join(",");
+  useEffect(() => {
+    if (!big) return;
+    // After the toast has been laid out, so it's thrown from where the toast is
+    const frame = requestAnimationFrame(() => burstFrom(box.current, colorKey.split(",")));
+    return () => cancelAnimationFrame(frame);
+  }, [reward.id, big, colorKey]);
   useEffect(() => {
     const timer = setTimeout(onGone, reward.big ? SHOW_MS + 800 : SHOW_MS);
     return () => clearTimeout(timer);
   }, [reward, onGone]);
 
   return (
-    <div key={reward.id} className={`done-toast${reward.big ? " is-big" : ""}${reward.detail ? " has-detail" : ""}`} role="status">
+    <div ref={box} key={reward.id} className={`done-toast${reward.big ? " is-big" : ""}${reward.detail ? " has-detail" : ""}`} role="status">
       <IconBolt size={15} />
       <span className="done-toast-text">
         {reward.text}
@@ -37,24 +44,6 @@ function DoneToast({ reward, colors, onGone }: Props) {
       {!!reward.coins && (
         <span className="done-toast-coins" aria-label={`plus ${reward.coins} coins`}>
           <Coin />+{reward.coins}
-        </span>
-      )}
-      {reward.big && colors.length > 0 && (
-        <span className={`confetti${glyph ? " is-glyph" : ""}`} aria-hidden="true">
-          {Array.from({ length: CONFETTI }, (_, i) => {
-            // Spread evenly around a half circle above the line, each a little different
-            const angle = Math.PI * (0.08 + (0.84 * i) / (CONFETTI - 1));
-            const reach = 70 + ((i * 37) % 50);
-            const style = {
-              "--c": colors[i % colors.length],
-              "--x": `${Math.round(Math.cos(angle) * reach * 1.6)}px`,
-              "--y": `${Math.round(-Math.sin(angle) * reach)}px`,
-              "--r": `${(i * 47) % 360}deg`,
-              ...(glyph ? { "--glyph": `"${glyph}"` } : {}),
-              animationDelay: `${(i % 4) * 25}ms`,
-            } as CSSProperties;
-            return <i key={i} style={style} />;
-          })}
         </span>
       )}
     </div>

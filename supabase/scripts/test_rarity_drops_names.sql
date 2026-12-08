@@ -27,7 +27,7 @@ DO $$
 BEGIN
     IF (SELECT rarity FROM public.shop_items WHERE id = 'frame-ring') <> 'common'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'theme-matcha') <> 'rare'
-       OR (SELECT rarity FROM public.shop_items WHERE id = 'theme-mono') <> 'epic'
+       OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-gold') <> 'epic'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-orbit') <> 'legendary'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-laurel') <> 'legendary' THEN
         RAISE EXCEPTION 'FAIL: rarity wasn''t set by price';

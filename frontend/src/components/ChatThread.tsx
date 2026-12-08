@@ -34,6 +34,9 @@ import Sheet from "./Sheet";
 import { IconAlert, IconCopy, IconEyeOff, IconPencil, IconPlus, IconReply, IconSticker, IconTrash } from "./Icons";
 import { SkeletonMessages } from "./Skeleton";
 
+// One shared empty list, so a message with no reactions isn't redrawn just because [] is new (ChatMessage is memo)
+const NO_REACTIONS: MessageReaction[] = [];
+
 // The messages and composer of one study buddy chat, pair or group: laying out the messages and join notices,
 // replies, reactions, editing and deleting my own messages, and the phone menu. StudyChatThread around it owns loading the messages, their live
 // updates, access checks, scrolling, marking the chat read, the header and moderation, and hands the messages in.
@@ -458,7 +461,7 @@ export default function ChatThread({
                 card={m.content_kind ? cardFor(m) : undefined}
                 onStickerReact={canSend && cardsAvailable() ? () => setStickerReactFor(m) : undefined}
                 original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
-                reactions={reactions.get(m.id) ?? []}
+                reactions={reactions.get(m.id) ?? NO_REACTIONS}
                 top={top}
                 startsRun={startsRun}
                 endsRun={endsRun}

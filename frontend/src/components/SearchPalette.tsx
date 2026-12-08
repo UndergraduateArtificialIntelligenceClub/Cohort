@@ -9,7 +9,21 @@ import { bySchedule, dayLabel, timeLabel, todayISO } from "../lib/planner";
 import { deadlineWords, matchScore, parseQuickAdd, searchWords, type QuickAdd } from "../lib/search";
 import { useDialog } from "../lib/useDialog";
 import type { Deadline } from "../types";
-import { IconCalendar, IconFile, IconLogout, IconPlus, IconSearch, IconUpload, IconUserCircle, IconUsers } from "./Icons";
+import {
+  IconCalendar,
+  IconCoin,
+  IconFile,
+  IconListCheck,
+  IconLogout,
+  IconPlus,
+  IconQr,
+  IconSearch,
+  IconSparkle,
+  IconTrophy,
+  IconUpload,
+  IconUserCircle,
+  IconUsers,
+} from "./Icons";
 
 // Search (⌘K / Ctrl+K from lib/useSearchShortcut.ts, or the search button in the top bar): find a deadline, go to a page, or add a deadline by
 // typing it ("cmput 174 quiz 4 fri 2pm"). The rules are in lib/search.ts. App.tsx owns whether it's open; the
@@ -23,13 +37,21 @@ const UPCOMING = 5;
 // While searching: at most this many deadlines, so pages and actions stay in reach
 const MAX_DEADLINES = 12;
 
-type Page = { label: string; to: string; icon: ReactNode; keywords: string };
+// searchOnly: found by typing, but left out of the short list shown before anything is typed
+type Page = { label: string; to: string; icon: ReactNode; keywords: string; searchOnly?: boolean };
 type Action = { id: "add" | "logout"; label: string; icon: ReactNode; keywords: string };
 
 const PAGES: Page[] = [
   { label: "Calendar", to: "/", icon: <IconCalendar size={16} />, keywords: "home today week month schedule agenda" },
   { label: "Upload a syllabus", to: "/upload", icon: <IconUpload size={16} />, keywords: "add course pdf import canvas library" },
+  { label: "Day planner", to: "/?view=plan", icon: <IconListCheck size={16} />, keywords: "plan today later to do todo list", searchOnly: true },
   { label: "Classmates", to: "/classmates", icon: <IconUsers size={16} />, keywords: "study buddy chat friends match group" },
+  { label: "Friends", to: "/classmates", icon: <IconQr size={16} />, keywords: "add friend invite link qr code scan", searchOnly: true },
+  { label: "Rewards", to: "/rewards", icon: <IconTrophy size={16} />, keywords: "coins quests shop badges streak" },
+  { label: "Quests", to: "/rewards?tab=quests", icon: <IconTrophy size={16} />, keywords: "weekly starter challenges earn coins rewards", searchOnly: true },
+  { label: "Shop", to: "/rewards?tab=shop", icon: <IconCoin size={16} />, keywords: "buy spend coins themes skins fonts frames name colors titles confetti store looks", searchOnly: true },
+  { label: "Badges", to: "/rewards?tab=badges", icon: <IconSparkle size={16} />, keywords: "achievements earned pin profile rewards", searchOnly: true },
+  { label: "Coin history", to: "/rewards?history=1", icon: <IconCoin size={16} />, keywords: "coins ledger earned spent balance", searchOnly: true },
   { label: "Manage account", to: "/account", icon: <IconUserCircle size={16} />, keywords: "settings profile notifications password delete" },
   { label: "Term wrapped", to: "/wrapped", icon: <IconFile size={16} />, keywords: "summary recap end of term stats" },
   { label: "Terms", to: "/terms", icon: <IconFile size={16} />, keywords: "terms of service legal rules" },
@@ -56,7 +78,7 @@ type Loaded = { deadlines: SavedDeadline[]; colors: Record<string, string>; cour
 function results(query: string, loaded: Loaded | null, today: string): Group[] {
   const words = searchWords(query);
   const deadlineRow = (d: SavedDeadline): Row => ({ kind: "deadline", key: `d-${d.id}`, deadline: d });
-  const pageRow = (page: Page): Row => ({ kind: "page", key: `p-${page.to}`, page });
+  const pageRow = (page: Page): Row => ({ kind: "page", key: `p-${page.label}`, page });
   const actionRow = (action: Action): Row => ({ kind: "action", key: `a-${action.id}`, action });
 
   // Nothing typed: what's coming up next, and every page
@@ -64,7 +86,7 @@ function results(query: string, loaded: Loaded | null, today: string): Group[] {
     const upcoming = (loaded?.deadlines ?? []).filter((d) => !d.done && d.date >= today).slice(0, UPCOMING);
     return [
       { label: "Up next", rows: upcoming.map(deadlineRow) },
-      { label: "Go to", rows: PAGES.map(pageRow) },
+      { label: "Go to", rows: PAGES.filter((p) => !p.searchOnly).map(pageRow) },
     ].filter((g) => g.rows.length > 0);
   }
 

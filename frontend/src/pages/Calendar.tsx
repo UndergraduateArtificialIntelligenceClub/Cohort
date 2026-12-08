@@ -54,6 +54,7 @@ import DoneToast from "../components/DoneToast";
 import { addedAfterDue, rewardFor, type Reward } from "../lib/rewards";
 import { IconPlus, IconX } from "../components/Icons";
 import PlannerPanel from "../components/PlannerPanel";
+import { useTodos } from "../lib/todos";
 import { coinsAfter, syncRewards, BADGES } from "../lib/coins";
 import { loadMySessions, sessionWhen, type MySession } from "../lib/sessions";
 import { addDays, bySchedule, courseCount, edmontonNowISO, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
@@ -96,6 +97,9 @@ const POP_MS = 2200;
 function draft(date: string): Deadline {
   return { course: "", title: "", date, category: "assignment", source_text: null, weight: null };
 }
+
+// Which one the column next to the month shows on computers (Calendar's sideTab)
+const SIDE_TAB_KEY = "cohort:side-tab";
 
 function Calendar() {
   // Cached between visits (lib/cache.ts), so coming back to this tab shows the calendar at once while it loads again
@@ -159,6 +163,34 @@ function Calendar() {
   const [view, setView] = useState<"list" | "month" | "plan">(() =>
     new URLSearchParams(window.location.search).get("view") === "plan" ? "plan" : "list",
   );
+  // Search's "Day planner" while the calendar is already open: the page stays mounted, so follow the address too
+  const wantsPlan = new URLSearchParams(location.search).get("view") === "plan";
+  // Computers: the column next to the month shows this week or the planner, one at a time, so the planner no
+  // longer pushes the date, the term bar and the week's deadlines down below the fold. Remembered on this device.
+  const [sideTab, setSideTab] = useState<"week" | "plan">(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "plan") return "plan";
+    try {
+      return localStorage.getItem(SIDE_TAB_KEY) === "plan" ? "plan" : "week";
+    } catch {
+      return "week";
+    }
+  });
+  const pickSideTab = (tab: "week" | "plan") => {
+    setSideTab(tab);
+    try {
+      localStorage.setItem(SIDE_TAB_KEY, tab);
+    } catch {
+      // Storage blocked: it just isn't remembered
+    }
+  };
+  const { todos } = useTodos();
+  const openTodos = todos?.filter((t) => t.list === "today" && !t.done_at).length ?? 0;
+  const [planAsked, setPlanAsked] = useState(location.key);
+  if (wantsPlan && planAsked !== location.key) {
+    setPlanAsked(location.key);
+    setView("plan");
+    setSideTab("plan");
+  }
   // Study sessions I'm going to (lib/sessions.ts), on the grid like U of A dates: not deadlines, never counted
   const [sessions, setSessions] = useState<MySession[]>([]);
   useEffect(() => {
@@ -949,14 +981,29 @@ function Calendar() {
           {!isPhone && (
           <div className="planner-side">
           {emptyCard}
-          <PlannerPanel deadlines={deadlines ?? []} courseColors={courseColors} />
+          {/* Nothing to switch to before there are deadlines: just the planner */}
+          {(loading || hasDeadlines) && (
+            <div className="seg side-switch" role="tablist" aria-label="Next to the calendar">
+              <Glider className="seg-glider" selector='[aria-selected="true"]' />
+              <button type="button" role="tab" aria-selected={sideTab === "week"} onClick={() => pickSideTab("week")}>
+                This week
+              </button>
+              <button type="button" role="tab" aria-selected={sideTab === "plan"} onClick={() => pickSideTab("plan")}>
+                Plan
+                {openTodos > 0 && <span className="side-switch-count">{openTodos}</span>}
+              </button>
+            </div>
+          )}
+          {(sideTab === "plan" || (!loading && !hasDeadlines)) && (
+            <PlannerPanel deadlines={deadlines ?? []} courseColors={courseColors} />
+          )}
           {/* Where the sidebar goes, so the month doesn't change size when the deadlines arrive */}
-          {loading && (
+          {sideTab === "week" && loading && (
             <aside className="side panel">
               <SkeletonDeadlines label="Loading deadlines." />
             </aside>
           )}
-          {hasDeadlines && (
+          {sideTab === "week" && hasDeadlines && (
             <CalendarSidebar
               deadlines={listed}
               courseColors={courseColors}
