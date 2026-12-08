@@ -118,13 +118,18 @@ DECLARE
     week DATE := date_trunc('week', (now() AT TIME ZONE 'America/Edmonton')::date)::date;
     plan_key TEXT;
     n INT;
+    -- Two days this week that aren't today: today already has 5 ticks, and a day counts at most 3, so a tick added
+    -- on today would count for nothing (this failed every Tuesday, when week + 1 is today)
+    other_days DATE[] := ARRAY(
+        SELECT day::date FROM generate_series(week, week + 6, INTERVAL '1 day') AS day
+        WHERE day::date <> (now() AT TIME ZONE 'America/Edmonton')::date ORDER BY day LIMIT 2);
 BEGIN
     INSERT INTO public.planner_activity (todo_id, kind, user_id, day, deadline_id) VALUES
         (-1, 'planned', f, week, '00000000-0000-4000-8000-00000000f003'),
         (-2, 'planned', f, week + 1, NULL),
         (-3, 'planned', f, week + 2, NULL),
-        (-4, 'ticked', f, week + 1, NULL),
-        (-5, 'ticked', f, week + 2, NULL)
+        (-4, 'ticked', f, other_days[1], NULL),
+        (-5, 'ticked', f, other_days[2], NULL)
     ON CONFLICT DO NOTHING;
     INSERT INTO public.coin_ledger (user_id, amount, reason, ref) VALUES (f, 15, 'planner', week::text)
     ON CONFLICT DO NOTHING;

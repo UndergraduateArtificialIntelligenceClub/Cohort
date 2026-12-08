@@ -25,7 +25,7 @@ export function useUnreadCount(userId: string | undefined): number {
         .catch(console.error);
     };
     update();
-    const unsubscribe = subscribeStudyInbox("study-buddy-badge", userId, update);
+    const unsubscribe = subscribeStudyInbox(userId, update);
     // In case a live update was missed while the tab was in the background
     window.addEventListener("focus", update);
     return () => {

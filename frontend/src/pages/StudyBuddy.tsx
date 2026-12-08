@@ -280,7 +280,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
   useEffect(() => {
     if (!userId) return;
     void refresh(true);
-    const unsubscribe = subscribeStudyInbox("study-buddy-page", userId, (reason) => {
+    const unsubscribe = subscribeStudyInbox(userId, (reason) => {
       void refresh(reason !== "message");
     });
     const onVisible = () => {

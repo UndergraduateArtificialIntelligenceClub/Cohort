@@ -56,6 +56,20 @@ CREATE FUNCTION net.http_post(url text, body jsonb default null, params jsonb de
 CREATE FUNCTION net.http_get(url text, params jsonb default null, headers jsonb default null,
     timeout_milliseconds int default null) RETURNS bigint LANGUAGE sql AS $$ SELECT 1::bigint $$;
 CREATE PUBLICATION supabase_realtime;
+-- Broadcast from the database: realtime.send() stores the ping in realtime.messages (Supabase's sends it from there),
+-- and realtime.topic() is the channel being joined, which Realtime sets before checking realtime.messages' policies
+CREATE SCHEMA realtime;
+CREATE TABLE realtime.messages (id bigserial primary key, topic text not null, extension text not null,
+    event text, payload jsonb, private boolean default true, inserted_at timestamptz default now());
+ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA realtime TO authenticated;
+GRANT SELECT ON realtime.messages TO authenticated;
+CREATE FUNCTION realtime.topic() RETURNS text LANGUAGE sql STABLE AS $$
+    SELECT nullif(current_setting('realtime.topic', true), '') $$;
+-- Like Supabase's, it adds a random "id" to the payload
+CREATE FUNCTION realtime.send(payload jsonb, event text, topic text, private boolean default true) RETURNS void
+    LANGUAGE sql AS $$ INSERT INTO realtime.messages (topic, extension, event, payload, private)
+    VALUES (topic, 'broadcast', event, payload || jsonb_build_object('id', gen_random_uuid()), private) $$;
 `;
 
 // Extensions are Supabase's to install; PGlite has what the migrations use built in
