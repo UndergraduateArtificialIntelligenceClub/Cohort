@@ -1,6 +1,7 @@
 import { oneLine } from "./messageText";
 import { supabase } from "./supabase";
 import type { ChatKey } from "./studyBuddy";
+import { refreshQuestsReady } from "./coins";
 
 // Messages in a study buddy chat, pair or group: loading, sending, editing, deleting, replies, reactions, GIFs and
 // files.
@@ -193,6 +194,8 @@ export async function sendMessage(chat: ChatKey, draft: Draft): Promise<ChatMess
     .single();
   if (noCardColumns(error)) return sendMessage(chat, draft);
   if (error) throw new Error(`Couldn't send: ${error.message}`);
+  // A sticker or a shared deadline may finish a quest: update the Locker's dot
+  if (draft.sticker_id || draft.deadline_card) refreshQuestsReady();
   return data as unknown as ChatMessage;
 }
 

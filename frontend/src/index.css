@@ -7586,6 +7586,46 @@ em-emoji-picker {
       var(--surface);
   }
 
+  /* Ready to claim: a soft pulse on the button so it's the obvious thing to press (once claimed it stops) */
+  .quest.is-done .btn-primary {
+    animation: claim-pulse 1800ms var(--ease) infinite;
+  }
+
+  @keyframes claim-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+  }
+
+  /* Claimed: done for the week, so it steps back and the ones still open stand out */
+  .quest.is-claimed {
+    opacity: 0.62;
+  }
+
+  .quest.is-claimed .quest-bar i {
+    background: var(--ink-3);
+  }
+
+  .quests-all-done {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    color: var(--accent);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .quest.is-done .btn-primary {
+      animation: none;
+    }
+  }
+
   .quest-top {
     display: flex;
     align-items: center;

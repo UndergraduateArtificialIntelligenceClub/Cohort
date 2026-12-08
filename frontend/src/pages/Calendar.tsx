@@ -55,7 +55,7 @@ import { addedAfterDue, rewardFor, type Reward } from "../lib/rewards";
 import { IconPlus, IconX } from "../components/Icons";
 import PlannerPanel from "../components/PlannerPanel";
 import { useTodos } from "../lib/todos";
-import { coinsAfter, syncRewards, BADGES } from "../lib/coins";
+import { coinsAfter, payoutLine, questLine, questNews, refreshQuestsReady, syncRewards, tickPayout, BADGES } from "../lib/coins";
 import { loadMySessions, sessionWhen, type MySession } from "../lib/sessions";
 import { addDays, bySchedule, courseCount, edmontonNowISO, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
 import { useIsPhone } from "../lib/useIsPhone";
@@ -378,24 +378,34 @@ function Calendar() {
       classmatesDone(ticked.id).then((count) => {
         if (count === 0) return;
         const detail = `${count} classmates in ${course} finished it too.`;
-        setReward((current) => (current?.id === id ? { ...current, detail } : current));
+        // Quest, coin and badge news matter more, so this one only fills an empty line
+        setReward((current) => (current?.id === id && !current.detail ? { ...current, detail } : current));
       });
     }
     return id;
   }
 
-  // After a tick has saved: the coins it paid go on the line (the database decides, lib/coins.ts), and a badge it
-  // earned takes the second line
-  function payOut(id: number) {
-    coinsAfter()
-      .then((gained) => {
+  // After a tick has saved: the coins it paid go on the line (the database decides, lib/coins.ts), and the second
+  // line says the most useful thing that happened, in this order: a new badge, a quest finished, why a school
+  // deadline paid nothing (added today, the day's or week's limit), a quest one step closer.
+  function payOut(id: number, ticked: Deadline) {
+    const say = (detail: string, big = false) =>
+      setReward((current) => (current?.id === id ? { ...current, detail, big: current.big || big } : current));
+    Promise.all([
+      coinsAfter().catch(() => 0),
+      questNews().catch(() => null),
+      syncRewards().catch(() => [] as string[]),
+    ])
+      .then(async ([gained, quest, badges]) => {
         if (gained > 0) setReward((current) => (current?.id === id ? { ...current, coins: gained } : current));
-        return syncRewards();
-      })
-      .then((badges) => {
-        if (badges.length === 0) return;
-        const detail = `New badge: ${BADGES[badges[0]].name}. See it in Rewards.`;
-        setReward((current) => (current?.id === id ? { ...current, detail, big: true } : current));
+        if (badges.length > 0) return say(`New badge: ${BADGES[badges[0] as keyof typeof BADGES].name}. See it in the Locker.`, true);
+        if (quest?.done) return say(questLine(quest), true);
+        if (gained === 0 && ticked.id && ticked.course !== null) {
+          const payout = await tickPayout(ticked.id);
+          const why = payout && payoutLine(payout.reason);
+          if (why) return say(why);
+        }
+        if (quest) say(questLine(quest));
       })
       .catch(() => {});
   }
@@ -481,9 +491,12 @@ function Calendar() {
     }
     try {
       await setDone(deadline.id!, done);
-      if (done) payOut(rewardId);
-      // Unticking takes its coins back: the pill shows the new balance
-      else coinsAfter().catch(() => {});
+      if (done) payOut(rewardId, deadline);
+      // Unticking takes its coins back: the pill shows the new balance, and the Locker's dot its quests
+      else {
+        coinsAfter().catch(() => {});
+        refreshQuestsReady();
+      }
     } catch (e) {
       // Not done after all: stop the cross-off now, or the row stays crossed out (and Next up's button stays
       // on "Done") for the rest of the pop, under the error saying it didn't save

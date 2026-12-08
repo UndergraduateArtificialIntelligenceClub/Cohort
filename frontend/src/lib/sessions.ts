@@ -1,5 +1,6 @@
 import { inEdmonton } from "./planner";
 import { supabase, supabaseConfigured } from "./supabase";
+import { refreshQuestsReady } from "./coins";
 
 // Study sessions planned in a chat ("Thu 7 PM at Cameron Library, Going / Can't"), and the ones I'm going to, for
 // the calendar. No UI here; components/SessionCard.tsx, PlanSession.tsx and pages/Calendar.tsx call these.
@@ -30,12 +31,16 @@ export async function planSession(conversationId: number, day: string, time: str
     p_topic: topic,
   });
   if (error) throw new Error(error.message);
+  // "Plan a study session" may be this week's quest
+  refreshQuestsReady();
   return data as number;
 }
 
 export async function rsvp(sessionId: number, going: boolean): Promise<void> {
   const { error } = await supabase.rpc("rsvp_study_session", { p_session: sessionId, p_going: going });
   if (error) throw new Error(error.message);
+  // So may "Join a classmate's session"
+  refreshQuestsReady();
 }
 
 export async function cancelSession(sessionId: number): Promise<void> {

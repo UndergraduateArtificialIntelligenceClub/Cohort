@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { refreshQuestsReady } from "./coins";
 
 // Stickers: made in the browser from a photo (lib/stickerMaker.ts), saved to the private "stickers" bucket under
 // their own id, then sent as a chat message or used as a reaction. No UI here; components/StickerMaker.tsx,
@@ -94,6 +95,8 @@ export async function addSticker(picture: Blob): Promise<string> {
     throw new Error(error.message);
   }
   links.set(id, { url: URL.createObjectURL(picture), at: Date.now() });
+  // "Make a sticker" may be this week's quest
+  refreshQuestsReady();
   return id;
 }
 
