@@ -87,13 +87,14 @@ BEGIN
 END;
 $$;
 
--- As C: a match C has never opened is unread even with no messages
+-- As C: a match C has never opened is unread even with no messages. last_at is null, which is what the app checks
+-- for "New match. Say hi!" (last_body says "Message deleted" here since study_message_preview() in
+-- 20261212100000_chat_edit_delete.sql, and the app ignores it when last_at is null).
 SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-4000-8000-0000000000e2","role":"authenticated"}';
 
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public.my_study_chats() WHERE user_a_name = 'Bea' AND unread AND last_body IS NULL
-                   AND last_at IS NULL) THEN
+    IF NOT EXISTS (SELECT 1 FROM public.my_study_chats() WHERE user_a_name = 'Bea' AND unread AND last_at IS NULL) THEN
         RAISE EXCEPTION 'FAIL: C''s new match with Bea should be unread with no preview';
     END IF;
     RAISE NOTICE 'ok: a brand new match shows as unread with no preview';

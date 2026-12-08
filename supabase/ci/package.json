@@ -1,0 +1,12 @@
+{
+  "name": "cohort-sql-tests",
+  "private": true,
+  "description": "Runs every migration and every supabase/scripts/test_*.sql on an in-memory Postgres (PGlite). CI runs it; see run-tests.mjs.",
+  "type": "module",
+  "scripts": {
+    "test": "node run-tests.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.3.16"
+  }
+}
