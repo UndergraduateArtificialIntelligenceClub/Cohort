@@ -3,6 +3,7 @@ import type { Deadline } from "../types";
 import { itemName } from "./courses";
 import { addDays, daysUntil, edmontonMoment, isSatExam, todayISO } from "./planner";
 import { supabase, supabaseConfigured } from "./supabase";
+import { refreshQuestsReady } from "./coins";
 
 // The day planner next to the calendar: "Today" and "Later". No UI here; components/PlannerPanel.tsx calls these.
 // The table and its row-level security are in supabase/migrations/20261216100000_planner.sql.
@@ -189,6 +190,8 @@ export function useTodos(): { todos: Todo[] | null; error: string } {
 export async function addToPlan(list: TodoListName, body: string, extra: { deadline_id?: string; at?: string | null } = {}) {
   const created = await addTodo(list, body, extra);
   setTodos([...(todos ?? []), created]);
+  // Planning quests count what goes on Today: update the Locker's dot
+  refreshQuestsReady();
   return created;
 }
 
@@ -208,6 +211,7 @@ export async function changeTodo(todo: Todo, changes: Partial<Pick<Todo, "list" 
   apply({ ...todo, ...changes });
   try {
     await updateTodo(todo.id, changes);
+    if ("done_at" in changes || "list" in changes) refreshQuestsReady();
   } catch (e) {
     apply(todo);
     throw e;

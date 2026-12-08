@@ -49,7 +49,7 @@ import {
   type Look,
   type Price,
 } from "../lib/shop";
-import { burstFrom } from "../lib/confetti";
+import { CONFETTI_COLORS, burstFrom } from "../lib/confetti";
 import Avatar from "../components/Avatar";
 import { BadgeMark, Coin, FlairName, Framed, PinnedBadges } from "../components/Flair";
 import Glider from "../components/Glider";
@@ -145,27 +145,30 @@ function Rewards() {
     }
   }
 
-  const claimStarter = (q: StarterQuest) =>
+  // Claiming is the payoff, so it gets a burst from the button (the last starter quest gets the bigger finish)
+  const claimStarter = (q: StarterQuest, from: HTMLElement) =>
     run(`starter-${q.key}`, async () => {
       await claimStarterQuest(q.key);
       const next = starters?.map((x) => (x.key === q.key ? { ...x, claimed: true } : x)) ?? null;
       setStarters(next);
       if (next && next.every((x) => x.claimed)) finishStarters();
+      else burstFrom(from, CONFETTI_COLORS, { count: 16 });
       loadLedger().then(setLedger).catch(() => {});
     });
 
   // All six done: a moment to see them all ticked, then the section goes. Short, so it never holds anyone up.
   function finishStarters() {
     setStartersEnd("finishing");
-    requestAnimationFrame(() => burstFrom(starterBox.current, ["#e69f00", "#17734f", "#0072b2", "#cc79a7"], { count: 22 }));
+    requestAnimationFrame(() => burstFrom(starterBox.current, CONFETTI_COLORS, { count: 22 }));
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     setTimeout(() => setStartersEnd("leaving"), reduce ? 600 : 1300);
     setTimeout(() => setStartersEnd(null), reduce ? 700 : 1800);
   }
 
-  const claim = (q: Quest) =>
+  const claim = (q: Quest, from: HTMLElement) =>
     run(`quest-${q.key}`, async () => {
       await claimQuest(q.key);
+      burstFrom(from, CONFETTI_COLORS);
       setQuests((current) => current?.map((x) => (x.key === q.key ? { ...x, claimed: true } : x)) ?? null);
       loadLedger().then(setLedger).catch(() => {});
       // A quest might complete a badge
@@ -196,7 +199,7 @@ function Rewards() {
   // Confetti is tried by throwing some; everything else is put on until it's taken off or the tab is left
   const tryItem = (item: Item, from: HTMLElement) => {
     if (item.kind === "confetti") {
-      burstFrom(from, ["#e69f00", "#17734f", "#0072b2", "#cc79a7"], { glyph: item.text ?? null });
+      burstFrom(from, CONFETTI_COLORS, { glyph: item.text ?? null });
       return;
     }
     tryOn(trying?.id === item.id ? null : item);
@@ -420,7 +423,7 @@ function Rewards() {
                   {q.claimed ? (
                     <span className="inline-flex items-center gap-1 text-sm text-accent">Claimed</span>
                   ) : done ? (
-                    <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => claimStarter(q)}>
+                    <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={(e) => claimStarter(q, e.currentTarget)}>
                       Claim {q.reward}
                     </button>
                   ) : (
@@ -449,7 +452,11 @@ function Rewards() {
             </h2>
           </div>
           {quests?.[0] && (
-            <span className="eyebrow">New ones in {questsResetIn(quests[0].week_start, today)} days</span>
+            <span className="eyebrow">
+              {questsResetIn(quests[0].week_start, today) === 1
+                ? "New ones tomorrow"
+                : `New ones in ${questsResetIn(quests[0].week_start, today)} days`}
+            </span>
           )}
         </div>
         <div className="quest-grid">
@@ -459,7 +466,7 @@ function Rewards() {
                 const meta = QUESTS[q.key];
                 const done = q.progress >= q.goal;
                 return (
-                  <article key={q.key} className={`panel quest${done ? " is-done" : ""}`}>
+                  <article key={q.key} className={`panel quest${q.claimed ? " is-claimed" : done ? " is-done" : ""}`}>
                     <div className="quest-top">
                       <span className="eyebrow">{q.kind === "school" ? "School" : q.kind === "plan" ? "Planning" : "Classmates"}</span>
                       <span className="quest-reward">
@@ -482,7 +489,7 @@ function Rewards() {
                           <IconCheck size={14} /> Claimed
                         </span>
                       ) : done ? (
-                        <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => claim(q)}>
+                        <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={(e) => claim(q, e.currentTarget)}>
                           Claim {q.reward}
                         </button>
                       ) : (
@@ -495,6 +502,11 @@ function Rewards() {
                 );
               })}
         </div>
+        {quests && quests.length > 0 && quests.every((q) => q.claimed) && (
+          <p className="quests-all-done">
+            <IconCheck size={15} /> All three done this week. New ones arrive Monday.
+          </p>
+        )}
       </section>
 
         </>
@@ -850,7 +862,7 @@ function ItemPreview({ item, name, look }: { item: Item; name: string; look: Loo
                   left: `${10 + ((i * 37) % 80)}%`,
                   top: `${12 + ((i * 53) % 70)}%`,
                   transform: `rotate(${(i * 47) % 360}deg)`,
-                  color: ["#e69f00", "#17734f", "#0072b2", "#cc79a7"][i % 4],
+                  color: CONFETTI_COLORS[i % 4],
                   fontSize: 14 + (i % 3) * 5,
                 } as CSSProperties
               }

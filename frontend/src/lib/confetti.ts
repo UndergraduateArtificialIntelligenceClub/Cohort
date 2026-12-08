@@ -15,6 +15,10 @@ type Options = {
 
 const STEPS = 20;
 
+// Colors for confetti that isn't about one course (claiming a quest, trying confetti on in the shop): the
+// colorblind-safe set the course palette starts from
+export const CONFETTI_COLORS = ["#e69f00", "#17734f", "#0072b2", "#cc79a7"];
+
 let layer: HTMLDivElement | null = null;
 
 function getLayer(): HTMLDivElement {

@@ -9,7 +9,7 @@ import { supabase, supabaseConfigured } from "./supabase";
 // What pays, for the "How to earn" list. Same numbers as the migration; change them together.
 export const COIN_RULES: { label: string; coins: string }[] = [
   { label: "A school deadline ticked on time", coins: "10" },
-  { label: "A midterm or final ticked on time", coins: "25" },
+  { label: "A midterm or final on your calendar a week ahead, ticked on time", coins: "25" },
   { label: "Finished 3 or more days early", coins: "+5" },
   { label: "Your whole Today list, 3 things or more", coins: "15" },
   { label: "Streak of 5, 10, 25, 50, 100 (each term)", coins: "25–400" },
@@ -18,10 +18,39 @@ export const COIN_RULES: { label: string; coins: string }[] = [
   { label: "A new badge", coins: "50" },
 ];
 
-// The fine print under COIN_RULES, the same rules as counts_for_rewards() and deadlines_take_back_coins() in
-// supabase/migrations/20261222100000_quest_first_days.sql
+// The fine print under COIN_RULES, the same rules as tick_payout() in
+// supabase/migrations/20261223100000_tick_payout_badges.sql
 export const COIN_FINE_PRINT =
-  "A tick pays when the deadline was on your calendar before the day you tick it (in your first 3 days, the same day is fine). Unticking or deleting it takes those coins back.";
+  "A tick pays when the deadline was on your calendar before the day you tick it (in your first 3 days, the same day is fine), for up to 12 a day and 20 a week. Unticking or deleting it takes those coins back.";
+
+// ---------- Why a tick paid nothing ----------
+
+// What tick_payout() decided for one of my deadlines: the coins, or why there weren't any
+export type TickPayout = { amount: number; reason: string };
+
+export async function tickPayout(deadlineId: string): Promise<TickPayout | null> {
+  const { data, error } = await supabase.rpc("my_tick_payout", { p_deadline: deadlineId });
+  // Before the migration has run there's no answer, and the line just says nothing
+  if (error) return null;
+  return ((data as TickPayout[] | null) ?? [])[0] ?? null;
+}
+
+// The line under a tick that paid nothing, for the reasons worth explaining. Late and personal ones already say
+// what they are on the line itself.
+export function payoutLine(reason: string): string | null {
+  switch (reason) {
+    case "added-today":
+      return "No coins for this one: it was added today. Ticks pay once something's been on your calendar a day.";
+    case "added-on-due-day":
+      return "No coins for this one: it was added on the day it was due.";
+    case "daily-limit":
+      return "That's 12 paid ticks today. Ticks pay again tomorrow.";
+    case "weekly-limit":
+      return "That's 20 paid ticks this week. Ticks pay again on Monday.";
+    default:
+      return null;
+  }
+}
 
 export type QuestKey =
   | "on-time-3" | "on-time-5" | "early-1" | "exam-prep"
@@ -157,16 +186,56 @@ export function useCoins(): number | null {
 let ready = 0;
 let readyLoaded = false;
 const readyListeners = new Set<() => void>();
+// Each quest's progress the last time they were loaded, to say what just moved (questNews)
+let lastProgress: Map<string, number> | null = null;
+let news: QuestNews | null = null;
+let inFlight: Promise<void> | null = null;
+
+// A quest that just moved: done and ready to claim, or one step closer
+export type QuestNews = { title: string; reward: number; progress: number; goal: number; done: boolean };
 
 export function refreshQuestsReady(): Promise<void> {
   if (!supabaseConfigured) return Promise.resolve();
   readyLoaded = true;
-  return Promise.all([loadQuests(), loadStarterQuests().catch(() => [])])
+  // Calls that land together share one load, so the news isn't worked out against itself
+  inFlight ??= Promise.all([loadQuests(), loadStarterQuests().catch(() => [] as StarterQuest[])])
     .then(([quests, starters]) => {
-      ready = [...quests, ...starters].filter((q) => q.progress >= q.goal && !q.claimed).length;
+      const all = [
+        ...starters.map((q) => ({ ...q, id: `s:${q.key}`, title: STARTER_QUESTS[q.key].title })),
+        ...quests.map((q) => ({ ...q, id: `w:${q.key}`, title: QUESTS[q.key].title })),
+      ];
+      ready = all.filter((q) => q.progress >= q.goal && !q.claimed).length;
+      if (lastProgress) {
+        const moved = all.filter((q) => !q.claimed && q.progress > (lastProgress!.get(q.id) ?? q.progress));
+        // A finished one is the news; otherwise the one closest to done
+        const pick =
+          moved.find((q) => q.progress >= q.goal) ?? moved.sort((a, b) => b.progress / b.goal - a.progress / a.goal)[0];
+        news = pick
+          ? { title: pick.title, reward: pick.reward, progress: pick.progress, goal: pick.goal, done: pick.progress >= pick.goal }
+          : null;
+      }
+      lastProgress = new Map(all.map((q) => [q.id, q.progress]));
       readyListeners.forEach((l) => l());
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => {
+      inFlight = null;
+    });
+  return inFlight;
+}
+
+// After something that might have moved a quest (a tick, a planner tick, a sticker): the quest it moved, if any
+export async function questNews(): Promise<QuestNews | null> {
+  // A load that started before the change was saved wouldn't see it: let it finish, then load again
+  if (inFlight) await inFlight;
+  news = null;
+  await refreshQuestsReady();
+  return news;
+}
+
+// The second line after a tick for quest news
+export function questLine(n: QuestNews): string {
+  return n.done ? `Quest done: ${n.title}. Claim ${n.reward} in the Locker.` : `${n.title}: ${n.progress}/${n.goal}`;
 }
 
 export function useQuestsReady(): number {
@@ -184,9 +253,8 @@ export function useQuestsReady(): number {
 }
 
 // After something that might have paid (a tick, a planner tick): fetch the new balance and say how much it went up.
-// A quest may have finished too, so the Locker tab's dot is checked again.
+// Quests are checked separately, with questNews().
 export async function coinsAfter(): Promise<number> {
-  refreshQuestsReady();
   const before = balance;
   const after = await refreshCoins().catch(() => before ?? 0);
   return before === null ? 0 : after - before;
