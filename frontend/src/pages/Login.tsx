@@ -4,7 +4,7 @@ import { GoogleIcon, IconAlert, IconCheck, IconExternal, IconEye, IconEyeOff, Ic
 import InstallCard from "../components/InstallCard";
 import LoginDemo from "../components/LoginDemo";
 import { APP_NAME } from "../lib/config";
-import { authErrorText, returnUrl, supabase } from "../lib/supabase";
+import { alreadyRegistered, authErrorText, returnUrl, supabase } from "../lib/supabase";
 import ForgotPassword from "./ForgotPassword";
 
 // Login and signup with @ualberta.ca emails: issue #31. Continue with Google: issue #65.
@@ -126,6 +126,13 @@ function Login() {
         });
         if (error) {
           setMessage({ text: authErrorText(error), kind: "error" });
+        } else if (alreadyRegistered(data.user)) {
+          // No email is sent for this, so don't say one was. The password stays typed in, since the next step
+          // is usually pressing Sign in with it. Google is named because an account made with Google has no password.
+          setMessage({
+            text: "You already have an account with this email. Sign in instead, with Google if that's how you signed up, or use Forgot password.",
+            kind: "error",
+          });
         } else if (!data.session) {
           // Email confirmation is on, so there's no session until they click the link
           setPassword("");

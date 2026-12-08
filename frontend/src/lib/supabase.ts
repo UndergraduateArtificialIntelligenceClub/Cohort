@@ -1,4 +1,4 @@
-import { createClient, isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type AuthError, type User } from "@supabase/supabase-js";
 
 // The one Supabase client the whole app uses. Import it from here instead of creating another.
 // The URL and public key come from frontend/.env (see the README's env setup step).
@@ -26,6 +26,14 @@ export async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+// True when a sign-up was for an email that already has a confirmed account. Supabase doesn't return an error for
+// that: it answers as if it worked, sends no email, and the only sign is a made-up user with no identities. Without
+// this check the page said "Check your email" and nothing ever arrived. (An account that was never confirmed isn't
+// caught here: Supabase sends that one a new confirmation email, so "Check your email" is right.)
+export function alreadyRegistered(user: User | null): boolean {
+  return user?.identities?.length === 0;
 }
 
 export const NETWORK_ERROR = "Couldn't reach the server. Check your connection and try again.";
