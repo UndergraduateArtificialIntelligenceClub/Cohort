@@ -40,6 +40,8 @@ export type Item = {
   family?: string;
   // Google Fonts family to load before showing a font
   load?: string;
+  // No longer sold (its sold_until has passed): only shown to people who already own it
+  retired?: boolean;
   text?: string;
 };
 
@@ -54,13 +56,17 @@ export const ITEMS: Item[] = [
   { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral" },
   { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
 
-  // App fonts: only ones that stay easy to read in a calendar and a chat at small sizes. The louder fonts are name
-  // fonts only.
-  { id: "app-font-inter", kind: "app_font", name: "Inter", family: "'Inter', system-ui, sans-serif", load: "Inter:wght@400..700" },
-  { id: "app-font-plex", kind: "app_font", name: "IBM Plex Sans", family: "'IBM Plex Sans', system-ui, sans-serif", load: "IBM+Plex+Sans:wght@400;500;600;700" },
+  // App fonts: only ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
+  // clearly different from Geist and from the others. The louder fonts (a joined-up cursive, pixel, poster) are
+  // name fonts only.
+  { id: "app-font-nunito", kind: "app_font", name: "Nunito", family: "'Nunito', system-ui, sans-serif", load: "Nunito:wght@400..800" },
+  { id: "app-font-playpen", kind: "app_font", name: "Playpen Sans", family: "'Playpen Sans', system-ui, sans-serif", load: "Playpen+Sans:wght@400..700" },
+  { id: "app-font-literata", kind: "app_font", name: "Literata", family: "'Literata', Georgia, serif", load: "Literata:opsz,wght@7..72,400..700" },
   { id: "app-font-grotesk", kind: "app_font", name: "Space Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@400..700" },
   { id: "app-font-atkinson", kind: "app_font", name: "Atkinson Hyperlegible", family: "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif", load: "Atkinson+Hyperlegible+Next:wght@400..700" },
-  { id: "app-font-literata", kind: "app_font", name: "Literata", family: "'Literata', Georgia, serif", load: "Literata:opsz,wght@7..72,400..700" },
+  // Stopped being sold in 20261224100000_app_font_refresh.sql (they looked like Geist); owners keep them
+  { id: "app-font-inter", kind: "app_font", name: "Inter", family: "'Inter', system-ui, sans-serif", load: "Inter:wght@400..700", retired: true },
+  { id: "app-font-plex", kind: "app_font", name: "IBM Plex Sans", family: "'IBM Plex Sans', system-ui, sans-serif", load: "IBM+Plex+Sans:wght@400;500;600;700", retired: true },
 
   { id: "frame-ring", kind: "frame", name: "Ring" },
   { id: "frame-dashed", kind: "frame", name: "Stitched" },
@@ -99,6 +105,7 @@ export const ITEMS: Item[] = [
   { id: "font-grotesk", kind: "font", name: "Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@500;700" },
   { id: "font-mono", kind: "font", name: "Terminal", family: "'JetBrains Mono', ui-monospace, monospace", load: "JetBrains+Mono:wght@500;700" },
   { id: "font-hand", kind: "font", name: "Handwritten", family: "'Caveat', cursive", load: "Caveat:wght@600;700" },
+  { id: "font-script", kind: "font", name: "Script", family: "'Dancing Script', cursive", load: "Dancing+Script:wght@600;700" },
   { id: "font-display", kind: "font", name: "Poster", family: "'Unbounded', system-ui, sans-serif", load: "Unbounded:wght@500;700" },
   { id: "font-pixel", kind: "font", name: "Pixel", family: "'Silkscreen', monospace", load: "Silkscreen" },
 

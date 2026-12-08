@@ -5,7 +5,8 @@ import { useIsPhone } from "../lib/useIsPhone";
 import Sheet from "./Sheet";
 
 // Every emoji, for reacting with one that isn't in my quick six, and for changing the six, like Instagram:
-// "+" opens this with my six on top and Customize beside them.
+// "+" opens this with my six on top and Customize beside them. The composer's smiley opens it without the six, to
+// type emoji into a message (components/ChatComposer.tsx).
 // emoji-mart draws the grid (search, categories, skin tones) with the device's own emoji, and its data is
 // bundled, so opening it sends nothing to anyone else. Both load the first time it's opened.
 // Desktop: a popover next to the button that opened it. Phones: a sheet from the bottom.
@@ -68,7 +69,12 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
 
 // Escape, and on desktop a press anywhere outside `inside`, call onClose. Not emoji-mart's onClickOutside: it
 // keeps listening after the picker is gone, so the next one opened would close itself straight away.
-function useDismiss(inside: RefObject<HTMLElement | null>, onClose: () => void, outsideCloses: boolean) {
+function useDismiss(
+  inside: RefObject<HTMLElement | null>,
+  onClose: () => void,
+  outsideCloses: boolean,
+  toggle?: RefObject<HTMLElement | null>,
+) {
   const close = useRef(onClose);
   useLayoutEffect(() => {
     close.current = onClose;
@@ -78,7 +84,8 @@ function useDismiss(inside: RefObject<HTMLElement | null>, onClose: () => void, 
       if (e.key === "Escape") close.current();
     }
     function onPointerDown(e: PointerEvent) {
-      if (outsideCloses && !inside.current?.contains(e.target as Node)) close.current();
+      const target = e.target as Node;
+      if (outsideCloses && !inside.current?.contains(target) && !toggle?.current?.contains(target)) close.current();
     }
     // Capture: emoji-mart's search box stops Escape from reaching the page
     window.addEventListener("keydown", onKeyDown, true);
@@ -87,25 +94,30 @@ function useDismiss(inside: RefObject<HTMLElement | null>, onClose: () => void, 
       window.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("pointerdown", onPointerDown, true);
     };
-  }, [inside, outsideCloses]);
+  }, [inside, outsideCloses, toggle]);
 }
 
 type PickerProps = {
   // Where the button that opened it is, so the desktop popover sits beside it
   anchor: DOMRect;
-  quick: string[];
+  // My six reactions, on top with Customize. Left out when typing emoji into a message.
+  quick?: string[];
   onPick: (emoji: string) => void;
-  onCustomize: () => void;
+  onCustomize?: () => void;
   onClose: () => void;
+  // Presses on this element don't close the popover: the button that opened it, which toggles it itself
+  toggle?: RefObject<HTMLElement | null>;
 };
 
-export default function EmojiPicker({ anchor, quick, onPick, onCustomize, onClose }: PickerProps) {
+export default function EmojiPicker({ anchor, quick, onPick, onCustomize, onClose, toggle }: PickerProps) {
   const isPhone = useIsPhone();
   const popover = useRef<HTMLDivElement>(null);
-  useDismiss(popover, onClose, !isPhone);
+  useDismiss(popover, onClose, !isPhone, toggle);
+  const height = quick ? HEIGHT : HEIGHT - 76;
 
   const body = (
     <div className="emoji-panel">
+      {quick && onCustomize && (
       <div className="emoji-quick">
         <div className="emoji-quick-head">
           <span>Your reactions</span>
@@ -121,6 +133,7 @@ export default function EmojiPicker({ anchor, quick, onPick, onCustomize, onClos
           ))}
         </div>
       </div>
+      )}
       <EmojiGrid onPick={onPick} />
     </div>
   );
@@ -135,8 +148,8 @@ export default function EmojiPicker({ anchor, quick, onPick, onCustomize, onClos
 
   // Below the button if it fits, otherwise above it, and never off the side of the screen
   const margin = 8;
-  const below = anchor.bottom + margin + HEIGHT <= window.innerHeight;
-  const top = below ? anchor.bottom + margin : Math.max(margin, anchor.top - margin - HEIGHT);
+  const below = anchor.bottom + margin + height <= window.innerHeight;
+  const top = below ? anchor.bottom + margin : Math.max(margin, anchor.top - margin - height);
   const left = Math.min(Math.max(margin, anchor.left - WIDTH / 2), window.innerWidth - WIDTH - margin);
   return createPortal(
     <div ref={popover} className="emoji-popover" style={{ top, left }}>

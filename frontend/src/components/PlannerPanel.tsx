@@ -40,6 +40,8 @@ function PlannerPanel({ deadlines, courseColors, bare = false }: Props) {
   const [adding, setAdding] = useState<TodoListName | null>(null);
   const [showLater, setShowLater] = useState(true);
   const [error, setError] = useState("");
+  // The to-do just ticked, for the box's pop and the check drawing itself (.plan-row.is-popping in index.css)
+  const [popping, setPopping] = useState<number | null>(null);
 
   const byId = new Map(deadlines.filter((d) => d.id).map((d) => [d.id!, d]));
   const today = sortTodos((todos ?? []).filter((t) => t.list === "today"));
@@ -74,18 +76,23 @@ function PlannerPanel({ deadlines, courseColors, bare = false }: Props) {
     }
   }
 
-  const tick = (t: Todo) =>
-    run(async () => {
+  const tick = (t: Todo) => {
+    if (!t.done_at) {
+      setPopping(t.id);
+      setTimeout(() => setPopping((p) => (p === t.id ? null : p)), 600);
+    }
+    return run(async () => {
       await changeTodo(t, { done_at: t.done_at ? null : new Date().toISOString() });
       // The last one of a long enough list pays: show it in the nav
       if (!t.done_at) await coinsAfter();
     });
+  };
 
   const row = (t: Todo) => {
     const linked = t.deadline_id ? byId.get(t.deadline_id) : undefined;
     const otherList = t.list === "today" ? "Later" : "Today";
     return (
-      <li key={t.id} className={`plan-row${t.done_at ? " is-done" : ""}`}>
+      <li key={t.id} className={`plan-row${t.done_at ? " is-done" : ""}${popping === t.id ? " is-popping" : ""}`}>
         <button
           type="button"
           className="tick"
