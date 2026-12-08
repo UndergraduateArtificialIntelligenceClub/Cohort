@@ -1424,6 +1424,74 @@
     border-bottom: 1px solid var(--border);
   }
 
+  /* Showing only Friends (the Show button): nothing above it to rule off */
+  .buddy-friends.is-alone {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* The Show button at the top of the Classmates list (components/ClassmatesFilter.tsx). It spans the panel edge
+     to edge, so the chats slide under a solid bar. Computers: the list scrolls in its own box (.chat-side), so the
+     bar sticks to that box's top. Phones: the page scrolls, so it sticks under the floating nav (set there).
+     A sticky bar stops at its scrolling box's padding, so top: 0 left it 16px low with chats showing above it.
+     Minus the panel's padding puts it at the very top, button centered. */
+  .classmates-filter {
+    position: sticky;
+    top: calc(-1 * var(--space-4));
+    z-index: 5;
+    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+    background: var(--surface);
+  }
+
+  .classmates-filter-lead {
+    color: var(--ink-3);
+  }
+
+  /* The list opens the bar's full width, and scrolls if there are a lot of courses */
+  .classmates-filter .courses-pop {
+    right: 0;
+    width: auto;
+    max-height: min(360px, 60vh);
+    overflow-y: auto;
+  }
+
+  .classmates-filter .courses-toggle {
+    gap: var(--space-2);
+  }
+
+  .classmates-filter .courses-toggle[aria-pressed="true"] .courses-name {
+    font-weight: 600;
+  }
+
+  /* Room for the tick on the picked one, so every name lines up */
+  .classmates-pick-tick {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 14px;
+    color: var(--accent);
+  }
+
+  .classmates-pick-swatch {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 10px;
+  }
+
+  /* How many buddies (or friends), at the row's end */
+  .classmates-pick-count {
+    margin-left: auto;
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
   /* "Add as friend" asked in a course chat (PairStudyChatHeader.tsx): under the header, with the answer buttons */
   .friend-ask {
     display: flex;
@@ -9006,6 +9074,16 @@ em-emoji-picker {
 
   .rw-hero {
     padding: 22px;
+  }
+
+  /* Classmates' Show button sticks just under the floating nav (its top padding plus the 52px bar), and picking
+     from further down scrolls the list back to there */
+  .classmates-filter {
+    top: calc(env(safe-area-inset-top) + 68px);
+  }
+
+  .chat-side {
+    scroll-margin-top: calc(env(safe-area-inset-top) + 68px);
   }
 }
 
