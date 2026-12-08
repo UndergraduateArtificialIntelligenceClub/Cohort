@@ -9,6 +9,8 @@ import {
   loadReactions,
   react,
   reactSticker,
+  stickSticker,
+  stickingAvailable,
   cardsAvailable,
   saveQuickReactions,
   type ChatMessage as Message,
@@ -16,6 +18,7 @@ import {
   type MessageReaction,
   type Reaction,
   type PendingMessage,
+  type StickerPlace,
 } from "../lib/chatMessages";
 import type { StudyGroupJoinMarker } from "../lib/studyBuddy";
 import { listenLive, reloadQueue } from "../lib/live";
@@ -25,6 +28,7 @@ import { loadHiddenStickers, reportSticker, saveSticker } from "../lib/stickers"
 import { DeadlineCardView, SessionCard } from "./ChatCards";
 import ChatSticker from "./ChatSticker";
 import StickerTray from "./StickerTray";
+import type { Placing } from "./StuckStickers";
 import ChatComposer from "./ChatComposer";
 import ChatMessage from "./ChatMessage";
 import MessageText from "./MessageText";
@@ -200,6 +204,13 @@ export default function ChatThread({
   const shownIds = useRef<number[]>([]);
   // Stickers: which message I'm reacting to with one, the sticker opened for Save / Report, and the ones I reported
   const [stickerReactFor, setStickerReactFor] = useState<Message | null>(null);
+  // A sticker being stuck on a message, iMessage style (components/StuckStickers.tsx): picked from the tray, or
+  // my stuck one picked up again. Nothing is saved until Stick.
+  const [placing, setPlacing] = useState<(Placing & { message: Message }) | null>(null);
+  const placingRef = useRef(placing);
+  useEffect(() => {
+    placingRef.current = placing;
+  });
   const [stickerOpen, setStickerOpen] = useState<{ id: string; mine: boolean; message: Message } | null>(null);
   const [hiddenStickers, setHiddenStickers] = useState<Set<string>>(new Set());
   // Study sessions planned in this chat, and who's going
@@ -313,6 +324,52 @@ export default function ChatThread({
       setError(e instanceof Error ? e.message : "Couldn't react.");
     }
   }
+
+  // Where a newly picked sticker starts: near the message's top corner on the side away from its sender, tilted a
+  // little, the way people slap one on in iMessage
+  const firstPlace = (m: Message): StickerPlace => ({ x: m.sender === me ? 0.12 : 0.88, y: 0.15, size: 1, turn: m.sender === me ? -8 : 8 });
+
+  const placeSticker = useCallback((place: StickerPlace) => {
+    setPlacing((now) => (now ? { ...now, place } : now));
+  }, []);
+
+  // Stick: shown at once, put back if saving fails
+  async function stick() {
+    const now = placingRef.current;
+    if (!now) return;
+    setPlacing(null);
+    const message = now.message;
+    const mineNow = reactions.get(message.id)?.find((r) => r.user_id === me);
+    putReactions([
+      {
+        message_id: message.id,
+        user_id: me,
+        emoji: null,
+        sticker_id: now.sticker,
+        sticker_x: now.place.x,
+        sticker_y: now.place.y,
+        sticker_size: now.place.size,
+        sticker_turn: now.place.turn,
+      },
+    ]);
+    setError("");
+    try {
+      await stickSticker(message.id, now.sticker, now.place);
+    } catch (e) {
+      putReactions([mineNow ?? { message_id: message.id, user_id: me, emoji: null, sticker_id: null }]);
+      setError(e instanceof Error ? e.message : "Couldn't stick it.");
+    }
+  }
+
+  // Escape puts it away without sticking
+  useEffect(() => {
+    if (!placing) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setPlacing(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [placing]);
 
   // What a card message shows instead of a bubble
   function cardFor(m: Message): ReactNode {
@@ -451,6 +508,31 @@ export default function ChatThread({
                 flair={flairOf?.(m.sender)}
                 card={m.content_kind ? cardFor(m) : undefined}
                 onStickerReact={canSend && cardsAvailable() ? () => setStickerReactFor(m) : undefined}
+                placing={placing?.message.id === m.id ? placing : undefined}
+                onPlace={placeSticker}
+                onStick={stick}
+                onCancelPlace={() => setPlacing(null)}
+                onUnstick={() => {
+                  setPlacing(null);
+                  setStickerReaction(m, null);
+                }}
+                onMoveStuck={
+                  canSend
+                    ? (r) =>
+                        r.sticker_id &&
+                        setPlacing({
+                          message: m,
+                          sticker: r.sticker_id,
+                          editing: true,
+                          place: {
+                            x: r.sticker_x ?? 0.5,
+                            y: r.sticker_y ?? 0.5,
+                            size: r.sticker_size ?? 1,
+                            turn: r.sticker_turn ?? 0,
+                          },
+                        })
+                    : undefined
+                }
                 original={m.reply_to !== null ? byId.get(m.reply_to) : undefined}
                 reactions={reactions.get(m.id) ?? NO_REACTIONS}
                 top={top}
@@ -612,10 +694,15 @@ export default function ChatThread({
 
       {stickerReactFor && (
         <StickerTray
-          title="React with a sticker"
+          title={stickingAvailable() ? "Stick a sticker on it" : "React with a sticker"}
           onClose={() => setStickerReactFor(null)}
           onPick={(id) => {
-            setStickerReaction(stickerReactFor, id);
+            // Stuck on the message where I put it, or (before the stuck stickers migration) a chip under it
+            if (stickingAvailable()) {
+              setPlacing({ message: stickerReactFor, sticker: id, editing: false, place: firstPlace(stickerReactFor) });
+            } else {
+              setStickerReaction(stickerReactFor, id);
+            }
             setStickerReactFor(null);
           }}
         />

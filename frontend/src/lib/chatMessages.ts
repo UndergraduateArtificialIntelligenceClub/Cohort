@@ -90,7 +90,40 @@ export type DeadlineCard = {
 
 // One person's reaction: an emoji or one of their stickers. Both null once they've taken it back (the row stays,
 // see the migration).
-export type MessageReaction = { message_id: number; user_id: string; emoji: Reaction | null; sticker_id?: string | null };
+export type MessageReaction = {
+  message_id: number;
+  user_id: string;
+  emoji: Reaction | null;
+  sticker_id?: string | null;
+  // Where a sticker is stuck on the message (StickerPlace), or null for a sticker shown as a chip under it
+  sticker_x?: number | null;
+  sticker_y?: number | null;
+  sticker_size?: number | null;
+  sticker_turn?: number | null;
+};
+
+// A sticker stuck on a message, like iMessage (20261226100000_stuck_stickers.sql): its center as a share of the
+// message's width and height, how big it is, and how far it's turned in degrees. The limits are the database's.
+export type StickerPlace = { x: number; y: number; size: number; turn: number };
+export const PLACE_LIMITS = { size: [0.6, 1.6], turn: [-45, 45] } as const;
+
+const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
+
+export function fitPlace(place: StickerPlace): StickerPlace {
+  return {
+    x: clamp(place.x, [0, 1]),
+    y: clamp(place.y, [0, 1]),
+    size: clamp(place.size, PLACE_LIMITS.size),
+    turn: clamp(place.turn, PLACE_LIMITS.turn),
+  };
+}
+
+export function placeOf(r: MessageReaction): StickerPlace | null {
+  if (!r.sticker_id || r.sticker_x == null || r.sticker_y == null || r.sticker_size == null || r.sticker_turn == null) {
+    return null;
+  }
+  return { x: r.sticker_x, y: r.sticker_y, size: r.sticker_size, turn: r.sticker_turn };
+}
 
 // The database's limit (study_messages_body_check). Higher than before so pasted code fits.
 export const MAX_MESSAGE = 4000;
@@ -111,8 +144,21 @@ const CARD_COLUMNS = ", content_kind, sticker_id, deadline_card, session_id";
 // With the card columns, until the database says it doesn't have them yet (the chat cards migration hasn't run, as on
 // a preview deploy ahead of it): then without, so chats keep working and cards show as their plain line.
 let MESSAGE_COLUMNS = BASE_COLUMNS + CARD_COLUMNS;
-let REACTION_COLUMNS = "message_id, user_id, emoji, sticker_id";
+const PLACE_COLUMNS = ", sticker_x, sticker_y, sticker_size, sticker_turn";
+let REACTION_COLUMNS = "message_id, user_id, emoji, sticker_id" + PLACE_COLUMNS;
 let cardsMissing = false;
+// Before 20261226100000_stuck_stickers.sql has run: sticker reactions are chips only
+let placesMissing = false;
+
+function noPlaceColumns(error: { code?: string } | null): boolean {
+  if (error?.code !== "42703" || placesMissing || cardsMissing) return false;
+  placesMissing = true;
+  REACTION_COLUMNS = REACTION_COLUMNS.replace(PLACE_COLUMNS, "");
+  return true;
+}
+
+// Whether stickers can be stuck on messages here (both migrations have run)
+export const stickingAvailable = () => !cardsMissing && !placesMissing;
 
 // Postgres's "undefined column"
 function noCardColumns(error: { code?: string } | null): boolean {
@@ -280,6 +326,7 @@ export async function loadReactions(messageIds: number[]): Promise<MessageReacti
     .from("study_message_reactions")
     .select(REACTION_COLUMNS)
     .in("message_id", messageIds);
+  if (noPlaceColumns(error)) return loadReactions(messageIds);
   if (noCardColumns(error)) return loadReactions(messageIds);
   if (error) throw new Error(`Couldn't load reactions: ${error.message}`);
   return data as unknown as MessageReaction[];
@@ -349,6 +396,27 @@ export async function reactSticker(messageId: number, stickerId: string | null):
   const inserted = await supabase.from("study_message_reactions").insert({ message_id: messageId, sticker_id: stickerId });
   if (inserted.error?.code === "23505") return reactSticker(messageId, stickerId);
   if (inserted.error) throw new Error(`Couldn't react: ${inserted.error.message}`);
+}
+
+// Stick one of my stickers on a message, or move the one I stuck there. It's my reaction to that message, so it
+// replaces an emoji I'd picked.
+export async function stickSticker(messageId: number, stickerId: string, place: StickerPlace): Promise<void> {
+  const p = fitPlace(place);
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const change = {
+    emoji: null,
+    sticker_id: stickerId,
+    sticker_x: round(p.x),
+    sticker_y: round(p.y),
+    sticker_size: round(p.size),
+    sticker_turn: Math.round(p.turn),
+  };
+  const updated = await supabase.from("study_message_reactions").update(change).eq("message_id", messageId).select("id");
+  if (updated.error) throw new Error(`Couldn't stick it: ${updated.error.message}`);
+  if (updated.data.length > 0) return;
+  const inserted = await supabase.from("study_message_reactions").insert({ message_id: messageId, ...change });
+  if (inserted.error?.code === "23505") return stickSticker(messageId, stickerId, place);
+  if (inserted.error) throw new Error(`Couldn't stick it: ${inserted.error.message}`);
 }
 
 // Upload a file to chat-files. Returns what a message needs to point at it. The name people see is kept on the

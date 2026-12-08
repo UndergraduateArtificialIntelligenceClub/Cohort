@@ -4,15 +4,18 @@ import {
   fileSize,
   isImage,
   messageSummary,
+  placeOf,
   type ChatMessage as Message,
   type MessageReaction,
   type Reaction,
+  type StickerPlace,
 } from "../lib/chatMessages";
 import { knownGif, loadGif, type GifLook } from "../lib/gifs";
 import type { AvatarLook } from "../lib/avatar";
 import type { Flair } from "../lib/shop";
 import Avatar from "./Avatar";
 import { StickerThumb } from "./ChatSticker";
+import { StickBar, StuckLayer, type Placing } from "./StuckStickers";
 import { FlairName, Framed } from "./Flair";
 import MessageText from "./MessageText";
 import ImageViewer from "./ImageViewer";
@@ -53,6 +56,15 @@ type Props = {
   card?: ReactNode;
   // React with one of my stickers
   onStickerReact?: () => void;
+  // Sticking one of my stickers on this message (components/StuckStickers.tsx): the draft so far, moving it,
+  // and finishing. onUnstick is there when the draft is one already stuck, picked up to move it.
+  placing?: Placing;
+  onPlace?: (place: StickerPlace) => void;
+  onStick?: () => void;
+  onCancelPlace?: () => void;
+  onUnstick?: () => void;
+  // My own stuck sticker, tapped: pick it up again
+  onMoveStuck?: (r: MessageReaction) => void;
   // The message this one replies to, if it's loaded. Undefined when it isn't (older than the loaded ones).
   original: Message | undefined;
   reactions: MessageReaction[];
@@ -91,6 +103,12 @@ function ChatMessage({
   flair,
   card,
   onStickerReact,
+  placing,
+  onPlace,
+  onStick,
+  onCancelPlace,
+  onUnstick,
+  onMoveStuck,
   original,
   reactions,
   top,
@@ -140,9 +158,11 @@ function ChatMessage({
   }, [open]);
   const name = mine ? "You" : nameOf(message.sender);
 
-  // Each emoji or sticker once, in the order they were first used, with who picked it
+  // Each emoji or sticker once, in the order they were first used, with who picked it. Stickers stuck on the
+  // message are drawn on it instead (StuckLayer).
   const counts: { emoji: string; sticker: string | null; people: MessageReaction[] }[] = [];
   for (const r of reactions) {
+    if (placeOf(r)) continue;
     const key = r.emoji ?? (r.sticker_id ? `sticker:${r.sticker_id}` : null);
     if (!key) continue;
     const same = counts.find((c) => c.emoji === key);
@@ -201,6 +221,17 @@ function ChatMessage({
   }
 
   const media = message.gif_id !== null || (isImage(message.file_type) && !message.body);
+  const stuckLayer =
+    !deleted && (placing || reactions.some((r) => placeOf(r))) ? (
+      <StuckLayer
+        reactions={reactions}
+        me={me}
+        nameOf={nameOf}
+        placing={placing}
+        onPlace={onPlace}
+        onMoveStuck={placing ? undefined : onMoveStuck}
+      />
+    ) : null;
 
   return (
     <div
@@ -255,13 +286,15 @@ function ChatMessage({
         )}
         <div className="msg-line" title={fullTime(message.created_at)}>
           {card && !deleted ? (
-            <div className={`msg-card${mine ? " mine" : ""}`}>
+            <div className={`msg-card${mine ? " mine" : ""}${stuckLayer ? " has-stuck" : ""}`}>
               {group && !mine && startsRun && <FlairName name={name} flair={flair} className="block text-xs font-semibold" />}
               {card}
+              {stuckLayer}
               {endsRun && <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>}
             </div>
           ) : (
-          <div className={`bubble${mine ? " mine" : ""}${media ? " is-media" : ""}`}>
+          <div className={`bubble${mine ? " mine" : ""}${media ? " is-media" : ""}${stuckLayer ? " has-stuck" : ""}`}>
+            {stuckLayer}
             {group && !mine && startsRun && <FlairName name={name} flair={flair} className="block text-xs font-semibold" />}
             {message.forwarded && (
               <span className="msg-forwarded">
@@ -387,6 +420,10 @@ function ChatMessage({
           </div>
           )}
         </div>
+
+        {placing && onPlace && onStick && onCancelPlace && (
+          <StickBar placing={placing} onPlace={onPlace} onStick={onStick} onCancel={onCancelPlace} onUnstick={onUnstick} />
+        )}
 
         {counts.length > 0 && !deleted && (
           <div className="msg-reactions">
