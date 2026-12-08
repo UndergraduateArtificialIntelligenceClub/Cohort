@@ -34,17 +34,18 @@ export function fromRow(row: AvatarRow | null): AvatarLook {
   return { kind: "letter", color: row.avatar_color };
 }
 
-// The same first name study buddies see (public.study_buddy_first_name in 20261119120000_study_buddy.sql),
-// so your own button shows the letter they see
-function firstName(user: User): string {
+// The first name from your account (Google's, or "Classmate"), as public.study_buddy_first_name works it out when
+// there's no display name (20261218100000_rarity_drops_display_names.sql)
+export function firstName(user: User): string {
   const meta = user.user_metadata as { full_name?: string; name?: string } | undefined;
   const first = (meta?.full_name ?? meta?.name ?? "").trim().split(" ")[0].slice(0, 30);
   return first || "Classmate";
 }
 
 // Me and my picture, shared by the account button and the picker so a change shows in both at once.
-// name is the first name my buddies see, for the letter.
-export type Me = { name: string; look: AvatarLook };
+// name is the name my buddies see (my display name, or my first name), for the letter. accountName is the first
+// name from my account, for "Use my first name".
+export type Me = { name: string; accountName: string; displayName: string | null; look: AvatarLook };
 let me: Me | undefined;
 // Whose picture me is, so a different login on the same tab never shows the last person's
 let meUserId: string | undefined;
@@ -93,16 +94,27 @@ async function loadMe(): Promise<void> {
     loading = undefined;
     return;
   }
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("profiles")
-    .select("avatar_emoji, avatar_color, avatar_photo")
+    .select("avatar_emoji, avatar_color, avatar_photo, display_name")
     .maybeSingle();
+  // Before 20261218100000_rarity_drops_display_names.sql has run there's no display_name column
+  if (error?.code === "42703") {
+    ({ data, error } = await supabase.from("profiles").select("avatar_emoji, avatar_color, avatar_photo").maybeSingle());
+  }
   // Someone else logged in while this was loading: theirs is on its way instead
   const { data: now } = await supabase.auth.getSession();
   if (now.session?.user.id !== user.id) return;
   meUserId = user.id;
   // A picture that fails to load is the plain letter, never an error: it's only decoration
-  setMe({ name: firstName(user), look: error ? DEFAULT_LOOK : fromRow(data) });
+  const displayName = (data as { display_name?: string | null } | null)?.display_name ?? null;
+  const accountName = firstName(user);
+  setMe({ name: displayName || accountName, accountName, displayName, look: error ? DEFAULT_LOOK : fromRow(data) });
+}
+
+// After saving a display name (lib/displayName.ts)
+export function setMyName(name: string, displayName: string | null) {
+  if (me) setMe({ ...me, name, displayName });
 }
 
 export async function saveAvatar(look: AvatarLook): Promise<void> {
