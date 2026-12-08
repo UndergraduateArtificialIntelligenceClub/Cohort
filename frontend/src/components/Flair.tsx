@@ -6,7 +6,8 @@ import { itemById, loadFont, type Flair } from "../lib/shop";
 // their name in a color and font, a title under it, and up to 3 pinned badges. With no flair, everything looks
 // exactly as before.
 
-// A frame around an avatar (or anything round)
+// A frame around an avatar (or anything round). Moving frames only move inside a .looks-live area (index.css), so a
+// chat full of them next to every message stays still and smooth.
 export function Framed({ frame, children }: { frame: string | null | undefined; children: ReactNode }) {
   if (!frame || !itemById(frame)) return <>{children}</>;
   return <span className={`framed ${frame}`}>{children}</span>;

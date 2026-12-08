@@ -141,7 +141,7 @@ function PairStudyChatHeader({
           <button type="button" className="icon-btn" aria-label="Back to inbox" onClick={onBack}>
             <IconChevronLeft size={22} />
           </button>
-          <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
+          <button type="button" className="chat-profile looks-live" onClick={() => setProfileOpen(true)}>
             <Framed frame={flair?.frame}>
               <Avatar name={name} look={look} size="lg" />
             </Framed>
@@ -160,7 +160,7 @@ function PairStudyChatHeader({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-3">
-          <button type="button" className="chat-profile" onClick={() => setProfileOpen(true)}>
+          <button type="button" className="chat-profile looks-live" onClick={() => setProfileOpen(true)}>
             <Framed frame={flair?.frame}>
               <Avatar name={name} look={look} size="lg" />
             </Framed>

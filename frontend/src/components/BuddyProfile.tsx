@@ -55,7 +55,7 @@ function BuddyProfile({ matchId, name, look, course, flair, onClose, onBlock, on
 
   return (
     <Sheet title={`${name}'s profile`} showTitle={false} onClose={onClose}>
-      <div className="flex flex-col items-center gap-2 pt-2 text-center">
+      <div className="looks-live flex flex-col items-center gap-2 pt-2 text-center">
         <Framed frame={flair?.frame}>
           <Avatar name={name} look={look} size="xl" />
         </Framed>

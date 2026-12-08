@@ -383,7 +383,7 @@ function Rewards() {
                 const sale = price ? saleOf(price, now) : "always";
                 return (
                   <article key={item.id} className={`shop-item${wearing ? " is-wearing" : ""}`} data-rarity={price?.rarity}>
-                    <div className="shop-preview">
+                    <div className="shop-preview looks-live">
                       {price && <span className={`rarity rarity-${price.rarity}`}>{RARITY_LABEL[price.rarity]}</span>}
                       {item.drop && price && (
                         <span className={`drop-tag${sale === "live" ? " is-live" : ""}`}>
@@ -439,7 +439,7 @@ function Rewards() {
             </div>
           </div>
 
-          <aside className="panel preview-card" aria-label="How classmates see you">
+          <aside className="panel preview-card looks-live" aria-label="How classmates see you">
             <span className="eyebrow">How classmates see you</span>
             <Framed frame={myFlair.frame}>
               <Avatar name={name} look={me?.look} size="xl" />
@@ -479,7 +479,7 @@ function Rewards() {
           </div>
           <span className="eyebrow">Pin up to 3 to show on your profile</span>
         </div>
-        <div className="badge-grid">
+        <div className="badge-grid looks-live">
           {shownBadges.map((b) => {
             const meta = BADGES[b.badge];
             const pinned = look?.pinned_badges.includes(b.badge) ?? false;
