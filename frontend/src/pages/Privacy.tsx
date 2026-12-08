@@ -102,7 +102,7 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), your bio and picture if you've added them, the course you matched in, and the
+          you signed up with email), or the display name you picked on Manage account in its place, your bio and picture if you've added them, the course you matched in, and the
           messages, reactions, GIFs and files you send them. Your picture is whatever you pick on Manage account: a
           photo you upload (we keep a small square copy), an emoji or a color. You can edit or delete a message you
           sent while the chat is open; they see that it was edited, and "Message deleted" where a deleted one was, and

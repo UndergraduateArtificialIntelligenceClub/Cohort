@@ -21,15 +21,21 @@ import {
 import { useMe } from "../lib/avatar";
 import { todayISO } from "../lib/planner";
 import {
+  DROPS,
   ITEMS,
   KINDS,
+  RARITY_LABEL,
   buyItem,
   equipItem,
   flairOf,
+  itemById,
   loadFont,
   loadShop,
   pinBadges,
+  saleOf,
+  timeLeft,
   useLook,
+  type DropId,
   type Item,
   type ItemKind,
   type Look,
@@ -39,7 +45,7 @@ import Avatar from "../components/Avatar";
 import { BadgeMark, Coin, FlairName, Framed, PinnedBadges } from "../components/Flair";
 import Glider from "../components/Glider";
 import Sheet from "../components/Sheet";
-import { IconArrowRight, IconCheck, IconLock, IconPin } from "../components/Icons";
+import { IconArrowRight, IconCheck, IconClock, IconLock, IconPin } from "../components/Icons";
 
 // Rewards (Cohort 2): coins, this week's quests, badges, and the shop. Everything that pays is decided by the
 // database (lib/coins.ts); this page shows it and lets people claim, buy, wear and pin.
@@ -67,7 +73,11 @@ function Rewards() {
   const [newBadges, setNewBadges] = useState<Set<string>>(new Set());
   const [shop, setShop] = useState<{ prices: Price[]; owned: Set<string> } | null>(null);
   const [ledger, setLedger] = useState<LedgerRow[] | null>(null);
-  const [kind, setKind] = useState<ItemKind>("theme");
+  // null until picked: a live drop's tab if there is one, otherwise Themes
+  const [pickedKind, setKind] = useState<ItemKind | "drops" | null>(null);
+  // When the page opened, for drop windows (a drop that ends while the page is open still shows until it's reopened;
+  // buying it then is refused by the database)
+  const [now] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [setupNeeded, setSetupNeeded] = useState(false);
@@ -162,6 +172,31 @@ function Rewards() {
   const today = todayISO();
   const name = me?.name ?? "You";
   const myFlair = flairOf(look);
+
+  // ---------- What the shop shows ----------
+  const priceOf = (id: string) => shop?.prices.find((p) => p.id === id);
+  // In this database (an item added in a migration that hasn't run yet isn't), and either for sale now or owned.
+  // Before the shop loads, everything that isn't part of a drop.
+  const inShop = (item: Item) => {
+    if (!shop) return !item.drop;
+    const price = priceOf(item.id);
+    if (!price) return false;
+    const sale = saleOf(price, now);
+    return shop.owned.has(item.id) || sale === "always" || sale === "live";
+  };
+  const liveDrops = new Map<DropId, string>();
+  for (const item of ITEMS) {
+    const price = priceOf(item.id);
+    if (item.drop && price?.sold_until && saleOf(price, now) === "live") liveDrops.set(item.drop, price.sold_until);
+  }
+  const kind = pickedKind ?? (liveDrops.size > 0 ? "drops" : "theme");
+  const shopItems =
+    kind === "drops"
+      ? ITEMS.filter((i) => i.drop && liveDrops.has(i.drop))
+      : ITEMS.filter((i) => i.kind === kind && inShop(i));
+  // Earned-only items each badge comes with, for the Badges tab
+  const unlocksOf = (badge: string) =>
+    (shop?.prices ?? []).filter((p) => p.earned_only && p.needs_badge === badge).map((p) => itemById(p.id)).filter((i): i is Item => !!i);
 
   return (
     <main className="page">
@@ -308,30 +343,61 @@ function Rewards() {
         <div className="shop-layout">
           <div>
             <div className="shop-tabs" role="group" aria-label="What to show">
+              {liveDrops.size > 0 && (
+                <button type="button" className="is-drop" aria-pressed={kind === "drops"} onClick={() => setKind("drops")}>
+                  Limited
+                </button>
+              )}
               {KINDS.map((k) => (
                 <button key={k.kind} type="button" aria-pressed={kind === k.kind} onClick={() => setKind(k.kind)}>
                   {k.label}
                 </button>
               ))}
             </div>
-            <p className="muted mb-3 text-sm">{KINDS.find((k) => k.kind === kind)?.blurb}</p>
+            {kind === "drops" ? (
+              [...liveDrops].map(([drop, until]) => (
+                <div key={drop} className={`drop-banner drop-${drop}`}>
+                  <div>
+                    <span className="eyebrow">Limited drop</span>
+                    <h3>{DROPS[drop].name}</h3>
+                    <p>{DROPS[drop].blurb}</p>
+                  </div>
+                  <span className="drop-clock">
+                    <IconClock size={13} />
+                    {timeLeft(until, now)}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p className="muted mb-3 text-sm">{KINDS.find((k) => k.kind === kind)?.blurb}</p>
+            )}
             <div className="shop-grid">
-              {ITEMS.filter((i) => i.kind === kind).map((item) => {
-                const price = shop?.prices.find((p) => p.id === item.id);
+              {shopItems.map((item) => {
+                const price = priceOf(item.id);
                 const owned = shop?.owned.has(item.id) ?? false;
                 const wearing = look?.[item.kind] === item.id;
                 const needs = price?.needs_badge as BadgeKey | null | undefined;
-                const locked = !!needs && !earned.some((b) => b.badge === needs);
+                const earnedOnly = price?.earned_only ?? false;
+                const locked = (!!needs && !earned.some((b) => b.badge === needs)) || earnedOnly;
                 const short = !owned && price !== undefined && coins !== null && coins < price.price;
+                const sale = price ? saleOf(price, now) : "always";
                 return (
-                  <article key={item.id} className={`shop-item${wearing ? " is-wearing" : ""}`}>
+                  <article key={item.id} className={`shop-item${wearing ? " is-wearing" : ""}`} data-rarity={price?.rarity}>
                     <div className="shop-preview">
+                      {price && <span className={`rarity rarity-${price.rarity}`}>{RARITY_LABEL[price.rarity]}</span>}
+                      {item.drop && price && (
+                        <span className={`drop-tag${sale === "live" ? " is-live" : ""}`}>
+                          {sale === "live" && price.sold_until ? timeLeft(price.sold_until, now, true) : "Limited"}
+                        </span>
+                      )}
                       <ItemPreview item={item} name={name} look={look} />
                     </div>
                     <span className="shop-item-name">{item.name}</span>
                     <div className="shop-item-foot">
                       {owned ? (
-                        <span className="shop-price">{wearing ? "Wearing" : "Owned"}</span>
+                        <span className="shop-price">{wearing ? "Wearing" : earnedOnly ? "Earned" : "Owned"}</span>
+                      ) : earnedOnly ? (
+                        <span className="shop-earned">Earned only</span>
                       ) : (
                         <span className="shop-price">
                           <Coin />
@@ -348,8 +414,11 @@ function Rewards() {
                           {wearing ? "Take off" : "Wear"}
                         </button>
                       ) : locked ? (
-                        <span className="shop-price" title={`Earn the ${BADGES[needs!].name} badge first`}>
-                          <IconLock size={13} /> {BADGES[needs!].name}
+                        <span
+                          className="shop-price"
+                          title={earnedOnly ? `Comes with the ${BADGES[needs!]?.name} badge` : `Earn the ${BADGES[needs!]?.name} badge first`}
+                        >
+                          <IconLock size={13} /> {BADGES[needs!]?.name}
                         </span>
                       ) : (
                         <button
@@ -432,6 +501,12 @@ function Rewards() {
                 <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} />
                 <span className="name">{meta.name}</span>
                 <span className="how">{meta.how}</span>
+                {unlocksOf(b.badge).map((item) => (
+                  <span key={item.id} className="badge-unlocks">
+                    {b.earned_at ? <IconCheck size={11} /> : <IconLock size={11} />}
+                    {b.earned_at ? "Came with" : "Unlocks"} the {item.name} {KINDS.find((k) => k.kind === item.kind)?.label.replace(/s$/, "").toLowerCase()}
+                  </span>
+                ))}
                 {!b.earned_at && b.goal > 0 && (
                   <span className="progress">
                     {b.progress}/{b.goal}
@@ -484,7 +559,7 @@ function ItemPreview({ item, name, look }: { item: Item; name: string; look: Loo
     case "theme": {
       const [page, surface, accent, second] = item.swatch ?? [];
       return (
-        <span className={`theme-swatch${item.pattern ? " is-floral" : ""}`} style={{ background: page }}>
+        <span className={`theme-swatch${item.pattern ? ` is-${item.pattern}` : ""}`} style={{ background: page }}>
           <i style={{ background: surface, boxShadow: "inset 0 0 0 1px rgba(0,0,0,.05)" }} />
           <i style={{ background: accent }} />
           <i style={{ background: second }} />

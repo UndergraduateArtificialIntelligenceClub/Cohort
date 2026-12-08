@@ -342,6 +342,12 @@ No new secrets or env vars, and no backend change. The frontend can deploy befor
 
 **App fonts and Floral:** run [20261217100000_app_fonts_floral.sql](../supabase/migrations/20261217100000_app_fonts_floral.sql) after those. Until it runs, the new items show in the shop but can't be bought, and everything else works. [test_app_fonts.sql](../supabase/scripts/test_app_fonts.sql) checks it.
 
+**Rarity, drops, earned-only items and display names:** run [20261218100000_rarity_drops_display_names.sql](../supabase/migrations/20261218100000_rarity_drops_display_names.sql) after that. Until it runs, the shop shows everything as Common with no drops or earned-only items, and the name editor's Save fails, so run it before the frontend goes live. [test_rarity_drops_names.sql](../supabase/scripts/test_rarity_drops_names.sql) checks it.
+
+- **A new drop:** add its items to `shop_items` in a new migration with `sold_from`/`sold_until` (written as Edmonton times, like `'2027-01-01 00:00:00 America/Edmonton'`), add the items to `ITEMS` with `drop: "<id>"`, the drop to `DROPS` in `lib/shop.ts`, and a `.drop-<id>` banner in `index.css`. After the window, owners keep their items and nobody else can buy them.
+- **An earned-only item:** a `shop_items` row with `earned_only = true` and the badge in `needs_badge`. Everyone with that badge gets it the next time Rewards opens, including people who earned the badge before.
+- **A refused display name:** the word list is in `display_name_ok()`. Add to it in a new migration with `CREATE OR REPLACE`.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

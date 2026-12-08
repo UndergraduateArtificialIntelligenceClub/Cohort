@@ -5,17 +5,19 @@ import { BADGES, loadBadges, type Badge } from "../lib/coins";
 import { flairOf, pinBadges, useLook } from "../lib/shop";
 import Avatar from "./Avatar";
 import { BadgeMark, FlairName, Framed, PinnedBadges } from "./Flair";
-import { IconArrowRight, IconCheck } from "./Icons";
+import { IconArrowRight, IconCheck, IconPencil } from "./Icons";
+import NameEditor from "./NameEditor";
 import Sheet from "./Sheet";
 
 // "Your profile" on Manage account: how classmates see you in a chat (your picture with its frame, your name in
-// its color and font, your title and pinned badges), with a way to change which badges are pinned. The full badge
+// its color and font, your title and pinned badges), with a way to change your name and which badges are pinned. The full badge
 // grid and the shop stay on Rewards; this links there.
 export default function ProfileCard() {
   const me = useMe();
   const look = useLook();
   const [badges, setBadges] = useState<Badge[] | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const [naming, setNaming] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -45,8 +47,20 @@ export default function ProfileCard() {
           <Avatar name={name} look={me?.look} size="xl" />
         </Framed>
         <div className="min-w-0">
-          <div className="text-xl font-bold tracking-tight">
-            <FlairName name={name} flair={flair} withTitle />
+          <div className="flex items-start gap-1.5">
+            <div className="min-w-0 text-xl font-bold tracking-tight">
+              <FlairName name={name} flair={flair} withTitle />
+            </div>
+            <button
+              type="button"
+              className="icon-btn -mt-0.5 shrink-0"
+              aria-label="Change your name"
+              title="Change your name"
+              disabled={!me}
+              onClick={() => setNaming(true)}
+            >
+              <IconPencil size={15} />
+            </button>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {flair.badges.length > 0 ? (
@@ -76,6 +90,7 @@ export default function ProfileCard() {
         only for you.
       </p>
 
+      {naming && <NameEditor onClose={() => setNaming(false)} />}
       {choosing && <PinBadges earned={earned} pinned={flair.badges} onClose={() => setChoosing(false)} />}
     </section>
   );
