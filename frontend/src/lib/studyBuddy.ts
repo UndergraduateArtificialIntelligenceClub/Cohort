@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
-import type { ChatMessage } from "./chatMessages";
+import { loadMessagesById, type ChatMessage } from "./chatMessages";
+import { listenLive, reloadQueue } from "./live";
 import { normalizeCourse } from "./courses";
 
 // The messages in a chat (loading, sending, replies) are in lib/chatMessages.ts.
@@ -435,61 +436,43 @@ export async function unreadCount(): Promise<number> {
   return (data as number | null) ?? 0;
 }
 
-let subscriptionNumber = 0;
-
 type InboxRefreshReason = "message" | "state" | "subscribed";
 
-// Every subscription gets its own topic because the preceding channel may still be unsubscribing.
-export function subscribeStudyInbox(
-  topic: string,
-  userId: string,
-  onRefresh: (reason: InboxRefreshReason) => void,
-): () => void {
-  let active = true;
-  const refresh = (reason: InboxRefreshReason) => {
-    if (active) onRefresh(reason);
-  };
-  const stateFilter = { schema: "public", table: "study_conversation_refresh", filter: `user_id=eq.${userId}` };
-  const channel = supabase
-    .channel(`${topic}-${++subscriptionNumber}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "study_matches" }, () => refresh("state"))
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_messages" }, () => refresh("message"))
-    // An edit or delete can change a chat's preview ("Message deleted")
-    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "study_messages" }, () => refresh("message"))
-    .on("postgres_changes", { ...stateFilter, event: "INSERT" }, () => refresh("state"))
-    .on("postgres_changes", { ...stateFilter, event: "UPDATE" }, () => refresh("state"))
-    .subscribe((status) => {
-      if (status === "SUBSCRIBED") refresh("subscribed");
-    });
-  return () => {
-    active = false;
-    void supabase.removeChannel(channel);
-  };
+// Live updates for the inbox and the nav badge, over the tab's one channel (lib/live.ts). "subscribed" means
+// something may have been missed (listening just started, or the connection was down or let go while hidden).
+export function subscribeStudyInbox(userId: string, onRefresh: (reason: InboxRefreshReason) => void): () => void {
+  return listenLive(userId, (ping) => {
+    if (ping.kind === "refresh") onRefresh("state");
+    else if (ping.kind === "message" || ping.kind === "message_changed") onRefresh("message");
+    else if (ping.kind === "connected") onRefresh("subscribed");
+  });
 }
 
-// onChange: a message was edited or deleted (20261212100000_chat_edit_delete.sql). Supabase only sends it to people
-// who can read the message, and the new row has nothing left of what was deleted.
+// One open chat. onMessage: something new arrived (the chat reads what's after its newest message, so nothing is
+// passed). onChange: messages that were edited or deleted, loaded again through study_messages' read policy, which
+// only returns ones this person can still read (20261212100000_chat_edit_delete.sql; a deleted one has nothing left
+// of what it said). onConnected: see LivePing's "connected".
 export function subscribeStudyMessages(
+  userId: string,
   conversationId: ChatKey,
-  onMessage: (message: ChatMessage) => void,
-  onChange: (message: ChatMessage) => void,
-  onSubscribed: () => void,
+  onMessage: () => void,
+  onChange: (messages: ChatMessage[]) => void,
+  onConnected: (after: "first" | "reconnect" | "resume") => void,
 ): () => void {
   let active = true;
-  const filter = `conversation_id=eq.${conversationId}`;
-  const channel = supabase
-    .channel(`study-chat-${conversationId}-${++subscriptionNumber}`)
-    .on<ChatMessage>("postgres_changes", { event: "INSERT", schema: "public", table: "study_messages", filter }, ({ new: message }) => {
-      if (active) onMessage(message);
-    })
-    .on<ChatMessage>("postgres_changes", { event: "UPDATE", schema: "public", table: "study_messages", filter }, ({ new: message }) => {
-      if (active) onChange(message);
-    })
-    .subscribe((status) => {
-      if (active && status === "SUBSCRIBED") onSubscribed();
-    });
+  const changed = reloadQueue(async (ids) => {
+    const messages = await loadMessagesById(conversationId, ids);
+    if (active) onChange(messages);
+  });
+  const stop = listenLive(userId, (ping) => {
+    if (ping.kind === "connected") onConnected(ping.after);
+    else if (ping.kind === "refresh" || ping.conversationId !== conversationId) return;
+    else if (ping.kind === "message") onMessage();
+    else if (ping.kind === "message_changed") changed.ask([ping.messageId]);
+  });
   return () => {
     active = false;
-    void supabase.removeChannel(channel);
+    changed.stop();
+    stop();
   };
 }

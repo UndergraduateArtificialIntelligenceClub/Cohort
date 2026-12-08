@@ -150,7 +150,6 @@ function StudyChatThread({
     let pending = false;
     let verify = false;
     let authorized = false;
-    let subscribed = false;
     let joinTime: string | undefined;
     let lastPosition: number | undefined;
 
@@ -281,15 +280,21 @@ function StudyChatThread({
     scheduleHistory.current = schedule;
     schedule(true);
     const unsubscribe = subscribeStudyMessages(
+      me,
       conversationId,
       () => schedule(),
-      (message) => putChanged([message]),
-      () => {
+      putChanged,
+      (after) => {
         // The first connect only reads what arrived before it was listening; the load that opened the chat checked
-        // access already, and checking again here threw that load away and started over. A reconnect checks again.
-        if (subscribed) catchUpChanges();
-        schedule(subscribed, subscribed);
-        subscribed = true;
+        // access already, and checking again here threw that load away and started over. Coming back checks again.
+        // After a dropped connection the history is hidden while that runs; coming back to a tab that was hidden
+        // keeps it on screen (the person was just looking at it), and anything new still goes through the check.
+        if (after === "first") {
+          schedule();
+          return;
+        }
+        catchUpChanges();
+        schedule(true, after === "reconnect");
       },
     );
     const onOnline = () => schedule(true, true);

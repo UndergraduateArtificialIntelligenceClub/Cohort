@@ -18,7 +18,7 @@ import {
   type PendingMessage,
 } from "../lib/chatMessages";
 import type { StudyGroupJoinMarker } from "../lib/studyBuddy";
-import { supabase } from "../lib/supabase";
+import { listenLive, reloadQueue } from "../lib/live";
 import type { Flair } from "../lib/shop";
 import { loadSessions, type Rsvp, type StudySession } from "../lib/sessions";
 import { loadHiddenStickers, reportSticker, saveSticker } from "../lib/stickers";
@@ -41,9 +41,6 @@ const NO_REACTIONS: MessageReaction[] = [];
 // replies, reactions, editing and deleting my own messages, and the phone menu. StudyChatThread around it owns loading the messages, their live
 // updates, access checks, scrolling, marking the chat read, the header and moderation, and hands the messages in.
 // The reactions on those messages are loaded and kept live here.
-
-// Each mount gets its own Realtime topic, since the one before may still be unsubscribing
-let reactionChannels = 0;
 
 // Their messages are grouped like Discord: the avatar shows on the first of a run, and a pause this long starts
 // a new run
@@ -257,32 +254,26 @@ export default function ChatThread({
     if (fresh.length) fetchReactions(fresh);
   }, [messages, fetchReactions]);
 
-  // Reactions can't be filtered by chat, but Supabase only sends ones on messages I can read (the same rule as the
-  // messages, so nothing from before I joined a group), and they're shown by message id, so ones from my other
-  // chats are never drawn. Not deletes: reactions are never deleted by the app, and Supabase sends every delete to
-  // anyone listening for them. After a reconnect, the shown messages' reactions are loaded again in case some
+  // A reaction ping (lib/live.ts) only names the message, and only reaches people who can read it, so its
+  // reactions are loaded again through their read policy. Pings for messages that aren't shown here are skipped.
+  // After a reconnect, or coming back to a hidden tab, the shown messages' reactions are loaded again in case some
   // were missed.
   useEffect(() => {
     let active = true;
-    let subscribed = false;
-    const channel = supabase
-      .channel(`study-chat-reactions-${++reactionChannels}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "study_message_reactions" }, (payload) => {
-        if (active) putReactions([payload.new as MessageReaction]);
-      })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "study_message_reactions" }, (payload) => {
-        if (active) putReactions([payload.new as MessageReaction]);
-      })
-      .subscribe((status) => {
-        if (!active || status !== "SUBSCRIBED") return;
-        if (subscribed && shownIds.current.length) fetchReactions(shownIds.current);
-        subscribed = true;
-      });
+    const changed = reloadQueue(async (ids) => {
+      const rows = await loadReactions(ids);
+      if (active) putReactions(rows);
+    });
+    const stop = listenLive(me, (ping) => {
+      if (ping.kind === "reaction" && shownIds.current.includes(ping.messageId)) changed.ask([ping.messageId]);
+      else if (ping.kind === "connected" && ping.after !== "first") changed.ask(shownIds.current);
+    });
     return () => {
       active = false;
-      void supabase.removeChannel(channel);
+      changed.stop();
+      stop();
     };
-  }, [putReactions, fetchReactions]);
+  }, [me, putReactions]);
 
   useEffect(() => {
     loadQuickReactions()

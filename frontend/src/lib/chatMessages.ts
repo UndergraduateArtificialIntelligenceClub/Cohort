@@ -236,6 +236,20 @@ export async function loadChangedMessages(chat: ChatKey, from: number): Promise<
   return data as unknown as ChatMessage[];
 }
 
+// These messages as they are now, for a live "edited or deleted" ping (lib/live.ts). Only ones I can still read
+// come back.
+export async function loadMessagesById(chat: ChatKey, ids: number[]): Promise<ChatMessage[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase
+    .from("study_messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("conversation_id", chat)
+    .in("id", ids);
+  if (noCardColumns(error)) return loadMessagesById(chat, ids);
+  if (error) throw new Error(`Couldn't load messages: ${error.message}`);
+  return data as unknown as ChatMessage[];
+}
+
 // The GIFs I've sent, most recently used first, for the top of the GIF picker. Read from my own messages, so
 // it follows me across devices without storing anything new.
 const RECENT_GIFS = 12;
