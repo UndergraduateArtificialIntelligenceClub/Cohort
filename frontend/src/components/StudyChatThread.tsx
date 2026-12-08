@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { AvatarLook } from "../lib/avatar";
 import {
+  firstUnreadPosition,
   loadChangedMessages,
   loadMessages,
   markUnread,
@@ -26,11 +27,14 @@ import {
   type StudyMatch,
 } from "../lib/studyBuddy";
 import { loadChatFlair, type Flair } from "../lib/shop";
+import { typingLine, useTyping } from "../lib/typing";
+import Avatar from "./Avatar";
 import BuddyProfile from "./BuddyProfile";
 import { ChatUpNext, PlanSession } from "./ChatPlanning";
 import ChatThread from "./ChatThread";
 import ConfirmDialog from "./ConfirmDialog";
-import { IconChevronLeft, IconUsers } from "./Icons";
+import { FlairName, Framed } from "./Flair";
+import { IconChevronLeft, IconLock, IconUsers } from "./Icons";
 import PairStudyChatHeader, { PinButton } from "./PairStudyChatHeader";
 import { StudyGroupDetails } from "./StudyGroupDetails";
 import { StudyGroupReport } from "./StudyGroupReport";
@@ -45,6 +49,8 @@ type Props = {
   matches: StudyMatch[];
   // Buddies' pictures by match id, from study_buddy_avatars() (lib/avatar.ts)
   avatars: Record<number, AvatarLook>;
+  // The course's calendar color, for the header and a group's tile
+  courseColor?: string;
   // Pinned to the top of my list (pages/StudyBuddy.tsx keeps the pins)
   pinned: boolean;
   onPin: (pinned: boolean) => void;
@@ -64,6 +70,7 @@ function StudyChatThread({
   me,
   matches,
   avatars,
+  courseColor,
   pinned,
   onPin,
   friendRequest,
@@ -84,6 +91,19 @@ function StudyChatThread({
   const shownPending = pending.filter((p) => p.sentId === undefined || !loadedIds.has(p.sentId));
   const [details, setDetails] = useState<GroupDetails | null>(null);
   const [historyReady, setHistoryReady] = useState(false);
+  // Where the "New messages" line goes, if the chat had something unread when it opened. Undefined while that's
+  // being looked up: the chat isn't marked read until it's known, or the line would be gone before it was drawn.
+  const [openedUnread] = useState(chat.unread);
+  const [unreadLine, setUnreadLine] = useState<number | null | undefined>(openedUnread ? undefined : null);
+  // Whether the opening scroll (to the line, or the bottom) has been done
+  const placed = useRef(false);
+  // Scrolled up from the newest messages: the newest position then, to count what's arrived since, and whether
+  // it's far enough up to offer a way back down
+  const [away, setAway] = useState<{ from: number; far: boolean } | null>(null);
+  // Messages after this position arrived while the chat was open, and slide in; the ones it opened with don't
+  const [freshAfter, setFreshAfter] = useState<number | null>(null);
+  if (historyReady && freshAfter === null) setFreshAfter(messages.at(-1)?.position ?? 0);
+  if (!historyReady && freshAfter !== null) setFreshAfter(null);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [status, setStatus] = useState("");
@@ -132,6 +152,15 @@ function StudyChatThread({
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+
+  useEffect(() => {
+    if (!openedUnread) return;
+    let live = true;
+    void firstUnreadPosition(conversationId).then((position) => live && setUnreadLine(position));
+    return () => {
+      live = false;
+    };
+  }, [conversationId, openedUnread]);
 
   const leave = (message: string) => {
     if (mounted.current) onLeave(message);
@@ -318,7 +347,7 @@ function StudyChatThread({
   const latestMessageId = messages.at(-1)?.id ?? null;
   const acknowledgeLatest = useCallback(() => {
     const list = listRef.current;
-    if (!historyReady || !list || document.visibilityState !== "visible") return;
+    if (!historyReady || unreadLine === undefined || !list || document.visibilityState !== "visible") return;
     if (list.scrollHeight - list.scrollTop - list.clientHeight > 20) return;
     if (latestMessageId === null && kind === "group") return;
     if (acknowledged.current === latestMessageId) return;
@@ -332,7 +361,7 @@ function StudyChatThread({
       .catch(() => {
         if (acknowledged.current === latestMessageId) acknowledged.current = undefined;
       });
-  }, [conversationId, historyReady, kind, latestMessageId, matchId]);
+  }, [conversationId, historyReady, unreadLine, kind, latestMessageId, matchId]);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -343,8 +372,18 @@ function StudyChatThread({
     } else if (scrollTopBeforeVerification.current !== null) {
       list.scrollTop = scrollTopBeforeVerification.current;
       scrollTopBeforeVerification.current = null;
+    } else if (!placed.current && unreadLine !== undefined) {
+      // Opening with more unread than fits: start at the "New messages" line, like Discord, rather than skipping
+      // past what's new. Reading down to the bottom marks it read.
+      placed.current = true;
+      const line = list.querySelector<HTMLElement>(".chat-new-line");
+      const lineAt = line ? line.offsetTop - 24 : Infinity;
+      if (lineAt < list.scrollHeight - list.clientHeight) {
+        stickToBottom.current = false;
+        list.scrollTop = lineAt;
+      } else list.scrollTop = list.scrollHeight;
     } else if (stickToBottom.current) list.scrollTop = list.scrollHeight;
-  }, [historyReady, joinMarkers, messages, shownPending.length]);
+  }, [historyReady, unreadLine, joinMarkers, messages, shownPending.length]);
 
   useEffect(() => {
     acknowledgeLatest();
@@ -358,10 +397,26 @@ function StudyChatThread({
   function scrollMessages() {
     if (!historyReady) return;
     const list = listRef.current;
-    if (list) stickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 24;
+    if (list) {
+      const below = list.scrollHeight - list.scrollTop - list.clientHeight;
+      stickToBottom.current = below < 24;
+      const far = below > list.clientHeight;
+      setAway((now) =>
+        below < 24 ? null : now?.far === far ? now : { from: now?.from ?? messages.at(-1)?.position ?? 0, far },
+      );
+    }
     acknowledgeLatest();
     // Near the top: bring in the page before, like any messaging app
     if (list && truncated && !loadingOlder && list.scrollTop < 300) void showOlder();
+  }
+
+  // Back down to the newest message, from the button that shows while scrolled up
+  function jumpToLatest() {
+    const list = listRef.current;
+    if (!list) return;
+    stickToBottom.current = true;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.scrollTo({ top: list.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   }
 
   // Only the newest messages load when a chat opens; this adds the page before the oldest one shown
@@ -402,10 +457,12 @@ function StudyChatThread({
   }
 
   const canSend = chat.kind === "pair" ? chat.can_send : Boolean(details?.can_send);
+  const typing = useTyping(conversationId, me, canSend);
   // The message shows straight away and the composer clears, like a messaging app; it's sent behind that. Only
   // a chat that can't take messages at all throws here, and then the composer keeps the text and shows why.
   async function send(draft: Draft) {
     if (!canSend || !historyReady) throw new Error("This chat can't take messages right now.");
+    typing.onStop();
     setActionError("");
     const key = ++pendingKey.current;
     setPending((current) => [...current, { key, draft }]);
@@ -489,8 +546,18 @@ function StudyChatThread({
   }
 
   const groupName = details?.label ?? chat.label;
+  const memberCount = details?.members.length ?? chat.member_count;
   const profileMember = details?.members.find((member) => member.user_id === profile?.userId);
   const profileMatch = profileMember && peerMatch(profileMember.user_id);
+  const tint = courseColor ? ({ "--c": courseColor } as CSSProperties) : undefined;
+
+  // Who's typing, by first name. Only people in this chat: in a pair, the buddy; in a group, current members.
+  const typingNames = typing.typing.flatMap((userId) => {
+    if (chat.kind === "pair") return partnerId === undefined || userId === partnerId ? [chat.label] : [];
+    const member = details?.members.find((candidate) => candidate.user_id === userId);
+    return member ? [member.first_name] : [];
+  });
+  const unseen = away ? messages.filter((m) => m.position > away.from && m.sender !== me).length : 0;
 
   return (
     <>
@@ -500,6 +567,7 @@ function StudyChatThread({
           name={chat.label}
           look={avatars[chat.match_id]}
           course={chat.course}
+          courseColor={courseColor}
           flair={partnerId ? flair[partnerId] : undefined}
           pinned={pinned}
           onPin={onPin}
@@ -515,35 +583,36 @@ function StudyChatThread({
           setReporting={setPairReporting}
         />
       ) : (
-        <div className={onBack ? "chat-top" : "flex items-center gap-2 border-b border-border px-4 py-3"}>
+        <div className="chat-head" style={tint}>
           {onBack && (
-            <button type="button" className="icon-btn" aria-label="Back to inbox" onClick={onBack}>
+            <button type="button" className="icon-btn chat-head-back" aria-label="Back to inbox" onClick={onBack}>
               <IconChevronLeft size={22} />
             </button>
           )}
           <button
             type="button"
-            className="chat-profile"
+            className="chat-head-who"
             aria-label={`Group details for ${groupName}`}
             onClick={() => setDetailsOpen(true)}
             disabled={!historyReady}
           >
-            <span className="chat-row-icon"><IconUsers size={16} /></span>
-            <span className="row-text">
-              <span className="row-title">{groupName}</span>
-              <span className="row-meta">{chat.course} · {details?.members.length ?? chat.member_count} {(details?.members.length ?? chat.member_count) === 1 ? "member" : "members"}</span>
+            <span className="chat-group-tile" aria-hidden="true"><IconUsers size={18} /></span>
+            <span className="chat-head-text">
+              <span className="chat-head-name">{groupName}</span>
+              <span className="chat-head-meta">
+                <span className="chat-head-course">{chat.course}</span>
+                {memberCount} {memberCount === 1 ? "member" : "members"}
+              </span>
             </span>
           </button>
-          <PinButton pinned={pinned} onPin={onPin} />
-          <button type="button" className="btn btn-quiet btn-sm mr-2" disabled={!historyReady} onClick={() => setDetailsOpen(true)}>
-            Details
-          </button>
+          <div className="chat-head-actions">
+            <PinButton pinned={pinned} onPin={onPin} />
+            <button type="button" className="icon-btn" aria-label="Members and group settings" title="Members and settings" disabled={!historyReady} onClick={() => setDetailsOpen(true)}>
+              <IconUsers size={18} />
+            </button>
+          </div>
         </div>
       )}
-
-      <p className="border-b border-border bg-bg px-4 py-2 text-xs text-ink-3">
-        Meet somewhere public on campus, and don't share personal details until you're comfortable.
-      </p>
 
       {/* My next deadlines in this course, to share or plan a session for (nothing in a friend chat) */}
       {canSend && (
@@ -585,6 +654,24 @@ function StudyChatThread({
         placeholder={chat.kind === "pair" ? `Message ${chat.label}` : "Message the group"}
         autoFocus={chat.kind === "pair" && !onBack}
         emptyText={canSend ? "No messages yet. Say hi and suggest a time and place to study." : "No messages yet."}
+        intro={
+          <ChatIntro
+            chat={chat}
+            name={chat.kind === "pair" ? chat.label : groupName}
+            look={chat.kind === "pair" ? avatars[chat.match_id] : undefined}
+            flair={partnerId ? flair[partnerId] : undefined}
+            color={courseColor}
+            members={memberCount}
+          />
+        }
+        unreadFrom={unreadLine ?? null}
+        freshAfter={freshAfter}
+        typingText={typingLine(typingNames)}
+        unseen={unseen}
+        onJumpToLatest={away?.far || unseen > 0 ? jumpToLatest : undefined}
+        onType={typing.onType}
+        onStopTyping={typing.onStop}
+        draftKey={conversationId}
         closedText={historyReady ? "Waiting for another member to join before you can send messages." : "Loading chat."}
         notices={
           <>
@@ -689,6 +776,51 @@ function StudyChatThread({
         />
       )}
     </>
+  );
+}
+
+// The top of a chat's history, like Discord's: who it's with, how you met, and the safety tip. Shown once the
+// oldest message is loaded, so it scrolls away with the history above it.
+function ChatIntro({
+  chat,
+  name,
+  look,
+  flair,
+  color,
+  members,
+}: {
+  chat: StudyConversation;
+  name: string;
+  look: AvatarLook | undefined;
+  flair: Flair | undefined;
+  color: string | undefined;
+  members: number;
+}) {
+  const since = new Date(chat.created_at).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  return (
+    <div className="chat-intro looks-live" style={color ? ({ "--c": color } as CSSProperties) : undefined}>
+      {chat.kind === "pair" ? (
+        <Framed frame={flair?.frame}>
+          <Avatar name={name} look={look} size="xl" />
+        </Framed>
+      ) : (
+        <span className="chat-group-tile is-xl" aria-hidden="true"><IconUsers size={30} /></span>
+      )}
+      <p className="chat-intro-name">
+        {chat.kind === "pair" ? <FlairName name={name} flair={flair} /> : name}
+      </p>
+      <p className="chat-intro-text">
+        {chat.kind === "group"
+          ? `The start of ${name}, a group chat in ${chat.course} with ${members} ${members === 1 ? "member" : "members"}.`
+          : chat.course === null
+            ? `You and ${name} are friends on Cohort.`
+            : `You and ${name} matched in ${chat.course} on ${since}.`}
+      </p>
+      <p className="chat-intro-tip">
+        <IconLock size={14} />
+        Meet somewhere public on campus, and don't share personal details until you're comfortable.
+      </p>
+    </div>
   );
 }
 

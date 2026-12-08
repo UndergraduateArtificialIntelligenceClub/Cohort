@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import type { AvatarLook } from "../lib/avatar";
 import { befriendBuddy, cancelFriendRequest } from "../lib/friends";
 import { MAX_BUDDIES_PER_COURSE, MAX_REPORT, block, report, unmatch } from "../lib/studyBuddy";
@@ -7,7 +7,7 @@ import Avatar from "./Avatar";
 import { FlairName, Framed } from "./Flair";
 import BuddyProfile from "./BuddyProfile";
 import ConfirmDialog from "./ConfirmDialog";
-import { IconChevronLeft, IconMore, IconPin } from "./Icons";
+import { IconChevronLeft, IconMore, IconPin, IconUserPlus } from "./Icons";
 import Sheet from "./Sheet";
 
 type Props = {
@@ -17,6 +17,8 @@ type Props = {
   look: AvatarLook | undefined;
   // null for a friend (lib/friends.ts): "Remove friend" instead of Unmatch, with no course rules
   course: string | null;
+  // The course's calendar color, for its tag
+  courseColor?: string;
   // Their looks from the shop (lib/shop.ts)
   flair?: Flair;
   // Pinned to the top of my chat list
@@ -43,6 +45,7 @@ function PairStudyChatHeader({
   name,
   look,
   course,
+  courseColor,
   flair,
   pinned,
   onPin,
@@ -66,8 +69,6 @@ function PairStudyChatHeader({
   const [askHidden, setAskHidden] = useState(false);
   const friend = course === null;
   const endLabel = friend ? "Remove friend" : "Unmatch";
-  // Under the course name in the header
-  const meta = course ?? "Friend";
 
   // Run unmatch, block or report, then close the chat with a message
   async function run(action: () => Promise<void>, notice: string) {
@@ -136,79 +137,49 @@ function PairStudyChatHeader({
 
   return (
     <>
-      {onBack ? (
-        <div className="chat-top">
-          <button type="button" className="icon-btn" aria-label="Back to inbox" onClick={onBack}>
+      {/* One header on phones and computers: back (phones), who it is (opens their profile), then Add as friend,
+          pin and ⋯, which holds Unmatch, Block and Report with what each one does */}
+      <div className="chat-head" style={courseColor ? ({ "--c": courseColor } as CSSProperties) : undefined}>
+        {onBack && (
+          <button type="button" className="icon-btn chat-head-back" aria-label="Back to inbox" onClick={onBack}>
             <IconChevronLeft size={22} />
           </button>
-          <button type="button" className="chat-profile looks-live" onClick={() => setProfileOpen(true)}>
-            <Framed frame={flair?.frame}>
-              <Avatar name={name} look={look} size="lg" />
-            </Framed>
-            <span className="row-text">
-              <span className="row-title">
-                <FlairName name={name} flair={flair} />
-              </span>
-              <span className="row-meta">{meta}</span>
+        )}
+        <button type="button" className="chat-head-who looks-live" onClick={() => setProfileOpen(true)}>
+          <Framed frame={flair?.frame}>
+            <Avatar name={name} look={look} size="lg" />
+          </Framed>
+          <span className="chat-head-text">
+            <span className="chat-head-name">
+              <FlairName name={name} flair={flair} />
             </span>
-            <span className="sr-only">View profile</span>
-          </button>
-          <PinButton pinned={pinned} onPin={onPin} />
-          <button type="button" className="icon-btn" aria-label="Chat options" disabled={busy} onClick={() => setMenuOpen(true)}>
-            <IconMore size={22} />
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-3">
-          <button type="button" className="chat-profile looks-live" onClick={() => setProfileOpen(true)}>
-            <Framed frame={flair?.frame}>
-              <Avatar name={name} look={look} size="lg" />
-            </Framed>
-            <span className="row-text">
-              <span className="row-title">
-                <FlairName name={name} flair={flair} />
-              </span>
-              <span className="row-meta">{meta}</span>
+            <span className="chat-head-meta">
+              {friend ? "Friend" : <span className="chat-head-course">{course}</span>}
+              {!friend && friendRequest === "sent" && "Friend request sent"}
             </span>
-            <span className="sr-only">View profile</span>
-          </button>
-          <PinButton pinned={pinned} onPin={onPin} />
-          {!friend && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={friendRequest === "sent" ? () => void cancelAsk() : startFriend}
-              className="btn btn-quiet btn-sm"
-            >
-              {friendLabel}
+          </span>
+          <span className="sr-only">View profile</span>
+        </button>
+        <div className="chat-head-actions">
+          {!friend && !onBack && friendRequest !== "sent" && (
+            <button type="button" disabled={busy} onClick={startFriend} className="btn btn-sm chat-head-friend">
+              <IconUserPlus size={14} />
+              {friendRequest === "received" ? "Accept friend" : "Add as friend"}
             </button>
           )}
+          <PinButton pinned={pinned} onPin={onPin} />
           <button
             type="button"
+            className="icon-btn"
+            aria-label="Chat options"
+            title="Chat options"
             disabled={busy}
-            onClick={confirmUnmatch}
-            className="btn btn-quiet btn-sm"
+            onClick={() => setMenuOpen(true)}
           >
-            {endLabel}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={confirmBlock}
-            className="btn btn-quiet btn-sm btn-danger-text"
-          >
-            Block
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setReporting(!reporting)}
-            className="btn btn-quiet btn-sm btn-danger-text"
-          >
-            Report
+            <IconMore size={20} />
           </button>
         </div>
-      )}
+      </div>
 
       {asking === "unmatch" && (friend ? (
         <ConfirmDialog

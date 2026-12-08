@@ -880,7 +880,10 @@ function ItemPreview({ item, name, look }: { item: Item; name: string; look: Loo
     case "app_font": {
       loadFont(item);
       return (
-        <span className="flex flex-col items-center gap-1 text-center" style={{ fontFamily: item.family }}>
+        <span
+          className="flex flex-col items-center gap-1 text-center"
+          style={{ fontFamily: item.family, fontSizeAdjust: item.adjust ?? undefined }}
+        >
           <span className="text-[30px] font-semibold leading-none tracking-tight">Aa</span>
           <span className="text-xs text-ink-2">Lab 4 · due Thu 11:59 PM</span>
         </span>

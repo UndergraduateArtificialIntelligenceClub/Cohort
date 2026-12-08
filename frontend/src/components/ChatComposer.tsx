@@ -10,6 +10,7 @@ import {
   type ChatMessage,
   type Draft,
 } from "../lib/chatMessages";
+import { draftFor, keepDraft } from "../lib/chatDrafts";
 import { gifsEnabled } from "../lib/gifs";
 import { toggleFormat, type Format } from "../lib/messageText";
 import EmojiPicker from "./EmojiPicker";
@@ -42,6 +43,8 @@ import {
 // starts a new line, since code is written over several lines.
 // Selecting text shows a small toolbar for bold, italic, code and spoiler, so nobody has to know the ** and || marks
 // (the rules are in lib/messageText.ts). Cmd/Ctrl+B and +I work too.
+// What's typed and not sent is kept for the chat (draftKey, lib/chatDrafts.ts) while switching to another one.
+// Up arrow in an empty box edits my last message. On a computer, starting to type anywhere in the chat types here.
 
 type Attachment =
   | { state: "uploading"; name: string; size: number }
@@ -64,6 +67,13 @@ type Props = {
   course?: string | null;
   // Plan a study session: opened by the chat, which knows the conversation
   onPlanSession?: () => void;
+  // The chat whose unsent text this box keeps (lib/chatDrafts.ts)
+  draftKey?: number;
+  // Typing a message (not an edit) and emptying the box, for "is typing" (lib/typing.ts)
+  onType?: () => void;
+  onStopTyping?: () => void;
+  // Up arrow in the empty box: edit my last message
+  onEditLast?: () => void;
 };
 
 // Touch keyboards have no Shift+Enter, so Enter is a new line there and the Send button sends
@@ -89,6 +99,10 @@ export default function ChatComposer({
   onSend,
   course = null,
   onPlanSession,
+  draftKey,
+  onType,
+  onStopTyping,
+  onEditLast,
 }: Props) {
   // The + menu (attach, share a deadline, plan a session), the sticker tray and the deadline picker
   const [plusOpen, setPlusOpen] = useState(false);
@@ -96,7 +110,7 @@ export default function ChatComposer({
   const [sharing, setSharing] = useState(false);
   const plusRef = useRef<HTMLDivElement>(null);
   const cards = cardsAvailable();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => (draftKey === undefined ? "" : draftFor(draftKey)));
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
   // The emoji picker, open beside the smiley (where it is on screen), for typing emoji into the message
@@ -160,6 +174,39 @@ export default function ChatComposer({
     box.style.height = "auto";
     box.style.height = `${Math.min(box.scrollHeight, 200)}px`;
   }, [text]);
+
+  // The draft is what I'd typed, not a message being edited (that one is kept aside in draftBeforeEdit)
+  useEffect(() => {
+    if (draftKey !== undefined) keepDraft(draftKey, editingId === null ? text : (draftBeforeEdit ?? ""));
+  }, [draftKey, text, editingId, draftBeforeEdit]);
+
+  // Computers: a letter typed while focus is anywhere but a field goes into the box, like Discord. Not with a
+  // shortcut key, and not while a popup or menu is open.
+  useEffect(() => {
+    if (coarsePointer()) return;
+    function onKeyDown(e: globalThis.KeyboardEvent) {
+      const box = textRef.current;
+      if (!box || box.disabled || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const at = document.activeElement;
+      if (at === box || !(at instanceof HTMLElement)) return;
+      if (at.closest("input, textarea, select, [contenteditable='true'], [role='dialog'], [role='menu']")) return;
+      // Space on a button or link presses it
+      if (e.key === " " && at.closest("button, a")) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      // Focused before the key lands, so the browser types it into the box itself
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  function changeText(next: string) {
+    setText(next);
+    if (editing) return;
+    if (next.trim()) onType?.();
+    else onStopTyping?.();
+  }
 
   async function attach(file: File) {
     setError("");
@@ -295,6 +342,11 @@ export default function ChatComposer({
     }
     if (e.key === "Escape" && replyTo) {
       onCancelReply();
+      return;
+    }
+    if (e.key === "ArrowUp" && !text && !editing && onEditLast && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      onEditLast();
       return;
     }
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || coarsePointer()) return;
@@ -514,7 +566,7 @@ export default function ChatComposer({
             ref={textRef}
             value={text}
             rows={1}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => changeText(e.target.value)}
             onKeyDown={onKeyDown}
             onBlur={onBlur}
             onPaste={onPaste}

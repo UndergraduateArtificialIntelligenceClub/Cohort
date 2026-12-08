@@ -371,6 +371,18 @@ export async function markUnread(messageId: number): Promise<void> {
   if (error) throw new Error(`Couldn't mark it unread: ${error.message}`);
 }
 
+// Where the "New messages" line goes when a chat opens: the position of the first message that made it unread for
+// me, or null when nothing is (my_first_unread_position in 20261227100000_chat_typing_unread_line.sql). It's only a
+// guide, so if it can't be loaded (say, before that migration has run) the chat opens without the line.
+export async function firstUnreadPosition(conversationId: number): Promise<number | null> {
+  const { data, error } = await supabase.rpc("my_first_unread_position", { p_conversation_id: conversationId });
+  if (error) {
+    console.error(error);
+    return null;
+  }
+  return typeof data === "number" ? data : null;
+}
+
 // Set, change or take back (null) my reaction. My row is changed if there is one (the policy only lets me
 // change my own), and added if not. Two taps racing to add it: the loser changes the winner's row instead.
 export async function react(messageId: number, emoji: Reaction | null): Promise<void> {

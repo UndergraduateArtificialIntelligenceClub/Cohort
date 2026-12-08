@@ -63,7 +63,9 @@ CREATE TABLE realtime.messages (id bigserial primary key, topic text not null, e
     event text, payload jsonb, private boolean default true, inserted_at timestamptz default now());
 ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA realtime TO authenticated;
-GRANT SELECT ON realtime.messages TO authenticated;
+-- Like Supabase's: policies decide who may join a channel (SELECT) and send on it from the app (INSERT)
+GRANT SELECT, INSERT ON realtime.messages TO authenticated;
+GRANT USAGE ON SEQUENCE realtime.messages_id_seq TO authenticated;
 CREATE FUNCTION realtime.topic() RETURNS text LANGUAGE sql STABLE AS $$
     SELECT nullif(current_setting('realtime.topic', true), '') $$;
 -- Like Supabase's, it adds a random "id" to the payload

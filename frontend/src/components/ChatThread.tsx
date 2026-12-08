@@ -35,7 +35,7 @@ import MessageText from "./MessageText";
 import ConfirmDialog from "./ConfirmDialog";
 import EmojiPicker, { CustomizeReactions } from "./EmojiPicker";
 import Sheet from "./Sheet";
-import { IconAlert, IconCopy, IconEyeOff, IconPencil, IconPlus, IconReply, IconSticker, IconTrash } from "./Icons";
+import { IconAlert, IconArrowDown, IconCopy, IconEyeOff, IconPencil, IconPlus, IconReply, IconSticker, IconTrash } from "./Icons";
 import { SkeletonMessages } from "./Skeleton";
 
 // One shared empty list, so a message with no reactions isn't redrawn just because [] is new (ChatMessage is memo)
@@ -146,6 +146,21 @@ type Props = {
   onPlanSession?: () => void;
   // Bumped by StudyChatThread after a session is planned, so the cards load again
   sessionRevision?: number;
+  // The top of the history (who the chat is with, the safety tip), shown once the oldest message is loaded
+  intro?: ReactNode;
+  // The "New messages" line goes above the first message from someone else at or after this position
+  unreadFrom?: number | null;
+  // Messages after this position arrived while the chat was open, and slide in
+  freshAfter?: number | null;
+  // "Ada is typing", or empty
+  typingText?: string;
+  // Scrolled up: how many new messages from others arrived since, and the way back down (undefined: not offered)
+  unseen?: number;
+  onJumpToLatest?: () => void;
+  // Typing in the box, for "is typing" (lib/typing.ts), and the chat the box keeps its draft for
+  onType?: () => void;
+  onStopTyping?: () => void;
+  draftKey?: number;
 };
 
 export default function ChatThread({
@@ -180,6 +195,15 @@ export default function ChatThread({
   course = null,
   onPlanSession,
   sessionRevision = 0,
+  intro,
+  unreadFrom = null,
+  freshAfter = null,
+  typingText = "",
+  unseen = 0,
+  onJumpToLatest,
+  onType,
+  onStopTyping,
+  draftKey,
 }: Props) {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   // My message being edited in the composer, and the one waiting for "Delete it?"
@@ -431,6 +455,8 @@ export default function ChatThread({
   const rows = timelineRows(messages, joinMarkers, truncated);
   // The day of the last message drawn, while drawing them, for the dividers between days
   let shownDay: string | undefined;
+  // The message the "New messages" line goes above: the first from someone else from where it's unread
+  const newLineAt = unreadFrom === null ? null : (messages.find((m) => m.position >= unreadFrom && m.sender !== me)?.id ?? null);
   const byId = new Map(messages.map((m) => [m.id, m]));
   const reportable = (m: Message) => (onReport && m.sender !== me ? () => onReport(m) : undefined);
   // Only my own messages, while the chat can take messages (the database's rule too). A GIF has no text to edit;
@@ -445,6 +471,8 @@ export default function ChatThread({
     setEditing(null);
     setReplyTo(m);
   };
+  // Up arrow in an empty box edits my last message, like Discord and Slack
+  const lastEditable = messages.findLast(editable);
 
   // The phone's press-and-hold menu, in the desktop toolbar's order. Mine: Edit, Reply, Copy text, Delete message.
   // Someone else's: Reply, Copy text, Mark unread, Report message.
@@ -462,6 +490,7 @@ export default function ChatThread({
 
   return (
     <>
+      <div className="chat-stage">
       <div ref={listRef} onScroll={onScroll} role="log" aria-label="Messages" className="chat-list">
         {loading && <SkeletonMessages label="Loading messages." />}
         {ready && truncated && (
@@ -469,7 +498,8 @@ export default function ChatThread({
             {loadingOlder ? "Loading older messages." : "Show older messages"}
           </button>
         )}
-        {ready && rows.length === 0 && pending.length === 0 && <p className="muted m-auto text-center text-xs">{emptyText}</p>}
+        {ready && !truncated && intro}
+        {ready && rows.length === 0 && pending.length === 0 && <p className="chat-empty">{emptyText}</p>}
         {ready &&
           rows.map((row, i) => {
             if (row.type === "join") {
@@ -484,9 +514,11 @@ export default function ChatThread({
             const nextRow = rows[i + 1];
             const prev = prevRow?.type === "message" ? prevRow.message : undefined;
             const next = nextRow?.type === "message" ? nextRow.message : undefined;
-            const startsRun = !sameRun(prev, m);
+            // The "New messages" line breaks a run, like a new day does
+            const lineHere = m.id === newLineAt;
+            const startsRun = !sameRun(prev, m) || lineHere;
             // My last loaded message still ends its run when one of mine is on its way under it
-            const endsRun = !sameRun(m, next);
+            const endsRun = !sameRun(m, next) || (next !== undefined && next.id === newLineAt);
             // The first message of each day gets the day above it. Not before the oldest one loaded when older ones
             // weren't, since that day may have started further up.
             const day = dayOf(m.created_at);
@@ -497,8 +529,14 @@ export default function ChatThread({
                 <span>{dayLabel(m.created_at)}</span>
               </p>
             );
+            const newLine = lineHere && (
+              <p key="new-line" className="chat-new-line" role="separator">
+                <span>New messages</span>
+              </p>
+            );
             return [
               divider,
+              newLine,
               <ChatMessage
                 key={m.id}
                 message={m}
@@ -538,6 +576,7 @@ export default function ChatThread({
                 top={top}
                 startsRun={startsRun}
                 endsRun={endsRun}
+                fresh={freshAfter !== null && m.position > freshAfter}
                 group={group}
                 onReact={canSend ? (emoji) => toggleReaction(m, emoji) : undefined}
                 onMoreReactions={(anchor) => setEmojiFor({ message: m, anchor })}
@@ -554,7 +593,7 @@ export default function ChatThread({
           })}
         {ready &&
           pending.map((p) => (
-            <div key={`pending-${p.key}`} className={`msg is-mine is-pending${p.failed ? " is-failed" : ""}`}>
+            <div key={`pending-${p.key}`} className={`msg is-mine is-pending is-fresh${p.failed ? " is-failed" : ""}`}>
               <div className="msg-main">
                 <div className="msg-line">
                   <div className="bubble mine">
@@ -590,6 +629,25 @@ export default function ChatThread({
           ))}
       </div>
 
+      {/* Over the bottom of the messages, so neither pushes them around: who's typing, and the way back down */}
+      <div className="chat-float">
+        <p className={`chat-typing${typingText ? " is-on" : ""}`} aria-live="polite">
+          {typingText && (
+            <>
+              <span className="typing-dots" aria-hidden="true"><span /><span /><span /></span>
+              {typingText}…
+            </>
+          )}
+        </p>
+        {onJumpToLatest && (
+          <button type="button" className="chat-jump" onClick={onJumpToLatest}>
+            {unseen > 0 ? `${unseen} new` : "Latest"}
+            <IconArrowDown size={14} />
+          </button>
+        )}
+      </div>
+      </div>
+
       {notices}
       {error && <p role="alert" className="error-text px-4 pb-2">{error}</p>}
 
@@ -606,6 +664,10 @@ export default function ChatThread({
           onSend={onSend}
           course={course}
           onPlanSession={onPlanSession}
+          draftKey={draftKey}
+          onType={onType}
+          onStopTyping={onStopTyping}
+          onEditLast={lastEditable ? () => startEdit(lastEditable) : undefined}
         />
       ) : (
         <p className="chat-bottom muted border-t border-border px-4 py-3 text-sm">{closedText}</p>

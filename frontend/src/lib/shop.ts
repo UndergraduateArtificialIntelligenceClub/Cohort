@@ -40,6 +40,9 @@ export type Item = {
   family?: string;
   // Google Fonts family to load before showing a font
   load?: string;
+  // An app font whose letters are much smaller than usual at the same size (Tangerine): the font-size-adjust that
+  // brings its lowercase up to a normal height, so text isn't tiny and the layout doesn't change
+  adjust?: number;
   // No longer sold (its sold_until has passed): only shown to people who already own it
   retired?: boolean;
   text?: string;
@@ -56,13 +59,15 @@ export const ITEMS: Item[] = [
   { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral" },
   { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
 
-  // App fonts: only ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
-  // clearly different from Geist and from the others. The louder fonts (a joined-up cursive, pixel, poster) are
-  // name fonts only.
+  // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
+  // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
+  // choice (20261227100000_tangerine_app_font.sql); it's sized up with `adjust`. The other loud fonts (pixel,
+  // poster) are name fonts only.
   { id: "app-font-nunito", kind: "app_font", name: "Nunito", family: "'Nunito', system-ui, sans-serif", load: "Nunito:wght@400..800" },
   { id: "app-font-playpen", kind: "app_font", name: "Playpen Sans", family: "'Playpen Sans', system-ui, sans-serif", load: "Playpen+Sans:wght@400..700" },
   { id: "app-font-literata", kind: "app_font", name: "Literata", family: "'Literata', Georgia, serif", load: "Literata:opsz,wght@7..72,400..700" },
   { id: "app-font-grotesk", kind: "app_font", name: "Space Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@400..700" },
+  { id: "app-font-tangerine", kind: "app_font", name: "Tangerine", family: "'Tangerine', cursive", load: "Tangerine:wght@400;700", adjust: 0.46 },
   { id: "app-font-atkinson", kind: "app_font", name: "Atkinson Hyperlegible", family: "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif", load: "Atkinson+Hyperlegible+Next:wght@400..700" },
   // Stopped being sold in 20261224100000_app_font_refresh.sql (they looked like Geist); owners keep them
   { id: "app-font-inter", kind: "app_font", name: "Inter", family: "'Inter', system-ui, sans-serif", load: "Inter:wght@400..700", retired: true },
@@ -259,9 +264,12 @@ export function applyAppFont(id: string | null, remember = true) {
     loadFont(item);
     root.setProperty("--font-body", item.family);
     root.setProperty("--font-heading", item.family);
+    if (item.adjust) root.setProperty("font-size-adjust", String(item.adjust));
+    else root.removeProperty("font-size-adjust");
   } else {
     root.removeProperty("--font-body");
     root.removeProperty("--font-heading");
+    root.removeProperty("font-size-adjust");
   }
   if (!remember) return;
   try {
