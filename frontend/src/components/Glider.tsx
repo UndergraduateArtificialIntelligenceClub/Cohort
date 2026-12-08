@@ -22,9 +22,11 @@ export default function Glider({ className, selector }: { className: string; sel
     place();
     // Only glide after the first placement, so it doesn't fly in from the left edge when it appears
     const frame = requestAnimationFrame(() => glider.classList.add("is-ready"));
-    // The choice changing (a class or aria-pressed), and the options changing width (fonts loading, a resize)
+    // The choice changing (a class, aria-pressed, or aria-selected on a row of tabs like This week · Plan and the
+    // Locker's tabs: without it the pill stayed on the old tab), and the options changing width (fonts loading, a
+    // resize)
     const changes = new MutationObserver(place);
-    changes.observe(row, { subtree: true, attributes: true, attributeFilter: ["class", "aria-pressed"] });
+    changes.observe(row, { subtree: true, attributes: true, attributeFilter: ["class", "aria-pressed", "aria-selected"] });
     const sizes = new ResizeObserver(place);
     sizes.observe(row);
     return () => {

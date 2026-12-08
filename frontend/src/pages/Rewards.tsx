@@ -242,9 +242,9 @@ function Rewards() {
   // ---------- What the shop shows ----------
   const priceOf = (id: string) => shop?.prices.find((p) => p.id === id);
   // In this database (an item added in a migration that hasn't run yet isn't), and either for sale now or owned.
-  // Before the shop loads, everything that isn't part of a drop.
+  // Before the shop loads, everything that isn't part of a drop or retired.
   const inShop = (item: Item) => {
-    if (!shop) return !item.drop;
+    if (!shop) return !item.drop && !item.retired;
     const price = priceOf(item.id);
     if (!price) return false;
     const sale = saleOf(price, now);
@@ -260,6 +260,25 @@ function Rewards() {
     kind === "drops"
       ? ITEMS.filter((i) => i.drop && liveDrops.has(i.drop))
       : ITEMS.filter((i) => i.kind === kind && inShop(i));
+  // How to get an item a badge unlocks, said on its card and in the Try bar rather than only in a tooltip, which
+  // phones never show: which badge, what earns it, and how close I am
+  const badgeNote = (price: Price | undefined) => {
+    const needs = price?.needs_badge as BadgeKey | null | undefined;
+    if (!price || !needs || !BADGES[needs]) return null;
+    const have = earned.some((b) => b.badge === needs);
+    const mine = badges?.find((b) => b.badge === needs);
+    const meta = BADGES[needs];
+    return {
+      have,
+      head: price.earned_only
+        ? `Free with the ${meta.name} badge`
+        : have
+          ? `Unlocked by your ${meta.name} badge`
+          : `Needs the ${meta.name} badge`,
+      how: have ? null : meta.how,
+      progress: !have && mine && mine.goal > 0 ? `${Math.min(mine.progress, mine.goal)}/${mine.goal}` : null,
+    };
+  };
   // Earned-only items each badge comes with, for the Badges tab
   const unlocksOf = (badge: string) =>
     (shop?.prices ?? []).filter((p) => p.earned_only && p.needs_badge === badge).map((p) => itemById(p.id)).filter((i): i is Item => !!i);
@@ -565,6 +584,7 @@ function Rewards() {
                 const locked = (!!needs && !earned.some((b) => b.badge === needs)) || earnedOnly;
                 const short = !owned && price !== undefined && coins !== null && coins < price.price;
                 const sale = price ? saleOf(price, now) : "always";
+                const note = owned ? null : badgeNote(price);
                 return (
                   <article
                     key={item.id}
@@ -581,6 +601,25 @@ function Rewards() {
                       <ItemPreview item={item} name={name} look={look} />
                     </div>
                     <span className="shop-item-name">{item.name}</span>
+                    {note && (
+                      <button
+                        type="button"
+                        className={`shop-needs${note.have ? " is-met" : ""}`}
+                        title="See your badges"
+                        onClick={() => setParams({ tab: "badges" }, { replace: true })}
+                      >
+                        {note.have ? <IconCheck size={13} /> : <IconLock size={13} />}
+                        <span>
+                          <b>{note.head}</b>
+                          {note.how && (
+                            <span>
+                              {note.how}
+                              {note.progress && <span className="shop-needs-count"> · {note.progress}</span>}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                    )}
                     <div className="shop-item-foot">
                       {owned ? (
                         <span className="shop-price">{wearing ? "Wearing" : earnedOnly ? "Earned" : "Owned"}</span>
@@ -613,11 +652,8 @@ function Rewards() {
                             {trying?.id === item.id ? "Trying" : "Try"}
                           </button>
                           {locked ? (
-                        <span
-                          className="shop-price"
-                          title={earnedOnly ? `Comes with the ${BADGES[needs!]?.name} badge` : `Earn the ${BADGES[needs!]?.name} badge first`}
-                        >
-                          <IconLock size={13} /> {BADGES[needs!]?.name}
+                        <span className="shop-price">
+                          <IconLock size={13} /> Locked
                         </span>
                       ) : (
                         <button
@@ -677,6 +713,7 @@ function Rewards() {
             const needs = p?.needs_badge;
             return !!p?.earned_only || (!!needs && !earned.some((b) => b.badge === needs));
           })()}
+          note={shop?.owned.has(trying.id) ? null : badgeNote(priceOf(trying.id))}
           busy={busy !== null}
           onBuy={() => buy(trying)}
           onStop={endTryOn}
@@ -757,11 +794,12 @@ function TryBar(props: {
   price: Price | undefined;
   coins: number | null;
   locked: boolean;
+  note: { have: boolean; head: string; how: string | null; progress: string | null } | null;
   busy: boolean;
   onBuy: () => void;
   onStop: () => void;
 }) {
-  const { item, name, flair, price, coins, locked, busy, onBuy, onStop } = props;
+  const { item, name, flair, price, coins, locked, note, busy, onBuy, onStop } = props;
   const me = useMe();
   const whole = item.kind === "theme" || item.kind === "app_font";
   const short = price !== undefined && coins !== null && coins < price.price;
@@ -780,7 +818,13 @@ function TryBar(props: {
       )}
       <span className="try-bar-text">
         <b>Trying {item.name}</b>
-        <span>{whole ? "Comes off when you leave the shop" : "Only you see this"}</span>
+        <span>
+          {note && !note.have
+            ? `${note.head}: ${note.how?.replace(/^./, (c) => c.toLowerCase())}${note.progress ? ` (${note.progress})` : ""}`
+            : whole
+              ? "Comes off when you leave the shop"
+              : "Only you see this"}
+        </span>
       </span>
       {!locked && price && !price.earned_only && (
         <button type="button" className="btn btn-sm btn-primary" disabled={busy || short} title={short ? "Not enough coins yet" : undefined} onClick={onBuy}>

@@ -20,9 +20,10 @@ DO $$
 BEGIN
     PERFORM set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000003a0', 'role', 'authenticated')::text, true);
 
-    PERFORM public.buy_item('app-font-inter');
-    PERFORM public.equip_item('app_font', 'app-font-inter');
-    IF (SELECT app_font FROM public.equipped_items) IS DISTINCT FROM 'app-font-inter' THEN
+    -- Space Grotesk: Inter stopped being sold in 20261224100000_app_font_refresh.sql
+    PERFORM public.buy_item('app-font-grotesk');
+    PERFORM public.equip_item('app_font', 'app-font-grotesk');
+    IF (SELECT app_font FROM public.equipped_items) IS DISTINCT FROM 'app-font-grotesk' THEN
         RAISE EXCEPTION 'FAIL: the app font wasn''t worn';
     END IF;
 
@@ -36,7 +37,7 @@ BEGIN
 
     PERFORM public.buy_item('theme-floral');
     PERFORM public.equip_item('theme', 'theme-floral');
-    IF public.my_coins() <> 2000 - 200 - 350 - 700 THEN
+    IF public.my_coins() <> 2000 - 250 - 350 - 700 THEN
         RAISE EXCEPTION 'FAIL: % coins left', public.my_coins();
     END IF;
 

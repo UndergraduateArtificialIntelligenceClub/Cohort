@@ -12,6 +12,7 @@ import {
 } from "../lib/chatMessages";
 import { gifsEnabled } from "../lib/gifs";
 import { toggleFormat, type Format } from "../lib/messageText";
+import EmojiPicker from "./EmojiPicker";
 import GifPicker from "./GifPicker";
 import { ShareDeadline } from "./ChatPlanning";
 import StickerTray from "./StickerTray";
@@ -27,12 +28,13 @@ import {
   IconPencil,
   IconPlus,
   IconSend,
+  IconSmile,
   IconSticker,
   IconX,
 } from "./Icons";
 
 // The box at the bottom of a study buddy chat. One row: + (attach, share, plan), one rounded field with the message,
-// stickers and GIF, and a round Send. Above it, only while they apply: the message being replied to or edited, and
+// emoji (computers only: phone keyboards have their own), stickers and GIF, and a round Send. Above it, only while they apply: the message being replied to or edited, and
 // the file being attached.
 // Editing one of my messages puts its text in the box, like WhatsApp: Send becomes Save and Escape cancels. Whatever
 // I'd typed before comes back after.
@@ -97,6 +99,9 @@ export default function ChatComposer({
   const [text, setText] = useState("");
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [gifOpen, setGifOpen] = useState(false);
+  // The emoji picker, open beside the smiley (where it is on screen), for typing emoji into the message
+  const [emojiAt, setEmojiAt] = useState<DOMRect | null>(null);
+  const emojiRef = useRef<HTMLButtonElement>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   // The text selected in the box, while there is some and the toolbar is showing for it
@@ -211,6 +216,22 @@ export default function ChatComposer({
     });
   }
 
+  // An emoji picked in the picker goes where the cursor was (or over the selected text), typed through the browser
+  // so Cmd+Z undoes it. The picker stays open on a computer, so several can go in a row.
+  function insertEmoji(emoji: string) {
+    const box = textRef.current;
+    if (!box) return;
+    const { selectionStart: start, selectionEnd: end, value } = box;
+    if (value.length - (end - start) + emoji.length > MAX_MESSAGE) return;
+    box.focus();
+    box.setSelectionRange(start, end);
+    if (!document.execCommand("insertText", false, emoji)) {
+      const next = value.slice(0, start) + emoji + value.slice(end);
+      flushSync(() => setText(next));
+      box.setSelectionRange(start + emoji.length, start + emoji.length);
+    }
+  }
+
   function format(kind: Format) {
     const box = textRef.current;
     if (!box) return;
@@ -306,6 +327,15 @@ export default function ChatComposer({
             setGifOpen(false);
             send({ gif_id: gif.id }, () => {});
           }}
+        />
+      )}
+
+      {emojiAt && (
+        <EmojiPicker
+          anchor={emojiAt}
+          toggle={emojiRef}
+          onPick={insertEmoji}
+          onClose={() => setEmojiAt(null)}
         />
       )}
 
@@ -495,6 +525,20 @@ export default function ChatComposer({
             disabled={disabled}
             autoFocus={autoFocus}
           />
+          <button
+            ref={emojiRef}
+            type="button"
+            className="icon-btn composer-emoji"
+            aria-label="Add an emoji"
+            aria-expanded={emojiAt !== null}
+            title="Emoji"
+            disabled={disabled}
+            // Keeps the cursor in the box, so the emoji goes where it was
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => setEmojiAt(emojiAt ? null : e.currentTarget.getBoundingClientRect())}
+          >
+            <IconSmile size={20} />
+          </button>
           {cards && (
             <button
               type="button"

@@ -175,7 +175,11 @@ function Calendar() {
       return "week";
     }
   });
+  // Which side the new panel slides in from, set only by a click on the switch, so nothing moves on page load
+  const [sideSlide, setSideSlide] = useState<"left" | "right" | null>(null);
   const pickSideTab = (tab: "week" | "plan") => {
+    if (tab === sideTab) return;
+    setSideSlide(tab === "plan" ? "right" : "left");
     setSideTab(tab);
     try {
       localStorage.setItem(SIDE_TAB_KEY, tab);
@@ -1007,6 +1011,8 @@ function Calendar() {
               </button>
             </div>
           )}
+          {/* Keyed on the tab, so switching plays the slide-in (.side-pane in index.css) */}
+          <div key={sideTab} className={`side-pane${sideSlide ? ` from-${sideSlide}` : ""}`}>
           {(sideTab === "plan" || (!loading && !hasDeadlines)) && (
             <PlannerPanel deadlines={deadlines ?? []} courseColors={courseColors} />
           )}
@@ -1030,6 +1036,7 @@ function Calendar() {
               onTickAll={setTickingAll}
             />
           )}
+          </div>
           </div>
           )}
         </div>

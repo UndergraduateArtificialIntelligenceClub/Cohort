@@ -6501,6 +6501,23 @@ em-emoji-picker {
     flex: none;
   }
 
+  /* Done: the box fills and shows its check (the check is drawn in the surface color, so on an empty box it was
+     invisible). Just ticked, it pops and the check draws itself, like the sidebar's. */
+  .plan-row.is-done .tick {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  .plan-row.is-popping .tick {
+    animation: tick-pop 420ms var(--spring);
+  }
+
+  .plan-row.is-popping .tick path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    animation: check-draw 260ms 90ms var(--ease) forwards;
+  }
+
   .plan-body {
     flex: 1;
     min-width: 0;
@@ -6640,6 +6657,23 @@ em-emoji-picker {
   .side-switch button[aria-selected="true"] {
     color: var(--ink);
     font-weight: 600;
+  }
+
+  /* The panel under the switch: slides in from the side of the tab picked, so This week and Plan feel like two
+     pages side by side */
+  .side-pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .side-pane.from-right {
+    animation: page-from-right 260ms var(--ease) backwards;
+  }
+
+  .side-pane.from-left {
+    animation: page-from-left 260ms var(--ease) backwards;
   }
 
   .side-switch-count {
@@ -8412,6 +8446,61 @@ em-emoji-picker {
     border-color: var(--accent);
   }
 
+  /* How to get an item a badge unlocks (pages/Rewards.tsx badgeNote): on the card itself, since phones never show
+     a tooltip. Tapping it opens the Badges tab. */
+  .shop-needs {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: -2px 0 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--subtle);
+    color: var(--ink-2);
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--duration) var(--ease);
+  }
+
+  .shop-needs:hover {
+    background: color-mix(in srgb, var(--subtle) 60%, var(--border));
+  }
+
+  .shop-needs > svg {
+    flex: none;
+    margin-top: 1px;
+    color: var(--ink-3);
+  }
+
+  .shop-needs > span {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .shop-needs b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .shop-needs-count {
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+  }
+
+  .shop-needs.is-met > svg {
+    color: var(--accent);
+  }
+
+  /* The buttons line up along the bottom of a row of cards, with or without a badge note */
+  .shop-item > .shop-item-foot {
+    margin-top: auto;
+  }
+
   .shop-earned {
     display: inline-flex;
     align-items: center;
@@ -8734,6 +8823,10 @@ em-emoji-picker {
     color: var(--ink-3);
   }
 
+  .composer-field .composer-emoji[aria-expanded="true"] {
+    color: var(--ink);
+  }
+
   .composer-field .composer-gif {
     height: 26px;
     margin: 0 4px 6px 2px;
@@ -8801,6 +8894,11 @@ em-emoji-picker {
     }
 
     .composer-field.has-text .composer-extra {
+      display: none;
+    }
+
+    /* The keyboard has an emoji key, and a sheet over the box would hide what's being typed */
+    .composer-field .composer-emoji {
       display: none;
     }
 
