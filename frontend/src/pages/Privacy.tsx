@@ -58,6 +58,10 @@ function Privacy() {
           you?" after it, with the course and date.
         </li>
         <li>
+          <strong>Bug reports:</strong> what you write, the page you sent it from, your browser and device type, and
+          what the team decided. The team sees reports without your name or email.
+        </li>
+        <li>
           <strong>Notifications:</strong> if you turn them on, what we need to send them without repeats.
         </li>
         <li>

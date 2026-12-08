@@ -2,6 +2,7 @@
 // Everything here is a total from admin_metrics(): no names, emails or anyone's own data, as the Privacy Policy
 // promises. What each number means and why it matters is in the README's Launch metrics section.
 import { useEffect, useState } from "react";
+import { MAX_COINS, MAX_NOTE, reviewBugReport, teamBugReports, type TeamBugReport } from "../lib/bugReports";
 import { loadMetrics, type Metrics, type ParseStats } from "../lib/metrics";
 
 // "42%", or a dash when there's nothing to divide by yet
@@ -90,6 +91,7 @@ function Admin() {
       </div>
 
       {error && <p className="notice notice-error">{error}</p>}
+      <BugReports />
       {metrics && <CountingSince since={metrics.counting_since} />}
       {!metrics && loading && <p className="muted">Loading…</p>}
       {metrics && <Dashboard m={metrics} />}
@@ -329,6 +331,135 @@ function DailyBars({
         </table>
       </details>
     </section>
+  );
+}
+
+// Bug reports from the account menu's Report a bug (lib/bugReports.ts). Open ones oldest first; the team picks the
+// coins for each, by how big the problem was (0 closes it without coins), and can leave a note the reporter sees.
+// Who sent it is never shown, only how many reports they've sent and how many were paid.
+function BugReports() {
+  const [reviewed, setReviewed] = useState(false);
+  const [reports, setReports] = useState<TeamBugReport[] | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    teamBugReports(reviewed)
+      .then((r) => {
+        if (!live) return;
+        setReports(r);
+        setError("");
+      })
+      .catch((e) => live && setError(e instanceof Error ? e.message : "Couldn't load bug reports."));
+    return () => {
+      live = false;
+    };
+  }, [reviewed]);
+
+  return (
+    <section className="panel admin-panel">
+      <div className="section-head">
+        <h2 className="section-title">Bug reports</h2>
+        <div className="seg" role="group" aria-label="Which reports">
+          <button type="button" aria-pressed={!reviewed} onClick={() => { setReports(null); setReviewed(false); }}>
+            Open{!reviewed && reports ? ` (${reports.length})` : ""}
+          </button>
+          <button type="button" aria-pressed={reviewed} onClick={() => { setReports(null); setReviewed(true); }}>
+            Reviewed
+          </button>
+        </div>
+      </div>
+      {error && <p className="error-text">{error}</p>}
+      {!reports && !error && <p className="muted">Loading…</p>}
+      {reports && reports.length === 0 && <p className="muted">{reviewed ? "Nothing reviewed yet." : "No open reports. Nice."}</p>}
+      {reports && reports.length > 0 && (
+        <ul className="admin-bugs">
+          {reports.map((r) => (
+            <BugRow
+              key={r.id}
+              report={r}
+              onReviewed={() => setReports((now) => (now ?? []).filter((x) => x.id !== r.id))}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function BugRow({ report: r, onReviewed }: { report: TeamBugReport; onReviewed: () => void }) {
+  const [coins, setCoins] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const amount = Number(coins);
+  const valid = coins.trim() !== "" && Number.isInteger(amount) && amount >= 0 && amount <= MAX_COINS;
+
+  async function review(pay: number) {
+    setBusy(true);
+    setError("");
+    try {
+      await reviewBugReport(r.id, pay, note);
+      onReviewed();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="admin-bug">
+      <p className="admin-bug-body">{r.body}</p>
+      <p className="muted text-xs">
+        {timeLabel(r.created_at)}
+        {r.page && ` · ${r.page}`}
+        {` · sender: ${r.sender_reports} report${r.sender_reports === 1 ? "" : "s"}, ${r.sender_paid} paid`}
+      </p>
+      {r.device && (
+        <p className="muted truncate text-xs" title={r.device}>
+          {r.device}
+        </p>
+      )}
+      {r.status === "open" ? (
+        <div className="admin-bug-review">
+          <input
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={MAX_COINS}
+            step={1}
+            placeholder="Coins"
+            aria-label="Coins to pay"
+            value={coins}
+            disabled={busy}
+            onChange={(e) => setCoins(e.target.value)}
+          />
+          <input
+            className="input"
+            placeholder="Note to them (optional)"
+            aria-label="Note to the reporter"
+            maxLength={MAX_NOTE}
+            value={note}
+            disabled={busy}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <button type="button" className="btn btn-primary" disabled={busy || !valid || amount === 0} onClick={() => review(amount)}>
+            Pay {valid && amount > 0 ? amount : ""}
+          </button>
+          <button type="button" className="btn" disabled={busy} onClick={() => review(0)}>
+            Close, no coins
+          </button>
+        </div>
+      ) : (
+        <p className="text-sm">
+          {r.status === "paid" ? `Paid ${r.coins} coins` : "Closed, no coins"}
+          {r.reviewed_at && ` on ${timeLabel(r.reviewed_at)}`}
+          {r.note && ` · "${r.note}"`}
+        </p>
+      )}
+      {error && <p className="error-text">{error}</p>}
+    </li>
   );
 }
 
