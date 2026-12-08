@@ -37,15 +37,24 @@ export function fromRow(row: AvatarRow | null): AvatarLook {
 // The first name from your account (Google's, or "Classmate"), as public.study_buddy_first_name works it out when
 // there's no display name (20261218100000_rarity_drops_display_names.sql)
 export function firstName(user: User): string {
+  return accountFirstName(user) || "Classmate";
+}
+
+// The first name from Google or the signup form, or "" for an older email account that never gave one
+function accountFirstName(user: User): string {
   const meta = user.user_metadata as { full_name?: string; name?: string } | undefined;
-  const first = (meta?.full_name ?? meta?.name ?? "").trim().split(" ")[0].slice(0, 30);
-  return first || "Classmate";
+  return (meta?.full_name ?? meta?.name ?? "").trim().split(" ")[0].slice(0, 30);
 }
 
 // Me and my picture, shared by the account button and the picker so a change shows in both at once.
 // name is the name my buddies see (my display name, or my first name), for the letter. accountName is the first
-// name from my account, for "Use my first name".
-export type Me = { name: string; accountName: string; displayName: string | null; look: AvatarLook };
+// name from my account, for "Use my first name". accountNamed: false for an email signup from before the signup
+// form asked for a first name, so with no display name either, classmates see "Classmate" (unnamed() below).
+export type Me = { name: string; accountName: string; accountNamed: boolean; displayName: string | null; look: AvatarLook };
+
+export function unnamed(me: Me): boolean {
+  return !me.accountNamed && !me.displayName;
+}
 let me: Me | undefined;
 // Whose picture me is, so a different login on the same tab never shows the last person's
 let meUserId: string | undefined;
@@ -109,7 +118,13 @@ async function loadMe(): Promise<void> {
   // A picture that fails to load is the plain letter, never an error: it's only decoration
   const displayName = (data as { display_name?: string | null } | null)?.display_name ?? null;
   const accountName = firstName(user);
-  setMe({ name: displayName || accountName, accountName, displayName, look: error ? DEFAULT_LOOK : fromRow(data) });
+  setMe({
+    name: displayName || accountName,
+    accountName,
+    displayName,
+    accountNamed: accountFirstName(user) !== "",
+    look: error ? DEFAULT_LOOK : fromRow(data),
+  });
 }
 
 // After saving a display name (lib/displayName.ts)

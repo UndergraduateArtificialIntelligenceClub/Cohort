@@ -4,11 +4,14 @@ import {
   BADGES,
   COIN_RULES,
   QUESTS,
+  STARTER_QUESTS,
   claimQuest,
+  claimStarterQuest,
   ledgerLabel,
   loadBadges,
   loadLedger,
   loadQuests,
+  loadStarterQuests,
   questsResetIn,
   syncRewards,
   useCoins,
@@ -17,6 +20,7 @@ import {
   type BadgeKey,
   type LedgerRow,
   type Quest,
+  type StarterQuest,
 } from "../lib/coins";
 import { useMe } from "../lib/avatar";
 import { todayISO } from "../lib/planner";
@@ -69,6 +73,7 @@ function Rewards() {
   const look = useLook();
   const me = useMe();
   const [quests, setQuests] = useState<Quest[] | null>(null);
+  const [starters, setStarters] = useState<StarterQuest[] | null>(null);
   const [badges, setBadges] = useState<Badge[] | null>(null);
   const [newBadges, setNewBadges] = useState<Set<string>>(new Set());
   const [shop, setShop] = useState<{ prices: Price[]; owned: Set<string> } | null>(null);
@@ -94,6 +99,8 @@ function Rewards() {
       .finally(() => {
         if (!live) return;
         loadQuests().then((q) => live && setQuests(q)).catch(() => live && setQuests([]));
+        // Before the starter quests migration has run there are none, and the section stays hidden
+        loadStarterQuests().then((q) => live && setStarters(q)).catch(() => live && setStarters([]));
         loadBadges().then((b) => live && setBadges(b)).catch(() => live && setBadges([]));
         loadShop().then((s) => live && setShop(s)).catch(() => {});
         loadLedger().then((l) => live && setLedger(l)).catch(() => {});
@@ -114,6 +121,13 @@ function Rewards() {
       setBusy(null);
     }
   }
+
+  const claimStarter = (q: StarterQuest) =>
+    run(`starter-${q.key}`, async () => {
+      await claimStarterQuest(q.key);
+      setStarters((current) => current?.map((x) => (x.key === q.key ? { ...x, claimed: true } : x)) ?? null);
+      loadLedger().then(setLedger).catch(() => {});
+    });
 
   const claim = (q: Quest) =>
     run(`quest-${q.key}`, async () => {
@@ -267,6 +281,54 @@ function Rewards() {
 
       {tab === "quests" && (
         <>
+      {/* ---------- Starter quests: once each, until they're all claimed ---------- */}
+      {starters && starters.some((q) => !q.claimed) && (
+        <section className="rw-section" aria-labelledby="starter-title">
+          <div className="rw-section-head">
+            <div>
+              <span className="eyebrow">Getting started</span>
+              <h2 id="starter-title" className="rw-section-title">
+                Starter quests
+              </h2>
+            </div>
+            <span className="eyebrow">
+              {starters.filter((q) => q.claimed).length}/{starters.length} done
+            </span>
+          </div>
+          <ol className="panel starter-list">
+            {starters.map((q) => {
+              const meta = STARTER_QUESTS[q.key];
+              const done = q.progress >= q.goal;
+              return (
+                <li key={q.key} className={`starter${q.claimed ? " is-claimed" : done ? " is-done" : ""}`}>
+                  <span className="starter-check" aria-hidden="true">
+                    {(done || q.claimed) && <IconCheck size={14} />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="starter-title">{meta.title}</h3>
+                    {!q.claimed && <p className="quest-hint">{meta.hint}</p>}
+                  </div>
+                  {q.claimed ? (
+                    <span className="inline-flex items-center gap-1 text-sm text-accent">Claimed</span>
+                  ) : done ? (
+                    <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => claimStarter(q)}>
+                      Claim {q.reward}
+                    </button>
+                  ) : (
+                    <Link to={meta.to} className="btn btn-sm" aria-label={`${meta.title}: go`}>
+                      <span className="quest-reward">
+                        <Coin />+{q.reward}
+                      </span>
+                      <IconArrowRight size={14} />
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
       {/* ---------- Quests ---------- */}
       <section className="rw-section" aria-labelledby="quests-title">
         <div className="rw-section-head">

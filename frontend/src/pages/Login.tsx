@@ -1,9 +1,10 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { GoogleIcon, IconAlert, IconCheck, IconExternal, IconEye, IconEyeOff, IconInfo, Logo } from "../components/Icons";
 import InstallCard from "../components/InstallCard";
 import LoginDemo from "../components/LoginDemo";
 import { APP_NAME } from "../lib/config";
+import { MAX_DISPLAY_NAME, cleanName, nameProblem } from "../lib/displayName";
 import { alreadyRegistered, authErrorText, returnUrl, supabase } from "../lib/supabase";
 import ForgotPassword from "./ForgotPassword";
 
@@ -55,6 +56,11 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  // Email signups have no name from Google, so classmates saw "Classmate". The first name field shows once Create
+  // account is pressed (Sign in doesn't need it) and is saved as the account's name, like Google's.
+  const [firstName, setFirstName] = useState("");
+  const [askName, setAskName] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<Message | null>(oauthError);
   const [busy, setBusy] = useState<Busy>(null);
   const location = useLocation();
@@ -104,6 +110,17 @@ function Login() {
       setMessage({ text: `Please sign up with your @${SCHOOL_DOMAIN} email.`, kind: "error" });
       return;
     }
+    const name = cleanName(firstName);
+    if (mode === "signup" && (!name || nameProblem(name))) {
+      setMessage({
+        text: !name ? "Add your first name. It's what classmates see in chats." : (nameProblem(name) ?? ""),
+        kind: askName ? "error" : "info",
+      });
+      setAskName(true);
+      // After the field has rendered
+      setTimeout(() => nameRef.current?.focus(), 0);
+      return;
+    }
 
     setBusy(mode);
     try {
@@ -122,7 +139,9 @@ function Login() {
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
-          options: { emailRedirectTo: returnUrl() },
+          // full_name is where Google puts its name too, so study_buddy_first_name() and Manage account's "Use my
+          // first name" find it the same way
+          options: { emailRedirectTo: returnUrl(), data: { full_name: name } },
         });
         if (error) {
           setMessage({ text: authErrorText(error), kind: "error" });
@@ -272,6 +291,32 @@ function Login() {
                 </button>
               </div>
             </div>
+
+            {askName && (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={`${id}-name`} className="text-xs font-medium text-(--ink-2)">
+                  First name
+                </label>
+                <input
+                  ref={nameRef}
+                  id={`${id}-name`}
+                  type="text"
+                  autoComplete="given-name"
+                  maxLength={MAX_DISPLAY_NAME + 10}
+                  placeholder="What classmates call you"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter here creates the account, not Sign in
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    submit("signup");
+                  }}
+                  className={input}
+                />
+                <p className="text-xs text-(--ink-3)">Shown in chats instead of your email. You can change it later.</p>
+              </div>
+            )}
 
             {message && (
               <p

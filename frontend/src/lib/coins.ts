@@ -14,6 +14,7 @@ export const COIN_RULES: { label: string; coins: string }[] = [
   { label: "Your whole Today list, 3 things or more", coins: "15" },
   { label: "Streak of 5, 10, 25, 50, 100 (each term)", coins: "25–400" },
   { label: "A weekly quest", coins: "25–70" },
+  { label: "A starter quest, once each", coins: "15–30" },
   { label: "A new badge", coins: "50" },
 ];
 
@@ -36,6 +37,25 @@ export const QUESTS: Record<QuestKey, { title: string; hint: string; to: string 
   "plan-session": { title: "Plan a study session", hint: "Chat → + → Plan a session.", to: "/classmates" },
   "join-session": { title: "Join a classmate's session", hint: "Tap Going on a session someone planned.", to: "/classmates" },
 };
+
+// One-time quests for getting going, above the weekly ones until they're all claimed. Same keys, goals and rewards
+// as starter_quest_pool() in supabase/migrations/20261219100000_starter_quests.sql, in the same order.
+export type StarterKey = "add-course" | "first-on-time" | "plan-today" | "pick-picture" | "find-classmate" | "say-hi";
+
+export const STARTER_QUESTS: Record<StarterKey, { title: string; hint: string; to: string }> = {
+  "add-course": { title: "Add your first course", hint: "Upload a syllabus, or use one a classmate shared.", to: "/upload" },
+  "first-on-time": {
+    title: "Finish a deadline on time",
+    hint: "Tick one off on or before its day. It has to be on your calendar before the day it's due.",
+    to: "/",
+  },
+  "plan-today": { title: "Plan your day", hint: "Add something to Today in the planner.", to: "/?view=plan" },
+  "pick-picture": { title: "Pick a profile picture", hint: "An emoji or a photo, from Manage account.", to: "/account" },
+  "find-classmate": { title: "Find a study buddy", hint: "Find a buddy in one of your courses, or add a friend.", to: "/classmates" },
+  "say-hi": { title: "Say hi", hint: "Send your first message in a chat.", to: "/classmates" },
+};
+
+export type StarterQuest = { key: StarterKey; goal: number; reward: number; progress: number; claimed: boolean };
 
 export type Quest = {
   key: QuestKey;
@@ -136,9 +156,9 @@ const readyListeners = new Set<() => void>();
 export function refreshQuestsReady(): Promise<void> {
   if (!supabaseConfigured) return Promise.resolve();
   readyLoaded = true;
-  return loadQuests()
-    .then((quests) => {
-      ready = quests.filter((q) => q.progress >= q.goal && !q.claimed).length;
+  return Promise.all([loadQuests(), loadStarterQuests().catch(() => [])])
+    .then(([quests, starters]) => {
+      ready = [...quests, ...starters].filter((q) => q.progress >= q.goal && !q.claimed).length;
       readyListeners.forEach((l) => l());
     })
     .catch(() => {});
@@ -182,6 +202,20 @@ export async function claimQuest(key: QuestKey): Promise<void> {
   refreshQuestsReady();
 }
 
+// Empty before the starter quests migration has run
+export async function loadStarterQuests(): Promise<StarterQuest[]> {
+  const { data, error } = await supabase.rpc("my_starter_quests");
+  if (error) throw new Error(`Couldn't load your starter quests: ${error.message}`);
+  return (data as StarterQuest[]).filter((q) => q.key in STARTER_QUESTS);
+}
+
+export async function claimStarterQuest(key: StarterKey): Promise<void> {
+  const { data, error } = await supabase.rpc("claim_starter_quest", { p_key: key });
+  if (error) throw new Error(error.message);
+  setBalance(data as number);
+  refreshQuestsReady();
+}
+
 // Earn any badges reached since last time; returns the new ones so the page can celebrate them
 export async function syncRewards(): Promise<BadgeKey[]> {
   const { data, error } = await supabase.rpc("sync_rewards");
@@ -219,6 +253,8 @@ export function ledgerLabel(row: LedgerRow): string {
       return "Cleared your Today list";
     case "quest":
       return QUESTS[row.ref.split(":")[1] as QuestKey]?.title ?? "Weekly quest";
+    case "starter":
+      return STARTER_QUESTS[row.ref as StarterKey]?.title ?? "Starter quest";
     case "badge":
       return `Badge: ${BADGES[row.ref as BadgeKey]?.name ?? row.ref}`;
     case "welcome":

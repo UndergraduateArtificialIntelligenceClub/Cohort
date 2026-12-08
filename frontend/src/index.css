@@ -3289,6 +3289,13 @@
     padding-block: var(--space-2);
   }
 
+  /* Long instructor names wrap instead of running off a phone's screen: a title that never wraps is as wide as
+     its text, which pushed the whole panel wider than the page */
+  .shared-row .row-title {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
   /* Import from Canvas panel on the Upload page (#62) */
   .canvas {
     display: flex;
@@ -3611,7 +3618,9 @@
   /* Phones: press and hold opens the message menu, so the browser's own text selection stays out of the way.
      Copy text is in that menu, and code blocks have their own Copy. */
   @media (pointer: coarse) {
-    .bubble {
+    .bubble,
+    .msg-card,
+    .msg img {
       -webkit-touch-callout: none;
       user-select: none;
     }
@@ -7582,6 +7591,52 @@ em-emoji-picker {
     font-size: 13px;
   }
 
+  /* Starter quests (pages/Rewards.tsx): one checklist, done ones ticked, claimed ones faded */
+  .starter-list {
+    margin: 0;
+    padding: 4px 16px;
+    list-style: none;
+  }
+
+  .starter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+  }
+
+  .starter + .starter {
+    border-top: 1px solid var(--border);
+  }
+
+  .starter-check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 50%;
+    color: var(--surface);
+  }
+
+  .starter.is-done .starter-check,
+  .starter.is-claimed .starter-check {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  .starter-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .starter.is-claimed .starter-title {
+    color: var(--ink-3);
+    text-decoration: line-through;
+  }
+
   .quest-bar {
     height: 8px;
     overflow: hidden;
@@ -8060,6 +8115,329 @@ em-emoji-picker {
 
   .confetti.is-glyph i::before {
     content: var(--glyph);
+  }
+
+  /* =========================================================
+     Chats, refined (ChatThread.tsx, ChatMessage.tsx, ChatComposer.tsx). A person's messages close together are
+     one run: tight together, one avatar and name at the top, one time at the bottom, and corners that join them
+     up and point at the sender on the last one. Days get a divider instead of a date on every message. Their
+     bubbles are raised cards on a faint dotted backdrop; mine keep --bubble-mine (themes set it) with a soft sheen.
+     ========================================================= */
+  /* Computers (pages/StudyBuddy.tsx): the chat and the list of courses beside it are the window's height under the
+     floating nav and stay there, so the typing bar is never under the fold. Opening a chat scrolls the page to
+     them. */
+  .chat-pane {
+    position: sticky;
+    top: 82px;
+    height: calc(100dvh - 82px - var(--space-4));
+    min-height: 28rem;
+    max-height: 960px;
+    overflow: hidden;
+  }
+
+  @media (min-width: 721px) {
+    .chat-side {
+      position: sticky;
+      top: 82px;
+      height: calc(100dvh - 82px - var(--space-4));
+      min-height: 28rem;
+      max-height: 960px;
+      overflow-y: auto;
+    }
+  }
+
+  .chat-list {
+    gap: 2px;
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    background:
+      radial-gradient(circle, color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1.5px) 0 0 / 22px 22px,
+      color-mix(in srgb, var(--bg) 70%, var(--surface));
+  }
+
+  .chat-list > .msg.starts-run {
+    margin-top: 10px;
+  }
+
+  .chat-day {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    margin: var(--space-4) 0 var(--space-2);
+  }
+
+  .chat-day span {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 85%, transparent), var(--shadow-sm);
+    color: var(--ink-2);
+    font: 550 11px / 1 var(--font-mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .chat-day + .msg.starts-run {
+    margin-top: 0;
+  }
+
+  .bubble {
+    --round: 20px;
+    --joined: 6px;
+    --point: 4px;
+    padding: 8px 13px;
+    border-radius: var(--round);
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--border) 90%, transparent),
+      0 1px 2px rgba(18, 18, 17, 0.05);
+    line-height: 1.45;
+  }
+
+  .bubble.mine {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 60%), var(--bubble-mine);
+    box-shadow: 0 1px 2px rgba(18, 18, 17, 0.1), 0 6px 16px -8px rgba(18, 18, 17, 0.35);
+  }
+
+  /* Corners: joined to the one above and below on the sender's side, pointing at them on the last */
+  .msg:not(.is-mine):not(.starts-run) .bubble {
+    border-top-left-radius: var(--joined);
+  }
+
+  .msg:not(.is-mine):not(.ends-run) .bubble {
+    border-bottom-left-radius: var(--joined);
+  }
+
+  .msg:not(.is-mine).ends-run .bubble {
+    border-bottom-left-radius: var(--point);
+  }
+
+  .msg.is-mine:not(.starts-run) .bubble {
+    border-top-right-radius: var(--joined);
+  }
+
+  .msg.is-mine:not(.ends-run) .bubble {
+    border-bottom-right-radius: var(--joined);
+  }
+
+  .msg.is-mine.ends-run .bubble,
+  .msg.is-pending .bubble {
+    border-bottom-right-radius: var(--point);
+  }
+
+  .bubble.is-media {
+    padding: 4px;
+  }
+
+  .bubble.is-media .msg-gif,
+  .bubble.is-media .msg-image {
+    border-radius: calc(var(--round) - 5px);
+  }
+
+  .bubble time {
+    margin-top: 3px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    text-align: right;
+    opacity: 0.55;
+  }
+
+  .bubble.is-media time {
+    padding: 2px var(--space-2) 2px;
+  }
+
+  /* Stickers, shared deadlines and sessions have no bubble, so their time sits under them */
+  .msg-card time {
+    display: block;
+    margin-top: 4px;
+    padding: 0 4px;
+    color: var(--ink-3);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .msg-card.mine time {
+    text-align: right;
+  }
+
+  .msg-quote {
+    border-radius: 10px;
+  }
+
+  /* The hover toolbar floats as one small pill beside the message, like Slack's */
+  .msg-tools {
+    align-items: center;
+    padding: 2px;
+    border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 6px 18px -8px rgba(18, 18, 17, 0.25);
+  }
+
+  .msg-tools .icon-btn {
+    min-width: 28px;
+    min-height: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .reaction-chip {
+    height: 24px;
+    padding: 0 7px;
+    border-color: color-mix(in srgb, var(--border) 85%, transparent);
+  }
+
+  /* The composer: + on the left, one rounded field with the message, stickers and GIF, and a round Send */
+  .composer {
+    padding: 10px 12px 12px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    background: var(--surface);
+  }
+
+  .composer-row {
+    gap: 8px;
+  }
+
+  .composer-row > .icon-btn,
+  .composer-plus > .icon-btn {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    background: var(--subtle);
+    color: var(--ink-2);
+  }
+
+  .composer-row > .icon-btn:hover,
+  .composer-plus > .icon-btn:hover {
+    background: var(--btn-bg-hover);
+    color: var(--ink);
+  }
+
+  .composer-plus > .icon-btn[aria-expanded="true"] {
+    background: var(--ink);
+    color: var(--surface);
+  }
+
+  .composer-field {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    gap: 2px;
+    min-width: 0;
+    padding: 0 4px 0 14px;
+    border: 1px solid var(--input-border);
+    border-radius: 21px;
+    background: var(--surface);
+    transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+  }
+
+  .composer-field:hover:not(:focus-within) {
+    border-color: var(--input-border-hover);
+  }
+
+  .composer-field:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-subtle);
+  }
+
+  .composer-field textarea.composer-input {
+    min-height: 38px;
+    padding: 8px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    line-height: 1.45;
+  }
+
+  .composer-field textarea.composer-input:focus {
+    box-shadow: none;
+  }
+
+  .composer-field .icon-btn {
+    flex: none;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    margin-bottom: 2px;
+    color: var(--ink-3);
+  }
+
+  .composer-field .composer-gif {
+    height: 26px;
+    margin: 0 4px 6px 2px;
+    padding: 0 6px;
+    border: 1.5px solid currentColor;
+    border-radius: 7px;
+    color: var(--ink-3);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .composer-field .composer-gif:hover,
+  .composer-field .composer-gif.is-open {
+    border-color: currentColor;
+    background: var(--subtle);
+    color: var(--ink);
+  }
+
+  .composer-send {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--on-primary);
+    box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--primary) 70%, transparent);
+    cursor: pointer;
+    transition: transform 180ms var(--spring), background-color var(--duration) var(--ease);
+  }
+
+  .composer-send:hover:not(:disabled) {
+    background: var(--primary-hover);
+    transform: scale(1.05);
+  }
+
+  .composer-send:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  .composer-send:disabled {
+    background: var(--subtle);
+    box-shadow: none;
+    color: var(--ink-3);
+    cursor: default;
+  }
+
+  /* The paper plane's point is on its right, so it looks centred a pixel over */
+  .composer-send svg {
+    translate: 1px 0;
+  }
+
+  .composer-format {
+    left: calc(12px + 40px + 8px);
+  }
+
+  /* Phones: the field gets the room. Stickers and GIF step aside while there's text (Send is what's needed then),
+     and the formatting row lines up under the field. */
+  @media (pointer: coarse) {
+    .composer {
+      padding: 8px 10px 10px;
+    }
+
+    .composer-field.has-text .composer-extra {
+      display: none;
+    }
+
+    .composer-format {
+      padding-left: calc(40px + 8px);
+    }
   }
 }
 

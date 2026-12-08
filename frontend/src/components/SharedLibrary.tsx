@@ -47,9 +47,10 @@ function SharedLibrary({ disabled, onUse }: Props) {
   const [busy, setBusy] = useState(false);
   // The entry being asked about before it's removed (#42): classmates use it, and it can't be undone
   const [stopping, setStopping] = useState<SharedSyllabus | null>(null);
-  // Phones: folded into one row until tapped, so the upload button is the first thing you see
+  // Phones: one row that folds away when tapped. Open when the page opens, since checking whether a classmate
+  // already added your course is the quickest way to get its deadlines.
   const isPhone = useIsPhone();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
 
   useEffect(() => {
     if (!supabaseConfigured) return;
@@ -112,7 +113,7 @@ function SharedLibrary({ disabled, onUse }: Props) {
   const expanded = !isPhone || open || reportsOnMine;
 
   return (
-    <section aria-labelledby="library-heading" className="panel shared">
+    <section aria-labelledby="library-heading" className="panel shared min-w-0">
       {isPhone ? (
         <button
           type="button"

@@ -41,6 +41,8 @@ export default function NameEditor({ onClose }: { onClose: () => void }) {
   }, []);
 
   const accountName = me?.accountName ?? "your first name";
+  // An email account from before signup asked for a first name has none to go back to
+  const hasAccountName = me?.accountNamed ?? true;
   const clean = cleanName(draft);
   const problem = nameProblem(draft);
   const lockedUntil = saved ? nextChangeAt(saved.display_name_changed_at, now) : null;
@@ -72,8 +74,10 @@ export default function NameEditor({ onClose }: { onClose: () => void }) {
     <Sheet title="Your name" onClose={busy ? () => {} : onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <p className="muted text-sm">
-          What classmates see in chats, group chats and on your invite link. Leave it empty to use {accountName}, the first
-          name from your account.
+          What classmates see in chats, group chats and on your invite link.{" "}
+          {hasAccountName
+            ? `Leave it empty to use ${accountName}, the first name from your account.`
+            : "Until you add one, they see “Classmate”."}
         </p>
         <label className="field">
           <span className="sr-only">Name classmates see</span>
@@ -81,7 +85,7 @@ export default function NameEditor({ onClose }: { onClose: () => void }) {
             className="input"
             value={draft}
             maxLength={MAX_DISPLAY_NAME + 10}
-            placeholder={saved === null ? "Loading…" : accountName}
+            placeholder={saved === null ? "Loading…" : hasAccountName ? accountName : "Your first name"}
             disabled={saved === null}
             autoComplete="nickname"
             autoFocus

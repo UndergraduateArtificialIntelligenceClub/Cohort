@@ -348,6 +348,10 @@ No new secrets or env vars, and no backend change. The frontend can deploy befor
 - **An earned-only item:** a `shop_items` row with `earned_only = true` and the badge in `needs_badge`. Everyone with that badge gets it the next time Rewards opens, including people who earned the badge before.
 - **A refused display name:** the word list is in `display_name_ok()`. Add to it in a new migration with `CREATE OR REPLACE`.
 
+**Starter quests:** run [20261219100000_starter_quests.sql](../supabase/migrations/20261219100000_starter_quests.sql) after that. Six one-time quests (add a course, finish a deadline on time, plan your day, pick a picture, find a study buddy, say hi) show above the weekly ones on the Quests tab until they're all claimed, each paying once (`coin_ledger` reason `starter`). People who already did them can claim them too. Until it runs the section stays hidden and everything else works. [test_starter_quests.sql](../supabase/scripts/test_starter_quests.sql) checks it. Keys, goals and rewards are `starter_quest_pool()` there and `STARTER_QUESTS` in `lib/coins.ts`; change them together.
+
+**Names for email signups:** Create account now asks for a first name and saves it as the account's `full_name`, where Google puts its name, so classmates see it instead of "Classmate". Older email accounts with no name get an "Add your name" note on the Classmates tab, which opens the display name editor. Nothing to set up.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

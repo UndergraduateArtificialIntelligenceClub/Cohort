@@ -2,13 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Link, useLocation, useSearchParams } from "react-router";
 import Avatar from "../components/Avatar";
 import FriendInvite from "../components/FriendInvite";
+import NameEditor from "../components/NameEditor";
 import { IconPlus, IconQr, IconSearch, IconUsers, IconX } from "../components/Icons";
 import NotificationPrompt from "../components/NotificationPrompt";
 import StudyChatThread from "../components/StudyChatThread";
 import { StudyGroupCreate } from "../components/StudyGroupCreate";
 import { StudyGroupInvitePane } from "../components/StudyGroupInvites";
 import { useCachedState } from "../lib/cache";
-import { loadBuddyAvatars, type AvatarLook } from "../lib/avatar";
+import { loadBuddyAvatars, unnamed, useMe, type AvatarLook } from "../lib/avatar";
 import { oneLine } from "../lib/messageText";
 import { normalizeCourse } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
@@ -102,6 +103,9 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [askNotify, setAskNotify] = useState(false);
   // Add a friend: my invite link, QR code and the scanner (components/FriendInvite.tsx)
   const [inviting, setInviting] = useState(false);
+  // An email account from before signup asked for a first name shows as "Classmate" until it picks one
+  const me = useMe();
+  const [naming, setNaming] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -328,6 +332,18 @@ function StudyBuddy({ userId }: { userId?: string }) {
     document.getElementById(courseHeadingId(linkedCourse))?.scrollIntoView({ block: "center" });
   }, [linkedCourse, coursesLoaded]);
 
+  // Computers: the chat is as tall as the window under the nav and stays there (index.css .chat-pane). Opening one
+  // scrolls the page so all of it shows, typing bar included, instead of leaving the bottom under the fold.
+  const chatPane = useRef<HTMLElement>(null);
+  const shownPane = selected?.conversation_id ?? pane?.kind ?? null;
+  useEffect(() => {
+    const el = chatPane.current;
+    if (isPhone || shownPane === null || !el) return;
+    const stickAt = parseFloat(getComputedStyle(el).top) || 0;
+    const off = el.getBoundingClientRect().top - stickAt;
+    if (off > 1) window.scrollBy({ top: off, behavior: "smooth" });
+  }, [isPhone, shownPane]);
+
   if (!supabaseConfigured) {
     return (
       <main className="page">
@@ -534,6 +550,17 @@ function StudyBuddy({ userId }: { userId?: string }) {
       {(notice || unavailable) && (
         <p role="status" className="notice notice-info mb-4">{notice || "This chat is no longer available."}</p>
       )}
+      {me && unnamed(me) && (
+        <div className="notice notice-info mb-4 flex flex-wrap items-center gap-3">
+          <span className="min-w-0 flex-1">
+            Classmates see you as “Classmate”. Add your first name so they know who they're talking to.
+          </span>
+          <button type="button" className="btn btn-sm" onClick={() => setNaming(true)}>
+            Add your name
+          </button>
+        </div>
+      )}
+      {naming && <NameEditor onClose={() => setNaming(false)} />}
       {askNotify && (
         <NotificationPrompt
           place="study-buddy"
@@ -546,7 +573,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
       <div className="grid items-start gap-4 min-[721px]:grid-cols-[minmax(250px,340px)_minmax(0,1fr)]">
         <section
           aria-labelledby="buddy-courses"
-          className="panel min-w-0 p-4 min-[721px]:h-[min(640px,75vh)] min-[721px]:min-h-[28rem] min-[721px]:overflow-y-auto"
+          className="panel chat-side min-w-0 p-4"
         >
           {pinnedChats.length > 0 && (
             <section aria-labelledby="buddy-pinned" className="buddy-pinned">
@@ -695,7 +722,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
         </section>
 
         {!isPhone && (
-          <section aria-label="Chat" className="panel flex h-[min(640px,75vh)] min-h-[28rem] min-w-0 flex-col">
+          <section ref={chatPane} aria-label="Chat" className="panel chat-pane flex min-w-0 flex-col">
             {side || thread || (
               <div className="m-auto flex max-w-sm flex-col items-center p-6 text-center">
                 <span className="icon-tile"><IconUsers /></span>

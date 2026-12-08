@@ -301,8 +301,8 @@ function AgendaList({
             <h2 id="ag-late" className="ag-h">
               Late this term
             </h2>
-            <ul className="ag-list">{late.map((d) => row(d, true))}</ul>
-            {/* Everything late, "Did you finish?" ones included */}
+            {/* Everything late, "Did you finish?" ones included. At the top, so catching up after joining partway
+                through doesn't mean scrolling past every late item first. */}
             {onTickAll && (
               <button
                 type="button"
@@ -312,6 +312,7 @@ function AgendaList({
                 Tick all as done
               </button>
             )}
+            <ul className="ag-list">{late.map((d) => row(d, true))}</ul>
             <button type="button" className="btn btn-lg btn-block" onClick={() => setShowLate(false)}>
               Hide late
             </button>

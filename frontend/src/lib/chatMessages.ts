@@ -73,9 +73,11 @@ export type MessageReaction = { message_id: number; user_id: string; emoji: Reac
 export const MAX_MESSAGE = 4000;
 // The chat-files bucket's limit
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
-// How many messages one load fetches: the most recent ones when a chat opens, then this many more each time
-// "Show older messages" is pressed
+// How many messages a catch-up load fetches (new ones after a dropped connection, edits and deletes since)
 export const MAX_LOADED_MESSAGES = 500;
+// How many open a chat, and how many more each scroll to the top (or "Show older messages") adds. Was 500 at once,
+// which made a long chat slow to open: every one of them, and their reactions, loaded and drawn before the first.
+export const PAGE_MESSAGES = 60;
 const FILE_BUCKET = "chat-files";
 // Long enough to read or download a file after opening the chat; signed again after that
 const LINK_SECONDS = 60 * 60;
@@ -128,15 +130,17 @@ export async function loadMessages(
     .eq("conversation_id", chat);
   if (after !== undefined) history.gt("position", after);
   if (before !== undefined) history.lt("position", before);
+  // Catching up after `after` takes a bigger page, so a short time offline doesn't leave a gap to start over from
+  const size = after !== undefined ? MAX_LOADED_MESSAGES : PAGE_MESSAGES;
   const { data, error } = await history
     .order("position", { ascending: false })
-    .limit(MAX_LOADED_MESSAGES + 1);
+    .limit(size + 1);
   if (noCardColumns(error)) return loadMessages(chat, { after, before });
   if (error) throw new Error(`Couldn't load messages: ${error.message}`);
   const rows = data as unknown as ChatMessage[];
   return {
-    messages: rows.slice(0, MAX_LOADED_MESSAGES).reverse(),
-    truncated: rows.length > MAX_LOADED_MESSAGES,
+    messages: rows.slice(0, size).reverse(),
+    truncated: rows.length > size,
   };
 }
 

@@ -108,6 +108,7 @@ function StudyChatThread({
   const [blockTarget, setBlockTarget] = useState<StudyGroupMember | null>(null);
   const [blocking, setBlocking] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const olderInFlight = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const scrollTopBeforeVerification = useRef<number | null>(null);
@@ -169,6 +170,12 @@ function StudyChatThread({
         while (active && pending) {
           pending = false;
           let nextDetails: GroupDetails | undefined;
+          // The messages are read at the same time as the access check below, not after it, so opening a chat
+          // waits for one round trip instead of two. If access is gone the page is dropped, and if a rejoin moved
+          // where to read from, it's read again.
+          const readAfter = lastPosition;
+          const reading = loadMessages(conversationId, { after: readAfter });
+          reading.catch(() => {});
           if (verify || !authorized) {
             verify = false;
             if (kind === "group") {
@@ -209,7 +216,7 @@ function StudyChatThread({
             }
           }
 
-          const page = await loadMessages(conversationId, { after: lastPosition });
+          const page = readAfter === lastPosition ? await reading : await loadMessages(conversationId, { after: lastPosition });
           if (!active) return;
           if (verify) continue; // Membership may have changed while the history query was running.
           // A full page of new messages may have left a gap after what was loaded (say, after a long time
@@ -276,8 +283,10 @@ function StudyChatThread({
       () => schedule(),
       (message) => putChanged([message]),
       () => {
+        // The first connect only reads what arrived before it was listening; the load that opened the chat checked
+        // access already, and checking again here threw that load away and started over. A reconnect checks again.
         if (subscribed) catchUpChanges();
-        schedule(true, subscribed);
+        schedule(subscribed, subscribed);
         subscribed = true;
       },
     );
@@ -344,12 +353,16 @@ function StudyChatThread({
     const list = listRef.current;
     if (list) stickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 24;
     acknowledgeLatest();
+    // Near the top: bring in the page before, like any messaging app
+    if (list && truncated && !loadingOlder && list.scrollTop < 300) void showOlder();
   }
 
   // Only the newest messages load when a chat opens; this adds the page before the oldest one shown
   async function showOlder() {
     const oldest = messages[0];
-    if (!oldest || loadingOlder) return;
+    // A ref as well as the state, since a fast scroll asks again before the state has caught up
+    if (!oldest || loadingOlder || olderInFlight.current) return;
+    olderInFlight.current = true;
     const version = historyVersion.current;
     setLoadingOlder(true);
     setActionError("");
@@ -362,6 +375,7 @@ function StudyChatThread({
     } catch (e) {
       if (mounted.current) setActionError(errorText(e, "Couldn't load older messages."));
     } finally {
+      olderInFlight.current = false;
       if (mounted.current) setLoadingOlder(false);
     }
   }
