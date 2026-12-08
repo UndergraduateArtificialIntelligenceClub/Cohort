@@ -18,7 +18,7 @@ export type StudyMatch = {
 // A match as the study buddy page lists it: the match plus its last message and whether it's unread
 // (my_study_chats in 20261201140000_study_buddy_inbox.sql)
 export type StudyChat = StudyMatch & {
-  last_body: string | null; // cut to 140 characters; null if nobody has written yet
+  last_body: string | null; // cut to 140 characters. Check last_at first: it's null when nobody has written yet
   last_from_me: boolean | null;
   last_at: string | null;
   unread: boolean;

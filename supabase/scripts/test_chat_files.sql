@@ -125,18 +125,22 @@ BEGIN
     END;
     RAISE NOTICE 'ok: a file can only be read by people in a chat it was sent in, and only deleted by its uploader';
 
-    -- ---------- Forward ----------
-    -- A forwards B's message and A's own file to Cy. C can then read the file; E still can't.
+    -- ---------- Forwarding is off ----------
+    -- Taken out in 20261212100000_chat_edit_delete.sql: a forwarded message is refused, file or not
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-    INSERT INTO public.study_messages (match_id, body, forwarded) VALUES (ac, 'yes!', true);
-    INSERT INTO public.study_messages (match_id, file_path, file_name, forwarded) VALUES (ac, a_file, 'notes.pdf', true);
-    PERFORM set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
-    IF NOT EXISTS (SELECT 1 FROM storage.objects WHERE name = a_file) THEN
-        RAISE EXCEPTION 'FAIL: C should be able to download the file forwarded to them';
-    END IF;
-    -- And C can forward it on, since C can read it now
-    INSERT INTO public.study_messages (match_id, file_path, file_name, forwarded) VALUES (ac, a_file, 'notes.pdf', true);
-    RAISE NOTICE 'ok: forwarding copies the message, and the file becomes readable to the new chat';
+    BEGIN
+        INSERT INTO public.study_messages (match_id, body, forwarded) VALUES (ac, 'yes!', true);
+        RAISE EXCEPTION 'FAIL: a forwarded message was accepted';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM LIKE 'FAIL:%' THEN RAISE; END IF;
+    END;
+    BEGIN
+        INSERT INTO public.study_messages (match_id, file_path, file_name, forwarded) VALUES (ac, a_file, 'notes.pdf', true);
+        RAISE EXCEPTION 'FAIL: a forwarded file was accepted';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM LIKE 'FAIL:%' THEN RAISE; END IF;
+    END;
+    RAISE NOTICE 'ok: forwarding stays off';
 
     -- ---------- Group chats (#137) ----------
     -- Bea sends a photo to the group before Dee joins. Dee never gets it, and whoever leaves loses the group's
@@ -167,14 +171,15 @@ BEGIN
         IF SQLERRM LIKE 'FAIL:%' THEN RAISE; END IF;
     END;
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
-    INSERT INTO public.study_messages (conversation_id, file_path, file_name, forwarded) VALUES (grp, a_file, 'notes.pdf', true);
+    -- A sends their own file in the group after D joined
+    INSERT INTO public.study_messages (conversation_id, file_path, file_name) VALUES (grp, a_file, 'notes.pdf');
     PERFORM public.leave_study_group(grp);
     IF EXISTS (SELECT 1 FROM storage.objects WHERE name = g_file) THEN
         RAISE EXCEPTION 'FAIL: A can still download the group''s file after leaving';
     END IF;
     PERFORM set_config('request.jwt.claims', json_build_object('sub', d, 'role', 'authenticated')::text, true);
     IF NOT EXISTS (SELECT 1 FROM storage.objects WHERE name = a_file) THEN
-        RAISE EXCEPTION 'FAIL: D should be able to download the file A forwarded after D joined';
+        RAISE EXCEPTION 'FAIL: D should be able to download the file A sent after D joined';
     END IF;
     RAISE NOTICE 'ok: in a group, files follow the messages: active members, sent after they joined';
 

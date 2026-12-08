@@ -71,7 +71,10 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.study_messages WHERE conversation_id = chat_id)
         OR NOT EXISTS (
             SELECT 1 FROM public.my_study_conversations()
-            WHERE conversation_id = chat_id AND last_body IS NULL AND last_at IS NULL AND NOT unread
+            -- No last message for them (last_body is study_message_preview()'s "Message deleted" stand-in when
+            -- there's none, which the app doesn't show), and never the early message's text
+            WHERE conversation_id = chat_id AND last_at IS NULL AND NOT unread
+              AND last_body IS DISTINCT FROM 'private early message'
         ) THEN
         RAISE EXCEPTION 'A late joiner could see earlier messages or their preview.';
     END IF;

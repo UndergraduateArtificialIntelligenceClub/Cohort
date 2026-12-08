@@ -55,6 +55,24 @@ jobs:
           dupes=$(ls supabase/migrations/*.sql | xargs -n1 basename | cut -d_ -f1 | sort | uniq -d)
           if [ -n "$dupes" ]; then echo "These timestamps are used by more than one migration: $dupes"; exit 1; fi
 
+  # Every migration in order (each one twice, since they're pasted into the SQL Editor by hand), then every
+  # supabase/scripts/test_*.sql, on an in-memory Postgres. No database or keys needed; it takes a few seconds.
+  # The output names the migration or test that failed and its error
+  sql-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: supabase/ci/package-lock.json
+      - run: npm ci
+      - run: npm test
+
   # GitHub lists anyone named in a "Co-authored-by:" line as a contributor, and squash merges copy every commit's
   # message, so one Claude line in a PR puts Claude on the repo's contributor list. main was rewritten on 2026-12-05
   # to take one out; this keeps it from coming back, including from a branch made before that rewrite
