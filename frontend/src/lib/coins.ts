@@ -19,9 +19,9 @@ export const COIN_RULES: { label: string; coins: string }[] = [
 ];
 
 // The fine print under COIN_RULES, the same rules as counts_for_rewards() and deadlines_take_back_coins() in
-// supabase/migrations/20261220100000_fair_quests_solid_rare.sql
+// supabase/migrations/20261222100000_quest_first_days.sql
 export const COIN_FINE_PRINT =
-  "A tick pays when the deadline was on your calendar before the day you tick it. Unticking or deleting it takes the coins back, and a quest it finished this week too.";
+  "A tick pays when the deadline was on your calendar before the day you tick it (in your first 3 days, the same day is fine). Unticking or deleting it takes those coins back.";
 
 export type QuestKey =
   | "on-time-3" | "on-time-5" | "early-1" | "exam-prep"
@@ -29,13 +29,13 @@ export type QuestKey =
   | "send-stickers" | "make-sticker" | "share-deadline" | "plan-session" | "join-session";
 
 export const QUESTS: Record<QuestKey, { title: string; hint: string; to: string }> = {
-  "on-time-3": { title: "Finish 3 deadlines on time", hint: "Tick them on or before the day they're due. Ones added today don't count.", to: "/" },
+  "on-time-3": { title: "Finish 3 deadlines on time", hint: "Tick them on or before the day they're due.", to: "/" },
   "on-time-5": { title: "Finish 5 deadlines on time", hint: "A big week. Tick each one on time.", to: "/" },
   "early-1": { title: "Finish something 3 days early", hint: "Tick a deadline 3 or more days before it's due.", to: "/" },
   "exam-prep": { title: "Plan study time for an exam", hint: "Add a midterm or final to Today from the planner.", to: "/?view=plan" },
   "plan-3-days": { title: "Plan 3 days this week", hint: "Add to your Today list on 3 different days.", to: "/?view=plan" },
   "clear-plan": { title: "Clear your whole Today list", hint: "3 things or more, all ticked.", to: "/?view=plan" },
-  "plan-5-things": { title: "Tick off 5 things in your planner", hint: "Anything on Today or Later. Up to 3 a day count.", to: "/?view=plan" },
+  "plan-5-things": { title: "Tick off 5 things in your planner", hint: "Anything on Today or Later.", to: "/?view=plan" },
   "send-stickers": { title: "Send 3 stickers", hint: "Make your own from a photo in any chat.", to: "/classmates" },
   "make-sticker": { title: "Make a sticker", hint: "Chat → sticker button → Make one.", to: "/classmates" },
   "share-deadline": { title: "Share a deadline in a chat", hint: "Chat → + → Share a deadline.", to: "/classmates" },
@@ -99,7 +99,7 @@ export const BADGES: Record<BadgeKey, { name: string; how: string; glyph: string
 
 export type Badge = { badge: BadgeKey; goal: number; progress: number; earned_at: string | null };
 
-// ---------- The balance, shared by the nav pill and the Rewards page ----------
+// ---------- The balance, shared by the nav pill and the Locker page ----------
 
 let balance: number | null = null;
 const listeners = new Set<() => void>();
@@ -152,7 +152,7 @@ export function useCoins(): number | null {
   return value;
 }
 
-// ---------- Quests ready to claim, for the dot on the Rewards tab ----------
+// ---------- Quests ready to claim, for the dot on the Locker tab ----------
 
 let ready = 0;
 let readyLoaded = false;
@@ -184,7 +184,7 @@ export function useQuestsReady(): number {
 }
 
 // After something that might have paid (a tick, a planner tick): fetch the new balance and say how much it went up.
-// A quest may have finished too, so the Rewards tab's dot is checked again.
+// A quest may have finished too, so the Locker tab's dot is checked again.
 export async function coinsAfter(): Promise<number> {
   refreshQuestsReady();
   const before = balance;

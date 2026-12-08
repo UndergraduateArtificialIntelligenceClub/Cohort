@@ -6,7 +6,7 @@ export const TAB_LABELS: Record<string, string> = {
   "/": "Calendar",
   "/upload": "Upload",
   "/classmates": "Classmates",
-  "/rewards": "Rewards",
+  "/locker": "Locker",
 };
 
 let last = "/";

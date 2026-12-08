@@ -47,7 +47,7 @@ function Privacy() {
           them) and whether you're going to ones others plan.
         </li>
         <li>
-          <strong>Rewards:</strong> your coins and what earned them, your badges, quests, what you buy in the shop and
+          <strong>Locker:</strong> your coins and what earned them, your badges, quests, what you buy in the shop and
           what you're wearing. Coins can't be bought with money.
         </li>
         <li>

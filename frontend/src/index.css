@@ -8969,13 +8969,13 @@ em-emoji-picker {
   }
 }
 
-/* The Rewards hero is near-black in both themes; on a dark page it needs an edge */
+/* The Locker hero is near-black in both themes; on a dark page it needs an edge */
 :root[data-theme="dark"] .rw-hero {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
 /* =========================================================
-   Rewards split into Quests · Shop · Badges, and the quest-ready dot
+   The Locker split into Quests · Shop · Badges, and the quest-ready dot
    ========================================================= */
 @layer components {
   .rw-hero {
@@ -9053,7 +9053,7 @@ em-emoji-picker {
     margin-top: 24px;
   }
 
-  /* A quest is ready to claim: on the Rewards tab, and on the Quests switch */
+  /* A quest is ready to claim: on the Locker tab, and on the Quests switch */
   .ready-dot {
     position: absolute;
     top: 6px;
