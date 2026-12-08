@@ -34,7 +34,7 @@ export default function ProfileCard() {
   const earned = (badges ?? []).filter((b) => b.earned_at);
 
   return (
-    <section className="panel profile-card p-5" aria-labelledby="profile-title">
+    <section className="panel profile-card looks-live p-5" aria-labelledby="profile-title">
       <div className="flex items-center justify-between gap-2">
         <h2 id="profile-title" className="section-title">
           Your profile
