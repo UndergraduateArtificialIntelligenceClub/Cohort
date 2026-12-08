@@ -97,8 +97,11 @@ export type Suggestion = { deadline: Deadline; why: string };
 // What the planner suggests working on today, from the calendar: school deadlines that are due soon or heavy and
 // coming up, not done and not already on the list. Never personal items (CLAUDE.md: anything keyed on course skips
 // them). At most 3, most urgent first.
+// A deadline already worked on today counts as planned even once its to-do is ticked, so ticking "Work on Lab 4"
+// doesn't bring Lab 4 straight back as a suggestion. Ticked to-dos are deleted when the Edmonton day ends, so a
+// deadline that's still not done can be suggested again tomorrow.
 export function suggestionsFor(deadlines: Deadline[], todos: Todo[], today = todayISO()): Suggestion[] {
-  const planned = new Set(todos.filter((t) => !t.done_at && t.deadline_id).map((t) => t.deadline_id));
+  const planned = new Set(todos.filter((t) => t.deadline_id).map((t) => t.deadline_id));
   const horizon = addDays(today, 7);
   const out: (Suggestion & { score: number })[] = [];
   for (const d of deadlines) {
