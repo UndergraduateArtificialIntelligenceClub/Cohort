@@ -128,7 +128,7 @@ function BioForm() {
   return (
     <form onSubmit={save} className="mt-1 flex flex-col gap-2">
       <p className="muted text-sm">
-        Your study buddies see this with your first name. Nobody else does. Say what you're studying, when you're free
+        Your study buddies see this with your name. Nobody else does. Say what you're studying, when you're free
         or how you like to study. Leave out your phone number, socials and anything you wouldn't tell a classmate
         you've just met.
       </p>

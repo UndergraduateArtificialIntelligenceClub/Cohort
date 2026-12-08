@@ -7,17 +7,22 @@ import { supabase, supabaseConfigured } from "./supabase";
 // database (shop_items in supabase/migrations/20261216130000_coins_quests_badges.sql, same ids as ITEMS); what
 // each item looks like is here and in index.css (.skin-*, .frame-*, .name-*).
 //
+// Rarity, limited-time drops and earned-only items are in the database too (shop_items' rarity, sold_from,
+// sold_until and earned_only, in 20261218100000_rarity_drops_display_names.sql); a drop's name and banner are DROPS
+// here. Everything is bought with coins people earn: nothing is sold for money and nothing is random.
+//
 // Theme and confetti are only for you. Frame, name color, title, font and pinned badges show to the people you share
 // an active chat with (conversation_flair()), next to your first name.
 
-export type ItemKind = "theme" | "frame" | "name_color" | "title" | "font" | "confetti";
+export type ItemKind = "theme" | "app_font" | "frame" | "name_color" | "title" | "font" | "confetti";
 
 export const KINDS: { kind: ItemKind; label: string; blurb: string }[] = [
   { kind: "theme", label: "Themes", blurb: "Reskin the whole app. Only you see it." },
+  { kind: "app_font", label: "App fonts", blurb: "Change the whole app's font. Only you see it." },
   { kind: "frame", label: "Frames", blurb: "A ring around your picture in chats." },
   { kind: "name_color", label: "Name colors", blurb: "Your name in chats and on your profile." },
   { kind: "title", label: "Titles", blurb: "A line under your name." },
-  { kind: "font", label: "Fonts", blurb: "The font your name and title show in." },
+  { kind: "font", label: "Name fonts", blurb: "The font your name shows in, in chats and on your profile." },
   { kind: "confetti", label: "Confetti", blurb: "What flies when a big tick lands. Only you see it." },
 ];
 
@@ -25,8 +30,13 @@ export type Item = {
   id: string;
   kind: ItemKind;
   name: string;
-  // theme: [page, surface, accent, second accent] for the swatch. font: the CSS font-family. title: the words.
+  // theme: [page, surface, accent, second accent] for the swatch. font and app_font: the CSS font-family.
+  // title: the words.
   swatch?: string[];
+  // A theme with a pattern rather than flat colors (its preview shows the pattern, .theme-swatch.is-<pattern>)
+  pattern?: "floral" | "snowfall";
+  // Part of a limited-time drop (DROPS). When it's on sale is in the database.
+  drop?: DropId;
   family?: string;
   // Google Fonts family to load before showing a font
   load?: string;
@@ -41,6 +51,16 @@ export const ITEMS: Item[] = [
   { id: "theme-sunset", kind: "theme", name: "Sunset", swatch: ["#fdf3ec", "#ffffff", "#c2410c", "#f6a55e"] },
   { id: "theme-mono", kind: "theme", name: "Mono", swatch: ["#f4f4f4", "#ffffff", "#111111", "#8a8a8a"] },
   { id: "theme-gold", kind: "theme", name: "Gilded", swatch: ["#f8f4ea", "#fffdf7", "#8a6510", "#e3bf5a"] },
+  { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#fbf3f1", "#ffffff", "#a33a63", "#f1a9c0"], pattern: "floral" },
+  { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
+
+  // App fonts: only ones that stay easy to read in a calendar and a chat at small sizes. The louder fonts are name
+  // fonts only.
+  { id: "app-font-inter", kind: "app_font", name: "Inter", family: "'Inter', system-ui, sans-serif", load: "Inter:wght@400..700" },
+  { id: "app-font-plex", kind: "app_font", name: "IBM Plex Sans", family: "'IBM Plex Sans', system-ui, sans-serif", load: "IBM+Plex+Sans:wght@400;500;600;700" },
+  { id: "app-font-grotesk", kind: "app_font", name: "Space Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@400..700" },
+  { id: "app-font-atkinson", kind: "app_font", name: "Atkinson Hyperlegible", family: "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif", load: "Atkinson+Hyperlegible+Next:wght@400..700" },
+  { id: "app-font-literata", kind: "app_font", name: "Literata", family: "'Literata', Georgia, serif", load: "Literata:opsz,wght@7..72,400..700" },
 
   { id: "frame-ring", kind: "frame", name: "Ring" },
   { id: "frame-dashed", kind: "frame", name: "Stitched" },
@@ -50,6 +70,8 @@ export const ITEMS: Item[] = [
   { id: "frame-flame", kind: "frame", name: "Flame" },
   { id: "frame-rainbow", kind: "frame", name: "Prism" },
   { id: "frame-orbit", kind: "frame", name: "Orbit" },
+  { id: "frame-frost", kind: "frame", name: "Frost", drop: "finals-2026" },
+  { id: "frame-laurel", kind: "frame", name: "Laurel" },
 
   { id: "name-coral", kind: "name_color", name: "Coral" },
   { id: "name-ocean", kind: "name_color", name: "Ocean" },
@@ -57,6 +79,7 @@ export const ITEMS: Item[] = [
   { id: "name-gold", kind: "name_color", name: "Gold" },
   { id: "name-mint", kind: "name_color", name: "Mint" },
   { id: "name-aurora", kind: "name_color", name: "Aurora" },
+  { id: "name-holo", kind: "name_color", name: "Holo" },
 
   { id: "title-locked-in", kind: "title", name: "Locked in", text: "Locked in" },
   { id: "title-night-owl", kind: "title", name: "Night owl", text: "Night owl" },
@@ -69,6 +92,8 @@ export const ITEMS: Item[] = [
   { id: "title-deadline-slayer", kind: "title", name: "Deadline slayer", text: "Deadline slayer" },
   { id: "title-sticker-artist", kind: "title", name: "Sticker artist", text: "Sticker artist" },
   { id: "title-unstoppable", kind: "title", name: "Unstoppable", text: "Unstoppable" },
+  { id: "title-streak-legend", kind: "title", name: "Streak legend", text: "Streak legend" },
+  { id: "title-finals-szn", kind: "title", name: "Finals szn", text: "Finals szn '26", drop: "finals-2026" },
 
   { id: "font-serif", kind: "font", name: "Editorial", family: "'Instrument Serif', Georgia, serif", load: "Instrument+Serif:ital@0;1" },
   { id: "font-grotesk", kind: "font", name: "Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@500;700" },
@@ -82,14 +107,64 @@ export const ITEMS: Item[] = [
   { id: "confetti-petals", kind: "confetti", name: "Petals", text: "❀" },
   { id: "confetti-coins", kind: "confetti", name: "Coins", text: "●" },
   { id: "confetti-fire", kind: "confetti", name: "Fire", text: "🔥" },
+  { id: "confetti-sparkles", kind: "confetti", name: "Sparkles", text: "✦" },
+  // U+FE0E: the text snowflake, not the emoji, so it takes the confetti's colors
+  { id: "confetti-snow", kind: "confetti", name: "Snow", text: "❄\uFE0E", drop: "finals-2026" },
 ];
 
 export const itemById = (id: string | null | undefined) => (id ? ITEMS.find((i) => i.id === id) : undefined);
 
-export type Price = { id: string; kind: ItemKind; price: number; needs_badge: string | null };
+// ---------- Rarity and drops ----------
+
+export type Rarity = "common" | "rare" | "epic" | "legendary";
+
+export const RARITY_LABEL: Record<Rarity, string> = {
+  common: "Common",
+  rare: "Rare",
+  epic: "Epic",
+  legendary: "Legendary",
+};
+
+// Limited-time drops: a name and a line for the banner (the .drop-<id> class in index.css). Which items, and until
+// when, is in the database. Add the next one here and in a migration, before it starts.
+export type DropId = "finals-2026";
+
+export const DROPS: Record<DropId, { name: string; blurb: string }> = {
+  "finals-2026": { name: "Finals season", blurb: "Snow for the last stretch of Fall 2026. Gone when the year ends." },
+};
+
+export type Price = {
+  id: string;
+  kind: ItemKind;
+  price: number;
+  needs_badge: string | null;
+  rarity: Rarity;
+  sold_from: string | null;
+  sold_until: string | null;
+  earned_only: boolean;
+};
+
+// Whether an item can be bought right now, by its sale window
+export type Sale = "always" | "live" | "soon" | "ended";
+
+export function saleOf(price: Price, now = Date.now()): Sale {
+  if (price.sold_from && now < Date.parse(price.sold_from)) return "soon";
+  if (price.sold_until && now >= Date.parse(price.sold_until)) return "ended";
+  return price.sold_until || price.sold_from ? "live" : "always";
+}
+
+// "3 days left" for a live drop, or "3d left" on a shop card where there's little room
+export function timeLeft(until: string, now = Date.now(), short = false): string {
+  const ms = Date.parse(until) - now;
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours >= 48) return short ? `${Math.floor(hours / 24)}d left` : `${Math.floor(hours / 24)} days left`;
+  if (hours >= 1) return short ? `${hours}h left` : `${hours} hour${hours === 1 ? "" : "s"} left`;
+  return "Ending soon";
+}
 
 export type Look = {
   theme: string | null;
+  app_font: string | null;
   frame: string | null;
   name_color: string | null;
   title: string | null;
@@ -99,7 +174,7 @@ export type Look = {
 };
 
 export const DEFAULT_LOOK: Look = {
-  theme: null, frame: null, name_color: null, title: null, font: null, confetti: null, pinned_badges: [],
+  theme: null, app_font: null, frame: null, name_color: null, title: null, font: null, confetti: null, pinned_badges: [],
 };
 
 // ---------- My look, shared by the whole app ----------
@@ -121,6 +196,7 @@ if (supabaseConfigured) {
     setTimeout(() => {
       look = null;
       applySkin(null);
+      applyAppFont(null);
       listeners.forEach((l) => l());
       if (id) loadLook().catch(() => {});
     }, 0);
@@ -130,6 +206,7 @@ if (supabaseConfigured) {
 function setLook(next: Look) {
   look = next;
   applySkin(next.theme);
+  applyAppFont(next.app_font);
   try {
     localStorage.setItem(CONFETTI_KEY, next.confetti ?? "");
   } catch {
@@ -156,8 +233,33 @@ export function applySavedSkin() {
   try {
     const skin = localStorage.getItem(SKIN_KEY);
     if (skin) document.documentElement.dataset.skin = skin;
+    applyAppFont(localStorage.getItem(APP_FONT_KEY), false);
   } catch {
     // Storage blocked
+  }
+}
+
+// The app font goes in place of Geist for headings and text (the --font-body and --font-heading tokens), set on
+// <html> so it wins over index.css. Name fonts still win on names, since they're set on the name itself.
+const APP_FONT_KEY = "cohort:app-font";
+
+export function applyAppFont(id: string | null, remember = true) {
+  const item = itemById(id);
+  const root = document.documentElement.style;
+  if (item?.kind === "app_font" && item.family) {
+    loadFont(item);
+    root.setProperty("--font-body", item.family);
+    root.setProperty("--font-heading", item.family);
+  } else {
+    root.removeProperty("--font-body");
+    root.removeProperty("--font-heading");
+  }
+  if (!remember) return;
+  try {
+    if (item) localStorage.setItem(APP_FONT_KEY, item.id);
+    else localStorage.removeItem(APP_FONT_KEY);
+  } catch {
+    // Storage blocked: it still applies once the look loads
   }
 }
 
@@ -174,10 +276,17 @@ export function myConfetti(): Item | undefined {
 
 export async function loadLook(): Promise<Look> {
   if (!supabaseConfigured) return DEFAULT_LOOK;
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("equipped_items")
-    .select("theme, frame, name_color, title, font, confetti, pinned_badges")
+    .select("theme, app_font, frame, name_color, title, font, confetti, pinned_badges")
     .maybeSingle();
+  // Before 20261217100000_app_fonts_floral.sql has run there's no app_font column: load the rest
+  if (error?.code === "42703") {
+    ({ data, error } = await supabase
+      .from("equipped_items")
+      .select("theme, frame, name_color, title, font, confetti, pinned_badges")
+      .maybeSingle());
+  }
   if (error) throw new Error(`Couldn't load your look: ${error.message}`);
   const loaded = { ...DEFAULT_LOOK, ...(data ?? {}) } as Look;
   setLook(loaded);
@@ -201,11 +310,17 @@ export function useLook(): Look | null {
 // ---------- The shop ----------
 
 export async function loadShop(): Promise<{ prices: Price[]; owned: Set<string> }> {
-  const [prices, owned] = await Promise.all([
-    supabase.from("shop_items").select("id, kind, price, needs_badge"),
-    supabase.from("owned_items").select("item_id"),
-  ]);
+  const ownedQuery = supabase.from("owned_items").select("item_id");
+  let prices = await supabase.from("shop_items").select("id, kind, price, needs_badge, rarity, sold_from, sold_until, earned_only");
+  // Before 20261218100000_rarity_drops_display_names.sql has run: everything is common and always for sale
+  if (prices.error?.code === "42703") {
+    prices = await supabase.from("shop_items").select("id, kind, price, needs_badge");
+    if (prices.data) {
+      prices.data = (prices.data as Price[]).map((p) => ({ ...p, rarity: "common", sold_from: null, sold_until: null, earned_only: false }));
+    }
+  }
   if (prices.error) throw new Error(`Couldn't load the shop: ${prices.error.message}`);
+  const owned = await ownedQuery;
   if (owned.error) throw new Error(`Couldn't load your items: ${owned.error.message}`);
   return {
     prices: prices.data as Price[],

@@ -102,7 +102,7 @@ function Privacy() {
         </li>
         <li>
           <strong>Study buddy:</strong> your match sees your first name (from your Google account, or "Classmate" if
-          you signed up with email), your bio and picture if you've added them, the course you matched in, and the
+          you signed up with email), or the display name you picked on Manage account in its place, your bio and picture if you've added them, the course you matched in, and the
           messages, reactions, GIFs and files you send them. Your picture is whatever you pick on Manage account: a
           photo you upload (we keep a small square copy), an emoji or a color. You can edit or delete a message you
           sent while the chat is open; they see that it was edited, and "Message deleted" where a deleted one was, and
@@ -136,7 +136,7 @@ function Privacy() {
         <li>
           <strong>Your look:</strong> the people you share an active chat with (pair, friend or group) see your avatar
           frame, name color, name font, title and up to 3 badges you pin. Never your coins, your other badges, your
-          quests or your theme.
+          quests, your theme or your app font.
         </li>
         <li>
           <strong>Exam poll:</strong> other students only ever see totals, like "62% said cooked", and only once
