@@ -6050,6 +6050,104 @@ body > [role="dialog"] {
   }
 
   .admin-tile,
+  /* Your reports, under the Report a bug box (components/BugReport.tsx) */
+  .bug-mine {
+    margin-top: var(--space-5);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+
+  .bug-mine ul {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bug-mine li {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+  }
+
+  .bug-mine-body {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+
+  .bug-mine-meta {
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+
+  .bug-paid {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .bug-paid .coin {
+    width: 14px;
+    height: 14px;
+  }
+
+  .bug-note {
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--subtle);
+    color: var(--ink-2);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Bug reports on /admin (pages/Admin.tsx BugReports) */
+  .admin-bugs {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .admin-bug {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: var(--space-3) 0;
+  }
+
+  .admin-bug + .admin-bug {
+    border-top: 1px solid var(--border);
+  }
+
+  .admin-bug-body {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-bug-review {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) auto auto;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  @media (max-width: 640px) {
+    .admin-bug-review {
+      grid-template-columns: 96px minmax(0, 1fr);
+    }
+  }
+
   .admin-panel {
     padding: var(--space-4);
   }
