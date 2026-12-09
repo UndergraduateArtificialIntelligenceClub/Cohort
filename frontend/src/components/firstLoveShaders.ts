@@ -1,11 +1,11 @@
-// The First Love themes' water (FirstLoveSky.tsx), as WebGL shaders. They're plain strings in their own file so
+// The First Love theme's water (FirstLoveSky.tsx), as WebGL shaders. They're plain strings in their own file so
 // frontend/scripts/make-first-love-cards.py can read them too and draw the shop cards from the same picture.
 //
 // The scene is a camera a little above the shore at the last light, looking down at the water with the low sun
 // ahead: sixteen-odd ripples reflect a sunset sky, so the sun breaks into gold across the water, a thin sheet of
 // foam washes in and out over wet sand, and the far water melts into a lens blur where the sparkles open into round
-// bokeh. Then bloom, a faded-film grade, slow light leaks and grain. uD is 0 for golden hour (First Love) and 1 for
-// after sunset (First Love Dusk).
+// bokeh. Then bloom, a faded-film grade, slow light leaks and grain. uD is 0 for golden hour (light mode) and 1 for
+// dusk, after the sun has gone (dark mode).
 //
 // Every pass stores colour as c/(1+c) in ordinary 8-bit textures, so highlights brighter than white survive for the
 // bloom and bokeh without needing float textures (which some phones lack).
@@ -110,10 +110,10 @@ gl_FragColor=vec4(enc(c),1.);}`;
 
 // Putting it together, then the mist where the app's text sits. uCss is the canvas's size in CSS pixels; uMist is
 // 0 in the shop card (no mist) and 1 in the app. Under the mist the light from the scene is held to a range the
-// theme's text colors keep 4.5:1 against (public/skins/firstlove*.css): never darker than uFloor in First Love,
-// never brighter than uCeil in First Love Dusk, whatever the water is doing. uDark is the theme on now (0 or 1), not
-// uD, which glides between the two when someone tries one on right after the other; the text colors switch at once,
-// so the limits do too.
+// theme's text colors keep 4.5:1 against (public/skins/firstlove.css): never darker than uFloor at golden hour,
+// never brighter than uCeil at dusk, whatever the water is doing. uDark is the mode on now (0 or 1), not uD, which
+// glides from one to the other when the light/dark switch is flipped; the text colors switch at once, so the limits
+// do too.
 export const FINAL = `uniform sampler2D uS,uB,uG;uniform vec2 uRes,uCss;uniform float uT,uD,uDark,uMist,uFloor,uCeil;uniform vec3 uBg;uniform vec4 uM[10];
 vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}

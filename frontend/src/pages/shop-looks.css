@@ -96,35 +96,34 @@
     }
   }
 
-  /* First Love's cards: a frame of each one's own water (public/skins/firstlove*-card.webp, from
-     scripts/make-first-love-cards.py), and the sun's glint swells when you point at it */
-  .theme-mock.is-firstlove,
-  .theme-mock.is-firstlove-dusk {
-    background: url("/skins/firstlove-card.webp") center / cover, var(--m-bg);
+  /* First Love's card: its water at golden hour on the left melting into dusk on the right, since the theme is both
+     (light and dark mode). Each half is a real frame (public/skins/firstlove-card.webp and firstlove-dusk-card.webp,
+     from scripts/make-first-love-cards.py). The little app on it follows the mode, like the theme, and the sun's
+     glint swells when you point at it. */
+  .theme-mock.is-firstlove {
+    background: url("/skins/firstlove-dusk-card.webp") center / cover, #120b0a;
   }
 
-  .theme-mock.is-firstlove-dusk {
-    background-image: url("/skins/firstlove-dusk-card.webp");
-    box-shadow: inset 0 0 0 1px rgba(244, 174, 128, 0.12);
-  }
-
-  .theme-mock.is-firstlove::after,
-  .theme-mock.is-firstlove-dusk::after {
+  .theme-mock.is-firstlove::before {
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(45% 80% at 56% 0%, rgba(255, 226, 180, 0.55), transparent 70%);
+    background: url("/skins/firstlove-card.webp") center / cover;
+    -webkit-mask-image: linear-gradient(105deg, #000 36%, transparent 64%);
+    mask-image: linear-gradient(105deg, #000 36%, transparent 64%);
+  }
+
+  .theme-mock.is-firstlove::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(45% 80% at 56% 0%, rgba(255, 210, 160, 0.5), transparent 70%);
     opacity: 0;
     transition: opacity 900ms var(--ease);
     pointer-events: none;
   }
 
-  .theme-mock.is-firstlove-dusk::after {
-    background: radial-gradient(45% 80% at 56% 0%, rgba(255, 150, 90, 0.4), transparent 70%);
-  }
-
-  .shop-item:hover .theme-mock.is-firstlove::after,
-  .shop-item:hover .theme-mock.is-firstlove-dusk::after {
+  .shop-item:hover .theme-mock.is-firstlove::after {
     opacity: 1;
   }
 
@@ -133,22 +132,37 @@
     box-shadow: 0 0 0 1px rgba(255, 250, 240, 0.7), 0 8px 18px -8px rgba(190, 100, 40, 0.45);
   }
 
-  .theme-mock.is-firstlove-dusk .m-nav,
-  .theme-mock.is-firstlove-dusk .m-panel {
-    box-shadow: inset 0 0 0 1px rgba(244, 174, 128, 0.1), inset 0 1px 0 rgba(244, 174, 128, 0.16);
-  }
-
   .theme-mock.is-firstlove .m-chip {
     background: linear-gradient(160deg, #b4502a, #8a3216);
   }
 
-  .theme-mock.is-firstlove-dusk .m-chip {
+  :root[data-theme="dark"] .theme-mock.is-firstlove .m-nav {
+    background: color-mix(in srgb, #1c1210 80%, transparent);
+  }
+
+  :root[data-theme="dark"] .theme-mock.is-firstlove .m-panel {
+    background: #1c1210;
+  }
+
+  :root[data-theme="dark"] .theme-mock.is-firstlove .m-nav,
+  :root[data-theme="dark"] .theme-mock.is-firstlove .m-panel {
+    box-shadow: inset 0 0 0 1px rgba(244, 174, 128, 0.12), inset 0 1px 0 rgba(244, 174, 128, 0.16);
+  }
+
+  :root[data-theme="dark"] .theme-mock.is-firstlove .m-nav b:first-child {
+    background: #f4ae80;
+  }
+
+  :root[data-theme="dark"] .theme-mock.is-firstlove .m-line {
+    background: rgba(248, 235, 224, 0.16);
+  }
+
+  :root[data-theme="dark"] .theme-mock.is-firstlove .m-chip {
     background: linear-gradient(115deg, #b4532a, #7e3216 75%, #4a1c0c);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .theme-mock.is-firstlove::after,
-    .theme-mock.is-firstlove-dusk::after {
+    .theme-mock.is-firstlove::after {
       transition: none;
     }
   }

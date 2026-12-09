@@ -1,7 +1,7 @@
--- Tests for the First Love themes: supabase/migrations/20270102143000_first_love_themes.sql.
+-- Tests for the First Love theme: supabase/migrations/20270102143000_first_love_theme.sql.
 --
 -- How to run: after running that migration, paste the whole file into Supabase → SQL Editor and run it, or
--- `psql "$DATABASE_URL" -f supabase/scripts/test_first_love_themes.sql`. One transaction, rolled back at the end.
+-- `psql "$DATABASE_URL" -f supabase/scripts/test_first_love_theme.sql`. One transaction, rolled back at the end.
 --
 -- Result: if every check passes, the last result is a row "ALL TESTS PASSED". If a check fails, it stops with an
 -- error starting with "FAIL:".
@@ -12,41 +12,34 @@ INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
     ('00000000-0000-4000-8000-0000000003e0', 'test-firstlove-a@ualberta.ca', '{"full_name": "Ada Test"}'),
     ('00000000-0000-4000-8000-0000000003e1', 'test-firstlove-b@ualberta.ca', '{"full_name": "Ben Test"}');
 INSERT INTO public.coin_ledger (user_id, amount, reason, ref) VALUES
-    ('00000000-0000-4000-8000-0000000003e0', 2000, 'welcome', 'welcome'),
+    ('00000000-0000-4000-8000-0000000003e0', 1000, 'welcome', 'welcome'),
     ('00000000-0000-4000-8000-0000000003e1', 700, 'welcome', 'welcome');
 
 SET LOCAL ROLE authenticated;
 
 DO $$
 BEGIN
-    -- Both in the shop: 800 coins each, legendary, always on sale, bought rather than earned
-    IF (
-        SELECT count(*) FROM public.shop_items
-        WHERE id IN ('theme-firstlove', 'theme-firstlove-dusk') AND kind = 'theme' AND price = 800
-          AND rarity = 'legendary' AND needs_badge IS NULL AND sold_from IS NULL AND sold_until IS NULL AND NOT earned_only
-    ) <> 2 THEN
-        RAISE EXCEPTION 'FAIL: First Love and First Love Dusk aren''t both in the shop as 800-coin legendary themes';
+    -- In the shop like Heavenly and Storm: 800 coins, legendary, always on sale, bought rather than earned
+    IF NOT EXISTS (
+        SELECT 1 FROM public.shop_items
+        WHERE id = 'theme-firstlove' AND kind = 'theme' AND price = 800 AND rarity = 'legendary'
+          AND needs_badge IS NULL AND sold_from IS NULL AND sold_until IS NULL AND NOT earned_only
+    ) THEN
+        RAISE EXCEPTION 'FAIL: First Love isn''t in the shop as an 800-coin legendary theme';
     END IF;
 
-    -- Sold separately: buying one doesn't give the other, and either can be worn
+    -- One item: there's no separate dusk one (dusk is First Love in dark mode)
+    IF EXISTS (SELECT 1 FROM public.shop_items WHERE id LIKE 'theme-firstlove%' AND id <> 'theme-firstlove') THEN
+        RAISE EXCEPTION 'FAIL: a second First Love item is in the shop';
+    END IF;
+
+    -- Bought and worn like any theme
     PERFORM set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000003e0', 'role', 'authenticated')::text, true);
     PERFORM public.buy_item('theme-firstlove');
     PERFORM public.equip_item('theme', 'theme-firstlove');
     IF (SELECT theme FROM public.equipped_items WHERE user_id = auth.uid()) IS DISTINCT FROM 'theme-firstlove'
-       OR public.my_coins() <> 2000 - 800 THEN
+       OR public.my_coins() <> 1000 - 800 THEN
         RAISE EXCEPTION 'FAIL: First Love couldn''t be bought and worn';
-    END IF;
-    BEGIN
-        PERFORM public.equip_item('theme', 'theme-firstlove-dusk');
-        RAISE EXCEPTION 'FAIL: First Love Dusk was worn without buying it';
-    EXCEPTION WHEN raise_exception THEN
-        IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
-    END;
-    PERFORM public.buy_item('theme-firstlove-dusk');
-    PERFORM public.equip_item('theme', 'theme-firstlove-dusk');
-    IF (SELECT theme FROM public.equipped_items WHERE user_id = auth.uid()) IS DISTINCT FROM 'theme-firstlove-dusk'
-       OR public.my_coins() <> 2000 - 1600 THEN
-        RAISE EXCEPTION 'FAIL: First Love Dusk couldn''t be bought and worn';
     END IF;
 
     -- Not without the coins
@@ -57,7 +50,7 @@ BEGIN
     EXCEPTION WHEN raise_exception THEN
         IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
     END;
-    RAISE NOTICE 'ok: First Love and First Love Dusk are sold separately for 800 coins each and worn like any theme';
+    RAISE NOTICE 'ok: First Love is sold for 800 coins and worn like any theme';
 END;
 $$;
 

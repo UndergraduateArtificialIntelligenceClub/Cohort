@@ -26,9 +26,6 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   storm: { mode: "dark", bar: "#040a0c" },
   // Bats flying through violet light at night
   batflock: { mode: "dark", bar: "#07050d" },
-  // The same sea at golden hour and after sunset (components/FirstLoveSky.tsx)
-  firstlove: { mode: "light", bar: "#f6e8d8" },
-  "firstlove-dusk": { mode: "dark", bar: "#120b0a" },
 };
 
 // What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch

@@ -1,6 +1,7 @@
-"""Draws the shop-card pictures for the First Love themes: public/skins/firstlove-card.webp and
-firstlove-dusk-card.webp, 320 x 100 at twice that resolution, the size pages/shop-looks.css shows them at. Keep each
-under 10 KB, so opening the shop stays light (see make-card-previews.py).
+"""Draws the shop-card pictures for the First Love theme: public/skins/firstlove-card.webp (golden hour, light mode)
+and firstlove-dusk-card.webp (dusk, dark mode), 320 x 100 at twice that resolution, the size pages/shop-looks.css
+shows them at (the card blends one into the other). Keep each under 10 KB, so opening the shop stays light (see
+make-card-previews.py).
 
 Each is one frame of the theme's own water, rendered by the same shaders the app uses
 (src/components/firstLoveShaders.ts, read straight from that file) without the mist the app puts under text. Needs

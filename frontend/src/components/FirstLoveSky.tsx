@@ -1,8 +1,7 @@
 import { useEffect, useRef } from "react";
 import { BLUR, BOKEH, DOWN, FINAL, HEAD, SCENE, VS } from "./firstLoveShaders";
 
-// The First Love themes' water (lib/shop.ts, public/skins/firstlove.css and firstlove-dusk.css), always moving
-// behind the page: the low sun breaking into gold on the sea, the shoreline washing in and out, the far water in a
+// The First Love theme's water (lib/shop.ts, public/skins/firstlove.css), always moving behind the page: the low sun breaking into gold on the sea, the shoreline washing in and out, the far water in a
 // soft lens blur. Loaded only while one of them is on (FirstLove.tsx), so nobody else downloads it. The picture
 // itself is firstLoveShaders.ts.
 //
@@ -23,8 +22,8 @@ const FPS = 30;
 // Pixels the scene is drawn at, before quality: about 0.5 MP
 const BUDGET = 520_000;
 const MIN_QUALITY = 0.35;
-// Where text sits, the light is held so the theme's text colors keep 4.5:1 (firstlove.css, firstlove-dusk.css):
-// First Love's lightest text needs the water under it no darker than 0.62 relative luminance, First Love Dusk's
+// Where text sits, the light is held so the theme's text colors keep 4.5:1 (firstlove.css): at golden hour (light
+// mode) the lightest text needs the water under it no darker than 0.62 relative luminance, at dusk (dark mode) the
 // dimmest needs it no brighter than 0.058. Each has a little margin for the stretching between pixels.
 const FLOOR = 0.65;
 const CEIL = 0.052;
@@ -230,7 +229,7 @@ function start(canvas: HTMLCanvasElement, startDusk: boolean): Sky | null {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     t += dt;
-    // Trying one on right after the other: the light glides from golden hour to dusk (or back) over a second or two
+    // The light/dark switch flipped: the light glides from golden hour into dusk (or back) over a second or two
     const goal = dusk ? 1 : 0;
     D += Math.sign(goal - D) * Math.min(Math.abs(goal - D), dt * 0.6);
     for (const m of motes) {
@@ -349,11 +348,11 @@ export default function FirstLoveSky({ dusk }: { dusk: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const sky = useRef<Sky | null>(null);
 
-  // Started once per mount, with the version on at the time; switching between the two goes through setDusk below
+  // Started once per mount, in the mode on at the time; flipping the light/dark switch goes through setDusk below
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    sky.current = start(el, document.documentElement.dataset.skin === "firstlove-dusk");
+    sky.current = start(el, document.documentElement.dataset.theme === "dark");
     return () => {
       sky.current?.stop();
       sky.current = null;
