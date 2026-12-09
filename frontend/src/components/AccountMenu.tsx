@@ -5,8 +5,7 @@ import { useLogOut } from "../lib/logout";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
 import Avatar from "./Avatar";
-import BugReport from "./BugReport";
-import { IconAlert, IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
+import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
 import Sheet from "./Sheet";
 import Glider from "./Glider";
 
@@ -18,11 +17,10 @@ const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
 
 // The account button at the right of the top bar: your picture, plus your email on desktop.
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
-// Report a bug (components/BugReport.tsx), then Log out, and under them light or dark mode (System follows the device, and is the default). The Terms and Privacy links are in the footer at the bottom of every page (#61).
+// then Log out, and under them light or dark mode (System follows the device, and is the default). The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
 function AccountMenu({ email }: { email: string | undefined }) {
   const [open, setOpen] = useState(false);
-  const [reporting, setReporting] = useState(false);
   const me = useMe();
   const isPhone = useIsPhone();
   const navigate = useNavigate();
@@ -43,19 +41,6 @@ function AccountMenu({ email }: { email: string | undefined }) {
         >
           <IconUserCircle size={20} />
           Manage account
-        </button>
-      </li>
-      <li>
-        <button
-          type="button"
-          className="sheet-item"
-          onClick={() => {
-            close();
-            setReporting(true);
-          }}
-        >
-          <IconAlert size={20} />
-          Report a bug
         </button>
       </li>
       <li>
@@ -120,8 +105,6 @@ function AccountMenu({ email }: { email: string | undefined }) {
             {themes}
           </Dropdown>
         ))}
-
-      {reporting && <BugReport onClose={() => setReporting(false)} />}
     </div>
   );
 }

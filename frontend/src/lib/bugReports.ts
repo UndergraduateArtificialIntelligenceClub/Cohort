@@ -1,8 +1,8 @@
 import { supabase } from "./supabase";
 
-// Bug reports (supabase/migrations/20261225100000_bug_reports.sql): anyone can send one from the account menu
-// (components/BugReport.tsx), and the team reads them on /admin and pays coins for each, by how big it was. The
-// team never sees who sent one. No UI here.
+// Bug reports (supabase/migrations/20261225100000_bug_reports.sql): anyone can send one from the Report a bug page
+// (pages/ReportBug.tsx, linked in the footer), and the team reads them on /admin and pays coins for each, by how big
+// it was. The team never sees who sent one, except their own (20261228110000_review_own_bug_reports.sql). No UI here.
 
 export const MIN_REPORT = 10;
 export const MAX_REPORT = 2000;
@@ -27,13 +27,16 @@ export type TeamBugReport = MyBugReport & {
   // How many reports the same person has sent, and how many were paid: to spot someone farming coins
   sender_reports: number;
   sender_paid: number;
+  // I sent it (only ever about my own)
+  mine?: boolean;
 };
 
-export async function reportBug(body: string): Promise<void> {
+// `page`: the path of the page they were on before opening Report a bug. The path only: a query could hold
+// something private (an invite code, a search).
+export async function reportBug(body: string, page: string | null): Promise<void> {
   const { error } = await supabase.rpc("report_bug", {
     p_body: body,
-    // The path only: a query could hold something private (an invite code, a search)
-    p_page: window.location.pathname,
+    p_page: page,
     p_device: navigator.userAgent.slice(0, 300),
   });
   if (error) throw new Error(error.message);

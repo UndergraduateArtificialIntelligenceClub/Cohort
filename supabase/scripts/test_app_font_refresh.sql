@@ -60,7 +60,7 @@ BEGIN
     END;
     RAISE NOTICE 'ok: retired app fonts can''t be bought, the new fonts can';
 
-    -- Tangerine (20261227100000_tangerine_app_font.sql) is an app font, bought and worn like the others
+    -- Tangerine (20261228100000_tangerine_app_font.sql) is an app font, bought and worn like the others
     PERFORM public.buy_item('app-font-tangerine');
     PERFORM public.equip_item('app_font', 'app-font-tangerine');
     IF (SELECT app_font FROM public.equipped_items WHERE user_id = auth.uid()) IS DISTINCT FROM 'app-font-tangerine'

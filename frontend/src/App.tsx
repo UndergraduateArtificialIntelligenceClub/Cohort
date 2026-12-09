@@ -39,6 +39,7 @@ const Calendar = lazyPage(loadCalendar);
 const Invite = lazyPage(() => import("./pages/Invite"));
 const NotFound = lazyPage(() => import("./pages/NotFound"));
 const Privacy = lazyPage(() => import("./pages/Privacy"));
+const ReportBug = lazyPage(() => import("./pages/ReportBug"));
 const ResetPassword = lazyPage(() => import("./pages/ResetPassword"));
 const loadStudyBuddy = () => import("./pages/StudyBuddy");
 const StudyBuddy = lazyPage(loadStudyBuddy);
@@ -292,6 +293,7 @@ function App() {
               <Route path="/i/:code" element={<Invite key={userId} />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/privacy" element={<Privacy />} />
+              <Route path="/report-bug" element={<ReportBug />} />
               {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
               <Route path="/admin" element={<Admin />} />
               {/* A logged-out visitor's address is kept so it opens after login, so typing /login and signing in

@@ -1,4 +1,5 @@
--- Tests for bug reports: supabase/migrations/20261225100000_bug_reports.sql.
+-- Tests for bug reports: supabase/migrations/20261225100000_bug_reports.sql and
+-- 20261228110000_review_own_bug_reports.sql.
 --
 -- How to run: after running that migration, paste the whole file into Supabase → SQL Editor and run it, or
 -- `psql "$DATABASE_URL" -f supabase/scripts/test_bug_reports.sql`. One transaction, rolled back at the end.
@@ -94,14 +95,17 @@ BEGIN
         RAISE EXCEPTION 'FAIL: the reviewed list is wrong';
     END IF;
 
-    -- Tess can't pay her own
+    -- Tess can review her own, and the list says it's hers (20261228110000_review_own_bug_reports.sql), without
+    -- saying anything about Ada's
     INSERT INTO ids VALUES ('own', public.report_bug('A bug the team member found herself'));
-    BEGIN
-        PERFORM public.review_bug_report((SELECT id FROM ids WHERE name = 'own'), 500);
-        RAISE EXCEPTION 'FAIL: a team member paid her own report';
-    EXCEPTION WHEN raise_exception THEN
-        IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
-    END;
+    IF NOT (SELECT mine FROM public.admin_bug_reports() WHERE id = (SELECT id FROM ids WHERE name = 'own'))
+       OR (SELECT bool_or(mine) FROM public.admin_bug_reports() WHERE id <> (SELECT id FROM ids WHERE name = 'own')) THEN
+        RAISE EXCEPTION 'FAIL: the team list marks the wrong reports as mine';
+    END IF;
+    PERFORM public.review_bug_report((SELECT id FROM ids WHERE name = 'own'), 50, 'Fixed');
+    IF (SELECT coalesce(sum(amount), 0) FROM public.coin_ledger WHERE reason = 'bug_report' AND user_id = auth.uid()) <> 50 THEN
+        RAISE EXCEPTION 'FAIL: a team member couldn''t review her own report';
+    END IF;
 
     -- Ada sees what the team said, and got 300 coins once
     PERFORM set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000004a0', 'role', 'authenticated')::text, true);
@@ -124,7 +128,7 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN
         NULL;
     END;
-    RAISE NOTICE 'ok: the team pays or closes each report once, never their own, and the reporter sees it';
+    RAISE NOTICE 'ok: the team pays or closes each report once, their own too, and the reporter sees it';
 END;
 $$;
 

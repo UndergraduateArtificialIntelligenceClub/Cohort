@@ -1,4 +1,5 @@
--- Tangerine, a calligraphy script, as an app font. Run after 20261226100000_stuck_stickers.sql. Safe to run twice.
+-- Tangerine, a calligraphy script, as an app font. Run after 20261227100000_chat_typing_unread_line.sql. Safe to
+-- run twice. (It was 20261227100000_tangerine_app_font.sql, which clashed with that file's timestamp.)
 --
 -- App fonts are meant to stay easy to read at small sizes (20261217100000_app_fonts_floral.sql). Tangerine is the
 -- one exception, asked for on purpose: whoever buys it chooses to see the whole app in a script. Only they see it,

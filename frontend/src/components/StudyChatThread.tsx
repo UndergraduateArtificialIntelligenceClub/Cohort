@@ -385,6 +385,18 @@ function StudyChatThread({
     } else if (stickToBottom.current) list.scrollTop = list.scrollHeight;
   }, [historyReady, unreadLine, joinMarkers, messages, shownPending.length]);
 
+  // The list's box changes size after it was scrolled down: Up next or a notice loads above it, the window is
+  // resized, or a phone's keyboard opens. Reading the newest messages, stay on them.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [membership]);
+
   useEffect(() => {
     acknowledgeLatest();
   }, [acknowledgeLatest, messages]);

@@ -409,6 +409,7 @@ function BugRow({ report: r, onReviewed }: { report: TeamBugReport; onReviewed: 
 
   return (
     <li className="admin-bug">
+      {r.mine && <span className="admin-bug-mine">You sent this</span>}
       <p className="admin-bug-body">{r.body}</p>
       <p className="muted text-xs">
         {timeLabel(r.created_at)}
