@@ -17,11 +17,18 @@ const BAR_COLOR = { light: "#f5f5f1", dark: "#0d0d0c" };
 // watch dial can't be pale), Chrome only in light (liquid silver). While one is on, the page stays in its mode, so
 // that mode's rules in index.css apply and the other's never mix in, and the choice comes back when it's taken off.
 // Each one's --bg is here for the status bar. lib/shop.ts applySkin calls refreshTheme() when the theme changes, and
-// index.html's script repeats this list so a reload never flashes the other mode.
+// saves pinOf() on the device for index.html's script, so a reload never flashes the other mode. A new one-mode theme
+// is one line here.
 const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   stardust: { mode: "dark", bar: "#05060c" },
   chrome: { mode: "light", bar: "#d3d7dc" },
 };
+
+// What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch
+export function pinOf(skin: string): string | null {
+  const pinned = PINNED[skin];
+  return pinned ? `${pinned.mode}|${pinned.bar}` : null;
+}
 
 const listeners = new Set<() => void>();
 

@@ -1,0 +1,22 @@
+/* The lavender theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+:root[data-skin="lavender"] {
+  --bg: #f3f1fa;
+  --subtle: #e9e6f5;
+  --accent: #5f44b5;
+  --accent-subtle: #ebe6fa;
+  --accent-glow: #a690f0;
+}
+
+:root[data-skin="lavender"][data-theme="dark"] {
+  --bg: #0d0c12;
+  --surface: #16141f;
+  --subtle: #201d2c;
+  --accent: #bba8ff;
+  --accent-subtle: #221c3a;
+  --accent-glow: #7d63e0;
+  --primary: #5f44b5;
+  --primary-hover: #694dc2;
+  --bubble-mine: #2f2654;
+}

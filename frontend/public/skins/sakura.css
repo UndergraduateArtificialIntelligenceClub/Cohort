@@ -1,0 +1,22 @@
+/* The sakura theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+:root[data-skin="sakura"] {
+  --bg: #faf1f3;
+  --subtle: #f3e5e9;
+  --accent: #b2325a;
+  --accent-subtle: #f8e3ea;
+  --accent-glow: #f08bab;
+}
+
+:root[data-skin="sakura"][data-theme="dark"] {
+  --bg: #110b0d;
+  --surface: #1b1316;
+  --subtle: #261b1f;
+  --accent: #ff9bbb;
+  --accent-subtle: #34161f;
+  --accent-glow: #d9507b;
+  --primary: #a8335a;
+  --primary-hover: #b33862;
+  --bubble-mine: #47202e;
+}

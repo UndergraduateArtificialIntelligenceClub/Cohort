@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
+// The app's stylesheet is linked in index.html, ahead of the shop theme's (lib/shop.ts)
 // Light or dark mode, set before the first render
 import './lib/theme'
 // The theme bought in the shop, from this device, so it's there from the first frame (lib/shop.ts)
