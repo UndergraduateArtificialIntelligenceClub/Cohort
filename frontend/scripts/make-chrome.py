@@ -1,7 +1,7 @@
 """Draws the Chrome theme's page art: liquid silver, like poured mercury.
 
-It's rendered the way chrome actually looks. A flowing height map (long diagonal folds, pushed around by slow
-swirls) is lit as a mirror: every point reflects a photo studio around it, a big bright softbox overhead, a window
+It's rendered the way chrome actually looks. A flowing height map (folds twisted around a few swirl points and
+pushed around by three layers of slow waves, so they curl, loop and ruffle like poured metal) is lit as a mirror: every point reflects a photo studio around it, a big bright softbox overhead, a window
 to one side and a dark horizon band. Flat metal reflects the softbox (bright silver), and the steeper a fold, the
 lower it looks, until it catches the dark horizon line. That's where chrome's crisp black edges and white
 highlights come from. A little cool blue sits in the shadows, as in real polished metal.
@@ -34,23 +34,43 @@ def waves(x, y, rng, n, fmin, fmax):
     return out / n
 
 
+def swirl(x, y, rng, n, size):
+    """Twist the plane around a few random points, strongest at the middle of each, so folds curl into loops."""
+    for _ in range(n):
+        cx, cy = rng.uniform(-3.2, 3.2), rng.uniform(-2.4, 2.4)
+        r = rng.uniform(0.6, 1.0) * size
+        turn = rng.choice([-1, 1]) * rng.uniform(1.4, 2.6)
+        dx, dy = x - cx, y - cy
+        a = turn * np.exp(-(dx * dx + dy * dy) / (r * r))
+        c, s = np.cos(a), np.sin(a)
+        x, y = cx + dx * c - dy * s, cy + dx * s + dy * c
+    return x, y
+
+
 def height(x, y, rng):
-    """Liquid folds: parallel diagonal ridges whose path is bent by two layers of slow swirls (domain warping)."""
-    wx = waves(x, y, rng, 7, 0.6, 1.6)
-    wy = waves(x, y, rng, 7, 0.6, 1.6)
-    x1, y1 = x + 1.1 * wx, y + 1.1 * wy
-    vx = waves(x1, y1, rng, 6, 1.4, 3.0)
-    vy = waves(x1, y1, rng, 6, 1.4, 3.0)
-    x2, y2 = x1 + 0.45 * vx, y1 + 0.45 * vy
+    """Liquid folds: ridges whose path is bent by swirls and three layers of slow waves (domain warping), so they
+    curl, loop back and ruffle instead of running in straight bands."""
+    x0, y0 = swirl(x, y, rng, 7, 1.5)
+    wx = waves(x0, y0, rng, 8, 0.5, 1.4)
+    wy = waves(x0, y0, rng, 8, 0.5, 1.4)
+    x1, y1 = x0 + 2.0 * wx, y0 + 2.0 * wy
+    vx = waves(x1, y1, rng, 7, 1.2, 2.6)
+    vy = waves(x1, y1, rng, 7, 1.2, 2.6)
+    x2, y2 = x1 + 0.9 * vx, y1 + 0.9 * vy
+    ux = waves(x2, y2, rng, 6, 2.4, 4.5)
+    uy = waves(x2, y2, rng, 6, 2.4, 4.5)
+    x3, y3 = x2 + 0.32 * ux, y2 + 0.32 * uy
     th = np.radians(-28)
-    along = x2 * np.cos(th) + y2 * np.sin(th)
-    across = -x2 * np.sin(th) + y2 * np.cos(th)
-    h = np.sin(3.4 * across + 0.9 * np.sin(1.3 * along))
-    h += 0.45 * np.sin(6.1 * across + 2.0 * wy + 0.6 * along)
-    h += 0.18 * np.sin(11.0 * across - 1.5 * vx)
+    along = x3 * np.cos(th) + y3 * np.sin(th)
+    across = -x3 * np.sin(th) + y3 * np.cos(th)
+    h = np.sin(3.0 * across + 1.4 * np.sin(1.1 * along))
+    # A second set of folds at an angle to the first, so they cross and pinch into ruffles
+    h += 0.55 * np.sin(4.2 * (0.55 * along + 0.83 * across) + 2.5 * wy)
+    # Fine ripples riding on the big folds
+    h += 0.12 * np.sin(8.0 * across + 3.0 * vx)
     # Round the crests, so they read as thick liquid rather than corrugated sheet, then lay slow swells over it so
     # the flat pools between folds shade gently instead of sitting at one grey
-    return np.tanh(1.4 * h) + 0.55 * waves(x, y, rng, 9, 1.2, 2.6)
+    return np.tanh(1.3 * h) + 0.5 * waves(x, y, rng, 9, 1.2, 2.6)
 
 
 # The studio, by how high the reflected ray points: 1 is straight up into the softbox, 0 the horizon, below that the
@@ -87,7 +107,7 @@ def render(w, h, scale, seed=SEED, strength=1.0):
 
     # Surface normal from the slope
     dzdy, dzdx = np.gradient(z, 1 / (SS * scale))
-    k = 0.26 * strength
+    k = 0.22 * strength
     nx, ny, nz = -k * dzdx, -k * dzdy, np.ones_like(z)
     inv = 1 / np.sqrt(nx**2 + ny**2 + nz**2)
     nx, ny, nz = nx * inv, ny * inv, nz * inv
