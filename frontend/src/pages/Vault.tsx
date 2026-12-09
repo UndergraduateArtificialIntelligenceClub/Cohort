@@ -157,10 +157,11 @@ function Terminal() {
         {opened && (
           <div className="vault-prize looks-live">
             <BadgeMark badge="secret" size={112} />
-            <p className="vault-prize-title">Aura</p>
+            <p className="vault-prize-title">You found the secret.</p>
             <p className="vault-prize-body">
-              You broke into the vault. The Aura badge and the Aura frame are yours, plus 50 coins. Almost nobody will
-              ever have these.
+              The ? badge is yours, and so is <span className="name-glitch" data-text="Aura">Aura</span>: your name now
+              glitches for everyone you chat with. Wear it from the Locker. Plus 50 coins. Don't tell anyone how you got
+              here.
             </p>
             <div className="vault-prize-actions">
               <Link to="/locker?tab=badges" className="btn btn-primary">
