@@ -10980,20 +10980,20 @@ em-emoji-picker {
    the switch in the account menu doesn't change it. Everything here builds on light mode.
    ========================================================= */
 :root[data-skin="chrome"] {
-  --bg: #e4e7eb;
+  --bg: #d3d7dc;
   --surface: #fbfcfd;
-  --subtle: #eef0f3;
-  --border: #d5d9de;
+  --subtle: #eceef1;
+  --border: #cdd2d8;
   --border-strong: #c1c7ce;
   --border-hover: #a6adb6;
-  --input-border: #737b85;
-  --input-border-hover: #5f6670;
+  --input-border: #666d76;
+  --input-border-hover: #535a63;
   --ink: #0e1013;
   --ink-hover: #2a2e34;
-  --ink-2: #454a52;
-  --ink-3: #4b5158;
+  --ink-2: #33383e;
+  --ink-3: #3d4248;
   /* Steel blue, the cool cast in the art's shadows */
-  --accent: #264a6b;
+  --accent: #1f4160;
   --accent-subtle: #e1e8f0;
   --accent-glow: #9cc3e6;
   --primary: #15181c;
@@ -11011,9 +11011,9 @@ em-emoji-picker {
     0 2px 6px rgba(20, 24, 30, 0.08),
     0 22px 50px -12px rgba(20, 24, 30, 0.34);
   --scrim: rgba(16, 19, 24, 0.34);
-  /* The frost over the art where text sits: the folds still show through as a sheen, and --ink-3 keeps 4.5:1 over
-     the darkest of them */
-  --chrome-frost: color-mix(in srgb, #e8ebef 86%, transparent);
+  /* The frost over the art where text sits: thin and silver, so the page reads as brushed metal and the folds show
+     through, and --ink-3 still keeps 4.5:1 over the darkest of them */
+  --chrome-frost: color-mix(in srgb, #d8dce1 80%, transparent);
   --chrome-art: url("/skins/chrome-wide.webp");
   /* Black chrome: a dark bar with a bright lip on top and the horizon line across the middle. White text keeps 6:1
      on its lightest part. */
@@ -11031,10 +11031,10 @@ em-emoji-picker {
   /* Clear behind the nav, frosted by the time the page title starts (about 110px down on a phone) */
   :root[data-skin="chrome"] body::before {
     background:
-      linear-gradient(180deg, transparent 0, color-mix(in srgb, #e8ebef 34%, transparent) 44px, var(--chrome-frost) 104px) top / 100% 104px no-repeat,
+      linear-gradient(180deg, transparent 0, color-mix(in srgb, #d8dce1 30%, transparent) 44px, var(--chrome-frost) 104px) top / 100% 104px no-repeat,
       linear-gradient(var(--chrome-frost), var(--chrome-frost)) bottom / 100% calc(100% - 104px) no-repeat,
       var(--chrome-art) center / cover no-repeat,
-      #c8cdd3;
+      #9aa0a7;
   }
 
   /* Wide enough for margins beside the page: frost only the page's column, so the chrome runs down both sides */
@@ -11043,7 +11043,7 @@ em-emoji-picker {
       background:
         linear-gradient(90deg, transparent calc(50% - 780px), var(--chrome-frost) calc(50% - 600px), var(--chrome-frost) calc(50% + 600px), transparent calc(50% + 780px)),
         var(--chrome-art) center / cover no-repeat,
-        #c8cdd3;
+        #9aa0a7;
     }
   }
 
@@ -11093,7 +11093,7 @@ em-emoji-picker {
   /* Chrome lettering on page titles: dark metal with the horizon line through the middle. Its lightest part keeps
      4.5:1 on the page. Titles only, where the letters are big. */
   :root[data-skin="chrome"] .page-title {
-    background: linear-gradient(180deg, #4a5058 0%, #15181c 46%, #0b0d10 50%, #4b5158 54%, #23272d 100%);
+    background: linear-gradient(180deg, #3d4248 0%, #15181c 46%, #0b0d10 50%, #3d4248 54%, #1b1e23 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

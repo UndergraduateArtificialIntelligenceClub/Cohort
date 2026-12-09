@@ -1,7 +1,7 @@
 """Draws the Chrome theme's page art: liquid silver, like poured mercury.
 
-It's rendered the way chrome actually looks. A flowing height map (folds twisted around a few swirl points and
-pushed around by three layers of slow waves, so they curl, loop and ruffle like poured metal) is lit as a mirror: every point reflects a photo studio around it, a big bright softbox overhead, a window
+It's rendered the way chrome actually looks. A flowing height map (long folds packed close like rippled foil,
+pushed around by slow waves so they bunch and pinch) is lit as a mirror: every point reflects a photo studio around it, a big bright softbox overhead, a window
 to one side and a dark horizon band. Flat metal reflects the softbox (bright silver), and the steeper a fold, the
 lower it looks, until it catches the dark horizon line. That's where chrome's crisp black edges and white
 highlights come from. A little cool blue sits in the shadows, as in real polished metal.
@@ -34,43 +34,24 @@ def waves(x, y, rng, n, fmin, fmax):
     return out / n
 
 
-def swirl(x, y, rng, n, size):
-    """Twist the plane around a few random points, strongest at the middle of each, so folds curl into loops."""
-    for _ in range(n):
-        cx, cy = rng.uniform(-3.2, 3.2), rng.uniform(-2.4, 2.4)
-        r = rng.uniform(0.6, 1.0) * size
-        turn = rng.choice([-1, 1]) * rng.uniform(1.4, 2.6)
-        dx, dy = x - cx, y - cy
-        a = turn * np.exp(-(dx * dx + dy * dy) / (r * r))
-        c, s = np.cos(a), np.sin(a)
-        x, y = cx + dx * c - dy * s, cy + dx * s + dy * c
-    return x, y
-
-
 def height(x, y, rng):
-    """Liquid folds: ridges whose path is bent by swirls and three layers of slow waves (domain warping), so they
-    curl, loop back and ruffle instead of running in straight bands."""
-    x0, y0 = swirl(x, y, rng, 7, 1.5)
-    wx = waves(x0, y0, rng, 8, 0.5, 1.4)
-    wy = waves(x0, y0, rng, 8, 0.5, 1.4)
-    x1, y1 = x0 + 2.0 * wx, y0 + 2.0 * wy
-    vx = waves(x1, y1, rng, 7, 1.2, 2.6)
-    vy = waves(x1, y1, rng, 7, 1.2, 2.6)
-    x2, y2 = x1 + 0.9 * vx, y1 + 0.9 * vy
-    ux = waves(x2, y2, rng, 6, 2.4, 4.5)
-    uy = waves(x2, y2, rng, 6, 2.4, 4.5)
-    x3, y3 = x2 + 0.32 * ux, y2 + 0.32 * uy
-    th = np.radians(-28)
-    along = x3 * np.cos(th) + y3 * np.sin(th)
-    across = -x3 * np.sin(th) + y3 * np.cos(th)
-    h = np.sin(3.0 * across + 1.4 * np.sin(1.1 * along))
-    # A second set of folds at an angle to the first, so they cross and pinch into ruffles
-    h += 0.55 * np.sin(4.2 * (0.55 * along + 0.83 * across) + 2.5 * wy)
-    # Fine ripples riding on the big folds
-    h += 0.12 * np.sin(8.0 * across + 3.0 * vx)
+    """Liquid folds: long, broad, nearly level ridges, like rippled foil, whose path is bent by two layers of
+    slow waves (domain warping) so they bunch, pinch and flow instead of running dead straight."""
+    wx = waves(x, y, rng, 7, 0.6, 1.6)
+    wy = waves(x, y, rng, 7, 0.6, 1.6)
+    x1, y1 = x + 1.0 * wx, y + 1.0 * wy
+    vx = waves(x1, y1, rng, 6, 1.4, 3.0)
+    vy = waves(x1, y1, rng, 6, 1.4, 3.0)
+    x2, y2 = x1 + 0.4 * vx, y1 + 0.4 * vy
+    th = np.radians(-14)
+    along = x2 * np.cos(th) + y2 * np.sin(th)
+    across = -x2 * np.sin(th) + y2 * np.cos(th)
+    h = np.sin(3.2 * across + 1.0 * np.sin(1.2 * along))
+    h += 0.45 * np.sin(5.8 * across + 2.2 * wy + 0.7 * along)
+    h += 0.16 * np.sin(10.0 * across - 1.8 * vx)
     # Round the crests, so they read as thick liquid rather than corrugated sheet, then lay slow swells over it so
     # the flat pools between folds shade gently instead of sitting at one grey
-    return np.tanh(1.3 * h) + 0.5 * waves(x, y, rng, 9, 1.2, 2.6)
+    return np.tanh(1.4 * h) + 0.45 * waves(x, y, rng, 9, 1.2, 2.6)
 
 
 # The studio, by how high the reflected ray points: 1 is straight up into the softbox, 0 the horizon, below that the
@@ -83,12 +64,12 @@ ENV = [
     (0.16, "#1b1e23"),
     (0.27, "#0c0e11"),
     (0.36, "#3d434b"),
-    (0.50, "#a3aab3"),
-    (0.64, "#f4f6f8"),
-    (0.72, "#ffffff"),
-    (0.82, "#d3d8de"),
-    (0.93, "#b4bbc4"),
-    (1.00, "#c6ccd3"),
+    (0.50, "#959ba3"),
+    (0.62, "#e4e7ea"),
+    (0.68, "#ffffff"),
+    (0.76, "#b4b9bf"),
+    (0.90, "#8b9198"),
+    (1.00, "#a1a7ae"),
 ]
 
 
@@ -122,7 +103,7 @@ def render(w, h, scale, seed=SEED, strength=1.0):
     # The softbox is brighter toward its top-left corner, so even the gentle swells in the flat pools shade from
     # pale to deeper silver instead of sitting at one grey
     tilt = np.clip(-0.55 * rx - 0.75 * ry, -0.5, 0.5) * np.clip(rz, 0, 1)
-    img = img + tilt[..., None] * 0.85
+    img = img + tilt[..., None] * 0.6
 
     # A window up and to the left: a sharp white glint on folds that face it
     side = np.sqrt(rx**2 + ry**2) + 1e-6
@@ -132,7 +113,7 @@ def render(w, h, scale, seed=SEED, strength=1.0):
 
     # Cool blue in the darks, a touch warm-white in the brights, like polished steel under studio light
     lum = img.mean(axis=-1, keepdims=True)
-    cool = np.array([0.91, 0.955, 1.03])
+    cool = np.array([0.95, 0.975, 1.01])
     img = img * (cool + (1 - cool) * np.clip(lum, 0, 1))
 
     img = np.clip(img, 0, 1) ** 1.0
@@ -142,9 +123,9 @@ def render(w, h, scale, seed=SEED, strength=1.0):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    render(2000, 1250, 260).save(os.path.join(OUT, "chrome-wide.webp"), quality=82, method=6)
-    render(1080, 2160, 260).save(os.path.join(OUT, "chrome-tall.webp"), quality=82, method=6)
-    render(360, 300, 150).save(os.path.join(OUT, "chrome-thumb.webp"), quality=80, method=6)
+    render(2000, 1250, 300).save(os.path.join(OUT, "chrome-wide.webp"), quality=82, method=6)
+    render(1080, 2160, 300).save(os.path.join(OUT, "chrome-tall.webp"), quality=82, method=6)
+    render(360, 300, 170).save(os.path.join(OUT, "chrome-thumb.webp"), quality=80, method=6)
     for name in ("chrome-wide.webp", "chrome-tall.webp", "chrome-thumb.webp"):
         print(name, os.path.getsize(os.path.join(OUT, name)) // 1024, "KB")
 

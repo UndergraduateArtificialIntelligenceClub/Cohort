@@ -20,7 +20,7 @@ const BAR_COLOR = { light: "#f5f5f1", dark: "#0d0d0c" };
 // index.html's script repeats this list so a reload never flashes the other mode.
 const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   stardust: { mode: "dark", bar: "#05060c" },
-  chrome: { mode: "light", bar: "#e4e7eb" },
+  chrome: { mode: "light", bar: "#d3d7dc" },
 };
 
 const listeners = new Set<() => void>();
