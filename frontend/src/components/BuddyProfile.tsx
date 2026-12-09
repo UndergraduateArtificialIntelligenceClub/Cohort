@@ -65,7 +65,7 @@ function BuddyProfile({ matchId, name, look, course, flair, onClose, onBlock, on
           </p>
           {flair && flair.badges.length > 0 && (
             <div className="my-2 flex justify-center">
-              <PinnedBadges badges={flair.badges} size={30} />
+              <PinnedBadges badges={flair.badges} size={30} number={flair.founder_number} />
             </div>
           )}
           <p className="muted text-sm">

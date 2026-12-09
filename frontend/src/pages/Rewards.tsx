@@ -324,7 +324,7 @@ function Rewards() {
             <IconPin size={14} />
           </button>
         )}
-        <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} />
+        <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} number={memberNumber} />
         <span className="name">{meta.name}</span>
         <span className="how">
           {(b.badge === "first-100" || b.badge === "first-500") && b.earned_at && memberNumber
@@ -710,7 +710,7 @@ function Rewards() {
                 <FlairName name={name} flair={shownFlair} withTitle />
               </div>
               <div className="mt-2">
-                <PinnedBadges badges={shownFlair.badges} size={26} />
+                <PinnedBadges badges={shownFlair.badges} size={26} number={memberNumber} />
               </div>
             </div>
             <div className="preview-bubble">

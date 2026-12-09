@@ -54,6 +54,7 @@ const Rewards = lazyPage(loadRewards);
 const Terms = lazyPage(() => import("./pages/Terms"));
 const loadUpload = () => import("./pages/Upload");
 const Upload = lazyPage(loadUpload);
+const Vault = lazyPage(() => import("./pages/Vault"));
 const Wrapped = lazyPage(() => import("./pages/Wrapped"));
 
 // Which link brought this visitor (?utm_source=...), saved before they log in. See lib/metrics.ts.
@@ -312,6 +313,8 @@ function App() {
               <Route path="/report-bug" element={<ReportBug />} />
               {/* Launch metrics for the team. Not in the nav; only people in metrics_admins can load it. */}
               <Route path="/admin" element={<Admin />} />
+              {/* Only opens from the crack on the 404 page; otherwise it's the 404 page */}
+              <Route path="/vault" element={<Vault key={userId} />} />
               {/* A logged-out visitor's address is kept so it opens after login, so typing /login and signing in
                   lands here. Send that, Forgot password's address (Login.tsx) and addresses people guess for the
                   calendar, to the calendar. */}

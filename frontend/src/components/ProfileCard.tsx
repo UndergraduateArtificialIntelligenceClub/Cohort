@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useMe } from "../lib/avatar";
-import { BADGES, loadBadges, type Badge } from "../lib/coins";
+import { BADGES, loadBadges, useMemberNumber, type Badge } from "../lib/coins";
 import { flairOf, pinBadges, useLook } from "../lib/shop";
 import Avatar from "./Avatar";
 import { BadgeMark, FlairName, Framed, PinnedBadges } from "./Flair";
@@ -15,6 +15,7 @@ import Sheet from "./Sheet";
 export default function ProfileCard() {
   const me = useMe();
   const look = useLook();
+  const number = useMemberNumber();
   const [badges, setBadges] = useState<Badge[] | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [naming, setNaming] = useState(false);
@@ -64,7 +65,7 @@ export default function ProfileCard() {
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {flair.badges.length > 0 ? (
-              <PinnedBadges badges={flair.badges} size={28} />
+              <PinnedBadges badges={flair.badges} size={28} number={number} />
             ) : (
               <span className="muted text-sm">{earned.length > 0 ? "No badges pinned" : "No badges yet"}</span>
             )}
@@ -91,13 +92,23 @@ export default function ProfileCard() {
       </p>
 
       {naming && <NameEditor onClose={() => setNaming(false)} />}
-      {choosing && <PinBadges earned={earned} pinned={flair.badges} onClose={() => setChoosing(false)} />}
+      {choosing && <PinBadges earned={earned} pinned={flair.badges} number={number} onClose={() => setChoosing(false)} />}
     </section>
   );
 }
 
 // Pick up to 3 earned badges to show on your profile
-function PinBadges({ earned, pinned, onClose }: { earned: Badge[]; pinned: string[]; onClose: () => void }) {
+function PinBadges({
+  earned,
+  pinned,
+  number,
+  onClose,
+}: {
+  earned: Badge[];
+  pinned: string[];
+  number: number | null;
+  onClose: () => void;
+}) {
   const [picked, setPicked] = useState<string[]>(pinned);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -120,7 +131,7 @@ function PinBadges({ earned, pinned, onClose }: { earned: Badge[]; pinned: strin
               disabled={!on && picked.length >= 3}
               onClick={() => toggle(b.badge)}
             >
-              <BadgeMark badge={b.badge} size={44} />
+              <BadgeMark badge={b.badge} size={44} number={number} />
               <span className="text-sm font-semibold">{BADGES[b.badge].name}</span>
               {on && (
                 <span className="pin-check" aria-hidden="true">
