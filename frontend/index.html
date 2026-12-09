@@ -20,15 +20,21 @@
     <script>
       (function () {
         var saved = null;
+        var skin = null;
         try {
           saved = localStorage.getItem("cohort:theme");
+          skin = localStorage.getItem("cohort:skin");
         } catch (e) {}
-        var dark = saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        // The theme bought in the shop, so its colors are there from the first paint too (src/lib/shop.ts)
+        if (skin) document.documentElement.dataset.skin = skin;
+        // Stardust, from the shop, is dark only (ALWAYS_DARK in src/lib/theme.ts, with its --bg)
+        var skinBar = skin === "stardust" ? "#05060c" : null;
+        var dark = !!skinBar || saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
         // A saved choice can differ from the phone's mode, so both status bar colors follow it
-        if (saved === "dark" || saved === "light") {
+        if (skinBar || saved === "dark" || saved === "light") {
           var metas = document.querySelectorAll('meta[name="theme-color"]');
-          for (var i = 0; i < metas.length; i++) metas[i].content = dark ? "#0d0d0c" : "#f5f5f1";
+          for (var i = 0; i < metas.length; i++) metas[i].content = skinBar || (dark ? "#0d0d0c" : "#f5f5f1");
         }
       })();
     </script>

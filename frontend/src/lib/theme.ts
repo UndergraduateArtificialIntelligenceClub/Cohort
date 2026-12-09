@@ -13,6 +13,12 @@ const DARK = window.matchMedia("(prefers-color-scheme: dark)");
 // --bg in index.css, for the phone's status bar and browser chrome
 const BAR_COLOR = { light: "#f5f5f1", dark: "#0d0d0c" };
 
+// Shop themes that only come in dark (Stardust: a black glitter watch dial can't be pale). While one is on, the page
+// is dark whatever is picked in the account menu, so every dark-mode rule in index.css applies too, and the choice
+// comes back when it's taken off. Each one's --bg is here for the status bar. lib/shop.ts applySkin calls
+// refreshTheme() when the theme changes, and index.html's script repeats this list so a reload never flashes light.
+const ALWAYS_DARK: Record<string, string> = { stardust: "#05060c" };
+
 const listeners = new Set<() => void>();
 
 function readTheme(): Theme {
@@ -34,14 +40,20 @@ const REVEAL_MS = 520;
 // Where on screen the switch was pressed, so the new colors spread out from there. Null: fade the whole page.
 type Origin = { x: number; y: number } | null;
 
+// The mode last asked for. A switch with a glide (below) lands a moment later, so this, not <html data-theme>, is
+// what a second switch right after it compares with (trying Stardust on in the shop and straight off again)
+let asked = document.documentElement.dataset.theme;
+
 function apply(origin: Origin = null) {
-  const resolved = theme === "system" ? (DARK.matches ? "dark" : "light") : theme;
   const root = document.documentElement;
+  const skinBar = ALWAYS_DARK[root.dataset.skin ?? ""];
+  const resolved = skinBar ? "dark" : theme === "system" ? (DARK.matches ? "dark" : "light") : theme;
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-    meta.setAttribute("content", BAR_COLOR[resolved]);
+    meta.setAttribute("content", skinBar ?? BAR_COLOR[resolved]);
   }
   // index.html already set it before the first paint
-  if (root.dataset.theme === resolved) return;
+  if (asked === resolved) return;
+  asked = resolved;
   // Switch in one step: buttons with color transitions would otherwise fade over late and flash pale on dark for a
   // moment. index.css turns transitions off while this is set; it's cleared once the new colors have painted.
   const swap = () => {
@@ -99,6 +111,11 @@ DARK.addEventListener("change", () => apply());
 window.addEventListener("storage", (e) => {
   if (e.key === KEY || e.key === null) update(readTheme());
 });
+
+// The shop theme changed (lib/shop.ts applySkin): an always-dark one may have gone on or come off
+export function refreshTheme() {
+  apply();
+}
 
 // `from`: the button that was pressed, so the new colors spread out from it
 export function setTheme(next: Theme, from?: Element) {

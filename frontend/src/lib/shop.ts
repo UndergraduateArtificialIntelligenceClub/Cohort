@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { setBalance } from "./coins";
 import { supabase, supabaseConfigured } from "./supabase";
+import { refreshTheme } from "./theme";
 
 // The shop: app themes, avatar frames, name colors, titles, name fonts and tick confetti, bought with coins
 // (lib/coins.ts). No UI here; pages/Rewards.tsx draws it. Prices, and which badge unlocks an item, are in the
@@ -34,7 +35,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall";
+  pattern?: "floral" | "snowfall" | "stardust";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -58,6 +59,9 @@ export const ITEMS: Item[] = [
   { id: "theme-gold", kind: "theme", name: "Gilded", swatch: ["#f8f4ea", "#fffdf7", "#8a6510", "#e3bf5a"] },
   { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral" },
   { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
+  // Dark only, whatever the account menu says (ALWAYS_DARK in lib/theme.ts), and it glints as the page moves
+  // (components/StardustShine.tsx)
+  { id: "theme-stardust", kind: "theme", name: "Stardust", swatch: ["#05060c", "#0c0e19", "#aebcff", "#dfe4f0"], pattern: "stardust" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
@@ -234,6 +238,8 @@ export function applySkin(theme: string | null, remember = true) {
   const skin = theme?.replace(/^theme-/, "") ?? "";
   if (skin) document.documentElement.dataset.skin = skin;
   else delete document.documentElement.dataset.skin;
+  // Stardust is dark only (ALWAYS_DARK in lib/theme.ts)
+  refreshTheme();
   if (!remember) return;
   try {
     if (skin) localStorage.setItem(SKIN_KEY, skin);
@@ -247,6 +253,7 @@ export function applySavedSkin() {
   try {
     const skin = localStorage.getItem(SKIN_KEY);
     if (skin) document.documentElement.dataset.skin = skin;
+    refreshTheme();
     applyAppFont(localStorage.getItem(APP_FONT_KEY), false);
   } catch {
     // Storage blocked
