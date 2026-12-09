@@ -1,0 +1,159 @@
+/* The First Love theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). Its after-sunset twin is firstlove-dusk.css. */
+
+/* =========================================================
+   First Love: the last light on the sea, at golden hour. Behind the page the low sun breaks into gold across the
+   water, the shoreline washes in and out, and the far water melts into a soft lens blur, all the time
+   (components/FirstLoveSky.tsx, drawn by the graphics card). Honey and peach, faded-film creams, burnt-sienna
+   buttons.
+
+   The water shows at full strength behind the nav and, on wide screens, in the margins beside the page, and through a
+   warm cream mist where text sits. Under the mist the water is never darker than 0.65 relative luminance (the shader
+   holds it there, FLOOR in FirstLoveSky.tsx), and every text color here is 4.5:1 or more against that: --ink-3 5.0,
+   --accent 4.8, --warn 4.6. On panels everything is 6:1 or more.
+
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over water that moves every frame it
+   would have to be redone every frame. They're a little more solid instead.
+
+   Light only: lib/theme.ts (PINNED) keeps the page in light mode under it. Everything here builds on light mode.
+   ========================================================= */
+
+:root[data-skin="firstlove"] {
+  --bg: #f6e8d8;
+  --surface: #fffaf3;
+  --subtle: #f8ece0;
+  --border: #efdccb;
+  --border-strong: #e3cbb6;
+  --border-hover: #cfb19a;
+  --input-border: #8c6b5c;
+  --input-border-hover: #775849;
+  --ink: #2b1a14;
+  --ink-hover: #452c22;
+  --ink-2: #5a3c30;
+  --ink-3: #6a4a3d;
+  /* Burnt sienna, the sun low in the water, deep enough to read as text */
+  --accent: #963514;
+  --accent-subtle: #f9e3d3;
+  --accent-glow: #f0a868;
+  --gold: #6b4705;
+  --gold-subtle: #fbeed8;
+  --danger: #a3241c;
+  --danger-subtle: #fbe4df;
+  --warn: #8a4510;
+  --warn-subtle: #fbe9d8;
+  /* White on these is 5:1 or more (6.3 at rest, 5.4 on the hover) */
+  --primary: #a63e1d;
+  --primary-hover: #b4492a;
+  --on-primary: #ffffff;
+  --bubble-mine: #8f3519;
+  --on-bubble-mine: #ffffff;
+  --btn-border: #ead6c4;
+  --btn-border-hover: #dcc1ab;
+  --chip-border: #ecd9c8;
+  --grid-line: #f1e2d3;
+  --glass-blur: none;
+
+  /* Every panel has a bright rim and a warm glow under it, as if the sun were behind it */
+  --shadow-sm: 0 0 0 1px rgba(255, 250, 240, 0.6), 0 1px 2px rgba(110, 50, 20, 0.07);
+  --shadow-panel:
+    0 0 0 1px rgba(255, 250, 240, 0.7),
+    0 1px 2px rgba(110, 50, 20, 0.07),
+    0 18px 40px -20px rgba(190, 100, 40, 0.38);
+  --shadow-float:
+    0 0 0 1px rgba(255, 250, 240, 0.65),
+    0 2px 6px rgba(110, 50, 20, 0.09),
+    0 24px 56px -14px rgba(170, 80, 30, 0.4);
+  --scrim: rgba(70, 30, 12, 0.32);
+}
+
+@layer components {
+  /* What shows until the water's first frame (and instead of it, without WebGL): the misted cream with the sun's
+     glow in the top corner. It's no darker than the mist the water is held to, so text reads the same on it. */
+  :root[data-skin="firstlove"] body::before {
+    background:
+      radial-gradient(900px 520px at 78% -120px, rgba(255, 214, 160, 0.75), transparent 70%),
+      radial-gradient(700px 420px at 0% 110%, rgba(255, 196, 170, 0.35), transparent 70%),
+      var(--bg);
+  }
+
+  /* The water: one canvas behind the page (FirstLoveSky.tsx). It fades in once its first frame is drawn. */
+  .firstlove-sky {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100lvh;
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  /* Warm glass on the nav and tab bars, solid enough to stand in for the blur */
+  :root[data-skin="firstlove"] .nav,
+  :root[data-skin="firstlove"] .bottom-tabs {
+    border-color: rgba(255, 246, 234, 0.8);
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root[data-skin="firstlove"] .nav {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 1px 2px rgba(110, 50, 20, 0.05),
+      0 10px 24px -14px rgba(190, 100, 40, 0.16);
+  }
+
+  :root[data-skin="firstlove"] .overlay,
+  :root[data-skin="firstlove"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Panels: cream, warmer at the top where the light falls */
+  :root[data-skin="firstlove"] .panel {
+    background: linear-gradient(180deg, #fffaf0 0%, var(--surface) 40%, #fffaf5 100%);
+  }
+
+  /* The main button: the sun going down into the water. White is 5:1 or more everywhere on it. */
+  :root[data-skin="firstlove"] .btn-primary {
+    border-color: #8a3216;
+    background: linear-gradient(160deg, #b4502a 0%, #a63e1d 50%, #8a3216 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 226, 196, 0.45),
+      0 1px 2px rgba(90, 30, 10, 0.25),
+      0 8px 20px -8px rgba(200, 100, 40, 0.55);
+  }
+
+  :root[data-skin="firstlove"] .btn-primary:hover:not(:disabled) {
+    border-color: #96391a;
+    background: linear-gradient(160deg, #b8552e 0%, #ad4422 50%, #93381a 100%);
+  }
+
+  :root[data-skin="firstlove"] .bubble.mine {
+    background: linear-gradient(160deg, #a2421f 0%, var(--bubble-mine) 55%, #7e2e15 100%);
+  }
+
+  /* Page titles: lettered from deep sienna to the sun's color. Each end keeps 4.5:1 on the mist at its darkest. */
+  :root[data-skin="firstlove"] .page-title {
+    background: linear-gradient(100deg, #6e2a10 0%, #963514 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* The Locker's coin card: the sea after the sun has set, with the gold glow kept. Its white text keeps 5.5:1 or
+     more on the lightest corner. */
+  :root[data-skin="firstlove"] .rw-hero {
+    background:
+      radial-gradient(80% 120% at 100% 0%, rgba(255, 196, 120, 0.28), transparent 60%),
+      linear-gradient(160deg, #241210 0%, #3d1c12 55%, #6a2d15 100%);
+  }
+
+  :root[data-skin="firstlove"] ::selection {
+    background: #f6cfae;
+    color: var(--ink);
+  }
+}

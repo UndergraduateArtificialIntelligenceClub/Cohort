@@ -27,6 +27,7 @@ import SearchPalette from "./components/SearchPalette";
 import StardustShine from "./components/StardustShine";
 import StormWeather from "./components/StormWeather";
 import BatFlock from "./components/BatFlock";
+import FirstLove from "./components/FirstLove";
 import Welcome from "./components/Welcome";
 import { needsWelcome } from "./lib/welcome";
 import { lazyPage } from "./lib/lazyPage";
@@ -219,10 +220,11 @@ function App() {
       {session && <LookLoader />}
       {/* A new account's first visit: the welcome tour */}
       {session && needsWelcome(session.user) && <Welcome user={session.user} />}
-      {/* Only draw anything while the Stardust, Storm or Bat Flock theme is on */}
+      {/* Only draw anything while the Stardust, Storm, Bat Flock or a First Love theme is on */}
       <StardustShine />
       <StormWeather />
       <BatFlock />
+      <FirstLove />
       {!supabaseConfigured && (
         <p className="border-b border-border bg-subtle px-6 py-2 text-xs text-ink-2">
           Supabase isn't set up, so login is off. Add the keys to frontend/.env (see the README) to use login.
