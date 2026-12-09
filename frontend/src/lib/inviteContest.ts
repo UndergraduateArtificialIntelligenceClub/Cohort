@@ -15,7 +15,7 @@ export const CONTEST = {
   end: "2027-02-04",
   resultsUntil: "2027-02-11",
   // The exact prize the team is giving away. Said on the page, the banner and in the rules.
-  prize: "AirPods",
+  prize: "AirPods 5",
 };
 
 export type ContestPhase = "before" | "live" | "results" | "over";

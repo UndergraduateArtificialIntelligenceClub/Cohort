@@ -11,8 +11,8 @@ import { useDialog } from "../lib/useDialog";
 import { BadgeMark } from "./Flair";
 import { IconArrowRight, IconCheck, Logo } from "./Icons";
 
-// The welcome tour for a new account: hello with your member number (and the First 100 / First 500 badge if you
-// got one), what Cohort does in three screens, then one thing to do first: upload a syllabus. Shown once, to
+// The welcome tour for a new account: hello (with the First 100 / First 500 badge if they got one; never their
+// member number, by the team's choice), what Cohort does in three screens, then one thing to do first: upload a syllabus. Shown once, to
 // accounts made in the last 14 days, the first time they open the app after agreeing to the Terms. Remembered in
 // the account (user_metadata.welcomed_at), so a second phone doesn't show it again, and on this device in case
 // saving that fails. Skip (or Escape) ends it at any point. It never asks for notifications: Cohort asks only
@@ -32,15 +32,13 @@ function WelcomeCard({ user, onDone }: { user: User; onDone: () => void }) {
   const navigate = useNavigate();
   const me = useMe();
   const [step, setStep] = useState(0);
-  const [number, setNumber] = useState<number | null>(null);
   const [founding, setFounding] = useState<BadgeKey | null>(null);
 
-  // The member number, and the founding badge handed out now so it's there when they look in the Locker
+  // Which founding badge, if any, handed out now so it's there when they look in the Locker
   useEffect(() => {
     let live = true;
     loadMemberNumber().then((n) => {
       if (!live || n === null) return;
-      setNumber(n);
       if (n <= 500) {
         setFounding(n <= 100 ? "first-100" : "first-500");
         syncRewards().catch(() => {});
@@ -73,17 +71,11 @@ function WelcomeCard({ user, onDone }: { user: User; onDone: () => void }) {
         </div>
       ),
       title: <>Welcome to {APP_NAME}{name ? `, ${name}` : ""}.</>,
-      body: number ? (
-        founding ? (
-          <>
-            You're member <b>#{number}</b>. That makes you one of the {founding === "first-100" ? "first 100" : "first 500"}, and
-            it comes with the <b>{BADGES[founding].name}</b> badge. Nobody who joins later can get it.
-          </>
-        ) : (
-          <>
-            You're member <b>#{number}</b>. Here's what Cohort does, in under a minute.
-          </>
-        )
+      body: founding ? (
+        <>
+          You're one of the {founding === "first-100" ? "first 100" : "first 500"} people on Cohort, and that comes with
+          the <b>{BADGES[founding].name}</b> badge. Nobody who joins later can get it.
+        </>
       ) : (
         <>Here's what Cohort does, in under a minute.</>
       ),

@@ -412,7 +412,7 @@ ORDER BY c.invites DESC, c.counted_at
 LIMIT 10;
 ```
 
-**Welcome tour:** accounts made in the last 14 days see a short tour the first time they open the app (`components/Welcome.tsx`): their member number, what Cohort does in three screens, then "Upload my first syllabus". It's remembered in the account (`user_metadata.welcomed_at`), waits while an invite link's page is open, and never asks for notifications. Nothing to set up.
+**Welcome tour:** accounts made in the last 14 days see a short tour the first time they open the app (`components/Welcome.tsx`): a hello (with the First 100 / First 500 badge if they got one, but never their member number), what Cohort does in three screens, then "Upload my first syllabus". It's remembered in the account (`user_metadata.welcomed_at`), waits while an invite link's page is open, and never asks for notifications. Nothing to set up.
 
 **Trying things on in the shop:** every item has **Try** next to Buy. Wearing or taking off something of the same kind ends the try, so what you wear is what you see. A theme or app font changes the whole app until you leave the Shop tab (nothing is saved, `tryOn()` in `lib/shop.ts`); a frame, name color, title or name font shows in "How classmates see you" and the bar along the bottom; confetti throws some. Nothing to set up.
 

@@ -6,7 +6,7 @@
 -- confirmation doesn't take a number. Accounts that already agreed are numbered here by when they signed up
 -- (auth.users.created_at). A deleted account's number is never given to someone else: the last number handed out is
 -- kept in member_counter, which (unlike a sequence) also rolls back with a test run, so tests don't use up numbers.
--- Only you see your own number: in the welcome tour (components/Welcome.tsx) and on the badge in the Locker.
+-- Only you see your own number, on the First 100 / First 500 badge in the Locker. The welcome tour never says it.
 --
 -- Badges from the number: First 100 for #1 to #100, First 500 for #101 to #500 (so the first 100 don't get both).
 -- Nobody else can earn them, so my_badges() only lists them to the people who have them.
