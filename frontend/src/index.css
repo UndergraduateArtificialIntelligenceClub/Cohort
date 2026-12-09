@@ -11508,129 +11508,53 @@ em-emoji-picker {
   }
 }
 
-/* Aura, the secret badge's name (name-glitch, components/Flair.tsx FlairName gives it data-text). A name that looks
-   like a corrupted file: a faint red/cyan split at rest, and every few seconds it tears into slices that jump sideways
-   for a moment, then snaps back. Readable at rest; it moves only in a .looks-live area, like other moving looks. */
+/* Aura, the secret badge's name (name-glitch, components/BinaryName.tsx, lib/binaryGlitch.ts). At rest: the name
+   with a faint green edge, like a screen that's slightly off. In a burst: random letters turn into glowing green 0s
+   and 1s on top of where they were (so the width never changes), with a small sideways jolt. Readable at rest; the
+   bursts run only in a .looks-live area. */
 .name-glitch {
-  position: relative;
-  display: inline-block;
   color: var(--ink);
   text-shadow:
-    -1px 0 rgba(255, 0, 92, 0.7),
-    1px 0 rgba(0, 224, 255, 0.7);
+    -1px 0 rgba(0, 255, 120, 0.35),
+    1px 0 rgba(0, 160, 255, 0.25);
 }
 
-.name-glitch::before,
-.name-glitch::after {
-  content: attr(data-text);
+.binary-name {
+  display: inline-block;
+}
+
+.binary-name.is-glitching {
+  transform: translateX(0.5px) skewX(-3deg);
+}
+
+.binary-letter {
+  position: relative;
+}
+
+.binary-letter.is-bit {
+  color: transparent;
+  text-shadow: none;
+}
+
+.binary-bit {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  background: transparent;
-  pointer-events: none;
-  opacity: 0;
+  display: grid;
+  place-items: center;
+  color: #22ff7a;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  font-style: normal;
+  font-weight: 700;
+  text-shadow:
+    0 0 4px rgba(34, 255, 122, 0.9),
+    0 0 12px rgba(34, 255, 122, 0.55);
 }
 
-.name-glitch::before {
-  color: #ff2e6e;
-  text-shadow: none;
-  animation: glitch-tear-a 3.2s steps(1, end) infinite;
-  animation-play-state: paused;
-}
-
-.name-glitch::after {
-  color: #22e4ff;
-  text-shadow: none;
-  animation: glitch-tear-b 3.2s steps(1, end) infinite;
-  animation-play-state: paused;
-}
-
-.looks-live .name-glitch::before,
-.looks-live .name-glitch::after {
-  animation-play-state: running;
-}
-
-.looks-live .name-glitch {
-  animation: glitch-jolt 3.2s steps(1, end) infinite;
-}
-
-@keyframes glitch-tear-a {
-  0%,
-  78%,
-  100% {
-    opacity: 0;
-    clip-path: inset(0 0 100% 0);
-    transform: none;
-  }
-  80% {
-    opacity: 0.9;
-    clip-path: inset(10% 0 60% 0);
-    transform: translate(-4px, -1px);
-  }
-  84% {
-    opacity: 0.9;
-    clip-path: inset(55% 0 20% 0);
-    transform: translate(3px, 1px);
-  }
-  88% {
-    opacity: 0.9;
-    clip-path: inset(30% 0 45% 0);
-    transform: translate(-2px, 0);
-  }
-  92% {
-    opacity: 0;
-  }
-}
-
-@keyframes glitch-tear-b {
-  0%,
-  79%,
-  100% {
-    opacity: 0;
-    clip-path: inset(0 0 100% 0);
-    transform: none;
-  }
-  81% {
-    opacity: 0.9;
-    clip-path: inset(65% 0 5% 0);
-    transform: translate(4px, 1px);
-  }
-  85% {
-    opacity: 0.9;
-    clip-path: inset(0 0 70% 0);
-    transform: translate(-3px, -1px);
-  }
-  89% {
-    opacity: 0.9;
-    clip-path: inset(40% 0 35% 0);
-    transform: translate(2px, 0);
-  }
-  93% {
-    opacity: 0;
-  }
-}
-
-@keyframes glitch-jolt {
-  0%,
-  79%,
-  100% {
-    transform: none;
-  }
-  81% {
-    transform: translate(1px, 0) skewX(-6deg);
-  }
-  85% {
-    transform: translate(-1px, 0) skewX(4deg);
-  }
-  89% {
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .name-glitch,
-  .name-glitch::before,
-  .name-glitch::after {
-    animation: none !important;
-  }
+/* Light mode: a deeper green that still glows, so the digits don't wash out on white */
+:root:not([data-theme="dark"]) .binary-bit {
+  color: #00b84f;
+  text-shadow:
+    0 0 3px rgba(0, 200, 90, 0.55),
+    0 0 10px rgba(0, 200, 90, 0.35);
 }

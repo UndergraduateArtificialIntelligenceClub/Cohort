@@ -100,7 +100,8 @@ export const ITEMS: Item[] = [
   { id: "name-mint", kind: "name_color", name: "Mint" },
   { id: "name-aurora", kind: "name_color", name: "Aurora" },
   { id: "name-holo", kind: "name_color", name: "Holo" },
-  // The secret badge's reward (20261231110000_secret_glitch_name.sql): the name glitches like a corrupted file
+  // The secret badge's reward (20261231110000_secret_glitch_name.sql): letters corrupt into green 0s and 1s
+  // (components/BinaryName.tsx)
   { id: "name-glitch", kind: "name_color", name: "Aura", secret: true },
 
   { id: "title-locked-in", kind: "title", name: "Locked in", text: "Locked in" },
