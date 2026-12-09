@@ -40,9 +40,6 @@ export type Item = {
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
   pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake";
-  // A pattern theme's small picture in public/skins/, for the round swatch in the account menu's theme picker
-  // (components/AccountMenu.tsx). Solid themes are drawn from their swatch colors instead.
-  thumb?: string;
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -66,27 +63,27 @@ export const ITEMS: Item[] = [
   { id: "theme-lavender", kind: "theme", name: "Lavender", swatch: ["#f4f2fb", "#ffffff", "#6d4fc2", "#b6a4f0"] },
   { id: "theme-sunset", kind: "theme", name: "Sunset", swatch: ["#fdf3ec", "#ffffff", "#c2410c", "#f6a55e"] },
   // Gilded (theme-gold) was taken out in 20270103100000_shop_rarity_tiers.sql
-  { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral", thumb: "floral-card.webp" },
-  { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026", thumb: "snowfall-light.svg" },
+  { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral" },
+  { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
   // Dark only, whatever the account menu says (PINNED in lib/theme.ts), and it glints as the page moves
   // (components/StardustShine.tsx)
   // Light only (PINNED in lib/theme.ts)
-  { id: "theme-chrome", kind: "theme", name: "Chrome", swatch: ["#d3d7dc", "#fbfcfd", "#15181c", "#9aa2ac"], pattern: "chrome", thumb: "chrome-thumb.webp" },
+  { id: "theme-chrome", kind: "theme", name: "Chrome", swatch: ["#d3d7dc", "#fbfcfd", "#15181c", "#9aa2ac"], pattern: "chrome" },
   // Light only (PINNED in lib/theme.ts): a painted dawn sky, art from frontend/scripts/make-heavenly.py
-  { id: "theme-heavenly", kind: "theme", name: "Heavenly", swatch: ["#ece6f2", "#fffcfd", "#43357a", "#f0a6c8"], pattern: "heavenly", thumb: "heavenly-thumb.webp" },
-  { id: "theme-stardust", kind: "theme", name: "Stardust", swatch: ["#05060c", "#0c0e19", "#aebcff", "#dfe4f0"], pattern: "stardust", thumb: "stardust-card.webp" },
+  { id: "theme-heavenly", kind: "theme", name: "Heavenly", swatch: ["#ece6f2", "#fffcfd", "#43357a", "#f0a6c8"], pattern: "heavenly" },
+  { id: "theme-stardust", kind: "theme", name: "Stardust", swatch: ["#05060c", "#0c0e19", "#aebcff", "#dfe4f0"], pattern: "stardust" },
   // Dark only (PINNED in lib/theme.ts): thunderclouds, and lightning that strikes now and then and onto big ticks
   // (components/StormWeather.tsx)
-  { id: "theme-storm", kind: "theme", name: "Storm", swatch: ["#040a0c", "#0a1519", "#74e4f4", "#1f5d69"], pattern: "storm", thumb: "storm-card.webp" },
+  { id: "theme-storm", kind: "theme", name: "Storm", swatch: ["#040a0c", "#0a1519", "#74e4f4", "#1f5d69"], pattern: "storm" },
   // Dark only (PINNED in lib/theme.ts), and every 30 to 60 seconds a flock of bats flies across behind the page
   // (components/BatFlockSky.tsx)
-  { id: "theme-batflock", kind: "theme", name: "Bat Flock", swatch: ["#07050d", "#100b1a", "#cfaaff", "#7d32f2"], pattern: "batflock", thumb: "batflock-card.svg" },
+  { id: "theme-batflock", kind: "theme", name: "Bat Flock", swatch: ["#07050d", "#100b1a", "#cfaaff", "#7d32f2"], pattern: "batflock" },
   // The low sun breaking into gold on the sea, always moving behind the page (components/FirstLoveSky.tsx). It
   // follows the light/dark switch: golden hour in light mode, dusk in dark mode.
-  { id: "theme-firstlove", kind: "theme", name: "First Love", swatch: ["#f6e8d8", "#fffaf3", "#963514", "#e7a35a"], pattern: "firstlove", thumb: "firstlove-card.webp" },
+  { id: "theme-firstlove", kind: "theme", name: "First Love", swatch: ["#f6e8d8", "#fffaf3", "#963514", "#e7a35a"], pattern: "firstlove" },
   // Light only (PINNED in lib/theme.ts): a misty lake in the rain, painted like a Chinese ink landscape, art from
   // frontend/scripts/make-westlake.py. Still, nothing moves.
-  { id: "theme-westlake", kind: "theme", name: "West Lake", swatch: ["#e6ebe7", "#fbfcf9", "#1c4a3b", "#8fc0a2"], pattern: "westlake", thumb: "westlake-thumb.webp" },
+  { id: "theme-westlake", kind: "theme", name: "West Lake", swatch: ["#e6ebe7", "#fbfcf9", "#1c4a3b", "#8fc0a2"], pattern: "westlake" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
