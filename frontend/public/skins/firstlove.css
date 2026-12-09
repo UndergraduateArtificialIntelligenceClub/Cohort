@@ -13,8 +13,9 @@
    The water shows at full strength behind the nav and, on wide screens, in the margins beside the page, and through a
    mist where text sits. Under the mist the shader holds the light to a range the text colors keep 4.5:1 against,
    whatever the water is doing (FLOOR and CEIL in FirstLoveSky.tsx):
-   - Golden hour: never darker than 0.65 relative luminance. Every text color is 4.5:1 or more against 0.62:
-     --ink-3 5.0, --accent 4.8, --warn 4.6. On panels everything is 6:1 or more.
+   - Golden hour: never darker than 0.42 relative luminance, lifted toward warm gold, so the water keeps its amber
+     and sepia. That's low for dark text, so the text is deep: every color is 4.6:1 or more against 0.39 (--ink 7.0,
+     --ink-2 4.7, --ink-3 4.6, --accent 4.6, --gold 4.75, --danger 4.7, --warn 4.6), and 10:1 or more on panels.
    - Dusk: never brighter than 0.052. Every text color is 4.5:1 or more against 0.058: --ink-3 4.5, --danger 4.7,
      --accent 5.2. On panels everything is 8:1 or more.
 
@@ -34,17 +35,17 @@
   --input-border-hover: #775849;
   --ink: #2b1a14;
   --ink-hover: #452c22;
-  --ink-2: #5a3c30;
-  --ink-3: #6a4a3d;
-  /* Burnt sienna, the sun low in the water, deep enough to read as text */
-  --accent: #963514;
+  --ink-2: #50352b;
+  --ink-3: #4e372d;
+  /* Burnt sienna, the sun low in the water, deep enough to read as text over it */
+  --accent: #6b260e;
   --accent-subtle: #f9e3d3;
   --accent-glow: #f0a868;
-  --gold: #6b4705;
+  --gold: #503504;
   --gold-subtle: #fbeed8;
-  --danger: #a3241c;
+  --danger: #731914;
   --danger-subtle: #fbe4df;
-  --warn: #8a4510;
+  --warn: #5f2f0b;
   --warn-subtle: #fbe9d8;
   /* White on these is 5:1 or more (6.3 at rest, 5.4 on the hover) */
   --primary: #a63e1d;
@@ -127,8 +128,8 @@
 }
 
 @layer components {
-  /* What shows until the water's first frame (and instead of it, without WebGL). Golden hour: the misted cream with
-     the sun's glow in the top corner, no darker than the mist the water is held to. Dusk: umber with the ember glow
+  /* What shows until the water's first frame (and instead of it, without WebGL). Golden hour: cream with the sun's
+     glow in the top corner, lighter than the floor the water is held to. Dusk: umber with the ember glow
      of the sun just under the horizon, no brighter than the mist. Text reads the same on it either way. */
   :root[data-skin="firstlove"] body::before {
     background:
@@ -226,10 +227,10 @@
     background: linear-gradient(160deg, #a2421f 0%, var(--bubble-mine) 55%, #7e2e15 100%);
   }
 
-  /* Page titles. Golden hour: deep sienna to the sun's color. Dusk: pale gold fading to peach, like the light on the
-     water. Each end keeps 4.5:1 on the mist at its darkest (golden hour) or brightest (dusk). */
+  /* Page titles. Golden hour: deepest sienna to burnt sienna. Dusk: pale gold fading to peach, like the light on
+     the water. Each end keeps 4.5:1 on the mist at its darkest (golden hour) or brightest (dusk). */
   :root[data-skin="firstlove"] .page-title {
-    background: linear-gradient(100deg, #6e2a10 0%, #963514 100%);
+    background: linear-gradient(100deg, #4a1a08 0%, #6b260e 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

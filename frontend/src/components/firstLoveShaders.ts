@@ -111,7 +111,9 @@ gl_FragColor=vec4(enc(c),1.);}`;
 // Putting it together, then the mist where the app's text sits. uCss is the canvas's size in CSS pixels; uMist is
 // 0 in the shop card (no mist) and 1 in the app. Under the mist the light from the scene is held to a range the
 // theme's text colors keep 4.5:1 against (public/skins/firstlove.css): never darker than uFloor at golden hour,
-// never brighter than uCeil at dusk, whatever the water is doing. uDark is the mode on now (0 or 1), not uD, which
+// never brighter than uCeil at dusk, whatever the water is doing. At golden hour the dark parts are lifted toward
+// warm gold rather than white, and the mist is thin, so the water keeps its amber and sepia (a floor near white, as
+// first shipped, bleached it to beige). uDark is the mode on now (0 or 1), not uD, which
 // glides from one to the other when the light/dark switch is flipped; the text colors switch at once, so the limits
 // do too.
 export const FINAL = `uniform sampler2D uS,uB,uG;uniform vec2 uRes,uCss;uniform float uT,uD,uDark,uMist,uFloor,uCeil;uniform vec3 uBg;uniform vec4 uM[10];
@@ -143,9 +145,10 @@ void main(){
   vec2 px=vec2(v.x*uCss.x,(1.-v.y)*uCss.y);
   float m=uCss.x>=1280.?smoothstep(790.,610.,abs(px.x-uCss.x*.5)):smoothstep(44.,104.,px.y);
   m*=uMist;
-  c=mix(c,uBg,m*mix(.5,.3,uDark));
+  c=mix(c,uBg,m*mix(.12,.3,uDark));
   vec3 lc=lin(c);float y=dot(lc,vec3(.2126,.7152,.0722));
-  vec3 lifted=mix(lc,vec3(1.),max(uFloor-y,0.)/max(1.-y,.001));
+  vec3 gold=lin(vec3(1.,.87,.68));float yg=dot(gold,vec3(.2126,.7152,.0722));
+  vec3 lifted=y<uFloor?mix(lc,gold,(uFloor-y)/max(yg-y,.001)):lc;
   vec3 dimmed=lc*min(1.,uCeil/max(y,.0001));
   vec3 held=srgb(mix(lifted,dimmed,uDark));
   c=mix(c,held,smoothstep(.2,.6,m));
