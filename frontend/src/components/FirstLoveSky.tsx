@@ -23,9 +23,10 @@ const FPS = 30;
 const BUDGET = 520_000;
 const MIN_QUALITY = 0.35;
 // Where text sits, the light is held so the theme's text colors keep 4.5:1 (firstlove.css): at golden hour (light
-// mode) the lightest text needs the water under it no darker than 0.62 relative luminance, at dusk (dark mode) the
-// dimmest needs it no brighter than 0.058. Each has a little margin for the stretching between pixels.
-const FLOOR = 0.65;
+// mode) the lightest text needs the water under it no darker than 0.39 relative luminance, at dusk (dark mode) the
+// dimmest needs it no brighter than 0.058. Each has a little margin for the stretching between pixels. Golden hour's
+// floor is low on purpose, with darker text to match, so the water keeps its color under the page.
+const FLOOR = 0.42;
 const CEIL = 0.052;
 // The mist's color: each theme's --bg
 const BG = { light: [0xf6, 0xe8, 0xd8], dark: [0x12, 0x0b, 0x0a] };
