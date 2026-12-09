@@ -27,9 +27,9 @@
         } catch (e) {}
         // The theme bought in the shop, so its colors are there from the first paint too (src/lib/shop.ts)
         if (skin) document.documentElement.dataset.skin = skin;
-        // Stardust, from the shop, is dark only (ALWAYS_DARK in src/lib/theme.ts, with its --bg)
-        var skinBar = skin === "stardust" ? "#05060c" : null;
-        var dark = !!skinBar || saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        // Stardust, from the shop, is dark only and Chrome light only (PINNED in src/lib/theme.ts, with their --bg)
+        var skinBar = skin === "stardust" ? "#05060c" : skin === "chrome" ? "#e4e7eb" : null;
+        var dark = skin === "stardust" || (skin !== "chrome" && (saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)));
         document.documentElement.dataset.theme = dark ? "dark" : "light";
         // A saved choice can differ from the phone's mode, so both status bar colors follow it
         if (skinBar || saved === "dark" || saved === "light") {
