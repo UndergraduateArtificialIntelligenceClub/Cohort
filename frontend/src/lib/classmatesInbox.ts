@@ -30,7 +30,6 @@ export type CourseSpace = {
   // Chats and invitations with something new
   unread: number;
   buddies: number;
-  groups: number;
   // Since when I've been looking for a buddy here, if I am
   searchingSince: string | null;
 };
@@ -81,7 +80,6 @@ export function buildInbox({ chats, invites, requests, myCourses, coursesFailed 
         course,
         unread: inCourse.filter((chat) => chat.unread).length + invites.filter((invite) => invite.course === course).length,
         buddies: inCourse.filter((chat) => chat.kind === "pair").length,
-        groups: inCourse.filter((chat) => chat.kind === "group").length,
         searchingSince: requests.find((request) => request.course === course)?.created_at ?? null,
       };
     });

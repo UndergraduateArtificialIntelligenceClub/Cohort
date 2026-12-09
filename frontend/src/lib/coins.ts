@@ -17,7 +17,7 @@ export const COIN_RULES: { label: string; coins: string }[] = [
   { label: "A starter quest, once each", coins: "15–30" },
   { label: "A new badge", coins: "50" },
   // Decided by the team for each report on /admin (review_bug_report() in 20261225100000_bug_reports.sql)
-  { label: "A real bug you report (account menu), by how big it is", coins: "Up to 1000" },
+  { label: "A real bug you report (Report a bug, at the bottom of the page), by how big it is", coins: "Up to 1000" },
 ];
 
 // The fine print under COIN_RULES, the same rules as tick_payout() in

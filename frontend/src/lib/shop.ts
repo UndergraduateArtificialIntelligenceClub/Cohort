@@ -61,7 +61,7 @@ export const ITEMS: Item[] = [
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
-  // choice (20261227100000_tangerine_app_font.sql); it's sized up with `adjust`. The other loud fonts (pixel,
+  // choice (20261228100000_tangerine_app_font.sql); it's sized up with `adjust`. The other loud fonts (pixel,
   // poster) are name fonts only.
   { id: "app-font-nunito", kind: "app_font", name: "Nunito", family: "'Nunito', system-ui, sans-serif", load: "Nunito:wght@400..800" },
   { id: "app-font-playpen", kind: "app_font", name: "Playpen Sans", family: "'Playpen Sans', system-ui, sans-serif", load: "Playpen+Sans:wght@400..700" },

@@ -285,7 +285,6 @@ function SpaceCard({
         <div className="min-w-0">
           <p className="space-card-stat">
             <strong>{info.buddies}</strong> of {MAX_BUDDIES_PER_COURSE} study buddies
-            {info.groups > 0 && ` · ${info.groups} group chat${info.groups === 1 ? "" : "s"}`}
           </p>
           <span className="space-meter" aria-hidden="true">
             {Array.from({ length: MAX_BUDDIES_PER_COURSE }, (_, i) => (
