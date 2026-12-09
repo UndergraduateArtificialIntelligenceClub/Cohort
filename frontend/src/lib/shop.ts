@@ -62,7 +62,7 @@ export const ITEMS: Item[] = [
   // Dark only, whatever the account menu says (PINNED in lib/theme.ts), and it glints as the page moves
   // (components/StardustShine.tsx)
   // Light only (PINNED in lib/theme.ts)
-  { id: "theme-chrome", kind: "theme", name: "Chrome", swatch: ["#e4e7eb", "#fbfcfd", "#15181c", "#9aa2ac"], pattern: "chrome" },
+  { id: "theme-chrome", kind: "theme", name: "Chrome", swatch: ["#d3d7dc", "#fbfcfd", "#15181c", "#9aa2ac"], pattern: "chrome" },
   { id: "theme-stardust", kind: "theme", name: "Stardust", swatch: ["#05060c", "#0c0e19", "#aebcff", "#dfe4f0"], pattern: "stardust" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
