@@ -23,6 +23,7 @@ import {
   pinBadges,
   useLook,
   type Item,
+  type ItemKind,
   type Price,
 } from "../lib/shop";
 import { BadgeMark } from "../components/Flair";
@@ -33,7 +34,8 @@ import { IconArrowRight, IconCheck, IconLock, IconPin, IconPlus } from "../compo
 import "./shop-looks.css";
 
 // The Locker (/locker; the file keeps its old name): your inventory. Everything you own from the shop, by kind, to
-// wear or take off, and your badges, to pin. Buying is on its own page, /shop (pages/Shop.tsx), and coins and quests
+// wear or take off (filtered with All, Themes, App fonts... in ?kind=), and your badges, to pin. This is where shop
+// themes are worn; the account menu only has light and dark. Buying is on its own page, /shop (pages/Shop.tsx), and coins and quests
 // are in the Coins sheet from the coin pill (components/CoinsSheet.tsx). Old Locker links still work: ?tab=shop goes
 // to the shop, ?tab=quests and ?history=1 open the Coins sheet.
 
@@ -49,6 +51,10 @@ function Rewards() {
   // Set when the secret was just found in search: check badges again, even if the Locker was already open
   const secretFound = (useLocation().state as { secretFound?: number } | null)?.secretFound;
   const tab: LockerTab = params.get("tab") === "badges" ? "badges" : "items";
+  // Which kind of item to show; null is All. Ignored on the old ?tab=shop links, which carry the shop's ?kind=.
+  const kindParam = params.get("kind");
+  const filter: ItemKind | null = KINDS.some((k) => k.kind === kindParam) ? (kindParam as ItemKind) : null;
+  const setFilter = (next: ItemKind | null) => setParams(next ? { kind: next } : {}, { replace: true });
   const look = useLook();
   const me = useMe();
   const [badges, setBadges] = useState<Badge[] | null>(null);
@@ -143,8 +149,10 @@ function Rewards() {
     items: ITEMS.filter((i) => i.kind === k.kind && shop?.owned.has(i.id)).sort((a, b) => rank(a) - rank(b)),
   }));
   const ownsAnything = shelves.some((s) => s.items.length > 0);
-  // Kinds I have none of: one line of links at the end, not an empty shelf each
+  // Kinds I have none of: on All, one line of links at the end, not an empty shelf each
   const missing = shelves.filter((s) => s.items.length === 0);
+  // What the filter shows: on All, every kind I own something of, each under its name; on one kind, just that one
+  const shown = filter ? shelves.filter((s) => s.kind === filter) : shelves.filter((s) => s.items.length > 0);
 
   // Earned-only items each badge comes with, for the Badges tab
   const unlocksOf = (badge: string) =>
@@ -244,11 +252,30 @@ function Rewards() {
         <section className="rw-section" aria-label="Your items">
           <div className="shop-layout">
             <div>
+              <div className="shop-tabs" role="group" aria-label="What to show">
+                <button type="button" aria-pressed={filter === null} onClick={() => setFilter(null)}>
+                  All
+                </button>
+                {shelves.map((shelf) => (
+                  <button key={shelf.kind} type="button" aria-pressed={filter === shelf.kind} onClick={() => setFilter(shelf.kind)}>
+                    {shelf.label}
+                    {shop && <span className="locker-count">{shelf.items.length}</span>}
+                  </button>
+                ))}
+              </div>
               {shop === null ? (
                 <div className="shop-grid">
                   {[0, 1, 2].map((i) => (
                     <div key={i} className="panel skel" style={{ height: 190 }} />
                   ))}
+                </div>
+              ) : filter && shown[0]?.items.length === 0 ? (
+                <div className="panel locker-empty">
+                  <p className="font-semibold">No {shown[0].label.toLowerCase()} yet.</p>
+                  <p className="muted text-sm">{shown[0].blurb}</p>
+                  <Link to={`/shop?kind=${shown[0].kind}`} className="btn btn-primary btn-sm">
+                    Get {shown[0].label.toLowerCase()} in the shop
+                  </Link>
                 </div>
               ) : !ownsAnything ? (
                 <div className="panel locker-empty">
@@ -261,9 +288,9 @@ function Rewards() {
                   </Link>
                 </div>
               ) : (
-                shelves.filter((shelf) => shelf.items.length > 0).map((shelf) => (
+                shown.map((shelf) => (
                   <section key={shelf.kind} className="locker-shelf" aria-labelledby={`shelf-${shelf.kind}`}>
-                    <h2 id={`shelf-${shelf.kind}`} className="locker-shelf-title">
+                    <h2 id={`shelf-${shelf.kind}`} className={filter ? "sr-only" : "locker-shelf-title"}>
                       {shelf.label} <span>{shelf.items.length}</span>
                     </h2>
                     <div className="shop-grid">
@@ -301,7 +328,7 @@ function Rewards() {
                   </section>
                 ))
               )}
-              {shop && ownsAnything && missing.length > 0 && (
+              {shop && !filter && ownsAnything && missing.length > 0 && (
                 <p className="locker-missing">
                   Also in the shop:
                   {missing.map((shelf) => (

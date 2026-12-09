@@ -58,7 +58,8 @@ export function BadgeMark({
   const glyph = badge === "first-100" && number ? String(number) : meta.glyph;
   return (
     <span
-      className={`badge-mark tier-${meta.tier}${locked ? " is-locked" : ""}`}
+      // is-long: a three-digit member number ("100") is set a little smaller so it clears First 100's inner edge
+      className={`badge-mark tier-${meta.tier}${locked ? " is-locked" : ""}${glyph.length >= 3 ? " is-long" : ""}`}
       style={{ "--bs": `${size}px` } as CSSProperties}
       aria-hidden="true"
     >
