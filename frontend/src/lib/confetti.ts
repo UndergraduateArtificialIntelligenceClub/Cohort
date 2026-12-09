@@ -1,6 +1,4 @@
-import { myConfetti } from "./shop";
-
-// Confetti for big ticks (components/DoneToast.tsx), the shop's Try on confetti, and finishing the starter quests.
+// Confetti for big ticks (components/DoneToast.tsx), claiming quests, and finishing the starter quests.
 //
 // Each piece is animated with the Web Animations API using plain numbers worked out here (a throw, gravity, a little
 // air drag and a paper flutter), only on transform and opacity. The old version used CSS keyframes built from
@@ -8,14 +6,12 @@ import { myConfetti } from "./shop";
 // re-draws the calendar and saves, and looked choppy. These run on the compositor, so they stay smooth even then.
 
 type Options = {
-  // A shop confetti's shape (Item.text). Defaults to the one the person is wearing, or paper bits.
-  glyph?: string | null;
   count?: number;
 };
 
 const STEPS = 20;
 
-// Colors for confetti that isn't about one course (claiming a quest, trying confetti on in the shop): the
+// Colors for confetti that isn't about one course (claiming a quest): the
 // colorblind-safe set the course palette starts from
 export const CONFETTI_COLORS = ["#e69f00", "#17734f", "#0072b2", "#cc79a7"];
 // The secret badge's colors
@@ -39,25 +35,18 @@ function getLayer(): HTMLDivElement {
 export function burstConfetti(x: number, y: number, colors: string[], options: Options = {}) {
   if (typeof window === "undefined" || colors.length === 0) return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-  const glyph = options.glyph === undefined ? (myConfetti()?.text ?? null) : options.glyph;
   const count = options.count ?? 26;
   const root = getLayer();
   window.dispatchEvent(new CustomEvent<BurstDetail>(BURST_EVENT, { detail: { x, y } }));
 
   for (let i = 0; i < count; i++) {
     const piece = document.createElement("i");
-    piece.className = glyph ? "confetti-piece is-glyph" : "confetti-piece";
+    piece.className = "confetti-piece";
     const color = colors[i % colors.length];
     // Course colors get the same lift the calendar gives them, so they read in dark mode too
     const tinted = `color-mix(in oklch, ${color}, var(--course-mix) var(--course-lift))`;
-    if (glyph) {
-      piece.textContent = glyph;
-      piece.style.color = tinted;
-      piece.style.fontSize = `${13 + (i % 3) * 3}px`;
-    } else {
-      piece.style.background = tinted;
-      if (i % 3 === 0) piece.style.borderRadius = "50%";
-    }
+    piece.style.background = tinted;
+    if (i % 3 === 0) piece.style.borderRadius = "50%";
     piece.style.left = `${x}px`;
     piece.style.top = `${y}px`;
     root.appendChild(piece);
@@ -82,7 +71,7 @@ export function burstConfetti(x: number, y: number, colors: string[], options: O
       const fade = 1 - Math.exp(-k * t);
       const dx = (vx * fade) / k + Math.sin(t * 5 + i) * sway * Math.min(1, t * 2);
       const dy = (g / k) * t + ((vy - g / k) * fade) / k;
-      const flip = glyph ? 1 : Math.cos(t * flutter * Math.PI);
+      const flip = Math.cos(t * flutter * Math.PI);
       frames.push({
         transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(${(spin * p).toFixed(0)}deg) scaleY(${flip.toFixed(2)})`,
         opacity: p < 0.7 ? 1 : Math.max(0, 1 - (p - 0.7) / 0.3),

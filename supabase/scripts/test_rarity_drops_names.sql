@@ -21,12 +21,14 @@ VALUES ('CMPUT 174', '00000000-0000-4000-8000-0000000004a0', '00000000-0000-4000
 UPDATE public.shop_items SET sold_from = NULL, sold_until = now() + interval '3 days' WHERE id = 'frame-frost';
 UPDATE public.shop_items SET sold_from = NULL, sold_until = now() - interval '1 day' WHERE id = 'title-finals-szn';
 UPDATE public.shop_items SET sold_from = now() + interval '1 day', sold_until = now() + interval '9 days'
-WHERE id = 'confetti-snow';
+WHERE id = 'theme-snowfall';
 
 DO $$
 BEGIN
-    IF (SELECT rarity FROM public.shop_items WHERE id = 'frame-ring') <> 'common'
-       OR (SELECT rarity FROM public.shop_items WHERE id = 'theme-matcha') <> 'rare'
+    -- frame-ring was the common frame here until 20270103110000_price_by_rarity_trim_shop.sql took it out
+    IF (SELECT rarity FROM public.shop_items WHERE id = 'title-night-owl') <> 'common'
+       -- Rare, then Uncommon since 20270103100000_shop_rarity_tiers.sql
+       OR (SELECT rarity FROM public.shop_items WHERE id = 'theme-matcha') <> 'uncommon'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-gold') <> 'epic'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-orbit') <> 'legendary'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-laurel') <> 'legendary' THEN
@@ -54,7 +56,7 @@ BEGIN
         IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
     END;
     BEGIN
-        PERFORM public.buy_item('confetti-snow');
+        PERFORM public.buy_item('theme-snowfall');
         RAISE EXCEPTION 'FAIL: a drop was bought before it started';
     EXCEPTION WHEN raise_exception THEN
         IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
@@ -67,7 +69,7 @@ BEGIN
     EXCEPTION WHEN raise_exception THEN
         IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
     END;
-    IF public.my_coins() <> 3000 - 300 THEN
+    IF public.my_coins() <> 3000 - (SELECT price FROM public.shop_items WHERE id = 'frame-frost') THEN
         RAISE EXCEPTION 'FAIL: % coins left after the drops', public.my_coins();
     END IF;
     RAISE NOTICE 'ok: drops sell only in their window, earned-only items never sell';

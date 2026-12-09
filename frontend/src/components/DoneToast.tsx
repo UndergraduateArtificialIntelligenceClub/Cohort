@@ -20,7 +20,7 @@ const SHOW_MS = 2800;
 
 function DoneToast({ reward, colors, onGone }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  // Big moments: confetti (lib/confetti.ts), in the shop confetti's shape if one is worn. Once per toast.
+  // Big moments: confetti (lib/confetti.ts). Once per toast.
   const big = reward.big && colors.length > 0;
   const colorKey = colors.join(",");
   useEffect(() => {

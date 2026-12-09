@@ -41,30 +41,21 @@ BEGIN
     PERFORM public.buy_item('app-font-nunito');
     PERFORM public.buy_item('app-font-playpen');
     PERFORM public.equip_item('app_font', 'app-font-playpen');
-    PERFORM public.buy_item('font-script');
-    PERFORM public.equip_item('font', 'font-script');
-    IF (SELECT app_font FROM public.equipped_items WHERE user_id = auth.uid()) IS DISTINCT FROM 'app-font-playpen'
-       OR (SELECT font FROM public.equipped_items WHERE user_id = auth.uid()) IS DISTINCT FROM 'font-script' THEN
-        RAISE EXCEPTION 'FAIL: the new fonts weren''t worn';
+    IF (SELECT app_font FROM public.equipped_items WHERE user_id = auth.uid()) IS DISTINCT FROM 'app-font-playpen' THEN
+        RAISE EXCEPTION 'FAIL: the new font wasn''t worn';
     END IF;
-    IF public.my_coins() <> 2000 - 200 - 250 - 250 THEN
+    -- Prices from 20270103110000_price_by_rarity_trim_shop.sql, which also took out name fonts
+    IF public.my_coins() <> 2000 - (SELECT sum(price) FROM public.shop_items WHERE id IN ('app-font-nunito', 'app-font-playpen')) THEN
         RAISE EXCEPTION 'FAIL: % coins left', public.my_coins();
     END IF;
-
-    -- The cursive is a name font only
-    BEGIN
-        PERFORM public.equip_item('app_font', 'font-script');
-        RAISE EXCEPTION 'FAIL: the cursive name font was worn as the app font';
-    EXCEPTION WHEN raise_exception THEN
-        IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
-    END;
     RAISE NOTICE 'ok: retired app fonts can''t be bought, the new fonts can';
 
     -- Tangerine (20261228100000_tangerine_app_font.sql) is an app font, bought and worn like the others
     PERFORM public.buy_item('app-font-tangerine');
     PERFORM public.equip_item('app_font', 'app-font-tangerine');
     IF (SELECT app_font FROM public.equipped_items WHERE user_id = auth.uid()) IS DISTINCT FROM 'app-font-tangerine'
-       OR public.my_coins() <> 2000 - 200 - 250 - 250 - 300 THEN
+       OR public.my_coins() <> 2000 - (SELECT sum(price) FROM public.shop_items
+                                       WHERE id IN ('app-font-nunito', 'app-font-playpen', 'app-font-tangerine')) THEN
         RAISE EXCEPTION 'FAIL: Tangerine couldn''t be bought and worn as the app font';
     END IF;
 

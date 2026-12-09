@@ -146,7 +146,7 @@ function Privacy() {
         </li>
         <li>
           <strong>Your look:</strong> the people you share an active chat with (pair, friend or group) see your avatar
-          frame, name color, name font, title and up to 3 badges you pin. Never your coins, your other badges, your
+          frame, name color, title and up to 3 badges you pin. Never your coins, your other badges, your
           quests, your theme or your app font.
         </li>
         <li>

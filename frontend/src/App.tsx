@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from "react-router";
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType, type NavLinkProps } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
 import { loadTermsStatus, type TermsStatus } from "./lib/legal";
@@ -32,7 +32,8 @@ import Welcome from "./components/Welcome";
 import { needsWelcome } from "./lib/welcome";
 import { lazyPage } from "./lib/lazyPage";
 import { rememberTab } from "./lib/lastTab";
-import { useQuestsReady } from "./lib/coins";
+import { openCoins, useCoinsSheet } from "./lib/coinsSheet";
+import CoinsSheet from "./components/CoinsSheet";
 import { contestTabShown } from "./lib/inviteContest";
 import Login from "./pages/Login";
 
@@ -54,6 +55,7 @@ const loadStudyBuddy = () => import("./pages/StudyBuddy");
 const StudyBuddy = lazyPage(loadStudyBuddy);
 const loadRewards = () => import("./pages/Rewards");
 const Rewards = lazyPage(loadRewards);
+const Shop = lazyPage(() => import("./pages/Shop"));
 const Terms = lazyPage(() => import("./pages/Terms"));
 const loadUpload = () => import("./pages/Upload");
 const Upload = lazyPage(loadUpload);
@@ -218,6 +220,7 @@ function App() {
     <BrowserRouter>
       {session && <NotificationListener />}
       {session && <LookLoader />}
+      {session && <CoinsHost />}
       {/* A new account's first visit: the welcome tour */}
       {session && needsWelcome(session.user) && <Welcome user={session.user} />}
       {/* Only draw anything while the Stardust, Storm, Bat Flock or a First Love theme is on */}
@@ -240,12 +243,11 @@ function App() {
           <div className="tabs">
             <Glider className="tab-glider" selector="a.active" />
             {tabLinks().map((link) => (
-              <NavLink key={link.to} to={link.to} end className="tab" onPointerEnter={preload(link.load)} onFocus={preload(link.load)}>
+              <TabLink key={link.to} to={link.to} end className="tab" onPointerEnter={preload(link.load)} onFocus={preload(link.load)}>
                 {link.label}
                 {link.to === "/classmates" && <StudyBuddyBadge count={unread} />}
                 {link.to === "/upload" && <UploadBadge />}
-                {link.to === "/locker" && <QuestsReadyDot />}
-              </NavLink>
+              </TabLink>
             ))}
           </div>
           {session && (
@@ -283,13 +285,12 @@ function App() {
       <nav className={`bottom-tabs${contestTabShown() ? " has-5" : ""}`} aria-label="Pages">
         <Glider className="btab-glider" selector="a.active" />
         {tabLinks().map(({ to, label, icon: Icon, load }) => (
-          <NavLink key={to} to={to} end className="btab" onTouchStart={preload(load)}>
+          <TabLink key={to} to={to} end className="btab" onTouchStart={preload(load)}>
             <Icon size={22} />
             {label}
             {to === "/classmates" && <StudyBuddyBadge count={unread} />}
             {to === "/upload" && <UploadBadge />}
-            {to === "/locker" && <QuestsReadyDot />}
-          </NavLink>
+          </TabLink>
         ))}
       </nav>
       {/* Only the page waits for its code, or crashes; the nav and tabs stay put */}
@@ -301,6 +302,9 @@ function App() {
               <Route path="/upload" element={<Upload />} />
               <Route path="/classmates" element={<StudyBuddy key={userId} userId={userId} />} />
               <Route path="/locker" element={<Rewards key={userId} />} />
+              {/* Not a tab: the shop, opened from the Coins sheet, the Locker, the account menu and search. The
+                  Locker tab stays lit while it's open. */}
+              <Route path="/shop" element={<Shop key={userId} />} />
               <Route path="/contest" element={<Contest key={userId} />} />
               {/* Its old address, so links and bookmarks from before the rename still work */}
               <Route path="/rewards" element={<ToLocker />} />
@@ -338,13 +342,29 @@ function App() {
   );
 }
 
-// A dot on the Locker tab while a weekly quest is done and waiting to be claimed
-function QuestsReadyDot() {
-  const ready = useQuestsReady();
-  if (ready === 0) return null;
-  return (
-    <span className="ready-dot" aria-label={`${ready} quest${ready === 1 ? "" : "s"} ready to claim`} />
-  );
+// A page tab. The shop isn't a tab, so while it's open the Locker tab, where it belongs, stays lit.
+function TabLink({ className, ...props }: NavLinkProps & { className: string }) {
+  const { pathname } = useLocation();
+  const lit = props.to === "/locker" && pathname === "/shop";
+  return <NavLink {...props} className={({ isActive }) => `${className}${isActive || lit ? " active" : ""}`} />;
+}
+
+// The Coins sheet (components/CoinsSheet.tsx), opened by the coin pill, or by ?coins=quests / ?coins=history on any
+// address (search, links from before quests moved out of the Locker). The ?coins= is taken off once it's open.
+function CoinsHost() {
+  const view = useCoinsSheet();
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const asked = params.get("coins");
+    if (!asked) return;
+    openCoins(asked === "history" ? "history" : "quests");
+    params.delete("coins");
+    const search = params.toString();
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : "" }, { replace: true });
+  }, [location, navigate]);
+  return view ? <CoinsSheet view={view} /> : null;
 }
 
 // Loads my look from the shop once I'm logged in, which puts my theme on the page (lib/shop.ts)

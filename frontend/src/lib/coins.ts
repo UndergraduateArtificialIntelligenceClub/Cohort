@@ -239,7 +239,7 @@ export function useCoins(): number | null {
   return value;
 }
 
-// ---------- Quests ready to claim, for the dot on the Locker tab ----------
+// ---------- Quests ready to claim, for the dot on the coin pill (components/CoinPill.tsx) ----------
 
 let ready = 0;
 let readyLoaded = false;
@@ -293,7 +293,7 @@ export async function questNews(): Promise<QuestNews | null> {
 
 // The second line after a tick for quest news
 export function questLine(n: QuestNews): string {
-  return n.done ? `Quest done: ${n.title}. Claim ${n.reward} in the Locker.` : `${n.title}: ${n.progress}/${n.goal}`;
+  return n.done ? `Quest done: ${n.title}. Tap your coins to claim ${n.reward}.` : `${n.title}: ${n.progress}/${n.goal}`;
 }
 
 export function useQuestsReady(): number {
@@ -395,7 +395,8 @@ export function ledgerLabel(row: LedgerRow): string {
     case "bug_report":
       return "Bug report: thank you";
     case "refund":
-      return "Refund: an item left the shop";
+      // A price that went down (20270103110000_price_by_rarity_trim_shop.sql) pays back the difference
+      return row.ref.includes(":price-") ? "Refund: an item got cheaper" : "Refund: an item left the shop";
     default:
       return row.reason;
   }

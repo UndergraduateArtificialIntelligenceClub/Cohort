@@ -7,6 +7,8 @@ export const TAB_LABELS: Record<string, string> = {
   "/upload": "Upload",
   "/classmates": "Classmates",
   "/locker": "Locker",
+  // Not a tab, but a page people leave for Manage account and come back to
+  "/shop": "Shop",
 };
 
 let last = "/";
