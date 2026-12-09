@@ -6,8 +6,8 @@
 -- to anyone who doesn't own it (secret in ITEMS, frontend/src/lib/shop.ts). sync_rewards() hands it to everyone with
 -- the secret badge, including anyone who found it before this ran.
 --
--- The Aura frame it replaces is deleted. Anyone who owned it gets the name instead (sync_rewards() does that on their
--- next visit); anyone wearing it goes back to no frame (equipped_items.frame is ON DELETE SET NULL).
+-- The Aura frame it replaces is deleted. Anyone who had the badge gets the name now, and anyone wearing the frame
+-- wears the name instead (and no frame: equipped_items.frame is ON DELETE SET NULL).
 
 BEGIN;
 
@@ -21,6 +21,12 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO public.owned_items (user_id, item_id)
 SELECT b.user_id, 'name-glitch' FROM public.user_badges b WHERE b.badge = 'secret'
 ON CONFLICT ON CONSTRAINT owned_items_pkey DO NOTHING;
+
+-- Anyone showing off the frame was showing off the secret: put the glitch name on them in its place (it replaces
+-- their name color, which they can change back in the Locker)
+UPDATE public.equipped_items SET name_color = 'name-glitch', updated_at = now()
+WHERE frame = 'frame-aura'
+  AND EXISTS (SELECT 1 FROM public.owned_items o WHERE o.user_id = equipped_items.user_id AND o.item_id = 'name-glitch');
 
 DELETE FROM public.shop_items WHERE id = 'frame-aura';
 
