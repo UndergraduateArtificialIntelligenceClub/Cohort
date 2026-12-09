@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { clearCache } from "./cache";
+import { clearDrafts } from "./chatDrafts";
 import { clearFilters } from "./filters";
 import { clearParseJob } from "./parseJob";
 import { rememberNotificationsFor, turnOffNotifications, turnOffNotificationsAfterLogout } from "./notifications";
@@ -41,6 +42,8 @@ export function afterLogout(userId: string | undefined): void {
   clearFilters();
   // Or anything the tabs kept from this account's last visit (lib/cache.ts)
   clearCache();
+  // And nothing half-typed in a chat
+  clearDrafts();
 }
 
 // For a Log out button: whether this button's logout is still running (up to 3 seconds while notifications

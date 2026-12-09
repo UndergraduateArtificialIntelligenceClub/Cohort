@@ -203,13 +203,8 @@
 
 /* Course names are how you find things, and grey reads dimmer on black than on white: full text color here,
    with the course's dot next to them still saying which one */
-:root[data-theme="dark"] .side-course,
-:root[data-theme="dark"] .buddy-course-name {
+:root[data-theme="dark"] .side-course {
   color: var(--ink);
-}
-
-:root[data-theme="dark"] .chat-profile .row-meta {
-  color: var(--ink-2);
 }
 
 /* Panels: the step from page to panel already shows the edge, so the outline is only a hairline, like macOS.
@@ -1331,26 +1326,6 @@
     object-fit: cover;
   }
 
-  /* A chat's header (avatar, name and course) opens the buddy's profile. Looks like plain text until hovered. */
-  .chat-profile {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-    padding: var(--space-1);
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .chat-profile:hover {
-    background: var(--subtle);
-  }
-
   .msg-avatar {
     flex: none;
     width: 32px;
@@ -1364,132 +1339,6 @@
   .msg-avatar:hover .avatar {
     border-color: var(--border-strong);
     color: var(--ink);
-  }
-
-  /* Study buddy list: an inbox grouped by course (pages/StudyBuddy.tsx) */
-  .buddy-course + .buddy-course {
-    margin-top: var(--space-2);
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--border);
-  }
-
-  /* The course a "Find a study buddy in..." link pointed at (buddyLink in lib/studyBuddy.ts) */
-  .buddy-course.is-linked {
-    border-radius: var(--radius);
-    outline: 2px solid var(--accent);
-    outline-offset: var(--space-1);
-  }
-
-  .buddy-course-head {
-    padding: var(--space-2) 0 var(--space-1);
-  }
-
-  .buddy-course-name {
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    letter-spacing: 0.02em;
-  }
-
-  .buddy-chats {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  /* Friends, under the courses: invite-link friends and chats from courses that are over (lib/friends.ts) */
-  .buddy-friends {
-    margin-top: var(--space-4);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--border);
-  }
-
-  /* Study buddy's title with Add a friend at the top right, on phones too (the words wrap beside it) */
-  .buddy-head {
-    flex-wrap: nowrap;
-    align-items: flex-start;
-  }
-
-  .buddy-head > .btn {
-    flex: none;
-  }
-
-  /* Pinned chats, above the courses: ruled off below like Friends is above */
-  .buddy-pinned {
-    margin-bottom: var(--space-4);
-    padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--border);
-  }
-
-  /* Showing only Friends (the Show button): nothing above it to rule off */
-  .buddy-friends.is-alone {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  /* The Show button at the top of the Classmates list (components/ClassmatesFilter.tsx). It spans the panel edge
-     to edge, so the chats slide under a solid bar. Computers: the list scrolls in its own box (.chat-side), so the
-     bar sticks to that box's top. Phones: the page scrolls, so it sticks under the floating nav (set there).
-     A sticky bar stops at its scrolling box's padding, so top: 0 left it 16px low with chats showing above it.
-     Minus the panel's padding puts it at the very top, button centered. */
-  .classmates-filter {
-    position: sticky;
-    top: calc(-1 * var(--space-4));
-    z-index: 5;
-    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--border);
-    border-top-left-radius: inherit;
-    border-top-right-radius: inherit;
-    background: var(--surface);
-  }
-
-  .classmates-filter-lead {
-    color: var(--ink-3);
-  }
-
-  /* The list opens the bar's full width, and scrolls if there are a lot of courses */
-  .classmates-filter .courses-pop {
-    right: 0;
-    width: auto;
-    max-height: min(360px, 60vh);
-    overflow-y: auto;
-  }
-
-  .classmates-filter .courses-toggle {
-    gap: var(--space-2);
-  }
-
-  .classmates-filter .courses-toggle[aria-pressed="true"] .courses-name {
-    font-weight: 600;
-  }
-
-  /* Room for the tick on the picked one, so every name lines up */
-  .classmates-pick-tick {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 14px;
-    color: var(--accent);
-  }
-
-  .classmates-pick-swatch {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 10px;
-  }
-
-  /* How many buddies (or friends), at the row's end */
-  .classmates-pick-count {
-    margin-left: auto;
-    color: var(--ink-3);
-    font-size: var(--text-sm);
-    font-variant-numeric: tabular-nums;
   }
 
   /* "Add as friend" asked in a course chat (PairStudyChatHeader.tsx): under the header, with the answer buttons */
@@ -1549,68 +1398,6 @@
     pointer-events: none;
   }
 
-  /* One chat in a course, or its Find a buddy / Looking for a classmate row. Bleeds into the panel's padding
-     so the hover fill lines up with the panel edge. */
-  .chat-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    width: calc(100% + 2 * var(--space-2));
-    margin-inline: calc(-1 * var(--space-2));
-    padding: var(--space-2);
-    border: 0;
-    border-radius: var(--radius);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-  }
-
-  button.chat-row {
-    cursor: pointer;
-  }
-
-  button.chat-row:not(:disabled):hover {
-    background: var(--subtle);
-  }
-
-  button.chat-row:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-
-  /* The chat open on the right */
-  .chat-row[aria-current="true"],
-  .chat-row[aria-current="true"]:hover {
-    background: var(--accent-subtle);
-  }
-
-  /* Name on the left, time on the right */
-  .chat-row-top {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-  }
-
-  .chat-row-top .row-title {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .chat-row-preview {
-    overflow: hidden;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .chat-row.is-unread .row-title,
-  .chat-row.is-unread .chat-row-preview {
-    color: var(--ink);
-    font-weight: 600;
-  }
-
   /* Pin button in a chat's header (PinButton in PairStudyChatHeader.tsx): the pin fills in while pinned */
   .pin-btn.is-pinned {
     color: var(--accent);
@@ -1620,67 +1407,12 @@
     fill: currentColor;
   }
 
-  /* "Wants to add you as a friend" in place of the last message */
-  .chat-row .chat-row-preview.is-ask {
-    color: var(--accent);
-    font-weight: 500;
-  }
-
   .unread-dot {
     flex: none;
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: var(--accent);
-  }
-
-  /* Same size as a chat's avatar, so the Find and Looking rows line up with the chats above them */
-  .chat-row-icon {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    width: 32px;
-    height: 32px;
-    border: 1px dashed var(--border-strong);
-    border-radius: 50%;
-    color: var(--ink-2);
-  }
-
-  .chat-row-find .row-title,
-  .chat-row-find .chat-row-icon {
-    color: var(--accent);
-  }
-
-  /* A study group or a group invitation: a solid circle, so it doesn't read as a Find row */
-  .chat-row-icon.is-group {
-    border-style: solid;
-    background: var(--subtle);
-  }
-
-  /* Course name, with "Start a study group" on the right. Wraps under the name when the column is narrow. */
-  .buddy-course-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-2);
-  }
-
-  /* "Show 4 more" under a course's newest chats, lined up with the names */
-  .chat-row-more {
-    padding-left: calc(var(--space-2) + 32px + var(--space-3));
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-  }
-
-  /* "Start a study group" next to the course name */
-  .btn-start-group {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  .btn-start-group[aria-current="true"] {
-    background: var(--accent-subtle);
   }
 
   /* Course color dot. Set --c on it or a parent. */
@@ -2942,16 +2674,6 @@
 
   .chat-screen > .chat-bottom {
     padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
-  }
-
-  .chat-top {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: var(--space-1);
-    min-height: 56px;
-    padding: 0 var(--space-1);
-    border-bottom: 1px solid var(--border);
   }
 
   /* ---------- Empty state ---------- */
@@ -5519,11 +5241,6 @@
 
   .page-head {
     align-items: center;
-  }
-
-  /* Add a friend stays level with the title, not halfway down the words beside it */
-  .page-head.buddy-head {
-    align-items: flex-start;
   }
 
   .add-grid,
@@ -8787,29 +8504,6 @@ em-emoji-picker {
      up and point at the sender on the last one. Days get a divider instead of a date on every message. Their
      bubbles are raised cards on a faint dotted backdrop; mine keep --bubble-mine (themes set it) with a soft sheen.
      ========================================================= */
-  /* Computers (pages/StudyBuddy.tsx): the chat and the list of courses beside it are the window's height under the
-     floating nav and stay there, so the typing bar is never under the fold. Opening a chat scrolls the page to
-     them. */
-  .chat-pane {
-    position: sticky;
-    top: 82px;
-    height: calc(100dvh - 82px - var(--space-4));
-    min-height: 28rem;
-    max-height: 960px;
-    overflow: hidden;
-  }
-
-  @media (min-width: 721px) {
-    .chat-side {
-      position: sticky;
-      top: 82px;
-      height: calc(100dvh - 82px - var(--space-4));
-      min-height: 28rem;
-      max-height: 960px;
-      overflow-y: auto;
-    }
-  }
-
   .chat-list {
     gap: 2px;
     padding: var(--space-4) var(--space-4) var(--space-3);
@@ -9378,16 +9072,6 @@ em-emoji-picker {
 
   .rw-hero {
     padding: 22px;
-  }
-
-  /* Classmates' Show button sticks just under the floating nav (its top padding plus the 52px bar), and picking
-     from further down scrolls the list back to there */
-  .classmates-filter {
-    top: calc(env(safe-area-inset-top) + 68px);
-  }
-
-  .chat-side {
-    scroll-margin-top: calc(env(safe-area-inset-top) + 68px);
   }
 }
 

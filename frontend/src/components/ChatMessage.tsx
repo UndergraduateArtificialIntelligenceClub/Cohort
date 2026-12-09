@@ -74,6 +74,8 @@ type Props = {
   startsRun: boolean;
   // The last of a run: it shows the time, and its bubble's corner points at the sender
   endsRun: boolean;
+  // Arrived while the chat was open: it slides in (the ones a chat opens with, or older ones loaded, don't)
+  fresh: boolean;
   // A group chat: their name shows on the first of a run, and their avatar is a button for screen readers too,
   // since there's no single header that opens everyone's profile
   group: boolean;
@@ -114,6 +116,7 @@ function ChatMessage({
   top,
   startsRun,
   endsRun,
+  fresh,
   group,
   onReact,
   onMoreReactions,
@@ -236,7 +239,7 @@ function ChatMessage({
   return (
     <div
       id={`msg-${message.id}`}
-      className={`msg${mine ? " is-mine" : ""}${startsRun ? " starts-run" : ""}${endsRun ? " ends-run" : ""}${group ? " group-msg-row" : ""}`}
+      className={`msg${mine ? " is-mine" : ""}${startsRun ? " starts-run" : ""}${endsRun ? " ends-run" : ""}${fresh ? " is-fresh" : ""}${group ? " group-msg-row" : ""}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
@@ -275,7 +278,10 @@ function ChatMessage({
             <Avatar name={name} look={look} size="lg" />
           </Framed>
         ) : (
-          <span className="w-8 flex-none" />
+          // Under the avatar's column: the time, shown while the message is hovered (Discord's gutter)
+          <time className="msg-gutter-time" dateTime={message.created_at} aria-hidden="true">
+            {messageTime(message.created_at)}
+          </time>
         ))}
 
       <div className="msg-main">
