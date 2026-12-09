@@ -36,7 +36,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -72,6 +72,9 @@ export const ITEMS: Item[] = [
   // Dark only (PINNED in lib/theme.ts): thunderclouds, and lightning that strikes now and then and onto big ticks
   // (components/StormWeather.tsx)
   { id: "theme-storm", kind: "theme", name: "Storm", swatch: ["#040a0c", "#0a1519", "#74e4f4", "#1f5d69"], pattern: "storm" },
+  // Dark only (PINNED in lib/theme.ts), and every 30 to 60 seconds a flock of bats flies across behind the page
+  // (components/BatFlockSky.tsx)
+  { id: "theme-batflock", kind: "theme", name: "Bat Flock", swatch: ["#07050d", "#100b1a", "#cfaaff", "#7d32f2"], pattern: "batflock" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
