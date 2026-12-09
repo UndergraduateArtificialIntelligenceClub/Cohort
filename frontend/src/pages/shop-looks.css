@@ -53,6 +53,49 @@
     background: linear-gradient(180deg, #f7f9fd, #c5ccdc);
   }
 
+  /* Bat Flock's card: the violet night and its moon, with a flock across it (public/skins/batflock-card.svg, from
+     scripts/make-batflock.py) that flies on when you point at it. The bats are behind the little nav and card, as
+     they fly behind the page in the app. */
+  .theme-mock.is-batflock {
+    background:
+      radial-gradient(circle at 86% 30%, rgba(196, 160, 255, 0.3) 0 9px, rgba(157, 92, 255, 0.16) 10px, transparent 38px),
+      radial-gradient(70% 90% at 6% 70%, rgba(157, 92, 255, 0.42), transparent 70%),
+      radial-gradient(130% 90% at 50% 125%, rgba(124, 58, 237, 0.45), transparent 65%),
+      var(--m-bg);
+    box-shadow: inset 0 0 0 1px rgba(207, 170, 255, 0.14);
+  }
+
+  .theme-mock.is-batflock::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("/skins/batflock-card.svg") 0 0 / 320px 100px no-repeat;
+    transition: transform 1400ms var(--ease);
+  }
+
+  .shop-item:hover .theme-mock.is-batflock::before {
+    transform: translate3d(9%, -14%, 0);
+  }
+
+  .theme-mock.is-batflock .m-nav,
+  .theme-mock.is-batflock .m-panel {
+    box-shadow: inset 0 0 0 1px rgba(207, 170, 255, 0.1), inset 0 1px 0 rgba(207, 170, 255, 0.16);
+  }
+
+  .theme-mock.is-batflock .m-line {
+    background: rgba(220, 200, 255, 0.16);
+  }
+
+  .theme-mock.is-batflock .m-chip {
+    background: linear-gradient(115deg, #9446ff, #4a1aa6 70%, #1c0b38);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-mock.is-batflock::before {
+      transition: none;
+    }
+  }
+
   /* Chrome's card shows its art at full strength (a small copy, so the shop doesn't fetch the big one) */
   .theme-mock.is-chrome {
     background: url("/skins/chrome-thumb.webp") center / cover, var(--m-bg);

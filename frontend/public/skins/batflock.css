@@ -1,0 +1,196 @@
+/* The Bat Flock theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Bat Flock: a violet night. The page is near-black with violet light rising from the bottom and a faint moon,
+   panels are black with a violet edge, and the main button fades from bright violet to black.
+   Every 30 to 60 seconds a flock of bats flies across behind the page: violet light washes in from the side they
+   come from, the nav's rim lights up, the bats pour through and it all fades back to black
+   (components/BatFlockSky.tsx). The bats fly behind every panel and never over text.
+   Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says.
+   Text: --ink-3 is 5.8:1 or more on everything it sits on, and still 4.6:1 on the brightest the page gets while
+   the flock's light is at its peak (that light is capped for this, in BatFlockSky.tsx). The accent is 9.4:1 or more,
+   white on the main button 5:1 or more where its label sits. A text field's edge is 4.2:1.
+   ========================================================= */
+
+:root[data-skin="batflock"] {
+  color-scheme: dark;
+
+  --bg: #07050d;
+  --surface: #100b1a;
+  --subtle: #191127;
+  --border: #1f1631;
+  --border-strong: #2d2145;
+  --border-hover: #46366b;
+  --input-border: #7d6ca3;
+  --input-border-hover: #9584bb;
+  --ink: #f3eefc;
+  --ink-hover: #ffffff;
+  --ink-2: #c6badf;
+  --ink-3: #a597c6;
+
+  /* Lavender, the color of the light the bats fly through, as text; a deep violet for glows */
+  --accent: #cfaaff;
+  --accent-subtle: #1e1236;
+  --accent-glow: #8b3dff;
+  --gold: #f2c76a;
+  --gold-subtle: #241c10;
+  --danger: #ff8f8a;
+  --danger-subtle: #2b1219;
+  --warn: #f2a866;
+  --warn-subtle: #25180f;
+
+  /* Deep violet with white on it: 5.8:1, and 5.1:1 on the hover */
+  --primary: #7d32f2;
+  --primary-hover: #8a42f7;
+  --on-primary: #ffffff;
+  --bubble-mine: #2b1656;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #221833;
+  --btn-border: rgba(207, 170, 255, 0.06);
+  --btn-border-hover: rgba(207, 170, 255, 0.12);
+  --chip-border: transparent;
+  --chip-bg-hover: #221833;
+  --grid-line: #150f21;
+
+  /* Every raised thing has a faint violet highlight along its top edge */
+  --shadow-sm: inset 0 1px 0 rgba(207, 170, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-panel: inset 0 1px 0 rgba(207, 170, 255, 0.08), 0 14px 34px -16px rgba(0, 0, 0, 0.9);
+  --shadow-float: 0 0 0 1px rgba(207, 170, 255, 0.09), 0 22px 56px -12px rgba(0, 0, 0, 0.9);
+  --scrim: rgba(4, 2, 10, 0.68);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #b8b2c8;
+
+  --code-bg: #0a0713;
+  --code-keyword: #c3a6ff;
+  --code-string: #8fd3b0;
+  --code-number: #9fb6ff;
+}
+
+@layer components {
+  /* The night sky: violet light rising from the bottom, a faint glow in the top corner and a dim moon
+     (public/skins/batflock-moon.svg, kept dark enough that text over it stays 5:1). The flock and its light are
+     BatFlockSky's .batflock-sky, a layer above this one. */
+  :root[data-skin="batflock"] body::before {
+    background:
+      url("/skins/batflock-moon.svg") right -40px top 40px / 240px 240px no-repeat,
+      radial-gradient(1200px 640px at 50% 115%, rgba(124, 58, 237, 0.3), transparent 70%),
+      radial-gradient(900px 600px at -8% -12%, rgba(157, 92, 255, 0.12), transparent 70%),
+      linear-gradient(180deg, #07050d 0%, #0a0714 55%, #110a22 100%);
+  }
+
+  .batflock-sky {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    height: 100lvh;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* Only there while a flock flies: the light (only its opacity and position change, so it never repaints) and
+     the canvas the bats are drawn on */
+  .batflock-sky > .bf-light,
+  .batflock-sky > canvas {
+    position: absolute;
+    inset: 0;
+  }
+
+  .batflock-sky > .bf-light {
+    inset: 0 -12vw;
+    opacity: 0;
+    will-change: opacity, transform;
+  }
+
+  .batflock-sky > canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The nav and tab bar: smoked violet glass */
+  :root[data-skin="batflock"] .nav,
+  :root[data-skin="batflock"] .bottom-tabs {
+    border-color: rgba(207, 170, 255, 0.08);
+    background: color-mix(in srgb, #100b1a 70%, transparent);
+  }
+
+  /* Page titles: lavender, fading lighter toward the top, like the light the bats fly through. The darker end is
+     6:1 on the page. Titles only, where the letters are big. */
+  :root[data-skin="batflock"] .page-title {
+    background: linear-gradient(180deg, #faf5ff 0%, #e4ccff 55%, #c9a2ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* Panels are smoked glass: at rest they look solid (this color over the page comes out as --surface), but when a
+   flock passes its violet light glows through them and the bats show as shadows behind every card, the way the
+   reference's whole surface lights up. Text stays on top, at full strength: the most the light can raise a panel
+   to keeps --ink-3 at 6:1. It costs nothing extra to draw, since the page is drawn over the flock's layer anyway. */
+:root[data-skin="batflock"] .panel {
+  border-color: rgba(207, 170, 255, 0.075);
+  background: rgba(20, 14, 32, 0.68);
+}
+
+/* The nav's rim lights up violet while a flock passes (BatFlockSky adds .bf-lit for a moment). It's drawn all the
+   time at opacity 0, so lighting it only fades it in. The nav's backdrop-filter already makes it the box its menus
+   are placed in, so position: relative moves nothing. */
+
+:root[data-skin="batflock"] .nav {
+  position: relative;
+}
+
+:root[data-skin="batflock"] .nav::after,
+:root[data-skin="batflock"] .bottom-tabs::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(214, 182, 255, 0.75),
+    inset 0 0 14px rgba(157, 92, 255, 0.28),
+    0 0 30px -6px rgba(157, 92, 255, 0.6);
+  opacity: 0;
+  transition: opacity 1600ms var(--ease);
+  pointer-events: none;
+}
+
+:root[data-skin="batflock"] .nav.bf-lit::after,
+:root[data-skin="batflock"] .bottom-tabs.bf-lit::after {
+  opacity: 1;
+  transition-duration: 240ms;
+}
+
+/* The main button: bright violet fading to black, with a lit top edge. White is 5:1 or more everywhere its label
+   can sit (the brightest violet is only at the very start, under the padding). */
+
+:root[data-skin="batflock"] .btn-primary {
+  border-color: #8f48ff;
+  background: linear-gradient(115deg, #9446ff 0%, #7a2ff0 36%, #4a1aa6 70%, #1c0b38 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(236, 220, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 8px 22px -10px rgba(139, 61, 255, 0.75);
+  color: #ffffff;
+}
+
+:root[data-skin="batflock"] .btn-primary:hover:not(:disabled) {
+  border-color: #a463ff;
+  background: linear-gradient(115deg, #9a4eff 0%, #8236f5 40%, #5520bb 74%, #240e48 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="batflock"] .nav::after,
+  :root[data-skin="batflock"] .bottom-tabs::after {
+    transition: none;
+  }
+}
