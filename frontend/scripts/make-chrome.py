@@ -7,8 +7,8 @@ lower it looks, until it catches the dark horizon line. That's where chrome's cr
 highlights come from. A little cool blue sits in the shadows, as in real polished metal.
 
 Writes frontend/public/skins/chrome-wide.webp (computers), chrome-tall.webp (phones) and chrome-thumb.webp (the
-shop card). index.css uses them only under :root[data-skin="chrome"] and on the Chrome shop card, so nobody else
-downloads them. Same seed, same picture: change the seed or the numbers below and run it again. Needs numpy and
+shop card). Only public/skins/chrome.css (the theme, fetched only by people wearing it) and the Chrome shop card
+use them, so nobody else downloads them. Same seed, same picture: change the seed or the numbers below and run it again. Needs numpy and
 Pillow.
 
     python3 frontend/scripts/make-chrome.py

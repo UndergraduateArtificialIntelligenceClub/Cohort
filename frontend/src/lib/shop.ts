@@ -1,12 +1,13 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { setBalance } from "./coins";
 import { supabase, supabaseConfigured } from "./supabase";
-import { refreshTheme } from "./theme";
+import { pinOf, refreshTheme } from "./theme";
 
 // The shop: app themes, avatar frames, name colors, titles, name fonts and tick confetti, bought with coins
 // (lib/coins.ts). No UI here; pages/Rewards.tsx draws it. Prices, and which badge unlocks an item, are in the
 // database (shop_items in supabase/migrations/20261216130000_coins_quests_badges.sql, same ids as ITEMS); what
-// each item looks like is here and in index.css (.skin-*, .frame-*, .name-*).
+// each item looks like is here, in public/skins/<name>.css (a theme), pages/shop-looks.css (its shop card) and index.css
+// (.frame-*, .name-*).
 //
 // Rarity, limited-time drops and earned-only items are in the database too (shop_items' rarity, sold_from,
 // sold_until and earned_only, in 20261218100000_rarity_drops_display_names.sql); a drop's name and banner are DROPS
@@ -197,7 +198,9 @@ export const DEFAULT_LOOK: Look = {
 
 // ---------- My look, shared by the whole app ----------
 
+// Keys index.html's first script reads too
 const SKIN_KEY = "cohort:skin";
+const PIN_KEY = "cohort:skin-pin";
 const CONFETTI_KEY = "cohort:confetti";
 let look: Look | null = null;
 const listeners = new Set<() => void>();
@@ -234,28 +237,93 @@ function setLook(next: Look) {
   listeners.forEach((l) => l());
 }
 
-// The theme goes on <html data-skin>, which index.css's .skin rules key on. Remembered on this device so the next
-// load paints in it straight away (main.tsx calls applySavedSkin before the first render).
+// The theme goes on <html data-skin>, and its rules are its own stylesheet, public/skins/<name>.css, fetched only
+// when someone puts it on or tries it, so the shop can sell any number of themes without the app getting heavier for
+// anyone. The new one's stylesheet loads first and only then does the page switch to it, so it never shows half-done:
+// the old theme stays on until then. Remembered on this device (with its mode, if it's pinned to one) so index.html's
+// script paints the next load in it straight away.
 export function applySkin(theme: string | null, remember = true) {
   const skin = theme?.replace(/^theme-/, "") ?? "";
-  if (skin) document.documentElement.dataset.skin = skin;
-  else delete document.documentElement.dataset.skin;
-  // Stardust is dark only and Chrome light only (PINNED in lib/theme.ts)
-  refreshTheme();
+  showSkin(skin);
   if (!remember) return;
   try {
     if (skin) localStorage.setItem(SKIN_KEY, skin);
     else localStorage.removeItem(SKIN_KEY);
+    const pin = skin ? pinOf(skin) : null;
+    if (pin) localStorage.setItem(PIN_KEY, pin);
+    else localStorage.removeItem(PIN_KEY);
   } catch {
     // Storage blocked: the theme still applies once the look loads
   }
 }
 
+const SKIN_LINK = "skin-css";
+const skinHref = (skin: string) => `/skins/${skin}.css`;
+// Bumped by every switch, so a slow stylesheet that's been switched away from is dropped when it arrives
+let skinSwitch = 0;
+
+function showSkin(skin: string) {
+  const current = ++skinSwitch;
+  const root = document.documentElement;
+  const old = document.getElementById(SKIN_LINK) as HTMLLinkElement | null;
+  const put = () => {
+    if (skin) root.dataset.skin = skin;
+    else delete root.dataset.skin;
+    // Stardust is dark only and Chrome light only (PINNED in lib/theme.ts)
+    refreshTheme();
+  };
+  if (!skin) {
+    old?.remove();
+    put();
+    return;
+  }
+  // Already on (index.html's script put the saved one on)
+  if (old?.dataset.skin === skin) {
+    put();
+    return;
+  }
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = skinHref(skin);
+  link.dataset.skin = skin;
+  const loaded = () => {
+    if (current !== skinSwitch) {
+      link.remove();
+      return;
+    }
+    old?.remove();
+    link.id = SKIN_LINK;
+    put();
+  };
+  link.addEventListener("load", loaded);
+  // A theme whose file is missing just shows the plain look, like before it had one
+  link.addEventListener("error", loaded);
+  // Where index.html's script puts it: after the app's stylesheet, so a theme wins its ties with it, and before the
+  // pages' own (loaded later), as it always has
+  const anchor = old ?? document.getElementById("boot");
+  if (anchor) anchor.after(link);
+  else document.head.append(link);
+}
+
+// Fetch a theme's stylesheet ahead of time (pointing at it in the shop), so Try puts it on at once
+const preloaded = new Set<string>();
+export function preloadSkin(theme: string) {
+  const href = skinHref(theme.replace(/^theme-/, ""));
+  if (preloaded.has(href)) return;
+  preloaded.add(href);
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "style";
+  link.href = href;
+  document.head.append(link);
+}
+
 export function applySavedSkin() {
   try {
+    // index.html's script already put it on, stylesheet and all; this catches up the mode and the saved pin
     const skin = localStorage.getItem(SKIN_KEY);
-    if (skin) document.documentElement.dataset.skin = skin;
-    refreshTheme();
+    if (skin) applySkin(skin);
+    else refreshTheme();
     applyAppFont(localStorage.getItem(APP_FONT_KEY), false);
   } catch {
     // Storage blocked

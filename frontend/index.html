@@ -11,25 +11,40 @@
          in the account menu. -->
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f1" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0c" />
+    <!-- The app's stylesheet, here rather than imported in main.tsx so it comes before the shop theme's (written by
+         the script below), which then wins their ties. The build puts it at the marker (appCssFirst in vite.config.ts). -->
+    <link rel="stylesheet" href="/src/index.css" />
+    <!-- app-css -->
     <!-- Light or dark before anything paints, so a reload in dark mode doesn't flash light first: the choice saved
          in the account menu, else the system's (src/lib/theme.ts keeps it up to date after this). The two colors are
-         --bg in src/index.css, and the key is KEY in lib/theme.ts; keep them the same. The security policy in
-         vercel.json only runs this script by its exact text's hash, so after editing it, run npm run build: it
-         fails and prints the new hash to put there. -->
+         --bg in src/index.css, and the keys are KEY in lib/theme.ts and SKIN_KEY and PIN_KEY in lib/shop.ts; keep them
+         the same. The security policy in vercel.json only runs this script by its exact text's hash, so after editing
+         it, run npm run build: it fails and prints the new hash to put there. Nothing in it names a theme, so adding
+         one never changes it. -->
     <meta name="color-scheme" content="light dark" />
-    <script>
+    <script id="boot">
       (function () {
         var saved = null;
         var skin = null;
+        var pin = null;
         try {
           saved = localStorage.getItem("cohort:theme");
           skin = localStorage.getItem("cohort:skin");
+          pin = localStorage.getItem("cohort:skin-pin");
         } catch (e) {}
-        // The theme bought in the shop, so its colors are there from the first paint too (src/lib/shop.ts)
-        if (skin) document.documentElement.dataset.skin = skin;
-        // Stardust, from the shop, is dark only and Chrome light only (PINNED in src/lib/theme.ts, with their --bg)
-        var skinBar = skin === "stardust" ? "#05060c" : skin === "chrome" ? "#d3d7dc" : null;
-        var dark = skin === "stardust" || (skin !== "chrome" && (saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)));
+        if (skin && !/^[a-z0-9-]+$/.test(skin)) skin = null;
+        // The theme bought in the shop and its stylesheet (public/skins/<name>.css, src/lib/shop.ts). Written into
+        // the page here, so the first paint waits for it instead of showing the plain look first.
+        if (skin) {
+          document.documentElement.dataset.skin = skin;
+          document.write('<link id="skin-css" data-skin="' + skin + '" rel="stylesheet" href="/skins/' + skin + '.css" />');
+        }
+        // A theme that's one mode only (PINNED in src/lib/theme.ts) leaves its mode and --bg here, like "dark|#05060c".
+        // Stardust and Chrome are named for devices that saved them before that was remembered.
+        if (skin && !pin) pin = skin === "stardust" ? "dark|#05060c" : skin === "chrome" ? "light|#d3d7dc" : null;
+        var mode = skin && pin ? pin.split("|") : [];
+        var skinBar = /^#[0-9a-f]{6}$/i.test(mode[1] || "") ? mode[1] : null;
+        var dark = mode[0] ? mode[0] === "dark" : saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
         // A saved choice can differ from the phone's mode, so both status bar colors follow it
         if (skinBar || saved === "dark" || saved === "light") {

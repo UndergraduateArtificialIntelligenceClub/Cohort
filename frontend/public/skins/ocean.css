@@ -1,0 +1,22 @@
+/* The ocean theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+:root[data-skin="ocean"] {
+  --bg: #eef3f7;
+  --subtle: #e3ebf1;
+  --accent: #0b63a0;
+  --accent-subtle: #e1eef8;
+  --accent-glow: #4fb0e6;
+}
+
+:root[data-skin="ocean"][data-theme="dark"] {
+  --bg: #0a0e12;
+  --surface: #121921;
+  --subtle: #1a232d;
+  --accent: #6cc3ff;
+  --accent-subtle: #13263a;
+  --accent-glow: #2a8fd6;
+  --primary: #0f6aa8;
+  --primary-hover: #1272b4;
+  --bubble-mine: #173450;
+}

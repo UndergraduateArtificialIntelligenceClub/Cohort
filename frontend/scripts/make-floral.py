@@ -1,8 +1,9 @@
 """Draws the Floral theme's pattern: silver baroque scrollwork (vines that wrap around the tile, scrolls curling off
 them, acanthus leaves, hairline tendrils and beads), with a pale highlight under every shape for an engraved look.
 
-Writes frontend/public/skins/floral-light.svg and floral-dark.svg. index.css uses them only under
-:root[data-skin="floral"], so nobody else downloads them. Same seed, same picture: change the seed or the
+Writes frontend/public/skins/floral-light.svg and floral-dark.svg. Only public/skins/floral.css uses them (fetched
+only by people wearing Floral), so nobody else downloads them; the shop card has a small copy
+(make-card-previews.py, run it after this). Same seed, same picture: change the seed or the
 numbers below and run it again.
 
     python3 frontend/scripts/make-floral.py

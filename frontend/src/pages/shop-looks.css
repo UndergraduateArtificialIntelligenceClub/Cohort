@@ -1,0 +1,76 @@
+/* Each theme's shop card and each drop's banner (pages/Rewards.tsx ItemPreview and the drop banner), loaded with the
+   Locker only, so they cost nothing on any other page. A card shows a small preview picture, never the theme's full
+   art: under 10 KB each, cut to the card (320 x 100, which covers it at every width), so the shop stays light however
+   many themes it sells. The shared card layout (.theme-mock, .drop-banner) is in index.css. */
+@layer components {
+  .theme-mock.is-floral {
+    background:
+      radial-gradient(ellipse 58% 62% at 50% 62%, var(--m-bg) 20%, transparent 85%),
+      url("/skins/floral-card.webp") 0 0 / 320px 100px no-repeat,
+      var(--m-bg);
+  }
+
+  .theme-mock.is-snowfall {
+    background:
+      radial-gradient(ellipse 58% 62% at 50% 62%, var(--m-bg) 20%, transparent 85%),
+      url("/skins/snowfall-light.svg") 0 0 / 130px 130px,
+      var(--m-bg);
+  }
+
+  /* Stardust's card: the glitter and steel on black, and a glint sweeps across it when you point at it */
+  .theme-mock.is-stardust {
+    background:
+      radial-gradient(120% 90% at 18% -10%, rgba(76, 98, 255, 0.3), transparent 60%),
+      url("/skins/stardust-card.webp") 0 0 / 320px 100px no-repeat,
+      var(--m-bg);
+    box-shadow: inset 0 0 0 1px rgba(200, 212, 255, 0.14);
+  }
+
+  .theme-mock.is-stardust::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgba(230, 236, 255, 0.22) 50%, transparent 65%);
+    transform: translateX(-110%);
+    transition: transform 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  .shop-item:hover .theme-mock.is-stardust::after {
+    transform: translateX(110%);
+  }
+
+  .theme-mock.is-stardust .m-nav,
+  .theme-mock.is-stardust .m-panel {
+    box-shadow: inset 0 0 0 1px rgba(200, 212, 255, 0.09), inset 0 1px 0 rgba(220, 228, 255, 0.14);
+  }
+
+  .theme-mock.is-stardust .m-line {
+    background: rgba(220, 228, 255, 0.16);
+  }
+
+  .theme-mock.is-stardust .m-chip {
+    background: linear-gradient(180deg, #f7f9fd, #c5ccdc);
+  }
+
+  /* Chrome's card shows its art at full strength (a small copy, so the shop doesn't fetch the big one) */
+  .theme-mock.is-chrome {
+    background: url("/skins/chrome-thumb.webp") center / cover, var(--m-bg);
+  }
+
+  .theme-mock.is-chrome .m-nav {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+
+  .theme-mock.is-chrome .m-chip {
+    background: linear-gradient(180deg, #5b626b 0%, #2a2f36 44%, #0b0d10 50%, #3a4048 100%);
+  }
+
+  .drop-finals-2026 {
+    background:
+      linear-gradient(90deg, rgba(12, 35, 64, 0.92) 0%, rgba(12, 35, 64, 0.55) 40%, transparent 75%),
+      url("/skins/snowfall-banner.svg") 0 0 / 180px 180px,
+      radial-gradient(420px 200px at 85% 0, rgba(143, 195, 238, 0.55), transparent 70%),
+      linear-gradient(135deg, #0c2340, #164b7d 55%, #2f78b8);
+  }
+}

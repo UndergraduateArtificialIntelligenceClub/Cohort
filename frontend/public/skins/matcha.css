@@ -1,0 +1,22 @@
+/* The matcha theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+:root[data-skin="matcha"] {
+  --bg: #f2f4ec;
+  --subtle: #e9ede0;
+  --accent: #4a6f10;
+  --accent-subtle: #e6eed6;
+  --accent-glow: #9cc54a;
+}
+
+:root[data-skin="matcha"][data-theme="dark"] {
+  --bg: #0d0f0a;
+  --surface: #161a12;
+  --subtle: #20251a;
+  --accent: #a9d36a;
+  --accent-subtle: #1f2a14;
+  --accent-glow: #7fae37;
+  --primary: #4f7a16;
+  --primary-hover: #578419;
+  --bubble-mine: #2a3a17;
+}

@@ -1,0 +1,46 @@
+/* The snowfall theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Snowfall: from the Finals season drop. A pattern theme like Floral: a tile of snowflakes, faded toward the
+   middle of the page so text never sits on it, on icy blues. Panels stay solid.
+   ========================================================= */
+
+:root[data-skin="snowfall"] {
+  --bg: #f1f6fb;
+  --subtle: #e5eef7;
+  --accent: #1d5f99;
+  --accent-subtle: #e0ecf8;
+  --accent-glow: #8fc3ee;
+  --snow: url("/skins/snowfall-light.svg");
+}
+
+:root[data-skin="snowfall"][data-theme="dark"] {
+  --bg: #0a0f16;
+  --surface: #111a24;
+  --subtle: #18232f;
+  --accent: #9fd0ff;
+  --accent-subtle: #13283c;
+  --accent-glow: #3b82c4;
+  --primary: #1d5f99;
+  --primary-hover: #2368a5;
+  --bubble-mine: #17324d;
+  --snow: url("/skins/snowfall-dark.svg");
+}
+
+@layer components {
+  :root[data-skin="snowfall"] body::before {
+    background:
+      radial-gradient(ellipse 62% 70% at 50% 42%, var(--bg) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 45%, transparent 100%),
+      radial-gradient(900px 480px at 12% -120px, color-mix(in srgb, var(--accent-glow) 26%, transparent), transparent 70%),
+      radial-gradient(800px 420px at 95% -80px, color-mix(in srgb, #dff0ff 60%, transparent), transparent 70%),
+      var(--snow) 0 0 / 220px 220px,
+      var(--bg);
+  }
+
+  :root[data-skin="snowfall"] .nav,
+  :root[data-skin="snowfall"] .bottom-tabs {
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+
+}

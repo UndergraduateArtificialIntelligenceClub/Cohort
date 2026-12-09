@@ -1,0 +1,22 @@
+/* The sunset theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+:root[data-skin="sunset"] {
+  --bg: #fcf2ea;
+  --subtle: #f5e6da;
+  --accent: #b33d08;
+  --accent-subtle: #fbe6d8;
+  --accent-glow: #f59a52;
+}
+
+:root[data-skin="sunset"][data-theme="dark"] {
+  --bg: #120c08;
+  --surface: #1c140f;
+  --subtle: #281d16;
+  --accent: #ffad72;
+  --accent-subtle: #36200f;
+  --accent-glow: #e06a20;
+  --primary: #b0430e;
+  --primary-hover: #bd4a12;
+  --bubble-mine: #4a2814;
+}

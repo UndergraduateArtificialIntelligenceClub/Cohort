@@ -2,8 +2,9 @@
 brighter flecks like the specks in a blue aventurine dial.
 
 Writes frontend/public/skins/stardust-frost.svg (the fine grain, always shown) and stardust-spark-a/b/c.svg (bright
-flecks, each layer a different set). index.css uses them only under :root[data-skin="stardust"], so nobody else
-downloads them. components/StardustShine.tsx fades the three spark layers in and out as the page moves, so a
+flecks, each layer a different set). Only public/skins/stardust.css uses them (fetched only by people wearing
+Stardust), so nobody else downloads them; the shop card has a small copy (make-card-previews.py).
+components/StardustSky.tsx fades the three spark layers in and out as the page moves, so a
 different set of flecks catches the light at each angle, the way real glitter does. Each tile is a different size
 so their repeats never line up. Same seed, same picture: change the seed or the numbers below and run it again.
 

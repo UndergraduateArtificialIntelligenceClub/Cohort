@@ -41,6 +41,7 @@ import {
   saleOf,
   timeLeft,
   tryOn,
+  preloadSkin,
   useLook,
   useTrying,
   type DropId,
@@ -55,6 +56,8 @@ import { BadgeMark, Coin, FlairName, Framed, PinnedBadges } from "../components/
 import Glider from "../components/Glider";
 import Sheet from "../components/Sheet";
 import { IconArrowRight, IconCheck, IconClock, IconLock, IconPin } from "../components/Icons";
+// Each theme's shop card and the drop banners, loaded with this page only
+import "./shop-looks.css";
 
 // Rewards (Cohort 2): coins, this week's quests, badges, and the shop. Everything that pays is decided by the
 // database (lib/coins.ts); this page shows it and lets people claim, buy, wear and pin.
@@ -590,6 +593,9 @@ function Rewards() {
                     key={item.id}
                     className={`shop-item${wearing ? " is-wearing" : ""}${trying?.id === item.id ? " is-trying" : ""}`}
                     data-rarity={price?.rarity}
+                    // A theme's stylesheet starts loading as soon as you point at its card, so Try is instant
+                    onPointerEnter={item.kind === "theme" ? () => preloadSkin(item.id) : undefined}
+                    onFocus={item.kind === "theme" ? () => preloadSkin(item.id) : undefined}
                   >
                     <div className="shop-preview looks-live">
                       {price && <span className={`rarity rarity-${price.rarity}`}>{RARITY_LABEL[price.rarity]}</span>}

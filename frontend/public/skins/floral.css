@@ -1,0 +1,56 @@
+/* The floral theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Floral: silver baroque filigree on pearl, with an icy cyan accent. The scrollwork is a repeating tile drawn by
+   frontend/scripts/make-floral.py (public/skins/floral-*.svg). It's a file rather than inline here because it's
+   detailed, and a background image is only downloaded when a rule using it applies, so only people wearing Floral
+   fetch it (the shop card has a small copy, floral-card.webp). Faded toward the middle of the page so it frames the content without
+   sitting under text, with a faint pearly sheen across it. Panels stay solid, so everything reads the same as in
+   other themes.
+   ========================================================= */
+
+:root[data-skin="floral"] {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --subtle: #e9edf1;
+  --accent: #1b6c86;
+  --accent-subtle: #e2f1f6;
+  --accent-glow: #8fd8ea;
+  --floral-art: url("/skins/floral-light.svg");
+  --floral-sheen-a: rgba(143, 216, 234, 0.16);
+  --floral-sheen-b: rgba(214, 196, 240, 0.12);
+}
+
+:root[data-skin="floral"][data-theme="dark"] {
+  --bg: #0d1013;
+  --surface: #151a1f;
+  --subtle: #1d242b;
+  --accent: #8fdcef;
+  --accent-subtle: #12262e;
+  --accent-glow: #3aa7c4;
+  --primary: #1b6c86;
+  --primary-hover: #1f7894;
+  --bubble-mine: #183540;
+  --floral-art: url("/skins/floral-dark.svg");
+  --floral-sheen-a: rgba(58, 167, 196, 0.1);
+  --floral-sheen-b: rgba(150, 120, 210, 0.07);
+}
+
+@layer components {
+  :root[data-skin="floral"] body::before {
+    background:
+      radial-gradient(ellipse 60% 68% at 50% 44%, var(--bg) 0%, color-mix(in srgb, var(--bg) 74%, transparent) 46%, transparent 100%),
+      linear-gradient(115deg, transparent 18%, var(--floral-sheen-a) 38%, var(--floral-sheen-b) 52%, transparent 72%),
+      radial-gradient(900px 480px at 12% -120px, color-mix(in srgb, var(--accent-glow) 24%, transparent), transparent 70%),
+      radial-gradient(800px 420px at 95% -80px, var(--floral-sheen-b), transparent 70%),
+      var(--floral-art) 0 0 / 400px 400px,
+      var(--bg);
+  }
+
+  /* A pearly glass on the nav and tab bar so the scrollwork shows through a little */
+  :root[data-skin="floral"] .nav,
+  :root[data-skin="floral"] .bottom-tabs {
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+  }
+}
