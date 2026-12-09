@@ -31,6 +31,7 @@ import {
   DROPS,
   ITEMS,
   KINDS,
+  RARITIES,
   RARITY_LABEL,
   buyItem,
   endTryOn,
@@ -52,6 +53,7 @@ import {
   type ItemKind,
   type Look,
   type Price,
+  type Rarity,
 } from "../lib/shop";
 import { CONFETTI_COLORS, burstFrom } from "../lib/confetti";
 import Avatar from "../components/Avatar";
@@ -105,8 +107,12 @@ function Rewards() {
   const [memberNumber, setMemberNumber] = useState<number | null>(null);
   const [shop, setShop] = useState<{ prices: Price[]; owned: Set<string> } | null>(null);
   const [ledger, setLedger] = useState<LedgerRow[] | null>(null);
-  // null until picked: a live drop's tab if there is one, otherwise Themes
-  const [pickedKind, setKind] = useState<ItemKind | "drops" | null>(null);
+  // Which part of the shop, kept in the address (?kind=theme) so the account menu's theme picker can open Themes.
+  // null until picked: a live drop's tab if there is one, otherwise Themes.
+  const kindParam = params.get("kind");
+  const pickedKind: ItemKind | "drops" | null =
+    kindParam === "drops" || KINDS.some((k) => k.kind === kindParam) ? (kindParam as ItemKind | "drops") : null;
+  const setKind = (next: ItemKind | "drops") => setParams({ tab: "shop", kind: next }, { replace: true });
   // When the page opened, for drop windows (a drop that ends while the page is open still shows until it's reopened;
   // buying it then is refused by the database)
   const [now] = useState(() => Date.now());
@@ -276,6 +282,19 @@ function Rewards() {
     kind === "drops"
       ? ITEMS.filter((i) => i.drop && liveDrops.has(i.drop))
       : ITEMS.filter((i) => i.kind === kind && inShop(i));
+  // A section for each rarity, the rarest first, cheapest first inside one. Until the shop loads nobody knows an
+  // item's rarity, so it's one plain grid.
+  const tiers: { rarity: Rarity | null; items: Item[] }[] = shop
+    ? [...RARITIES]
+        .reverse()
+        .map((rarity) => ({
+          rarity,
+          items: shopItems
+            .filter((i) => priceOf(i.id)?.rarity === rarity)
+            .sort((a, b) => (priceOf(a.id)?.price ?? 0) - (priceOf(b.id)?.price ?? 0)),
+        }))
+        .filter((t) => t.items.length > 0)
+    : [{ rarity: null, items: shopItems }];
   // How to get an item a badge unlocks, said on its card and in the Try bar rather than only in a tooltip, which
   // phones never show: which badge, what earns it, and how close I am
   const badgeNote = (price: Price | undefined) => {
@@ -595,8 +614,15 @@ function Rewards() {
             ) : (
               <p className="muted mb-3 text-sm">{KINDS.find((k) => k.kind === kind)?.blurb}</p>
             )}
+            {tiers.map((tier) => (
+            <section key={tier.rarity ?? "all"} className="shop-tier" data-rarity={tier.rarity ?? undefined} aria-label={tier.rarity ? RARITY_LABEL[tier.rarity] : undefined}>
+              {tier.rarity && (
+                <h3 className="shop-tier-title">
+                  {RARITY_LABEL[tier.rarity]} <span>{tier.items.length}</span>
+                </h3>
+              )}
             <div className="shop-grid">
-              {shopItems.map((item) => {
+              {tier.items.map((item) => {
                 const price = priceOf(item.id);
                 const owned = shop?.owned.has(item.id) ?? false;
                 const wearing = look?.[item.kind] === item.id;
@@ -616,7 +642,6 @@ function Rewards() {
                     onFocus={item.kind === "theme" ? () => preloadSkin(item.id) : undefined}
                   >
                     <div className="shop-preview looks-live">
-                      {price && <span className={`rarity rarity-${price.rarity}`}>{RARITY_LABEL[price.rarity]}</span>}
                       {item.drop && price && (
                         <span className={`drop-tag${sale === "live" ? " is-live" : ""}`}>
                           {sale === "live" && price.sold_until ? timeLeft(price.sold_until, now, true) : "Limited"}
@@ -698,6 +723,8 @@ function Rewards() {
                 );
               })}
             </div>
+            </section>
+            ))}
           </div>
 
           <aside className="panel preview-card looks-live" aria-label="How classmates see you">

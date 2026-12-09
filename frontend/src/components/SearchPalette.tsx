@@ -50,6 +50,7 @@ const PAGES: Page[] = [
   { label: "Locker", to: "/locker", icon: <IconTrophy size={16} />, keywords: "rewards coins quests shop badges streak" },
   { label: "Quests", to: "/locker?tab=quests", icon: <IconTrophy size={16} />, keywords: "weekly starter challenges earn coins rewards locker", searchOnly: true },
   { label: "Shop", to: "/locker?tab=shop", icon: <IconCoin size={16} />, keywords: "buy spend coins themes skins fonts frames name colors titles confetti store looks", searchOnly: true },
+  { label: "Themes", to: "/locker?tab=shop&kind=theme", icon: <IconSparkle size={16} />, keywords: "theme skin wallpaper look change colors shop wear", searchOnly: true },
   { label: "Badges", to: "/locker?tab=badges", icon: <IconSparkle size={16} />, keywords: "achievements earned pin profile rewards locker", searchOnly: true },
   { label: "Coin history", to: "/locker?history=1", icon: <IconCoin size={16} />, keywords: "coins ledger earned spent balance", searchOnly: true },
   { label: "Manage account", to: "/account", icon: <IconUserCircle size={16} />, keywords: "settings profile notifications password delete" },

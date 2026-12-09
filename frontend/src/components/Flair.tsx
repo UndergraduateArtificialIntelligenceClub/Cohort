@@ -35,7 +35,7 @@ export function FlairName({
   return (
     <>
       <span className={`${className} ${color}`.trim()} style={style}>
-        {/* Aura, the secret badge's name, corrupts into 0s and 1s */}
+        {/* Matrix, the secret badge's name, corrupts into 0s and 1s */}
         {color === "name-glitch" ? <BinaryName name={name} /> : name}
       </span>
       {withTitle && title && (

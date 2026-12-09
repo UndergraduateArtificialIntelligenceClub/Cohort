@@ -32,12 +32,13 @@ INSERT INTO public.deadlines (id, user_id, course, title, date, category, source
 
 DO $$
 BEGIN
+    -- Rare when this ran; Uncommon since 20270103100000_shop_rarity_tiers.sql, which also took Gilded out
     IF (SELECT count(*) FROM public.shop_items
-        WHERE id IN ('theme-matcha', 'theme-ocean', 'theme-sakura', 'theme-lavender', 'theme-sunset',
-                     'theme-gold') AND rarity = 'rare') <> 6 THEN
-        RAISE EXCEPTION 'FAIL: not every solid theme is Rare';
+        WHERE id IN ('theme-matcha', 'theme-ocean', 'theme-sakura', 'theme-lavender', 'theme-sunset')
+          AND rarity = 'uncommon') <> 5 THEN
+        RAISE EXCEPTION 'FAIL: not every solid theme is Uncommon';
     END IF;
-    RAISE NOTICE 'ok: solid themes are Rare';
+    RAISE NOTICE 'ok: solid themes are Uncommon';
 END;
 $$;
 

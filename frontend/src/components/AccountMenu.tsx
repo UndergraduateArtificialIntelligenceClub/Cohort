@@ -8,6 +8,7 @@ import Avatar from "./Avatar";
 import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
 import Sheet from "./Sheet";
 import Glider from "./Glider";
+import ThemePicker from "./ThemePicker";
 
 const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
   { value: "system", icon: <IconMonitor />, title: "Match system" },
@@ -17,7 +18,8 @@ const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
 
 // The account button at the right of the top bar: your picture, plus your email on desktop.
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
-// then Log out, and under them light or dark mode (System follows the device, and is the default). The Terms and Privacy links are in the footer at the bottom of every page (#61).
+// then Log out, and under them light or dark mode (System follows the device, and is the default) and the shop themes you
+// own (components/ThemePicker.tsx), one tap each. The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
 function AccountMenu({ email }: { email: string | undefined }) {
   const [open, setOpen] = useState(false);
@@ -58,8 +60,13 @@ function AccountMenu({ email }: { email: string | undefined }) {
     </ul>
   );
 
-  const themes = (
-    <div className="seg account-theme" role="group" aria-label="Theme">
+  const openThemeShop = () => {
+    close();
+    navigate("/locker?tab=shop&kind=theme");
+  };
+
+  const modes = (
+    <div className="seg account-theme" role="group" aria-label="Light or dark">
       <Glider className="seg-glider" selector='[aria-pressed="true"]' />
       {THEMES.map((t) => (
         <button
@@ -97,12 +104,14 @@ function AccountMenu({ email }: { email: string | undefined }) {
           <Sheet title="Account" showTitle={false} onClose={close}>
             {email && <p className="muted mb-2 truncate text-xs">Signed in as {email}</p>}
             {items}
-            {themes}
+            {modes}
+            <ThemePicker onShop={openThemeShop} />
           </Sheet>
         ) : (
           <Dropdown onClose={close}>
             {items}
-            {themes}
+            {modes}
+            <ThemePicker onShop={openThemeShop} />
           </Dropdown>
         ))}
     </div>

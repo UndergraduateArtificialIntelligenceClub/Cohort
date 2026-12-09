@@ -26,7 +26,8 @@ WHERE id = 'confetti-snow';
 DO $$
 BEGIN
     IF (SELECT rarity FROM public.shop_items WHERE id = 'frame-ring') <> 'common'
-       OR (SELECT rarity FROM public.shop_items WHERE id = 'theme-matcha') <> 'rare'
+       -- Rare, then Uncommon since 20270103100000_shop_rarity_tiers.sql
+       OR (SELECT rarity FROM public.shop_items WHERE id = 'theme-matcha') <> 'uncommon'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-gold') <> 'epic'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-orbit') <> 'legendary'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-laurel') <> 'legendary' THEN

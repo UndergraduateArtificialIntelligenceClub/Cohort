@@ -19,13 +19,13 @@ SET LOCAL ROLE authenticated;
 
 DO $$
 BEGIN
-    -- In the shop like Heavenly and Storm: 800 coins, legendary, always on sale, bought rather than earned
+    -- In the shop like Heavenly and Storm: 800 coins, mythical (20270103100000_shop_rarity_tiers.sql), always on sale, bought rather than earned
     IF NOT EXISTS (
         SELECT 1 FROM public.shop_items
-        WHERE id = 'theme-firstlove' AND kind = 'theme' AND price = 800 AND rarity = 'legendary'
+        WHERE id = 'theme-firstlove' AND kind = 'theme' AND price = 800 AND rarity = 'mythical'
           AND needs_badge IS NULL AND sold_from IS NULL AND sold_until IS NULL AND NOT earned_only
     ) THEN
-        RAISE EXCEPTION 'FAIL: First Love isn''t in the shop as an 800-coin legendary theme';
+        RAISE EXCEPTION 'FAIL: First Love isn''t in the shop as an 800-coin mythical theme';
     END IF;
 
     -- One item: there's no separate dusk one (dusk is First Love in dark mode)

@@ -1295,12 +1295,19 @@
     font: 600 var(--text-xl) / 1 var(--font-heading);
   }
 
-  /* A color the person picked (components/Avatar.tsx sets --c from the course palette): a pale wash, and the letter in a
-     dark shade of it so even Gold and Sky read */
+  /* A color the person picked (components/Avatar.tsx sets --c from the course palette): the circle filled with it,
+     solid, with no outline, like a contact picture. A faint light from the top gives it a little depth without
+     looking glossy. The letter is white, or on the light colors (.is-light) a deep shade of the same color. */
   .avatar-colored {
-    border-color: color-mix(in srgb, var(--c) 35%, transparent);
-    background: color-mix(in srgb, var(--c) 18%, var(--surface));
-    color: color-mix(in oklab, var(--c) 65%, var(--ink));
+    border-color: transparent;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 60%),
+      var(--c);
+    color: #fff;
+  }
+
+  .avatar-colored.is-light {
+    color: color-mix(in srgb, var(--c) 28%, #000);
   }
 
   /* An emoji fills more of the circle than a letter would */
@@ -1336,7 +1343,7 @@
     cursor: pointer;
   }
 
-  .msg-avatar:hover .avatar {
+  .msg-avatar:hover .avatar:not(.avatar-colored) {
     border-color: var(--border-strong);
     color: var(--ink);
   }
@@ -1649,7 +1656,8 @@
     top: calc(100% + var(--space-1));
     right: 0;
     z-index: 30;
-    width: 240px;
+    /* Wide enough for four theme swatches with their names (components/ThemePicker.tsx) */
+    width: 260px;
     padding: var(--space-1) var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -1681,6 +1689,114 @@
     place-items: center;
     height: 32px;
     padding: 0;
+  }
+
+  /* The themes you own, under light / dark (components/ThemePicker.tsx): round swatches with their names, wrapping
+     onto more rows rather than scrolling, so every theme and the shop tile are in sight. The one you're wearing gets
+     a ring. */
+  .theme-picker {
+    margin: var(--space-1) 0 var(--space-2);
+  }
+
+  .theme-picker-label {
+    display: block;
+    margin: 0 0 6px 2px;
+    color: var(--ink-3);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .theme-picker-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+    gap: 8px 2px;
+    margin: 0 -4px;
+    padding: 4px;
+  }
+
+  .theme-swatch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+
+  .theme-swatch-dot {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    /* A hairline so a pale theme still has an edge on a pale menu */
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+    transition: box-shadow var(--duration) var(--ease), transform 220ms var(--spring);
+  }
+
+  .theme-swatch:hover .theme-swatch-dot {
+    transform: scale(1.06);
+  }
+
+  .theme-swatch:active .theme-swatch-dot {
+    transform: scale(0.94);
+  }
+
+  .theme-swatch[aria-pressed="true"] .theme-swatch-dot {
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--ink);
+  }
+
+  .theme-swatch[aria-pressed="true"] {
+    color: var(--ink);
+  }
+
+  /* No shop theme: the app's own page color and green */
+  .theme-swatch-dot.is-default {
+    background: linear-gradient(135deg, #f5f5f1 50%, #17734f 50%);
+  }
+
+  :root[data-theme="dark"] .theme-swatch-dot.is-default {
+    background: linear-gradient(135deg, #0d0d0c 50%, #63c49a 50%);
+  }
+
+  .theme-swatch-dot.is-more {
+    background: var(--subtle);
+    box-shadow: inset 0 0 0 1px var(--border);
+    color: var(--ink-2);
+  }
+
+  .theme-swatch-name {
+    overflow: hidden;
+    max-width: 100%;
+    font-size: 11px;
+    font-weight: 550;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .theme-swatch:focus-visible {
+    outline: none;
+  }
+
+  .theme-swatch:focus-visible .theme-swatch-dot {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .theme-picker-error {
+    margin: 4px 2px 0;
+    color: var(--danger);
+    font-size: 12px;
   }
 
   /* Red unread count on a nav tab */
@@ -8355,13 +8471,104 @@ em-emoji-picker {
     font-family: var(--font-mono);
   }
 
-  /* Rarity, drops and earned-only items (20261218100000_rarity_drops_display_names.sql). A label on the card and a
-     tint on its border; rarity never changes what an item does. */
+  /* Rarity, drops and earned-only items (20261218100000_rarity_drops_display_names.sql, and Uncommon and Mythical
+     in 20270103100000_shop_rarity_tiers.sql). The shop is in a section for each rarity (pages/Rewards.tsx), its name
+     in the rarity's color, and the rarer cards get a tinted border; rarity never changes what an item does. */
   .shop-preview {
     position: relative;
   }
 
-  .rarity,
+  [data-rarity] {
+    --tier: var(--ink-3);
+  }
+
+  [data-rarity="uncommon"] {
+    --tier: #2b7a3d;
+  }
+
+  [data-rarity="rare"] {
+    --tier: #1d63b8;
+  }
+
+  [data-rarity="epic"] {
+    --tier: #7a3fd1;
+  }
+
+  [data-rarity="legendary"] {
+    --tier: #9a6400;
+  }
+
+  [data-rarity="mythical"] {
+    --tier: #c4234f;
+  }
+
+  :root[data-theme="dark"] [data-rarity="uncommon"] {
+    --tier: #7fd08f;
+  }
+
+  :root[data-theme="dark"] [data-rarity="rare"] {
+    --tier: #8ab8ff;
+  }
+
+  :root[data-theme="dark"] [data-rarity="epic"] {
+    --tier: #c3a3ff;
+  }
+
+  :root[data-theme="dark"] [data-rarity="legendary"] {
+    --tier: #f3cd6d;
+  }
+
+  :root[data-theme="dark"] [data-rarity="mythical"] {
+    --tier: #ff8aa6;
+  }
+
+  .shop-tier + .shop-tier {
+    margin-top: 26px;
+  }
+
+  /* "MYTHICAL 3 ———": the section's name, how many, and a rule out to the edge */
+  .shop-tier-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    color: var(--tier);
+    font: 700 11px / 1 var(--font-body);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .shop-tier-title span {
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+
+  .shop-tier-title::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, var(--tier) 30%, var(--border));
+  }
+
+  .shop-tier[data-rarity="mythical"] .shop-tier-title {
+    background: linear-gradient(90deg, #c4234f, #8a3fd6 60%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  :root[data-theme="dark"] .shop-tier[data-rarity="mythical"] .shop-tier-title {
+    background-image: linear-gradient(90deg, #ff8aa6, #c3a3ff 60%);
+  }
+
+  .shop-tier[data-rarity="mythical"] .shop-tier-title span {
+    -webkit-text-fill-color: var(--ink-3);
+  }
+
+  .shop-tier[data-rarity="mythical"] .shop-tier-title::after {
+    background: linear-gradient(90deg, color-mix(in srgb, #c4234f 35%, var(--border)), var(--border));
+  }
+
   .drop-tag {
     position: absolute;
     top: 8px;
@@ -8376,42 +8583,6 @@ em-emoji-picker {
     letter-spacing: 0.07em;
     text-transform: uppercase;
     white-space: nowrap;
-  }
-
-  .rarity {
-    left: 8px;
-    background: var(--surface);
-    color: var(--ink-3);
-    box-shadow: inset 0 0 0 1px var(--border);
-  }
-
-  .rarity-rare {
-    color: #1d63b8;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, #1d63b8 35%, transparent);
-  }
-
-  .rarity-epic {
-    color: #7a3fd1;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, #7a3fd1 35%, transparent);
-  }
-
-  .rarity-legendary {
-    background: linear-gradient(100deg, #fff1c4, #ffd97a 50%, #fff1c4);
-    color: #6e4700;
-    box-shadow: inset 0 0 0 1px #e0b040;
-  }
-
-  :root[data-theme="dark"] .rarity-rare {
-    color: #8ab8ff;
-  }
-
-  :root[data-theme="dark"] .rarity-epic {
-    color: #c3a3ff;
-  }
-
-  :root[data-theme="dark"] .rarity-legendary {
-    background: linear-gradient(100deg, #f6d27a, #ffe7a6 50%, #f6d27a);
-    color: #3b2700;
   }
 
   .drop-tag {
@@ -8447,7 +8618,28 @@ em-emoji-picker {
     background: linear-gradient(180deg, color-mix(in srgb, #f6d77a 16%, var(--surface)), var(--surface) 60%);
   }
 
-  /* A slow sweep of light across a legendary item's picture */
+  /* Mythical: a crimson-to-violet edge, drawn as a second background under the card so it keeps the round corners */
+  .shop-item[data-rarity="mythical"] {
+    border-color: transparent;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, #e0405f 9%, var(--surface)), var(--surface) 60%) padding-box,
+      linear-gradient(135deg, #e0405f, #8a3fd6 55%, #e0405f) border-box;
+  }
+
+  :root[data-theme="dark"] .shop-item[data-rarity="mythical"] {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, #ff6f8f 12%, var(--surface)), var(--surface) 60%) padding-box,
+      linear-gradient(135deg, #ff6f8f, #a77bff 55%, #ff6f8f) border-box;
+  }
+
+  .shop-item[data-rarity="mythical"].is-wearing {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, #e0405f 9%, var(--surface)), var(--surface) 60%) padding-box,
+      var(--accent) border-box;
+  }
+
+  /* A slow sweep of light across a legendary or mythical item's picture */
+  .shop-item[data-rarity="mythical"] .shop-preview::after,
   .shop-item[data-rarity="legendary"] .shop-preview::after {
     content: "";
     position: absolute;
@@ -8468,6 +8660,7 @@ em-emoji-picker {
 
   @media (prefers-reduced-motion: reduce) {
     .drop-tag.is-live::before,
+    .shop-item[data-rarity="mythical"] .shop-preview::after,
     .shop-item[data-rarity="legendary"] .shop-preview::after {
       animation: none;
     }
@@ -11508,7 +11701,7 @@ em-emoji-picker {
   }
 }
 
-/* Aura, the secret badge's name (name-glitch, components/BinaryName.tsx, lib/binaryGlitch.ts). At rest: the name
+/* Matrix, the secret badge's name (name-glitch, components/BinaryName.tsx, lib/binaryGlitch.ts). At rest: the name
    with a faint green edge, like a screen that's slightly off. In a burst: random letters turn into glowing green 0s
    and 1s on top of where they were (so the width never changes), with a small sideways jolt. Readable at rest; the
    bursts run only in a .looks-live area. */

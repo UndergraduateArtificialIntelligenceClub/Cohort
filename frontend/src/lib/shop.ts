@@ -37,6 +37,9 @@ export type Item = {
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
   pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake";
+  // A pattern theme's small picture in public/skins/, for the round swatch in the account menu's theme picker
+  // (components/AccountMenu.tsx). Solid themes are drawn from their swatch colors instead.
+  thumb?: string;
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -59,28 +62,28 @@ export const ITEMS: Item[] = [
   { id: "theme-sakura", kind: "theme", name: "Sakura", swatch: ["#fbf1f3", "#ffffff", "#be3a62", "#f4a6bd"] },
   { id: "theme-lavender", kind: "theme", name: "Lavender", swatch: ["#f4f2fb", "#ffffff", "#6d4fc2", "#b6a4f0"] },
   { id: "theme-sunset", kind: "theme", name: "Sunset", swatch: ["#fdf3ec", "#ffffff", "#c2410c", "#f6a55e"] },
-  { id: "theme-gold", kind: "theme", name: "Gilded", swatch: ["#f8f4ea", "#fffdf7", "#8a6510", "#e3bf5a"] },
-  { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral" },
-  { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
+  // Gilded (theme-gold) was taken out in 20270103100000_shop_rarity_tiers.sql
+  { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral", thumb: "floral-card.webp" },
+  { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026", thumb: "snowfall-light.svg" },
   // Dark only, whatever the account menu says (PINNED in lib/theme.ts), and it glints as the page moves
   // (components/StardustShine.tsx)
   // Light only (PINNED in lib/theme.ts)
-  { id: "theme-chrome", kind: "theme", name: "Chrome", swatch: ["#d3d7dc", "#fbfcfd", "#15181c", "#9aa2ac"], pattern: "chrome" },
+  { id: "theme-chrome", kind: "theme", name: "Chrome", swatch: ["#d3d7dc", "#fbfcfd", "#15181c", "#9aa2ac"], pattern: "chrome", thumb: "chrome-thumb.webp" },
   // Light only (PINNED in lib/theme.ts): a painted dawn sky, art from frontend/scripts/make-heavenly.py
-  { id: "theme-heavenly", kind: "theme", name: "Heavenly", swatch: ["#ece6f2", "#fffcfd", "#43357a", "#f0a6c8"], pattern: "heavenly" },
-  { id: "theme-stardust", kind: "theme", name: "Stardust", swatch: ["#05060c", "#0c0e19", "#aebcff", "#dfe4f0"], pattern: "stardust" },
+  { id: "theme-heavenly", kind: "theme", name: "Heavenly", swatch: ["#ece6f2", "#fffcfd", "#43357a", "#f0a6c8"], pattern: "heavenly", thumb: "heavenly-thumb.webp" },
+  { id: "theme-stardust", kind: "theme", name: "Stardust", swatch: ["#05060c", "#0c0e19", "#aebcff", "#dfe4f0"], pattern: "stardust", thumb: "stardust-card.webp" },
   // Dark only (PINNED in lib/theme.ts): thunderclouds, and lightning that strikes now and then and onto big ticks
   // (components/StormWeather.tsx)
-  { id: "theme-storm", kind: "theme", name: "Storm", swatch: ["#040a0c", "#0a1519", "#74e4f4", "#1f5d69"], pattern: "storm" },
+  { id: "theme-storm", kind: "theme", name: "Storm", swatch: ["#040a0c", "#0a1519", "#74e4f4", "#1f5d69"], pattern: "storm", thumb: "storm-card.webp" },
   // Dark only (PINNED in lib/theme.ts), and every 30 to 60 seconds a flock of bats flies across behind the page
   // (components/BatFlockSky.tsx)
-  { id: "theme-batflock", kind: "theme", name: "Bat Flock", swatch: ["#07050d", "#100b1a", "#cfaaff", "#7d32f2"], pattern: "batflock" },
+  { id: "theme-batflock", kind: "theme", name: "Bat Flock", swatch: ["#07050d", "#100b1a", "#cfaaff", "#7d32f2"], pattern: "batflock", thumb: "batflock-card.svg" },
   // The low sun breaking into gold on the sea, always moving behind the page (components/FirstLoveSky.tsx). It
   // follows the light/dark switch: golden hour in light mode, dusk in dark mode.
-  { id: "theme-firstlove", kind: "theme", name: "First Love", swatch: ["#f6e8d8", "#fffaf3", "#963514", "#e7a35a"], pattern: "firstlove" },
+  { id: "theme-firstlove", kind: "theme", name: "First Love", swatch: ["#f6e8d8", "#fffaf3", "#963514", "#e7a35a"], pattern: "firstlove", thumb: "firstlove-card.webp" },
   // Light only (PINNED in lib/theme.ts): a misty lake in the rain, painted like a Chinese ink landscape, art from
   // frontend/scripts/make-westlake.py. Still, nothing moves.
-  { id: "theme-westlake", kind: "theme", name: "West Lake", swatch: ["#e6ebe7", "#fbfcf9", "#1c4a3b", "#8fc0a2"], pattern: "westlake" },
+  { id: "theme-westlake", kind: "theme", name: "West Lake", swatch: ["#e6ebe7", "#fbfcf9", "#1c4a3b", "#8fc0a2"], pattern: "westlake", thumb: "westlake-thumb.webp" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
@@ -115,8 +118,8 @@ export const ITEMS: Item[] = [
   { id: "name-aurora", kind: "name_color", name: "Aurora" },
   { id: "name-holo", kind: "name_color", name: "Holo" },
   // The secret badge's reward (20261231110000_secret_glitch_name.sql): letters corrupt into green 0s and 1s
-  // (components/BinaryName.tsx)
-  { id: "name-glitch", kind: "name_color", name: "Aura", secret: true },
+  // (components/BinaryName.tsx). It was called Aura at first; only its name changed, so the id stays.
+  { id: "name-glitch", kind: "name_color", name: "Matrix", secret: true },
 
   { id: "title-locked-in", kind: "title", name: "Locked in", text: "Locked in" },
   { id: "title-night-owl", kind: "title", name: "Night owl", text: "Night owl" },
@@ -157,13 +160,18 @@ export const itemById = (id: string | null | undefined) => (id ? ITEMS.find((i) 
 
 // ---------- Rarity and drops ----------
 
-export type Rarity = "common" | "rare" | "epic" | "legendary";
+// Lowest to highest. Uncommon and Mythical came in 20270103100000_shop_rarity_tiers.sql. Still only a label: it
+// never changes what an item does, and the database's shop_items_rarity_check lists the same six.
+export const RARITIES = ["common", "uncommon", "rare", "epic", "legendary", "mythical"] as const;
+export type Rarity = (typeof RARITIES)[number];
 
 export const RARITY_LABEL: Record<Rarity, string> = {
   common: "Common",
+  uncommon: "Uncommon",
   rare: "Rare",
   epic: "Epic",
   legendary: "Legendary",
+  mythical: "Mythical",
 };
 
 // Limited-time drops: a name and a line for the banner (the .drop-<id> class in index.css). Which items, and until
@@ -474,8 +482,17 @@ function savedAppFont(): string | null {
 
 // ---------- The shop ----------
 
+// The ids of everything I own
+export async function loadOwned(): Promise<Set<string>> {
+  const { data, error } = await supabase.from("owned_items").select("item_id");
+  if (error) throw new Error(`Couldn't load your items: ${error.message}`);
+  return new Set((data as { item_id: string }[]).map((o) => o.item_id));
+}
+
 export async function loadShop(): Promise<{ prices: Price[]; owned: Set<string> }> {
-  const ownedQuery = supabase.from("owned_items").select("item_id");
+  const ownedQuery = loadOwned();
+  // Awaited below; this only keeps a failure from being reported twice if the prices fail first
+  ownedQuery.catch(() => {});
   let prices = await supabase.from("shop_items").select("id, kind, price, needs_badge, rarity, sold_from, sold_until, earned_only");
   // Before 20261218100000_rarity_drops_display_names.sql has run: everything is common and always for sale
   if (prices.error?.code === "42703") {
@@ -485,12 +502,7 @@ export async function loadShop(): Promise<{ prices: Price[]; owned: Set<string> 
     }
   }
   if (prices.error) throw new Error(`Couldn't load the shop: ${prices.error.message}`);
-  const owned = await ownedQuery;
-  if (owned.error) throw new Error(`Couldn't load your items: ${owned.error.message}`);
-  return {
-    prices: prices.data as Price[],
-    owned: new Set((owned.data as { item_id: string }[]).map((o) => o.item_id)),
-  };
+  return { prices: prices.data as Price[], owned: await ownedQuery };
 }
 
 export async function buyItem(id: string): Promise<void> {

@@ -19,13 +19,13 @@ SET LOCAL ROLE authenticated;
 
 DO $$
 BEGIN
-    -- In the shop between Stardust and Chrome: 750 coins, legendary, always on sale, bought rather than earned
+    -- In the shop between Stardust and Chrome: 750 coins, mythical (20270103100000_shop_rarity_tiers.sql), always on sale, bought rather than earned
     IF NOT EXISTS (
         SELECT 1 FROM public.shop_items
-        WHERE id = 'theme-batflock' AND kind = 'theme' AND price = 750 AND rarity = 'legendary'
+        WHERE id = 'theme-batflock' AND kind = 'theme' AND price = 750 AND rarity = 'mythical'
           AND needs_badge IS NULL AND sold_from IS NULL AND sold_until IS NULL AND NOT earned_only
     ) THEN
-        RAISE EXCEPTION 'FAIL: Bat Flock isn''t in the shop as a 750-coin legendary theme';
+        RAISE EXCEPTION 'FAIL: Bat Flock isn''t in the shop as a 750-coin mythical theme';
     END IF;
 
     -- Bought and worn like any theme
