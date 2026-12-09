@@ -14,7 +14,7 @@ const DARK = window.matchMedia("(prefers-color-scheme: dark)");
 const BAR_COLOR = { light: "#f5f5f1", dark: "#0d0d0c" };
 
 // Shop themes that are one look whatever is picked in the account menu: Stardust only comes in dark (a black glitter
-// watch dial can't be pale), Chrome only in light (liquid silver). While one is on, the page stays in its mode, so
+// watch dial can't be pale), Chrome and Heavenly only in light (liquid silver, a pastel dawn sky). While one is on, the page stays in its mode, so
 // that mode's rules in index.css apply and the other's never mix in, and the choice comes back when it's taken off.
 // Each one's --bg is here for the status bar. lib/shop.ts applySkin calls refreshTheme() when the theme changes, and
 // saves pinOf() on the device for index.html's script, so a reload never flashes the other mode. A new one-mode theme
@@ -22,6 +22,7 @@ const BAR_COLOR = { light: "#f5f5f1", dark: "#0d0d0c" };
 const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   stardust: { mode: "dark", bar: "#05060c" },
   chrome: { mode: "light", bar: "#d3d7dc" },
+  heavenly: { mode: "light", bar: "#ece6f2" },
 };
 
 // What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch

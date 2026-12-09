@@ -36,7 +36,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -66,6 +66,8 @@ export const ITEMS: Item[] = [
   // (components/StardustShine.tsx)
   // Light only (PINNED in lib/theme.ts)
   { id: "theme-chrome", kind: "theme", name: "Chrome", swatch: ["#d3d7dc", "#fbfcfd", "#15181c", "#9aa2ac"], pattern: "chrome" },
+  // Light only (PINNED in lib/theme.ts): a painted dawn sky, art from frontend/scripts/make-heavenly.py
+  { id: "theme-heavenly", kind: "theme", name: "Heavenly", swatch: ["#ece6f2", "#fffcfd", "#43357a", "#f0a6c8"], pattern: "heavenly" },
   { id: "theme-stardust", kind: "theme", name: "Stardust", swatch: ["#05060c", "#0c0e19", "#aebcff", "#dfe4f0"], pattern: "stardust" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
