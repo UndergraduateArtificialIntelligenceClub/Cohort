@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { setBalance } from "./coins";
+import { BADGES, setBalance, type Badge, type BadgeKey } from "./coins";
 import { supabase, supabaseConfigured } from "./supabase";
 import { pinOf, refreshTheme } from "./theme";
 
@@ -546,5 +546,29 @@ export function flairOf(l: Look | null, userId = "me"): Flair {
     name_color: l?.name_color ?? null,
     title: l?.title ?? null,
     badges: l?.pinned_badges ?? [],
+  };
+}
+
+// ---------- Items a badge unlocks ----------
+
+export type BadgeNote = { have: boolean; head: string; how: string | null; progress: string | null };
+
+// How to get an item a badge unlocks, said on its card and in the Try bar rather than only in a tooltip, which phones
+// never show: which badge, what earns it, and how close I am
+export function badgeNote(price: Price | undefined, badges: Badge[] | null): BadgeNote | null {
+  const needs = price?.needs_badge as BadgeKey | null | undefined;
+  if (!price || !needs || !BADGES[needs]) return null;
+  const mine = badges?.find((b) => b.badge === needs);
+  const have = !!mine?.earned_at;
+  const meta = BADGES[needs];
+  return {
+    have,
+    head: price.earned_only
+      ? `Free with the ${meta.name} badge`
+      : have
+        ? `Unlocked by your ${meta.name} badge`
+        : `Needs the ${meta.name} badge`,
+    how: have ? null : meta.how,
+    progress: !have && mine && mine.goal > 0 ? `${Math.min(mine.progress, mine.goal)}/${mine.goal}` : null,
   };
 }

@@ -239,7 +239,7 @@ export function useCoins(): number | null {
   return value;
 }
 
-// ---------- Quests ready to claim, for the dot on the Locker tab ----------
+// ---------- Quests ready to claim, for the dot on the coin pill (components/CoinPill.tsx) ----------
 
 let ready = 0;
 let readyLoaded = false;
@@ -293,7 +293,7 @@ export async function questNews(): Promise<QuestNews | null> {
 
 // The second line after a tick for quest news
 export function questLine(n: QuestNews): string {
-  return n.done ? `Quest done: ${n.title}. Claim ${n.reward} in the Locker.` : `${n.title}: ${n.progress}/${n.goal}`;
+  return n.done ? `Quest done: ${n.title}. Tap your coins to claim ${n.reward}.` : `${n.title}: ${n.progress}/${n.goal}`;
 }
 
 export function useQuestsReady(): number {

@@ -62,7 +62,7 @@ function AccountMenu({ email }: { email: string | undefined }) {
 
   const openThemeShop = () => {
     close();
-    navigate("/locker?tab=shop&kind=theme");
+    navigate("/shop?kind=theme");
   };
 
   const modes = (

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
-import { useCoins } from "../lib/coins";
+import { useCoins, useQuestsReady } from "../lib/coins";
+import { openCoins } from "../lib/coinsSheet";
 import { Coin } from "./Flair";
 
-// The coin balance in the nav, opening the Locker. It bumps when coins come in, and a "+10" floats up from it.
-// Hidden until the balance is known (and before the coins migration has run).
+// The coin balance in the nav, opening the Coins sheet (components/CoinsSheet.tsx): quests to claim, history, and
+// the way into the shop. A gold dot while a quest is ready to claim. It bumps when coins come in, and a "+10" floats
+// up from it. Hidden until the balance is known (and before the coins migration has run).
 function CoinPill() {
   const coins = useCoins();
   const last = useRef<number | null>(null);
-  const ref = useRef<HTMLAnchorElement>(null);
+  const ref = useRef<HTMLButtonElement>(null);
+  const ready = useQuestsReady();
   const [bump, setBump] = useState(0);
 
   useEffect(() => {
@@ -35,17 +37,19 @@ function CoinPill() {
 
   if (coins === null) return null;
   return (
-    <Link
+    <button
       ref={ref}
       key={bump}
-      to="/locker?tab=shop"
+      type="button"
       className={`coin-pill${bump ? " is-bumped" : ""}`}
-      aria-label={`${coins} coins. Open the shop`}
-      title="Your coins"
+      aria-label={`${coins} coins${ready ? `, ${ready} quest${ready === 1 ? "" : "s"} ready to claim` : ""}. Open your coins and quests`}
+      title="Your coins and quests"
+      onClick={() => openCoins()}
     >
       <Coin />
       {coins.toLocaleString()}
-    </Link>
+      {ready > 0 && <span className="ready-dot" aria-hidden="true" />}
+    </button>
   );
 }
 

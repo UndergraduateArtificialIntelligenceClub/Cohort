@@ -4,7 +4,7 @@ import { supabaseConfigured } from "../lib/supabase";
 import { IconPlus } from "./Icons";
 
 // The themes you own, in the account menu (components/AccountMenu.tsx), so switching is one tap from any page
-// instead of Locker, then Shop, then Themes, then Wear. Each tap wears it at once and the menu stays open, so you can
+// instead of a trip to the Locker. Each tap wears it at once and the menu stays open, so you can
 // flip through them over the page you're on. The last tile opens the shop's Themes. Wearing goes through equipItem(),
 // the same as the shop's Wear button.
 

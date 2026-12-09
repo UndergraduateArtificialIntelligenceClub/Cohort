@@ -219,7 +219,6 @@
   color: var(--warn);
 }
 
-
 /* Today: the green date is enough. A green-tinted cell turns murky on black. */
 :root[data-theme="dark"] .cal-today {
   background: none;
@@ -6532,6 +6531,142 @@ em-emoji-picker {
     animation: coin-bump 600ms var(--spring);
   }
 
+  /* A button now (it opens the Coins sheet), with room for the quest-ready dot */
+  button.coin-pill {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .coin-pill .ready-dot {
+    top: -3px;
+    right: -3px;
+  }
+
+  /* =========================================================
+     The Coins sheet (components/CoinsSheet.tsx): balance, quests, history
+     ========================================================= */
+  .coins-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .coins-balance {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    font: 700 40px / 1 var(--font-heading);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.045em;
+  }
+
+  .coins-head-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .coins-earn {
+    display: grid;
+    gap: 2px;
+    margin-top: 12px;
+    padding: 6px;
+    border-radius: 16px;
+    background: var(--subtle);
+    font-size: 13px;
+    animation: rise-in 200ms var(--ease);
+  }
+
+  .coins-earn div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 10px;
+  }
+
+  .coins-earn b {
+    flex: none;
+    color: var(--gold);
+    font-family: var(--font-mono);
+    font-weight: 600;
+  }
+
+  .coins-earn p {
+    padding: 4px 10px 6px;
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+
+  .coins-section {
+    margin-top: 18px;
+  }
+
+  /* "THIS WEEK · resets in 4 days" */
+  .coins-section-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+    color: var(--ink-2);
+    font: 700 11px / 1.2 var(--font-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .coins-section-title span {
+    color: var(--ink-3);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .coins-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .coins-list .quest-hint {
+    margin-top: 2px;
+  }
+
+  .coins-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    color: var(--ink-3);
+    font: 500 12px / 1 var(--font-mono);
+  }
+
+  .coins-progress .quest-bar {
+    flex: 1;
+    max-width: 140px;
+  }
+
+  .coins-claim {
+    animation: claim-pulse 1800ms var(--ease) infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .coins-claim {
+      animation: none;
+    }
+  }
+
+  .coins-shop {
+    margin-top: 20px;
+  }
+
+  .coins-back {
+    margin: -4px 0 8px -8px;
+  }
+
   .coin {
     display: inline-grid;
     place-items: center;
@@ -7715,74 +7850,8 @@ em-emoji-picker {
   }
 
   /* =========================================================
-     Rewards page (pages/Rewards.tsx)
+     The Locker (pages/Rewards.tsx), the Coins sheet's quests and the shop
      ========================================================= */
-  .rw-hero {
-    position: relative;
-    display: grid;
-    gap: var(--space-5);
-    overflow: hidden;
-    padding: 28px;
-    border-radius: var(--radius-xl);
-    background:
-      radial-gradient(80% 120% at 100% 0%, color-mix(in srgb, #f2b532 30%, transparent), transparent 60%),
-      radial-gradient(70% 90% at 0% 100%, color-mix(in srgb, var(--accent-glow) 26%, transparent), transparent 60%),
-      #121211;
-    color: #f4f3ef;
-  }
-
-  @media (min-width: 860px) {
-    .rw-hero {
-      grid-template-columns: 1.1fr 1fr;
-      align-items: center;
-      padding: 36px;
-    }
-  }
-
-  .rw-hero .eyebrow {
-    color: rgba(255, 255, 255, 0.6);
-  }
-
-  .rw-balance {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-top: 10px;
-    font: 700 clamp(48px, 7vw, 76px) / 0.95 var(--font-heading);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.05em;
-  }
-
-  .rw-hero p {
-    color: rgba(255, 255, 255, 0.72);
-  }
-
-  .rw-earn {
-    display: grid;
-    gap: 2px;
-    padding: 6px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.06);
-    font-size: 13px;
-  }
-
-  .rw-earn div {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 8px 10px;
-    border-radius: 12px;
-  }
-
-  .rw-earn div:hover {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .rw-earn b {
-    color: #f6c453;
-    font-family: var(--font-mono);
-    font-weight: 600;
-  }
 
   .rw-section {
     margin-top: 44px;
@@ -7803,35 +7872,7 @@ em-emoji-picker {
     letter-spacing: -0.035em;
   }
 
-  .quest-grid {
-    display: grid;
-    gap: 12px;
-  }
-
-  @media (min-width: 860px) {
-    .quest-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  .quest {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 18px;
-  }
-
-  .quest.is-done {
-    border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
-    background:
-      radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--accent-glow) 14%, transparent), transparent 60%),
-      var(--surface);
-  }
-
   /* Ready to claim: a soft pulse on the button so it's the obvious thing to press (once claimed it stops) */
-  .quest.is-done .btn-primary {
-    animation: claim-pulse 1800ms var(--ease) infinite;
-  }
 
   @keyframes claim-pulse {
     0%,
@@ -7844,13 +7885,6 @@ em-emoji-picker {
   }
 
   /* Claimed: done for the week, so it steps back and the ones still open stand out */
-  .quest.is-claimed {
-    opacity: 0.62;
-  }
-
-  .quest.is-claimed .quest-bar i {
-    background: var(--ink-3);
-  }
 
   .quests-all-done {
     display: flex;
@@ -7860,19 +7894,6 @@ em-emoji-picker {
     color: var(--accent);
     font-size: var(--text-sm);
     font-weight: 600;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .quest.is-done .btn-primary {
-      animation: none;
-    }
-  }
-
-  .quest-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
   }
 
   .quest-reward {
@@ -7887,12 +7908,6 @@ em-emoji-picker {
     width: 18px;
     height: 18px;
     font-size: 10px;
-  }
-
-  .quest-title {
-    font-size: 16px;
-    font-weight: 650;
-    letter-spacing: -0.02em;
   }
 
   .quest-hint {
@@ -7944,63 +7959,6 @@ em-emoji-picker {
   .starter.is-claimed .starter-title {
     color: var(--ink-3);
     text-decoration: line-through;
-  }
-
-  /* The last one claimed (pages/Rewards.tsx finishStarters): each check pops in turn, then the whole section fades
-     and folds up, so the weekly quests slide into its place instead of jumping */
-  .starter-section {
-    display: grid;
-    grid-template-rows: 1fr;
-    transition:
-      grid-template-rows 460ms var(--ease),
-      margin 460ms var(--ease),
-      opacity 300ms var(--ease),
-      translate 300ms var(--ease);
-  }
-
-  /* Room for the panel's glow, which overflow would otherwise cut off */
-  .starter-fold {
-    min-height: 0;
-    margin: -4px;
-    padding: 4px;
-    overflow: hidden;
-  }
-
-  .starter-section.is-finishing .starter-check {
-    animation: starter-pop 420ms calc(var(--i) * 70ms) var(--spring) both;
-  }
-
-  .starter-section.is-finishing .panel {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-    transition: box-shadow 300ms var(--ease);
-  }
-
-  .rw-section.starter-section.is-leaving {
-    grid-template-rows: 0fr;
-    margin-top: 0;
-    margin-bottom: 0;
-    opacity: 0;
-    translate: 0 -6px;
-  }
-
-  @keyframes starter-pop {
-    0% {
-      transform: scale(1);
-    }
-    45% {
-      transform: scale(1.28);
-    }
-    100% {
-      transform: scale(1);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .starter-section,
-    .starter-section.is-finishing .starter-check {
-      transition: none;
-      animation: none;
-    }
   }
 
   .quest-bar {
@@ -8505,6 +8463,93 @@ em-emoji-picker {
     margin-top: 26px;
   }
 
+  /* The shop page's head (pages/Shop.tsx): your coins, which open the Coins sheet, and the way back to the Locker */
+  .shop-head,
+  .locker-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .shop-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* The Locker (pages/Rewards.tsx): what you own, a shelf per kind */
+  .locker-shelf + .locker-shelf {
+    margin-top: 28px;
+  }
+
+  .locker-shelf-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .locker-shelf-title span {
+    color: var(--ink-3);
+    font: 500 13px / 1 var(--font-mono);
+  }
+
+  .locker-rarity {
+    color: var(--tier, var(--ink-3));
+    font: 600 11px / 1 var(--font-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .shop-item.is-wearing .locker-rarity {
+    color: var(--accent);
+  }
+
+  /* The last tile on a shelf: more of this kind in the shop */
+  .locker-more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 150px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 20px;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 550;
+    text-decoration: none;
+    transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
+  }
+
+  .locker-more:hover {
+    background: var(--subtle);
+    color: var(--ink);
+  }
+
+  .locker-missing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 28px;
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+
+  .locker-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 24px;
+  }
+
   /* "MYTHICAL 3 ———": the section's name, how many, and a rule out to the edge */
   .shop-tier-title {
     display: flex;
@@ -8666,6 +8711,12 @@ em-emoji-picker {
     text-align: left;
     cursor: pointer;
     transition: background var(--duration) var(--ease);
+  }
+
+  /* A link to the Locker's badges now that the shop is its own page */
+  a.shop-needs {
+    color: var(--ink-2);
+    text-decoration: none;
   }
 
   .shop-needs:hover {
@@ -10431,69 +10482,13 @@ em-emoji-picker {
     padding-right: 10px;
     font-size: 12px;
   }
-
-  .rw-hero {
-    padding: 22px;
-  }
-}
-
-/* The Locker hero is near-black in both themes; on a dark page it needs an edge */
-
-:root[data-theme="dark"] .rw-hero {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
 /* =========================================================
-   The Locker split into Quests · Shop · Badges, and the quest-ready dot
+   The Locker's Items · Badges switch, and the quest-ready dot (on the coin pill)
    ========================================================= */
 
 @layer components {
-  .rw-hero {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding: 22px 24px;
-  }
-
-  @media (min-width: 860px) {
-    .rw-hero {
-      display: flex;
-      align-items: stretch;
-      padding: 24px 28px;
-    }
-  }
-
-  .rw-hero-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .rw-hero .rw-balance {
-    margin-top: 6px;
-    font-size: clamp(40px, 6vw, 60px);
-  }
-
-  .rw-earn-toggle {
-    height: 34px;
-    padding: 0 14px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    color: #f4f3ef;
-    font-weight: 550;
-    cursor: pointer;
-  }
-
-  .rw-earn-toggle:hover {
-    background: rgba(255, 255, 255, 0.12);
-  }
-
-  .rw-hero .rw-earn {
-    animation: rise-in 200ms var(--ease);
-  }
 
   /* Stays under the floating nav while the tab scrolls */
   .rw-tabs {
@@ -10523,7 +10518,7 @@ em-emoji-picker {
     margin-top: 24px;
   }
 
-  /* A quest is ready to claim: on the Locker tab, and on the Quests switch */
+  /* A quest is ready to claim: on the coin pill (components/CoinPill.tsx) */
   .ready-dot {
     position: absolute;
     top: 6px;
