@@ -1,0 +1,260 @@
+/* The First Love theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   First Love: the last light on the sea. Behind the page the low sun breaks into gold across the water, the
+   shoreline washes in and out, and the far water melts into a soft lens blur, all the time
+   (components/FirstLoveSky.tsx, drawn by the graphics card).
+
+   It follows the light/dark switch, and each mode is a different hour of the same evening: light mode is golden hour
+   (honey and peach, faded-film creams, burnt-sienna buttons), dark mode is dusk, just after the sun has gone (umber
+   and ember, peach text, rust buttons). Flipping the switch lets the water glide from one into the other.
+
+   The water shows at full strength behind the nav and, on wide screens, in the margins beside the page, and through a
+   mist where text sits. Under the mist the shader holds the light to a range the text colors keep 4.5:1 against,
+   whatever the water is doing (FLOOR and CEIL in FirstLoveSky.tsx):
+   - Golden hour: never darker than 0.65 relative luminance. Every text color is 4.5:1 or more against 0.62:
+     --ink-3 5.0, --accent 4.8, --warn 4.6. On panels everything is 6:1 or more.
+   - Dusk: never brighter than 0.052. Every text color is 4.5:1 or more against 0.058: --ink-3 4.5, --danger 4.7,
+     --accent 5.2. On panels everything is 8:1 or more.
+
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over water that moves every frame it
+   would have to be redone every frame. They're a little more solid instead.
+   ========================================================= */
+
+/* Golden hour (light mode) */
+:root[data-skin="firstlove"] {
+  --bg: #f6e8d8;
+  --surface: #fffaf3;
+  --subtle: #f8ece0;
+  --border: #efdccb;
+  --border-strong: #e3cbb6;
+  --border-hover: #cfb19a;
+  --input-border: #8c6b5c;
+  --input-border-hover: #775849;
+  --ink: #2b1a14;
+  --ink-hover: #452c22;
+  --ink-2: #5a3c30;
+  --ink-3: #6a4a3d;
+  /* Burnt sienna, the sun low in the water, deep enough to read as text */
+  --accent: #963514;
+  --accent-subtle: #f9e3d3;
+  --accent-glow: #f0a868;
+  --gold: #6b4705;
+  --gold-subtle: #fbeed8;
+  --danger: #a3241c;
+  --danger-subtle: #fbe4df;
+  --warn: #8a4510;
+  --warn-subtle: #fbe9d8;
+  /* White on these is 5:1 or more (6.3 at rest, 5.4 on the hover) */
+  --primary: #a63e1d;
+  --primary-hover: #b4492a;
+  --on-primary: #ffffff;
+  --bubble-mine: #8f3519;
+  --on-bubble-mine: #ffffff;
+  --btn-border: #ead6c4;
+  --btn-border-hover: #dcc1ab;
+  --chip-border: #ecd9c8;
+  --grid-line: #f1e2d3;
+  --glass-blur: none;
+
+  /* Every panel has a bright rim and a warm glow under it, as if the sun were behind it */
+  --shadow-sm: 0 0 0 1px rgba(255, 250, 240, 0.6), 0 1px 2px rgba(110, 50, 20, 0.07);
+  --shadow-panel:
+    0 0 0 1px rgba(255, 250, 240, 0.7),
+    0 1px 2px rgba(110, 50, 20, 0.07),
+    0 18px 40px -20px rgba(190, 100, 40, 0.38);
+  --shadow-float:
+    0 0 0 1px rgba(255, 250, 240, 0.65),
+    0 2px 6px rgba(110, 50, 20, 0.09),
+    0 24px 56px -14px rgba(170, 80, 30, 0.4);
+  --scrim: rgba(70, 30, 12, 0.32);
+}
+
+/* Dusk (dark mode) */
+:root[data-skin="firstlove"][data-theme="dark"] {
+  --bg: #120b0a;
+  --surface: #1c1210;
+  --subtle: #261916;
+  --border: #2e1f1a;
+  --border-strong: #3d2923;
+  --border-hover: #5a3d33;
+  --input-border: #8a6e60;
+  --input-border-hover: #a2857a;
+  --ink: #f8ebe0;
+  --ink-hover: #ffffff;
+  --ink-2: #dcc3b4;
+  --ink-3: #c8ab9a;
+  /* Peach, the last of the sun on the water, as text; ember for glows */
+  --accent: #f4ae80;
+  --accent-subtle: #2e1a12;
+  --accent-glow: #e0743f;
+  --gold: #f0c66e;
+  --gold-subtle: #261c0f;
+  --danger: #ff9a8a;
+  --danger-subtle: #2c1412;
+  --warn: #f5b070;
+  --warn-subtle: #28180e;
+  /* Rust with white on it: 5.9:1, and 4.9:1 on the hover */
+  --primary: #a8471f;
+  --primary-hover: #b6532a;
+  --on-primary: #ffffff;
+  --bubble-mine: #5a2614;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #2e1f1b;
+  --btn-border: rgba(244, 174, 128, 0.07);
+  --btn-border-hover: rgba(244, 174, 128, 0.14);
+  --chip-border: transparent;
+  --chip-bg-hover: #2e1f1b;
+  --grid-line: #1f1412;
+
+  /* Every raised thing has a faint ember highlight along its top edge */
+  --shadow-sm: inset 0 1px 0 rgba(244, 174, 128, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-panel: inset 0 1px 0 rgba(244, 174, 128, 0.08), 0 14px 34px -16px rgba(0, 0, 0, 0.9);
+  --shadow-float: 0 0 0 1px rgba(244, 174, 128, 0.09), 0 22px 56px -12px rgba(0, 0, 0, 0.9);
+  --scrim: rgba(8, 4, 3, 0.66);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #c8b8ae;
+
+  --code-bg: #160e0c;
+  --code-keyword: #f4ae80;
+  --code-string: #b9d49a;
+  --code-number: #f0c66e;
+}
+
+@layer components {
+  /* What shows until the water's first frame (and instead of it, without WebGL). Golden hour: the misted cream with
+     the sun's glow in the top corner, no darker than the mist the water is held to. Dusk: umber with the ember glow
+     of the sun just under the horizon, no brighter than the mist. Text reads the same on it either way. */
+  :root[data-skin="firstlove"] body::before {
+    background:
+      radial-gradient(900px 520px at 78% -120px, rgba(255, 214, 160, 0.75), transparent 70%),
+      radial-gradient(700px 420px at 0% 110%, rgba(255, 196, 170, 0.35), transparent 70%),
+      var(--bg);
+  }
+
+  :root[data-skin="firstlove"][data-theme="dark"] body::before {
+    background:
+      radial-gradient(900px 480px at 74% -140px, rgba(200, 80, 35, 0.32), transparent 70%),
+      radial-gradient(800px 420px at 0% 115%, rgba(150, 50, 40, 0.18), transparent 70%),
+      var(--bg);
+  }
+
+  /* The water: one canvas behind the page (FirstLoveSky.tsx). It fades in once its first frame is drawn. */
+  .firstlove-sky {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100lvh;
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  /* Glass on the nav and tab bars, solid enough to stand in for the blur: warm cream at golden hour, smoked ember at
+     dusk */
+  :root[data-skin="firstlove"] .nav,
+  :root[data-skin="firstlove"] .bottom-tabs {
+    border-color: rgba(255, 246, 234, 0.8);
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root[data-skin="firstlove"][data-theme="dark"] .nav,
+  :root[data-skin="firstlove"][data-theme="dark"] .bottom-tabs {
+    border-color: rgba(244, 174, 128, 0.09);
+  }
+
+  :root[data-skin="firstlove"]:not([data-theme="dark"]) .nav {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 1px 2px rgba(110, 50, 20, 0.05),
+      0 10px 24px -14px rgba(190, 100, 40, 0.16);
+  }
+
+  :root[data-skin="firstlove"] .overlay,
+  :root[data-skin="firstlove"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Golden hour's panels: cream, warmer at the top where the light falls */
+  :root[data-skin="firstlove"]:not([data-theme="dark"]) .panel {
+    background: linear-gradient(180deg, #fffaf0 0%, var(--surface) 40%, #fffaf5 100%);
+  }
+
+  /* The main button: the sun going down into the water at golden hour, ember fading into the dark water at dusk.
+     White is 5:1 or more everywhere on both. */
+  :root[data-skin="firstlove"] .btn-primary {
+    border-color: #8a3216;
+    background: linear-gradient(160deg, #b4502a 0%, #a63e1d 50%, #8a3216 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 226, 196, 0.45),
+      0 1px 2px rgba(90, 30, 10, 0.25),
+      0 8px 20px -8px rgba(200, 100, 40, 0.55);
+  }
+
+  :root[data-skin="firstlove"] .btn-primary:hover:not(:disabled) {
+    border-color: #96391a;
+    background: linear-gradient(160deg, #b8552e 0%, #ad4422 50%, #93381a 100%);
+  }
+
+  :root[data-skin="firstlove"][data-theme="dark"] .btn-primary {
+    border-color: #b4532a;
+    background: linear-gradient(115deg, #b4532a 0%, #a8471f 40%, #7e3216 75%, #4a1c0c 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 210, 170, 0.35),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+      0 8px 22px -10px rgba(224, 116, 63, 0.6);
+    color: #ffffff;
+  }
+
+  :root[data-skin="firstlove"][data-theme="dark"] .btn-primary:hover:not(:disabled) {
+    border-color: #c25e33;
+    background: linear-gradient(115deg, #b6532a 0%, #ad4c22 40%, #87381a 75%, #521f0e 100%);
+  }
+
+  :root[data-skin="firstlove"]:not([data-theme="dark"]) .bubble.mine {
+    background: linear-gradient(160deg, #a2421f 0%, var(--bubble-mine) 55%, #7e2e15 100%);
+  }
+
+  /* Page titles. Golden hour: deep sienna to the sun's color. Dusk: pale gold fading to peach, like the light on the
+     water. Each end keeps 4.5:1 on the mist at its darkest (golden hour) or brightest (dusk). */
+  :root[data-skin="firstlove"] .page-title {
+    background: linear-gradient(100deg, #6e2a10 0%, #963514 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  :root[data-skin="firstlove"][data-theme="dark"] .page-title {
+    background: linear-gradient(180deg, #ffeedd 0%, #f6c39c 55%, #f2a676 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  /* The Locker's coin card: the sea after the sun has set, with the gold glow kept. Its white text keeps 5.5:1 or
+     more on the lightest corner. */
+  :root[data-skin="firstlove"] .rw-hero {
+    background:
+      radial-gradient(80% 120% at 100% 0%, rgba(255, 196, 120, 0.28), transparent 60%),
+      linear-gradient(160deg, #241210 0%, #3d1c12 55%, #6a2d15 100%);
+  }
+
+  :root[data-skin="firstlove"] ::selection {
+    background: #f6cfae;
+    color: var(--ink);
+  }
+
+  :root[data-skin="firstlove"][data-theme="dark"] ::selection {
+    background: #5a2614;
+  }
+}
