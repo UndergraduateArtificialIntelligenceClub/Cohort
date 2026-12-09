@@ -165,3 +165,36 @@ export function courseParts(course: string): { subject: string; number: string }
   if (match && match[1]) return { subject: match[1], number: match[2] };
   return { subject: "", number: course.slice(0, 4) };
 }
+
+// Words every unnamed group has ("CMPUT 274 study group") or that say nothing about it
+const FILLER = new Set(["study", "group", "groups", "chat", "the", "a", "an", "and", "of", "for"]);
+const PICTOGRAPH = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+
+function graphemes(text: string): string[] {
+  if (typeof Intl.Segmenter !== "function") return Array.from(text);
+  return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (part) => part.segment);
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// What a group chat's tile shows, so each group has its own mark instead of the same icon: the first emoji in its
+// name ("Midterm grind 💀" → 💀), else the first letters of its first two real words ("Yippidy Yappidy Larpidy" →
+// "YY"), leaving out the course code and filler words. null for an unnamed group ("CMPUT 274 study group"), which
+// shows the group icon.
+export function groupMark(name: string, course: string | null): string | null {
+  const emoji = graphemes(name).find((part) => PICTOGRAPH.test(part));
+  if (emoji) return emoji;
+  let rest = name;
+  if (course) {
+    const { subject, number } = courseParts(course);
+    rest = rest.replace(new RegExp(`${escapeRegExp(subject)}\\s*${escapeRegExp(number)}`, "iu"), " ");
+  }
+  const words = rest.split(/[^\p{L}\p{N}]+/u).filter((word) => word && !FILLER.has(word.toLocaleLowerCase()));
+  if (words.length === 0) return null;
+  return words
+    .slice(0, 2)
+    .map((word) => graphemes(word)[0].toLocaleUpperCase())
+    .join("");
+}
+
+export const isEmojiMark = (mark: string) => PICTOGRAPH.test(mark);

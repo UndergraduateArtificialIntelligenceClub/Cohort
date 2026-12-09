@@ -8993,7 +8993,7 @@ em-emoji-picker {
     align-items: center;
     gap: var(--space-2);
     min-height: 0;
-    padding: 14px 0;
+    padding: 8px 0 14px;
     border-right: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
     background: color-mix(in srgb, var(--bg) 55%, var(--surface));
   }
@@ -9007,7 +9007,8 @@ em-emoji-picker {
     width: 100%;
     min-height: 0;
     margin: 0;
-    padding: 2px 0;
+    /* Room for the badges hanging off the top tile's corner, which the scrolling list would clip */
+    padding: 8px 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     list-style: none;
@@ -9033,8 +9034,11 @@ em-emoji-picker {
     background: var(--border);
   }
 
-  /* A tile: round until hovered or picked, then a rounded square, with a bar at the rail's edge saying which is
-     picked, like Discord's servers */
+  /* A course tile: a solid square in the course's calendar color, like its events on the calendar, with the
+     subject over the number. The text is white or near black, whichever reads on that color (oklch lightness
+     0.6 is where it flips; every PALETTE color gets 4.5:1 or more). Dark mode calms the color half as much as
+     elsewhere, so the tiles still read as color, not grey. A soft top highlight and a darker bottom edge make it a
+     key you press. The picked one gets a ring in its color. */
   .rail.is-column .rail-tile {
     position: relative;
     display: grid;
@@ -9043,69 +9047,59 @@ em-emoji-picker {
     width: 48px;
     height: 48px;
     padding: 0;
-    border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
-    border-radius: 24px;
-    background: var(--surface);
+    border: 0;
+    border-radius: 15px;
+    background: var(--subtle);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.08);
     color: var(--ink-2);
     cursor: pointer;
     transition:
-      border-radius 220ms var(--ease),
-      background-color var(--duration) var(--ease),
-      color var(--duration) var(--ease),
-      transform 180ms var(--spring);
+      box-shadow 180ms var(--ease),
+      transform 180ms var(--spring),
+      color var(--duration) var(--ease);
   }
 
-  .rail.is-column .rail-tile[style] {
-    border-color: color-mix(in srgb, var(--c-soft) 30%, transparent);
-    background: var(--c-wash);
-    color: var(--c-ink);
-  }
-
-  .rail.is-column .rail-tile:hover,
-  .rail.is-column .rail-tile.is-picked {
-    border-radius: 16px;
+  .rail.is-column .rail-tile:hover {
     color: var(--ink);
+    transform: translateY(-1px);
   }
 
   .rail.is-column .rail-tile:active {
-    transform: scale(0.94);
+    transform: translateY(1px);
+  }
+
+  .rail.is-column .rail-tile[style],
+  .group-tile {
+    --fill: color-mix(in oklch, var(--c, var(--ink-3)), var(--course-mix) calc(var(--course-lift) / 2));
+    background: var(--fill);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.16);
+    color: oklch(from var(--fill) clamp(0.18, (0.6 - l) * 100, 1) 0 0);
+  }
+
+  /* Browsers from before relative colors (Safari 17, Firefox 127): a deeper shade, so white always reads on it */
+  @supports not (color: oklch(from red l c h)) {
+    .rail.is-column .rail-tile[style],
+    .group-tile {
+      --fill: color-mix(in oklch, var(--c, var(--ink-3)) 58%, black);
+      color: #fff;
+    }
   }
 
   .rail.is-column .rail-tile.is-picked:not([style]) {
-    border-color: transparent;
     background: var(--primary);
     color: var(--on-primary);
   }
 
-  .rail.is-column .rail-tile.is-picked[style] {
-    background: color-mix(in oklch, var(--c-soft) 24%, var(--surface));
-    box-shadow: inset 0 0 0 1.5px var(--c-soft);
-    color: var(--c-ink);
-  }
-
-  .rail.is-column .rail-list > li::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 0;
-    width: 4px;
-    height: 0;
-    border-radius: 0 4px 4px 0;
-    background: var(--ink);
-    translate: 0 -50%;
-    transition: height 220ms var(--ease);
-  }
-
-  .rail.is-column .rail-list > li:has(.has-new)::before {
-    height: 8px;
-  }
-
-  .rail.is-column .rail-list > li:has(.rail-tile:hover)::before {
-    height: 20px;
-  }
-
-  .rail.is-column .rail-list > li:has(.is-picked)::before {
-    height: 36px;
+  .rail.is-column .rail-tile.is-picked {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--bg) 55%, var(--surface)),
+      0 0 0 4px var(--fill, var(--primary)),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.16);
   }
 
   .rail-course {
@@ -9120,15 +9114,17 @@ em-emoji-picker {
   .rail-course-subject {
     max-width: 100%;
     overflow: hidden;
-    font: 600 8.5px / 1 var(--font-mono);
-    letter-spacing: 0.04em;
+    font: 650 9px / 1 var(--font-heading);
+    letter-spacing: 0.07em;
+    opacity: 0.85;
     white-space: nowrap;
   }
 
   .rail-course-number {
-    margin-top: 3px;
-    font: 700 15px / 1 var(--font-heading);
-    letter-spacing: -0.02em;
+    margin-top: 2px;
+    font: 750 17px / 1 var(--font-heading);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
   }
 
   /* The count of chats with something new. Cut out of the rail with a ring of its colour. */
@@ -9145,23 +9141,24 @@ em-emoji-picker {
     font-variant-numeric: tabular-nums;
   }
 
+  /* Top corner, hanging off the tile, so it never covers the course number */
   .rail.is-column .rail-badge {
     position: absolute;
-    right: -5px;
-    bottom: -4px;
+    top: -7px;
+    right: -11px;
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--bg) 55%, var(--surface));
   }
 
   .rail.is-column .rail-add {
     flex: none;
-    border-style: dashed;
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent);
     color: var(--accent);
   }
 
   .rail.is-column .rail-add:hover {
-    border-style: solid;
-    border-color: var(--accent);
     background: var(--accent-subtle);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
     color: var(--accent);
   }
 
@@ -9360,24 +9357,39 @@ em-emoji-picker {
     font-size: 22px;
   }
 
-  /* Groups are rounded squares in their course's color, so they never read as a person */
-  .inbox-group-tile,
-  .chat-group-tile {
+  /* A group chat's tile (components/GroupTile.tsx): the same solid square as its course on the rail, with the
+     group's emoji or initials. Square, so a group never reads as a person, whose pictures are round. */
+  .group-tile {
     display: grid;
     place-items: center;
     flex: none;
     width: 42px;
     height: 42px;
     border-radius: 13px;
-    background: var(--c-wash, var(--subtle));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-soft, var(--ink-3)) 22%, transparent);
-    color: var(--c-ink, var(--ink-2));
+    font: 750 15px / 1 var(--font-heading);
+    letter-spacing: -0.02em;
   }
 
-  .chat-group-tile.is-xl {
+  .group-tile.is-emoji {
+    font-size: 22px;
+    letter-spacing: 0;
+  }
+
+  .chat-head .group-tile {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .group-tile.is-xl {
     width: 76px;
     height: 76px;
     border-radius: 24px;
+    font-size: 28px;
+  }
+
+  .group-tile.is-xl.is-emoji {
+    font-size: 40px;
   }
 
   .inbox-row-text {
