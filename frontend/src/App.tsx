@@ -17,7 +17,7 @@ import Footer from "./components/Footer";
 import Glider from "./components/Glider";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
 import UploadBadge from "./components/UploadBadge";
-import { IconBell, IconCalendar, IconSearch, IconTrophy, IconUpload, IconUsers, Logo } from "./components/Icons";
+import { IconBell, IconCalendar, IconGift, IconSearch, IconTrophy, IconUpload, IconUsers, Logo } from "./components/Icons";
 import CoinPill from "./components/CoinPill";
 import { useLook } from "./lib/shop";
 import NotificationListener from "./components/NotificationListener";
@@ -25,9 +25,12 @@ import NotificationSettings from "./components/NotificationSettings";
 import PageLoader from "./components/PageLoader";
 import SearchPalette from "./components/SearchPalette";
 import StardustShine from "./components/StardustShine";
+import Welcome from "./components/Welcome";
+import { needsWelcome } from "./lib/welcome";
 import { lazyPage } from "./lib/lazyPage";
 import { rememberTab } from "./lib/lastTab";
 import { useQuestsReady } from "./lib/coins";
+import { contestTabShown } from "./lib/inviteContest";
 import Login from "./pages/Login";
 
 // Every other page downloads only when it's opened, so the login page doesn't wait for the calendar library,
@@ -37,6 +40,8 @@ const Account = lazyPage(() => import("./pages/Account"));
 const Admin = lazyPage(() => import("./pages/Admin"));
 const loadCalendar = () => import("./pages/Calendar");
 const Calendar = lazyPage(loadCalendar);
+const loadContest = () => import("./pages/Contest");
+const Contest = lazyPage(loadContest);
 const Invite = lazyPage(() => import("./pages/Invite"));
 const NotFound = lazyPage(() => import("./pages/NotFound"));
 const Privacy = lazyPage(() => import("./pages/Privacy"));
@@ -66,6 +71,11 @@ const links = [
   // gambling app; the page file is still pages/Rewards.tsx.
   { to: "/locker", label: "Locker", icon: IconTrophy, load: loadRewards },
 ];
+
+// The invite contest's tab: only while it runs and the week after (lib/inviteContest.ts), then it goes away.
+// The page itself stays at /contest.
+const contestLink = { to: "/contest", label: "Win", icon: IconGift, load: loadContest };
+const tabLinks = () => (contestTabShown() ? [...links, contestLink] : links);
 
 // Start downloading a tab's page early. A failure is ignored here; opening the tab shows it with a way to try again.
 const preload = (load: () => Promise<unknown>) => () => void load().catch(() => {});
@@ -204,6 +214,8 @@ function App() {
     <BrowserRouter>
       {session && <NotificationListener />}
       {session && <LookLoader />}
+      {/* A new account's first visit: the welcome tour */}
+      {session && needsWelcome(session.user) && <Welcome user={session.user} />}
       {/* Only draws anything while the Stardust theme is on */}
       <StardustShine />
       {!supabaseConfigured && (
@@ -220,7 +232,7 @@ function App() {
           </NavLink>
           <div className="tabs">
             <Glider className="tab-glider" selector="a.active" />
-            {links.map((link) => (
+            {tabLinks().map((link) => (
               <NavLink key={link.to} to={link.to} end className="tab" onPointerEnter={preload(link.load)} onFocus={preload(link.load)}>
                 {link.label}
                 {link.to === "/classmates" && <StudyBuddyBadge count={unread} />}
@@ -261,9 +273,9 @@ function App() {
       {notificationsOpen && <NotificationSettings onClose={() => setNotificationsOpen(false)} />}
       {session && searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
       {/* Phones: the pages as tabs along the bottom, where thumbs reach (hidden on desktop in index.css) */}
-      <nav className="bottom-tabs" aria-label="Pages">
+      <nav className={`bottom-tabs${contestTabShown() ? " has-5" : ""}`} aria-label="Pages">
         <Glider className="btab-glider" selector="a.active" />
-        {links.map(({ to, label, icon: Icon, load }) => (
+        {tabLinks().map(({ to, label, icon: Icon, load }) => (
           <NavLink key={to} to={to} end className="btab" onTouchStart={preload(load)}>
             <Icon size={22} />
             {label}
@@ -282,6 +294,7 @@ function App() {
               <Route path="/upload" element={<Upload />} />
               <Route path="/classmates" element={<StudyBuddy key={userId} userId={userId} />} />
               <Route path="/locker" element={<Rewards key={userId} />} />
+              <Route path="/contest" element={<Contest key={userId} />} />
               {/* Its old address, so links and bookmarks from before the rename still work */}
               <Route path="/rewards" element={<ToLocker />} />
               {/* The tab was called Study buddy until Dec 2026: old pushes, installed apps and links still open
@@ -370,8 +383,8 @@ function PageSlot({ children }: { children: ReactNode }) {
   // Worked out while rendering, so the page's first frame already has it.
   const [seen, setSeen] = useState({ pathname, direction: "" });
   if (seen.pathname !== pathname) {
-    const from = links.findIndex((link) => link.to === seen.pathname);
-    const to = links.findIndex((link) => link.to === pathname);
+    const from = tabLinks().findIndex((link) => link.to === seen.pathname);
+    const to = tabLinks().findIndex((link) => link.to === pathname);
     setSeen({ pathname, direction: from < 0 || to < 0 ? "" : to > from ? "right" : "left" });
   }
 

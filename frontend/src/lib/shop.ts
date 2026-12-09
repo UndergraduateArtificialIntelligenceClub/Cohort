@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore, type CSSProperties } from "react";
 import { setBalance } from "./coins";
 import { supabase, supabaseConfigured } from "./supabase";
 import { pinOf, refreshTheme } from "./theme";
@@ -42,11 +42,14 @@ export type Item = {
   family?: string;
   // Google Fonts family to load before showing a font
   load?: string;
-  // An app font whose letters are much smaller than usual at the same size (Tangerine): the font-size-adjust that
-  // brings its lowercase up to a normal height, so text isn't tiny and the layout doesn't change
+  // An app or name font whose letters are much smaller than usual at the same size (Tangerine, Great Vibes): the
+  // font-size-adjust that brings its lowercase up to a normal height, so text isn't tiny and the layout doesn't change
   adjust?: number;
   // No longer sold (its sold_until has passed): only shown to people who already own it
   retired?: boolean;
+  // Comes with the secret badge: never listed in the shop to anyone who doesn't own it, and not named in the app
+  // until it's earned
+  secret?: boolean;
   text?: string;
 };
 
@@ -56,7 +59,6 @@ export const ITEMS: Item[] = [
   { id: "theme-sakura", kind: "theme", name: "Sakura", swatch: ["#fbf1f3", "#ffffff", "#be3a62", "#f4a6bd"] },
   { id: "theme-lavender", kind: "theme", name: "Lavender", swatch: ["#f4f2fb", "#ffffff", "#6d4fc2", "#b6a4f0"] },
   { id: "theme-sunset", kind: "theme", name: "Sunset", swatch: ["#fdf3ec", "#ffffff", "#c2410c", "#f6a55e"] },
-  { id: "theme-mono", kind: "theme", name: "Mono", swatch: ["#f4f4f4", "#ffffff", "#111111", "#8a8a8a"] },
   { id: "theme-gold", kind: "theme", name: "Gilded", swatch: ["#f8f4ea", "#fffdf7", "#8a6510", "#e3bf5a"] },
   { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral" },
   { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
@@ -90,6 +92,7 @@ export const ITEMS: Item[] = [
   { id: "frame-orbit", kind: "frame", name: "Orbit" },
   { id: "frame-frost", kind: "frame", name: "Frost", drop: "finals-2026" },
   { id: "frame-laurel", kind: "frame", name: "Laurel" },
+  { id: "frame-aura", kind: "frame", name: "Aura", secret: true },
 
   { id: "name-coral", kind: "name_color", name: "Coral" },
   { id: "name-ocean", kind: "name_color", name: "Ocean" },
@@ -117,7 +120,10 @@ export const ITEMS: Item[] = [
   { id: "font-grotesk", kind: "font", name: "Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@500;700" },
   { id: "font-mono", kind: "font", name: "Terminal", family: "'JetBrains Mono', ui-monospace, monospace", load: "JetBrains+Mono:wght@500;700" },
   { id: "font-hand", kind: "font", name: "Handwritten", family: "'Caveat', cursive", load: "Caveat:wght@600;700" },
-  { id: "font-script", kind: "font", name: "Script", family: "'Dancing Script', cursive", load: "Dancing+Script:wght@600;700" },
+  // Formal calligraphy, like the Tangerine app font, so it reads nothing like Handwritten (Caveat). It was Dancing
+  // Script, which looked too close to Handwritten; people who bought Script now get this. Its letters are small for
+  // their size, so `adjust` brings them up, and it has one weight, so names never get a fake bold.
+  { id: "font-script", kind: "font", name: "Calligraphy", family: "'Great Vibes', cursive", load: "Great+Vibes", adjust: 0.5 },
   { id: "font-display", kind: "font", name: "Poster", family: "'Unbounded', system-ui, sans-serif", load: "Unbounded:wght@500;700" },
   { id: "font-pixel", kind: "font", name: "Pixel", family: "'Silkscreen', monospace", load: "Silkscreen" },
 
@@ -479,6 +485,12 @@ export async function buyItem(id: string): Promise<void> {
 
 export async function equipItem(kind: ItemKind, id: string | null): Promise<void> {
   const before = look ?? DEFAULT_LOOK;
+  // Wearing (or taking off) something of the kind being tried on beats the try: what you wear is what you see,
+  // instead of the tried item staying on top until Take off. A try of another kind stays on.
+  if (trying?.kind === kind) {
+    trying = null;
+    tryListeners.forEach((l) => l());
+  }
   // Shown at once; put back if saving fails
   setLook({ ...before, [kind]: id });
   const { error } = await supabase.rpc("equip_item", { p_kind: kind, p_item: id });
@@ -499,6 +511,14 @@ export async function pinBadges(badges: string[]): Promise<void> {
 }
 
 // ---------- Fonts ----------
+
+// How a name font is applied to a name: its family, sized up if its letters run small, and never a faked bold,
+// which smears a one-weight script
+export function fontStyle(item: Item): CSSProperties {
+  return item.adjust
+    ? { fontFamily: item.family, fontSizeAdjust: item.adjust, fontSynthesis: "none", fontWeight: 400 }
+    : { fontFamily: item.family };
+}
 
 const loadedFonts = new Set<string>();
 

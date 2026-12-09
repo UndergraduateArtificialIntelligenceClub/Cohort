@@ -33,8 +33,8 @@ INSERT INTO public.deadlines (id, user_id, course, title, date, category, source
 DO $$
 BEGIN
     IF (SELECT count(*) FROM public.shop_items
-        WHERE id IN ('theme-matcha', 'theme-ocean', 'theme-sakura', 'theme-lavender', 'theme-sunset', 'theme-mono',
-                     'theme-gold') AND rarity = 'rare') <> 7 THEN
+        WHERE id IN ('theme-matcha', 'theme-ocean', 'theme-sakura', 'theme-lavender', 'theme-sunset',
+                     'theme-gold') AND rarity = 'rare') <> 6 THEN
         RAISE EXCEPTION 'FAIL: not every solid theme is Rare';
     END IF;
     RAISE NOTICE 'ok: solid themes are Rare';

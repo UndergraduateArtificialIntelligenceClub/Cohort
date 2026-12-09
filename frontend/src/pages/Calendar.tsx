@@ -39,6 +39,7 @@ import FullCalendar from "@fullcalendar/react";
 import themePlugin from "@fullcalendar/react/themes/monarch";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
+import ContestBanner from "../components/ContestBanner";
 import ConfirmDialog from "../components/ConfirmDialog";
 import AgendaList, { AgendaRow } from "../components/AgendaList";
 import ExamPollCard, { PollSummary } from "../components/ExamPollCard";
@@ -696,6 +697,8 @@ function Calendar() {
 
   return (
     <main className="page">
+      {/* Only while the invite contest runs */}
+      <ContestBanner />
       <div className="page-head">
         <h1 className="page-title">Calendar</h1>
         <div className="page-actions">

@@ -106,10 +106,13 @@ export type Quest = {
 export type BadgeKey =
   | "first-course" | "on-time-10" | "on-time-50" | "on-time-100" | "streak-10" | "streak-25" | "early-10"
   | "exams-5" | "planner-7" | "quests-10" | "classmates-3" | "classmates-10" | "host-3" | "sticker-5"
-  | "trendsetter" | "collector";
+  | "trendsetter" | "collector" | "first-100" | "first-500" | "secret";
 
-// glyph: the badge's mark, drawn by components/BadgeMark.tsx. tier sets its finish.
-export const BADGES: Record<BadgeKey, { name: string; how: string; glyph: string; tier: "bronze" | "silver" | "gold" | "holo" }> = {
+// glyph: the badge's mark, drawn by components/BadgeMark.tsx. tier sets its finish. hidden: until it's earned, the
+// badge shows as "???" with "?" for how to get it (badgeMeta()).
+export type BadgeMeta = { name: string; how: string; glyph: string; tier: "bronze" | "silver" | "gold" | "holo"; hidden?: boolean };
+
+export const BADGES: Record<BadgeKey, BadgeMeta> = {
   "first-course": { name: "First steps", how: "Put your first course on Cohort", glyph: "✦", tier: "bronze" },
   "on-time-10": { name: "On it", how: "Finish 10 deadlines on time", glyph: "10", tier: "bronze" },
   "on-time-50": { name: "Locked in", how: "Finish 50 deadlines on time", glyph: "50", tier: "silver" },
@@ -126,7 +129,35 @@ export const BADGES: Record<BadgeKey, { name: string; how: string; glyph: string
   "sticker-5": { name: "Sticker artist", how: "Make 5 stickers", glyph: "✂", tier: "bronze" },
   trendsetter: { name: "Trendsetter", how: "Have your stickers saved 5 times", glyph: "★", tier: "holo" },
   collector: { name: "Collector", how: "Own 5 things from the shop", glyph: "❖", tier: "holo" },
+  // From your member number (20261230150000_member_numbers_secret_badge.sql): #1 to #100, then #101 to #500. Only
+  // listed to the people who have them.
+  "first-100": { name: "First 100", how: "One of the first 100 people on Cohort", glyph: "OG", tier: "holo" },
+  "first-500": { name: "First 500", how: "One of the first 500 people on Cohort", glyph: "500", tier: "gold" },
+  // Typed into search. What it is stays a secret: never say how in the app.
+  secret: { name: "Aura", how: "Found the secret", glyph: "✺", tier: "holo", hidden: true },
 };
+
+const UNKNOWN: Omit<BadgeMeta, "tier"> = { name: "???", how: "?", glyph: "?" };
+
+// What to show for a badge: a hidden one is "???" until it's earned
+export function badgeMeta(badge: BadgeKey, earned: boolean): BadgeMeta {
+  const meta = BADGES[badge];
+  return meta.hidden && !earned ? { ...meta, ...UNKNOWN } : meta;
+}
+
+// My member number (#37), or null before 20261230150000_member_numbers_secret_badge.sql has run
+export async function loadMemberNumber(): Promise<number | null> {
+  const { data, error } = await supabase.rpc("my_member_number");
+  if (error) return null;
+  return typeof data === "number" ? data : null;
+}
+
+// The secret code, typed into search. True if it was right; then the badge is handed out by syncRewards().
+export async function trySecretCode(code: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("try_secret_code", { p_code: code });
+  if (error) return false;
+  return data === true;
+}
 
 export type Badge = { badge: BadgeKey; goal: number; progress: number; earned_at: string | null };
 
@@ -338,6 +369,8 @@ export function ledgerLabel(row: LedgerRow): string {
       return "Bought something";
     case "bug_report":
       return "Bug report: thank you";
+    case "refund":
+      return "Refund: an item left the shop";
     default:
       return row.reason;
   }

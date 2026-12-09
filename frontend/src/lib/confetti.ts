@@ -18,6 +18,8 @@ const STEPS = 20;
 // Colors for confetti that isn't about one course (claiming a quest, trying confetti on in the shop): the
 // colorblind-safe set the course palette starts from
 export const CONFETTI_COLORS = ["#e69f00", "#17734f", "#0072b2", "#cc79a7"];
+// The secret badge's colors, the same as its Aura frame (.frame-aura in index.css)
+export const AURA_COLORS = ["#f7d27a", "#ff7ad9", "#8f7bff", "#5ee7ff"];
 
 let layer: HTMLDivElement | null = null;
 

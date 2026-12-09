@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
-import { BADGES, type BadgeKey } from "../lib/coins";
-import { itemById, loadFont, type Flair } from "../lib/shop";
+import { BADGES, badgeMeta, type BadgeKey } from "../lib/coins";
+import { fontStyle, itemById, loadFont, type Flair } from "../lib/shop";
 
 // How someone's looks from the shop show next to their first name (lib/shop.ts): a frame around their picture,
 // their name in a color and font, a title under it, and up to 3 pinned badges. With no flair, everything looks
@@ -28,7 +28,7 @@ export function FlairName({
 }) {
   const font = itemById(flair?.font);
   loadFont(font);
-  const style: CSSProperties | undefined = font?.family ? { fontFamily: font.family } : undefined;
+  const style: CSSProperties | undefined = font?.family ? fontStyle(font) : undefined;
   const color = flair?.name_color && itemById(flair.name_color) ? flair.name_color : "";
   const title = itemById(flair?.title)?.text;
   return (
@@ -45,8 +45,8 @@ export function FlairName({
 
 // A badge's hexagon. size in px.
 export function BadgeMark({ badge, size = 56, locked = false }: { badge: BadgeKey; size?: number; locked?: boolean }) {
-  const meta = BADGES[badge];
-  if (!meta) return null;
+  if (!BADGES[badge]) return null;
+  const meta = badgeMeta(badge, !locked);
   return (
     <span
       className={`badge-mark tier-${meta.tier}${locked ? " is-locked" : ""}`}

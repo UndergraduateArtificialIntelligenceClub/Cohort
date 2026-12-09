@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import {
   BADGES,
+  badgeMeta,
+  loadMemberNumber,
   COIN_FINE_PRINT,
   COIN_RULES,
   QUESTS,
@@ -34,6 +36,7 @@ import {
   endTryOn,
   equipItem,
   flairOf,
+  fontStyle,
   itemById,
   loadFont,
   loadShop,
@@ -73,6 +76,8 @@ function Rewards() {
   const coins = useCoins();
   const questsReady = useQuestsReady();
   const [params, setParams] = useSearchParams();
+  // Set when the secret was just found in search: check badges again, even if the Locker was already open
+  const secretFound = (useLocation().state as { secretFound?: number } | null)?.secretFound;
   // Quests first: they change every week, so they're the reason to come back
   const tab: RewardsTab = TABS.some((t) => t.tab === params.get("tab")) ? (params.get("tab") as RewardsTab) : "quests";
   const [showEarn, setShowEarn] = useState(false);
@@ -96,6 +101,8 @@ function Rewards() {
   const starterBox = useRef<HTMLElement>(null);
   const [badges, setBadges] = useState<Badge[] | null>(null);
   const [newBadges, setNewBadges] = useState<Set<string>>(new Set());
+  // #37: said on the First 100 / First 500 badge
+  const [memberNumber, setMemberNumber] = useState<number | null>(null);
   const [shop, setShop] = useState<{ prices: Price[]; owned: Set<string> } | null>(null);
   const [ledger, setLedger] = useState<LedgerRow[] | null>(null);
   // null until picked: a live drop's tab if there is one, otherwise Themes
@@ -122,13 +129,14 @@ function Rewards() {
         // Before the starter quests migration has run there are none, and the section stays hidden
         loadStarterQuests().then((q) => live && setStarters(q)).catch(() => live && setStarters([]));
         loadBadges().then((b) => live && setBadges(b)).catch(() => live && setBadges([]));
+        loadMemberNumber().then((n) => live && setMemberNumber(n));
         loadShop().then((s) => live && setShop(s)).catch(() => {});
         loadLedger().then((l) => live && setLedger(l)).catch(() => {});
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [secretFound]);
 
   // Whatever is being tried on comes off when the Shop tab is left, or the page is
   useEffect(() => {
@@ -232,7 +240,10 @@ function Rewards() {
   const shownBadges: Badge[] =
     badges && badges.length > 0
       ? badges
-      : (Object.keys(BADGES) as BadgeKey[]).map((badge) => ({ badge, goal: 0, progress: 0, earned_at: null }));
+      : (Object.keys(BADGES) as BadgeKey[])
+          // Only the people who have these see them (my_badges())
+          .filter((badge) => badge !== "first-100" && badge !== "first-500")
+          .map((badge) => ({ badge, goal: 0, progress: 0, earned_at: null }));
   const today = todayISO();
   const name = me?.name ?? "You";
   const myFlair = flairOf(look);
@@ -247,6 +258,8 @@ function Rewards() {
   // In this database (an item added in a migration that hasn't run yet isn't), and either for sale now or owned.
   // Before the shop loads, everything that isn't part of a drop or retired.
   const inShop = (item: Item) => {
+    // The secret badge's frame: never listed to anyone who doesn't have it
+    if (item.secret) return !!shop?.owned.has(item.id);
     if (!shop) return !item.drop && !item.retired;
     const price = priceOf(item.id);
     if (!price) return false;
@@ -294,7 +307,7 @@ function Rewards() {
     .filter((b) => !b.earned_at)
     .sort((a, b) => (b.goal ? b.progress / b.goal : 0) - (a.goal ? a.progress / a.goal : 0));
   const badgeTile = (b: Badge) => {
-    const meta = BADGES[b.badge];
+    const meta = badgeMeta(b.badge, !!b.earned_at);
     const pinned = look?.pinned_badges.includes(b.badge) ?? false;
     return (
       <div key={b.badge} className={`badge-tile${b.earned_at ? "" : " is-locked"}${newBadges.has(b.badge) ? " badge-new" : ""}`}>
@@ -313,8 +326,13 @@ function Rewards() {
         )}
         <BadgeMark badge={b.badge} size={64} locked={!b.earned_at} />
         <span className="name">{meta.name}</span>
-        <span className="how">{meta.how}</span>
-        {unlocksOf(b.badge).map((item) => (
+        <span className="how">
+          {(b.badge === "first-100" || b.badge === "first-500") && b.earned_at && memberNumber
+            ? `You were #${memberNumber} to join Cohort`
+            : meta.how}
+        </span>
+        {/* A hidden badge doesn't say what it comes with until it's earned */}
+        {!(meta.hidden && !b.earned_at) && unlocksOf(b.badge).map((item) => (
           <span key={item.id} className="badge-unlocks">
             {b.earned_at ? <IconCheck size={11} /> : <IconLock size={11} />}
             {b.earned_at ? "Came with" : "Unlocks"} the {item.name} {KINDS.find((k) => k.kind === item.kind)?.label.replace(/s$/, "").toLowerCase()}
@@ -898,7 +916,7 @@ function ItemPreview({ item, name, look }: { item: Item; name: string; look: Loo
     case "font": {
       loadFont(item);
       return (
-        <span className="text-[26px] leading-none" style={{ fontFamily: item.family }}>
+        <span className="text-[26px] leading-none" style={fontStyle(item)}>
           {name}
         </span>
       );
