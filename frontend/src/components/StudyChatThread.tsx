@@ -34,6 +34,7 @@ import { ChatUpNext, PlanSession } from "./ChatPlanning";
 import ChatThread from "./ChatThread";
 import ConfirmDialog from "./ConfirmDialog";
 import { FlairName, Framed } from "./Flair";
+import GroupTile from "./GroupTile";
 import { IconChevronLeft, IconLock, IconUsers } from "./Icons";
 import PairStudyChatHeader, { PinButton } from "./PairStudyChatHeader";
 import { StudyGroupDetails } from "./StudyGroupDetails";
@@ -608,7 +609,7 @@ function StudyChatThread({
             onClick={() => setDetailsOpen(true)}
             disabled={!historyReady}
           >
-            <span className="chat-group-tile" aria-hidden="true"><IconUsers size={18} /></span>
+            <GroupTile name={groupName} course={chat.course} />
             <span className="chat-head-text">
               <span className="chat-head-name">{groupName}</span>
               <span className="chat-head-meta">
@@ -816,7 +817,7 @@ function ChatIntro({
           <Avatar name={name} look={look} size="xl" />
         </Framed>
       ) : (
-        <span className="chat-group-tile is-xl" aria-hidden="true"><IconUsers size={30} /></span>
+        <GroupTile name={name} course={chat.course} size="xl" />
       )}
       <p className="chat-intro-name">
         {chat.kind === "pair" ? <FlairName name={name} flair={flair} /> : name}

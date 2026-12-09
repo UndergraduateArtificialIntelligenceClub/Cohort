@@ -15,6 +15,7 @@ import {
 } from "../lib/studyBuddy";
 import Avatar from "./Avatar";
 import ClassmatesRail from "./ClassmatesRail";
+import GroupTile from "./GroupTile";
 import { IconPin, IconPlus, IconQr, IconSearch, IconUsers, IconX } from "./Icons";
 import { SkeletonChats } from "./Skeleton";
 
@@ -401,9 +402,7 @@ const ChatRow = memo(function ChatRow({ chat, current, look, color, showCourse, 
         style={tint(color)}
       >
         {chat.kind === "group" ? (
-          <span className="inbox-group-tile" aria-hidden="true">
-            <IconUsers size={18} />
-          </span>
+          <GroupTile name={chat.label} course={chat.course} />
         ) : (
           <Avatar name={chat.label} look={look} size="lg" />
         )}
@@ -454,9 +453,7 @@ function InviteRow({
         className="inbox-row is-unread is-invite"
         style={tint(color)}
       >
-        <span className="inbox-group-tile" aria-hidden="true">
-          <IconUsers size={18} />
-        </span>
+        <GroupTile name={invite.label} course={invite.course} />
         <span className="inbox-row-text">
           <span className="inbox-row-top">
             <span className="inbox-row-name">{invite.label}</span>
