@@ -25,6 +25,7 @@ import NotificationSettings from "./components/NotificationSettings";
 import PageLoader from "./components/PageLoader";
 import SearchPalette from "./components/SearchPalette";
 import StardustShine from "./components/StardustShine";
+import StormWeather from "./components/StormWeather";
 import Welcome from "./components/Welcome";
 import { needsWelcome } from "./lib/welcome";
 import { lazyPage } from "./lib/lazyPage";
@@ -217,8 +218,9 @@ function App() {
       {session && <LookLoader />}
       {/* A new account's first visit: the welcome tour */}
       {session && needsWelcome(session.user) && <Welcome user={session.user} />}
-      {/* Only draws anything while the Stardust theme is on */}
+      {/* Only draw anything while the Stardust or Storm theme is on */}
       <StardustShine />
+      <StormWeather />
       {!supabaseConfigured && (
         <p className="border-b border-border bg-subtle px-6 py-2 text-xs text-ink-2">
           Supabase isn't set up, so login is off. Add the keys to frontend/.env (see the README) to use login.
