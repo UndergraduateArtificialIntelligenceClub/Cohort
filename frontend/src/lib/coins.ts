@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase, supabaseConfigured } from "./supabase";
 
 // Coins, weekly quests and badges. No UI here; pages/Rewards.tsx, components/CoinPill.tsx and the calendar call
@@ -131,7 +131,8 @@ export const BADGES: Record<BadgeKey, BadgeMeta> = {
   collector: { name: "Collector", how: "Own 5 things from the shop", glyph: "❖", tier: "holo" },
   // From your member number (20261230150000_member_numbers_secret_badge.sql): #1 to #100, then #101 to #500. Only
   // listed to the people who have them.
-  "first-100": { name: "First 100", how: "One of the first 100 people on Cohort", glyph: "OG", tier: "holo" },
+  // Its mark is the number they joined as (#1 shows "1"), wherever it's known: badgeGlyph()
+  "first-100": { name: "First 100", how: "One of the first 100 people on Cohort", glyph: "#", tier: "holo" },
   "first-500": { name: "First 500", how: "One of the first 500 people on Cohort", glyph: "500", tier: "gold" },
   // Typed into search. What it is stays a secret: never say how in the app.
   secret: { name: "Aura", how: "Found the secret", glyph: "✺", tier: "holo", hidden: true },
@@ -145,14 +146,37 @@ export function badgeMeta(badge: BadgeKey, earned: boolean): BadgeMeta {
   return meta.hidden && !earned ? { ...meta, ...UNKNOWN } : meta;
 }
 
-// My member number (#37), or null before 20261230150000_member_numbers_secret_badge.sql has run
+// My member number (#37), or null before 20261230150000_member_numbers_secret_badge.sql has run. Asked once per
+// login and kept: it never changes.
+let memberNumber: { user: string | undefined; number: Promise<number | null> } | null = null;
+
 export async function loadMemberNumber(): Promise<number | null> {
-  const { data, error } = await supabase.rpc("my_member_number");
-  if (error) return null;
-  return typeof data === "number" ? data : null;
+  const user = supabaseConfigured ? (await supabase.auth.getSession()).data.session?.user.id : undefined;
+  if (!memberNumber || memberNumber.user !== user) {
+    memberNumber = {
+      user,
+      number: Promise.resolve(supabase.rpc("my_member_number")).then(({ data, error }) =>
+        !error && typeof data === "number" ? data : null,
+      ),
+    };
+  }
+  return memberNumber.number;
 }
 
-// The secret code, typed into search. True if it was right; then the badge is handed out by syncRewards().
+// The same, for components: null until it's loaded
+export function useMemberNumber(): number | null {
+  const [number, setNumber] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadMemberNumber().then((n) => live && setNumber(n)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return number;
+}
+
+// The vault's word (pages/Vault.tsx, `unlock <word>`). True if it was right; then syncRewards() hands out the badge.
 export async function trySecretCode(code: string): Promise<boolean> {
   const { data, error } = await supabase.rpc("try_secret_code", { p_code: code });
   if (error) return false;

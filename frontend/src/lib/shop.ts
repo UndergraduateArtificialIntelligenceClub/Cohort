@@ -542,6 +542,8 @@ export type Flair = {
   title: string | null;
   font: string | null;
   badges: string[];
+  // Their member number, only while First 100 is pinned (conversation_flair(), 20261231100000_flair_founder_number.sql)
+  founder_number?: number | null;
 };
 
 export async function loadChatFlair(conversationId: number): Promise<Record<string, Flair>> {

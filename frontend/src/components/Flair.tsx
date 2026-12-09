@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BADGES, badgeMeta, type BadgeKey } from "../lib/coins";
 import { fontStyle, itemById, loadFont, type Flair } from "../lib/shop";
 
@@ -43,32 +43,85 @@ export function FlairName({
   );
 }
 
-// A badge's hexagon. size in px.
-export function BadgeMark({ badge, size = 56, locked = false }: { badge: BadgeKey; size?: number; locked?: boolean }) {
+// A badge's hexagon. size in px. number: the member number First 100 shows as its mark ("1" for #1).
+export function BadgeMark({
+  badge,
+  size = 56,
+  locked = false,
+  number,
+}: {
+  badge: BadgeKey;
+  size?: number;
+  locked?: boolean;
+  number?: number | null;
+}) {
   if (!BADGES[badge]) return null;
   const meta = badgeMeta(badge, !locked);
+  const glyph = badge === "first-100" && number ? String(number) : meta.glyph;
   return (
     <span
       className={`badge-mark tier-${meta.tier}${locked ? " is-locked" : ""}`}
       style={{ "--bs": `${size}px` } as CSSProperties}
       aria-hidden="true"
     >
-      {meta.glyph}
+      {glyph}
     </span>
   );
 }
 
-// Pinned badges, small, in a row (profile popup, chat header)
-export function PinnedBadges({ badges, size = 22 }: { badges: string[] | undefined; size?: number }) {
+// What a badge means, for its tip: "First 100 · #1 to join Cohort"
+function badgeWords(badge: BadgeKey, number?: number | null): { name: string; how: string } {
+  const meta = BADGES[badge];
+  if (badge === "first-100" && number) return { name: meta.name, how: `#${number} to join Cohort. ${meta.how}.` };
+  return { name: meta.name, how: meta.how };
+}
+
+// Pinned badges, small, in a row (profile popup, Your profile, the shop preview). Pointing at one, or tapping it
+// (phones have no hover), shows its name and what it's for. number: the person's member number, for First 100.
+export function PinnedBadges({
+  badges,
+  size = 22,
+  number,
+}: {
+  badges: string[] | undefined;
+  size?: number;
+  number?: number | null;
+}) {
+  const [open, setOpen] = useState<BadgeKey | null>(null);
   const shown = (badges ?? []).filter((b): b is BadgeKey => b in BADGES).slice(0, 3);
+
+  // A tap anywhere else closes the tip
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(null);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+
   if (shown.length === 0) return null;
   return (
-    <span className="flair-badges" aria-label={`Badges: ${shown.map((b) => BADGES[b].name).join(", ")}`}>
-      {shown.map((b) => (
-        <span key={b} title={`${BADGES[b].name}: ${BADGES[b].how}`}>
-          <BadgeMark badge={b} size={size} />
-        </span>
-      ))}
+    <span className="flair-badges">
+      {shown.map((b) => {
+        const words = badgeWords(b, number);
+        return (
+          <span key={b} className={`badge-tip-wrap${open === b ? " is-open" : ""}`}>
+            <button
+              type="button"
+              className="badge-tip-btn"
+              aria-label={`${words.name}: ${words.how}`}
+              aria-expanded={open === b}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setOpen(open === b ? null : b)}
+            >
+              <BadgeMark badge={b} size={size} number={number} />
+            </button>
+            <span className="badge-tip" role="tooltip">
+              <b>{words.name}</b>
+              <span>{words.how}</span>
+            </span>
+          </span>
+        );
+      })}
     </span>
   );
 }
