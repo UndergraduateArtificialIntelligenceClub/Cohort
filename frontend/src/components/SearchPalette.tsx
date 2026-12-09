@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
+import { trySecretCode } from "../lib/coins";
+import { AURA_COLORS, burstConfetti } from "../lib/confetti";
 import { assignColors, colorMap, loadCourseColors, PERSONAL_COLOR } from "../lib/courseColors";
 import { courseLabel, isPersonal } from "../lib/courses";
 import { loadDeadlines } from "../lib/deadlines";
@@ -31,6 +33,10 @@ import {
 
 // What the calendar is asked to do when it's opened from here: open a deadline's popup, or the Add popup filled in
 export type CalendarRequest = { open: string } | { add: Deadline };
+
+// The secret badge's code (20261230150000_member_numbers_secret_badge.sql) is checked only when Enter would otherwise
+// add an undated deadline named after what was typed, which is what a code looks like here. Never say so in the app.
+const looksLikeCode = (query: string) => /^[\p{L}\p{N}][\p{L}\p{N} '!.-]{3,39}$/u.test(query.trim());
 
 // With nothing typed: this many of the next things due
 const UPCOMING = 5;
@@ -192,6 +198,22 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
     setActiveIndex((active + by + rows.length) % rows.length);
   }
 
+  // Enter on what could be the secret code: check it first. Right, and the badge is handed out and the Locker opens
+  // on it; wrong (nearly always), and Enter does what it would have done.
+  const checking = useRef(false);
+  async function enter(row: Row) {
+    if (row.kind !== "add" || row.add.dated || !looksLikeCode(query)) return choose(row);
+    if (checking.current) return;
+    checking.current = true;
+    const found = await trySecretCode(query).catch(() => false);
+    checking.current = false;
+    if (!found) return choose(row);
+    burstConfetti(window.innerWidth / 2, window.innerHeight / 3, AURA_COLORS, { count: 90 });
+    // The Locker hands the badge out (sync_rewards()) and shows it as New, even if it's already open
+    navigate("/locker?tab=badges", { state: { secretFound: Date.now() } });
+    onClose();
+  }
+
   function onInputKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -199,7 +221,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
       move(e.key === "ArrowDown" ? 1 : -1);
     } else if (e.key === "Enter" && activeRow) {
       e.preventDefault();
-      choose(activeRow);
+      void enter(activeRow);
     }
   }
 

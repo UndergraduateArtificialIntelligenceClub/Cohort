@@ -124,6 +124,13 @@ function Privacy() {
           device; nothing from the camera is saved or sent.
         </li>
         <li>
+          <strong>Invite contest (January 4 to February 3, 2027):</strong> when someone new joins through your invite
+          link, we note that your link brought them, to count invites. While the contest runs, the top 10 inviters are
+          shown to everyone logged in to Cohort, with their first name (or display name), emoji picture and how many
+          friends they brought. Never a photo or email. Everyone sees their own count and place. To reach the winner,
+          the Cohort team uses their U of A email.
+        </li>
+        <li>
           <strong>Study groups:</strong> if you're invited to one, you see who invited you, the course and the
           group's name. Members see the group's name, the course, each other's first names and when each person
           joined, and the person who started it sees who they invited and whether they've answered. You only see

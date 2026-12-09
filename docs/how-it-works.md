@@ -390,7 +390,31 @@ No new secrets or env vars, and no backend change. The frontend can deploy befor
 
 **Classmates redesign (typing and the New messages line):** run [20261227100000_chat_typing_unread_line.sql](../supabase/migrations/20261227100000_chat_typing_unread_line.sql) (it sits before the Tangerine one by timestamp; order between the two doesn't matter). It lets chat members join each chat's private typing channel, and adds `my_first_unread_position()` for where the red "New messages" line goes when a chat opens (the same rule as the unread dot, so Mark unread moves it too). Until it runs, the app is fine but shows no one typing and no New messages line, and each open chat's typing channel keeps retrying its join every few seconds, so run it soon after the frontend deploys. Nothing else to set up: no new secrets, env vars or Realtime settings. [test_chat_typing_unread_line.sql](../supabase/scripts/test_chat_typing_unread_line.sql) checks it.
 
-**Trying things on in the shop:** every item has **Try** next to Buy. A theme or app font changes the whole app until you leave the Shop tab (nothing is saved, `tryOn()` in `lib/shop.ts`); a frame, name color, title or name font shows in "How classmates see you" and the bar along the bottom; confetti throws some. Nothing to set up.
+**Mono leaves the shop:** run [20261230140000_remove_mono_theme.sql](../supabase/migrations/20261230140000_remove_mono_theme.sql) after the Stardust one. Everyone who bought Mono gets back what they paid (a "Refund: an item left the shop" line in their coin history), and anyone wearing it goes back to the default look. From now on, new themes are one look (light only or dark only, `PINNED` in `lib/theme.ts`, like Chrome and Stardust); the themes that already have both keep them.
+
+**Member numbers, First 100 / First 500 and the secret badge:** run [20261230150000_member_numbers_secret_badge.sql](../supabase/migrations/20261230150000_member_numbers_secret_badge.sql) after that. Everyone who already agreed to the Terms is numbered by signup date; new accounts get the next number when they agree. #1 to #100 get the First 100 badge, #101 to #500 First 500 (not both); the welcome tour and the badge show your own number. The secret badge ("???" until it's found) is earned by typing a code into search and pressing Enter, and comes with the Aura frame, which the shop never lists to anyone who doesn't have it. **Set the code** in the SQL Editor, and never put it in the repo (it's public):
+
+```sql
+SELECT public.set_secret_code('your code here');
+```
+
+Case, spaces and punctuation don't matter. Until it's set, nobody can earn the badge. Running it again changes the code; anyone who found the old one keeps the badge. Wrong guesses are capped at 20 a day per person. [test_member_numbers_secret_badge.sql](../supabase/scripts/test_member_numbers_secret_badge.sql) checks it (it rolls back, so it doesn't use up numbers or change the code).
+
+**Invite contest:** run [20261230160000_invite_contest.sql](../supabase/migrations/20261230160000_invite_contest.sql) after that, before January 4, 2027. From then on, accepting an invite link records who brought whom. The contest runs January 4 to February 3, 2027 (Edmonton): the **Win** tab and a banner on the calendar show up on the 4th, the tab stays a week after the end with the final board, then goes away (`CONTEST` in `lib/inviteContest.ts` and `invite_contest()` in the migration; change both together). A friend counts when they make a new account during the contest, connect through your link and add their first course. Team accounts (`metrics_admins`) are left off the board. To look at the page before January 4 on a Vercel preview or locally, open `/contest?preview=1` (made-up names; never on mycohort.ca). [test_invite_contest.sql](../supabase/scripts/test_invite_contest.sql) checks it.
+
+To contact the winner after the contest, in the SQL Editor:
+
+```sql
+SELECT c.invites, u.email, c.counted_at
+FROM public.contest_invites((SELECT starts_at FROM public.invite_contest()), (SELECT ends_at FROM public.invite_contest())) c
+JOIN auth.users u ON u.id = c.inviter
+ORDER BY c.invites DESC, c.counted_at
+LIMIT 10;
+```
+
+**Welcome tour:** accounts made in the last 14 days see a short tour the first time they open the app (`components/Welcome.tsx`): their member number, what Cohort does in three screens, then "Upload my first syllabus". It's remembered in the account (`user_metadata.welcomed_at`), waits while an invite link's page is open, and never asks for notifications. Nothing to set up.
+
+**Trying things on in the shop:** every item has **Try** next to Buy. Wearing or taking off something of the same kind ends the try, so what you wear is what you see. A theme or app font changes the whole app until you leave the Shop tab (nothing is saved, `tryOn()` in `lib/shop.ts`); a frame, name color, title or name font shows in "How classmates see you" and the bar along the bottom; confetti throws some. Nothing to set up.
 
 **Names for email signups:** Create account now asks for a first name and saves it as the account's `full_name`, where Google puts its name, so classmates see it instead of "Classmate". Older email accounts with no name get an "Add your name" note on the Classmates tab, which opens the display name editor. Nothing to set up.
 
