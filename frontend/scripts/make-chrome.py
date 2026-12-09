@@ -35,7 +35,7 @@ def waves(x, y, rng, n, fmin, fmax):
 
 
 def height(x, y, rng):
-    """Liquid folds: long, nearly level ridges, packed close like rippled foil, whose path is bent by two layers of
+    """Liquid folds: long, broad, nearly level ridges, like rippled foil, whose path is bent by two layers of
     slow waves (domain warping) so they bunch, pinch and flow instead of running dead straight."""
     wx = waves(x, y, rng, 7, 0.6, 1.6)
     wy = waves(x, y, rng, 7, 0.6, 1.6)
@@ -46,9 +46,9 @@ def height(x, y, rng):
     th = np.radians(-14)
     along = x2 * np.cos(th) + y2 * np.sin(th)
     across = -x2 * np.sin(th) + y2 * np.cos(th)
-    h = np.sin(4.6 * across + 1.0 * np.sin(1.2 * along))
-    h += 0.5 * np.sin(8.2 * across + 2.2 * wy + 0.7 * along)
-    h += 0.22 * np.sin(14.0 * across - 1.8 * vx)
+    h = np.sin(3.2 * across + 1.0 * np.sin(1.2 * along))
+    h += 0.45 * np.sin(5.8 * across + 2.2 * wy + 0.7 * along)
+    h += 0.16 * np.sin(10.0 * across - 1.8 * vx)
     # Round the crests, so they read as thick liquid rather than corrugated sheet, then lay slow swells over it so
     # the flat pools between folds shade gently instead of sitting at one grey
     return np.tanh(1.4 * h) + 0.45 * waves(x, y, rng, 9, 1.2, 2.6)
@@ -123,9 +123,9 @@ def render(w, h, scale, seed=SEED, strength=1.0):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    render(2000, 1250, 260).save(os.path.join(OUT, "chrome-wide.webp"), quality=82, method=6)
-    render(1080, 2160, 260).save(os.path.join(OUT, "chrome-tall.webp"), quality=82, method=6)
-    render(360, 300, 150).save(os.path.join(OUT, "chrome-thumb.webp"), quality=80, method=6)
+    render(2000, 1250, 300).save(os.path.join(OUT, "chrome-wide.webp"), quality=82, method=6)
+    render(1080, 2160, 300).save(os.path.join(OUT, "chrome-tall.webp"), quality=82, method=6)
+    render(360, 300, 170).save(os.path.join(OUT, "chrome-thumb.webp"), quality=80, method=6)
     for name in ("chrome-wide.webp", "chrome-tall.webp", "chrome-thumb.webp"):
         print(name, os.path.getsize(os.path.join(OUT, name)) // 1024, "KB")
 
