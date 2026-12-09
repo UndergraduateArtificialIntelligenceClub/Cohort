@@ -92,7 +92,6 @@ export const ITEMS: Item[] = [
   { id: "frame-orbit", kind: "frame", name: "Orbit" },
   { id: "frame-frost", kind: "frame", name: "Frost", drop: "finals-2026" },
   { id: "frame-laurel", kind: "frame", name: "Laurel" },
-  { id: "frame-aura", kind: "frame", name: "Aura", secret: true },
 
   { id: "name-coral", kind: "name_color", name: "Coral" },
   { id: "name-ocean", kind: "name_color", name: "Ocean" },
@@ -101,6 +100,8 @@ export const ITEMS: Item[] = [
   { id: "name-mint", kind: "name_color", name: "Mint" },
   { id: "name-aurora", kind: "name_color", name: "Aurora" },
   { id: "name-holo", kind: "name_color", name: "Holo" },
+  // The secret badge's reward (20261231110000_secret_glitch_name.sql): the name glitches like a corrupted file
+  { id: "name-glitch", kind: "name_color", name: "Aura", secret: true },
 
   { id: "title-locked-in", kind: "title", name: "Locked in", text: "Locked in" },
   { id: "title-night-owl", kind: "title", name: "Night owl", text: "Night owl" },

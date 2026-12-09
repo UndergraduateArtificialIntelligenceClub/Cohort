@@ -7445,34 +7445,6 @@ em-emoji-picker {
     }
   }
 
-  /* Aura: earned only, with the secret badge, and never listed in the shop. A thin iridescent ring with a soft halo
-     that breathes, so it reads as a glow rather than a border. */
-  .frame-aura::before {
-    inset: -4px;
-    background: conic-gradient(from 0deg, #f7d27a, #ff7ad9, #8f7bff, #5ee7ff, #b8ffcf, #f7d27a);
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
-    animation: frame-spin 9s linear infinite;
-  }
-
-  .frame-aura::after {
-    content: "";
-    position: absolute;
-    inset: -10px;
-    z-index: 0;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, transparent 64%, rgba(255, 122, 217, 0.38) 76%, rgba(143, 123, 255, 0.22) 88%, transparent);
-    animation: aura-breathe 3.2s ease-in-out infinite;
-    pointer-events: none;
-  }
-
-  @keyframes aura-breathe {
-    50% {
-      transform: scale(1.08);
-      opacity: 0.55;
-    }
-  }
-
   /* Laurel: earned only, with 100 on time. A gold wreath drawn as an SVG, sized to the picture it frames. */
   .frame-laurel::before {
     inset: -17%;
@@ -11484,5 +11456,181 @@ em-emoji-picker {
   .badge-tip-btn:hover + .badge-tip {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+}
+
+/* The secret badge, earned: not a medal but a hole. A black hexagon with a faint violet "?" that flickers now and
+   then, like something behind it is awake. Locked, it's the plain grey "?" every other badge uses. The flicker only
+   runs in a .looks-live area, like other moving looks. */
+.badge-mark.tier-void:not(.is-locked) {
+  background:
+    radial-gradient(60% 60% at 50% 45%, rgba(126, 87, 255, 0.28), transparent 70%),
+    radial-gradient(120% 120% at 50% 120%, #1a1030, #050308 70%);
+  color: #cbb8ff;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  text-shadow:
+    0 0 6px rgba(160, 120, 255, 0.9),
+    0 0 18px rgba(110, 60, 255, 0.55);
+  animation: void-flicker 5.5s steps(1, end) infinite;
+  animation-play-state: paused;
+}
+
+.looks-live .badge-mark.tier-void:not(.is-locked) {
+  animation-play-state: running;
+}
+
+@keyframes void-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  91% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.35;
+  }
+  93% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 0.6;
+  }
+  96% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-mark.tier-void {
+    animation: none !important;
+  }
+}
+
+/* Aura, the secret badge's name (name-glitch, components/Flair.tsx FlairName gives it data-text). A name that looks
+   like a corrupted file: a faint red/cyan split at rest, and every few seconds it tears into slices that jump sideways
+   for a moment, then snaps back. Readable at rest; it moves only in a .looks-live area, like other moving looks. */
+.name-glitch {
+  position: relative;
+  display: inline-block;
+  color: var(--ink);
+  text-shadow:
+    -1px 0 rgba(255, 0, 92, 0.7),
+    1px 0 rgba(0, 224, 255, 0.7);
+}
+
+.name-glitch::before,
+.name-glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.name-glitch::before {
+  color: #ff2e6e;
+  text-shadow: none;
+  animation: glitch-tear-a 3.2s steps(1, end) infinite;
+  animation-play-state: paused;
+}
+
+.name-glitch::after {
+  color: #22e4ff;
+  text-shadow: none;
+  animation: glitch-tear-b 3.2s steps(1, end) infinite;
+  animation-play-state: paused;
+}
+
+.looks-live .name-glitch::before,
+.looks-live .name-glitch::after {
+  animation-play-state: running;
+}
+
+.looks-live .name-glitch {
+  animation: glitch-jolt 3.2s steps(1, end) infinite;
+}
+
+@keyframes glitch-tear-a {
+  0%,
+  78%,
+  100% {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+    transform: none;
+  }
+  80% {
+    opacity: 0.9;
+    clip-path: inset(10% 0 60% 0);
+    transform: translate(-4px, -1px);
+  }
+  84% {
+    opacity: 0.9;
+    clip-path: inset(55% 0 20% 0);
+    transform: translate(3px, 1px);
+  }
+  88% {
+    opacity: 0.9;
+    clip-path: inset(30% 0 45% 0);
+    transform: translate(-2px, 0);
+  }
+  92% {
+    opacity: 0;
+  }
+}
+
+@keyframes glitch-tear-b {
+  0%,
+  79%,
+  100% {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+    transform: none;
+  }
+  81% {
+    opacity: 0.9;
+    clip-path: inset(65% 0 5% 0);
+    transform: translate(4px, 1px);
+  }
+  85% {
+    opacity: 0.9;
+    clip-path: inset(0 0 70% 0);
+    transform: translate(-3px, -1px);
+  }
+  89% {
+    opacity: 0.9;
+    clip-path: inset(40% 0 35% 0);
+    transform: translate(2px, 0);
+  }
+  93% {
+    opacity: 0;
+  }
+}
+
+@keyframes glitch-jolt {
+  0%,
+  79%,
+  100% {
+    transform: none;
+  }
+  81% {
+    transform: translate(1px, 0) skewX(-6deg);
+  }
+  85% {
+    transform: translate(-1px, 0) skewX(4deg);
+  }
+  89% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name-glitch,
+  .name-glitch::before,
+  .name-glitch::after {
+    animation: none !important;
   }
 }

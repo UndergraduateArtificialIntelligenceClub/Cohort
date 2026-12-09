@@ -99,17 +99,17 @@ BEGIN
     END IF;
     PERFORM public.sync_rewards();
     IF NOT EXISTS (SELECT 1 FROM public.user_badges WHERE user_id = a AND badge = 'secret')
-       OR NOT EXISTS (SELECT 1 FROM public.owned_items WHERE user_id = a AND item_id = 'frame-aura')
+       OR NOT EXISTS (SELECT 1 FROM public.owned_items WHERE user_id = a AND item_id = 'name-glitch')
        OR NOT EXISTS (SELECT 1 FROM public.coin_ledger WHERE user_id = a AND reason = 'badge' AND ref = 'secret') THEN
-        RAISE EXCEPTION 'FAIL: finding the secret didn''t earn the badge, its frame and its coins';
+        RAISE EXCEPTION 'FAIL: finding the secret didn''t earn the badge, its glitch name and its coins';
     END IF;
-    RAISE NOTICE 'ok: the secret code earns the badge and the Aura frame';
+    RAISE NOTICE 'ok: the secret code earns the badge and the glitch name';
 
-    -- The frame can't be bought, only earned
+    -- The glitch name can't be bought, only earned
     PERFORM set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
     BEGIN
-        PERFORM public.buy_item('frame-aura');
-        RAISE EXCEPTION 'FAIL: the Aura frame was bought';
+        PERFORM public.buy_item('name-glitch');
+        RAISE EXCEPTION 'FAIL: the glitch name was bought';
     EXCEPTION WHEN raise_exception THEN
         IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
     END;
@@ -121,7 +121,7 @@ BEGIN
     IF public.try_secret_code('test secret 42') THEN
         RAISE EXCEPTION 'FAIL: guessing wasn''t capped at 20 a day';
     END IF;
-    RAISE NOTICE 'ok: the Aura frame is earned only, and guesses are capped';
+    RAISE NOTICE 'ok: the glitch name is earned only, and guesses are capped';
 END;
 $$;
 

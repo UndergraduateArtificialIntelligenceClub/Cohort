@@ -110,7 +110,7 @@ export type BadgeKey =
 
 // glyph: the badge's mark, drawn by components/BadgeMark.tsx. tier sets its finish. hidden: until it's earned, the
 // badge shows as "???" with "?" for how to get it (badgeMeta()).
-export type BadgeMeta = { name: string; how: string; glyph: string; tier: "bronze" | "silver" | "gold" | "holo"; hidden?: boolean };
+export type BadgeMeta = { name: string; how: string; glyph: string; tier: "bronze" | "silver" | "gold" | "holo" | "void"; hidden?: boolean };
 
 export const BADGES: Record<BadgeKey, BadgeMeta> = {
   "first-course": { name: "First steps", how: "Put your first course on Cohort", glyph: "✦", tier: "bronze" },
@@ -134,8 +134,9 @@ export const BADGES: Record<BadgeKey, BadgeMeta> = {
   // Its mark is the number they joined as (#1 shows "1"), wherever it's known: badgeGlyph()
   "first-100": { name: "First 100", how: "One of the first 100 people on Cohort", glyph: "#", tier: "holo" },
   "first-500": { name: "First 500", how: "One of the first 500 people on Cohort", glyph: "500", tier: "gold" },
-  // Typed into search. What it is stays a secret: never say how in the app.
-  secret: { name: "Aura", how: "Found the secret", glyph: "✺", tier: "holo", hidden: true },
+  // From the vault (pages/Vault.tsx). Even once it's earned it stays a "?": a black, ominous mark with no name, and
+  // the only words anyone sees are "Found the secret". Never say how in the app.
+  secret: { name: "???", how: "Found the secret", glyph: "?", tier: "void", hidden: true },
 };
 
 const UNKNOWN: Omit<BadgeMeta, "tier"> = { name: "???", how: "?", glyph: "?" };

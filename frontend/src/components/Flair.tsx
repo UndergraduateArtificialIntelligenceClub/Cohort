@@ -33,7 +33,8 @@ export function FlairName({
   const title = itemById(flair?.title)?.text;
   return (
     <>
-      <span className={`${className} ${color}`.trim()} style={style}>
+      {/* data-text: the glitch name (.name-glitch) draws its torn copies from it */}
+      <span className={`${className} ${color}`.trim()} style={style} data-text={name}>
         {name}
       </span>
       {withTitle && title && (
