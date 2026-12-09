@@ -24,6 +24,7 @@ import NotificationListener from "./components/NotificationListener";
 import NotificationSettings from "./components/NotificationSettings";
 import PageLoader from "./components/PageLoader";
 import SearchPalette from "./components/SearchPalette";
+import StardustShine from "./components/StardustShine";
 import { lazyPage } from "./lib/lazyPage";
 import { rememberTab } from "./lib/lastTab";
 import { useQuestsReady } from "./lib/coins";
@@ -203,6 +204,8 @@ function App() {
     <BrowserRouter>
       {session && <NotificationListener />}
       {session && <LookLoader />}
+      {/* Only draws anything while the Stardust theme is on */}
+      <StardustShine />
       {!supabaseConfigured && (
         <p className="border-b border-border bg-subtle px-6 py-2 text-xs text-ink-2">
           Supabase isn't set up, so login is off. Add the keys to frontend/.env (see the README) to use login.

@@ -8258,6 +8258,43 @@ em-emoji-picker {
       var(--m-bg);
   }
 
+  /* Stardust's card: the glitter and steel on black, and a glint sweeps across it when you point at it */
+  .theme-mock.is-stardust {
+    background:
+      radial-gradient(120% 90% at 18% -10%, rgba(76, 98, 255, 0.3), transparent 60%),
+      url("/skins/stardust-spark-a.svg") 0 0 / 300px 300px,
+      url("/skins/stardust-frost.svg") 0 0 / 160px 160px,
+      var(--m-bg);
+    box-shadow: inset 0 0 0 1px rgba(200, 212, 255, 0.14);
+  }
+
+  .theme-mock.is-stardust::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgba(230, 236, 255, 0.22) 50%, transparent 65%);
+    transform: translateX(-110%);
+    transition: transform 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  .shop-item:hover .theme-mock.is-stardust::after {
+    transform: translateX(110%);
+  }
+
+  .theme-mock.is-stardust .m-nav,
+  .theme-mock.is-stardust .m-panel {
+    box-shadow: inset 0 0 0 1px rgba(200, 212, 255, 0.09), inset 0 1px 0 rgba(220, 228, 255, 0.14);
+  }
+
+  .theme-mock.is-stardust .m-line {
+    background: rgba(220, 228, 255, 0.16);
+  }
+
+  .theme-mock.is-stardust .m-chip {
+    background: linear-gradient(180deg, #f7f9fd, #c5ccdc);
+  }
+
   .theme-mock .m-nav {
     position: absolute;
     top: 7px;
@@ -10715,6 +10752,208 @@ em-emoji-picker {
     background: color-mix(in srgb, var(--surface) 70%, transparent);
   }
 
+}
+
+/* =========================================================
+   Stardust: black frosted glitter, from a blue aventurine watch dial and a sandblasted black case with polished
+   steel edges. Dark only: lib/theme.ts turns dark mode on while it's worn, whatever the account menu says, so it has
+   one set of colors and every dark-mode rule applies with it.
+   The page is a fine frosted grain (public/skins/stardust-frost.svg) under three layers of brighter flecks
+   (stardust-spark-*.svg, both from frontend/scripts/make-stardust.py). components/StardustShine.tsx fades the flecks
+   in and out as the page moves, so it glints, and runs a highlight around the nav's polished rim. Panels stay solid
+   with a polished top edge, and the main button is brushed steel, like the watch's hands.
+   Text: --ink-3 is 5.3:1 or more on everything it sits on (the lowest is your own chat bubble), the accent 8.3:1, and
+   the dark text on the steel button 12:1. A text field's edge is 3.3:1 or more.
+   ========================================================= */
+:root[data-skin="stardust"] {
+  color-scheme: dark;
+
+  --bg: #05060c;
+  --surface: #0c0e19;
+  --subtle: #141726;
+  --border: #1a1e31;
+  --border-strong: #252a42;
+  --border-hover: #3a405e;
+  --input-border: #6c7495;
+  --input-border-hover: #868dad;
+  --ink: #eef1fa;
+  --ink-hover: #ffffff;
+  --ink-2: #b9bfd6;
+  --ink-3: #9097b5;
+
+  /* The blue the aventurine's flecks flash, as text; a deeper one for glows */
+  --accent: #aebcff;
+  --accent-subtle: #151a38;
+  --accent-glow: #5b74ff;
+  --gold: #f2c76a;
+  --gold-subtle: #241e10;
+  --danger: #ff8b81;
+  --danger-subtle: #2a1418;
+  --warn: #f0a868;
+  --warn-subtle: #241a12;
+
+  /* Polished steel (the button itself is a steel gradient, below; this is for everything else filled with it) */
+  --primary: #dfe4f0;
+  --primary-hover: #f1f4fa;
+  --on-primary: #070914;
+  --bubble-mine: #1a2150;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #1c2033;
+  --btn-border: rgba(200, 212, 255, 0.05);
+  --btn-border-hover: rgba(200, 212, 255, 0.1);
+  --chip-border: transparent;
+  --chip-bg-hover: #1c2033;
+  --grid-line: #121524;
+
+  /* Every raised thing has a faint cool highlight along its top edge, like light on a bevel */
+  --shadow-sm: inset 0 1px 0 rgba(214, 222, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-panel: inset 0 1px 0 rgba(214, 222, 255, 0.07), 0 14px 34px -16px rgba(0, 0, 0, 0.85);
+  --shadow-float: 0 0 0 1px rgba(200, 212, 255, 0.08), 0 22px 56px -12px rgba(0, 0, 0, 0.85);
+  --scrim: rgba(2, 3, 10, 0.66);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #b4b8c8;
+
+  --code-bg: #080a14;
+  --code-keyword: #b3a6ff;
+  --code-string: #8fd3b0;
+  --code-number: #8fb8ff;
+}
+
+@layer components {
+  /* The frosted grain and the light falling across the dial; the moving flecks are StardustShine's .stardust-sky */
+  :root[data-skin="stardust"] body::before {
+    background:
+      radial-gradient(1000px 560px at 16% -160px, rgba(76, 98, 255, 0.2), transparent 70%),
+      radial-gradient(900px 620px at 100% 108%, rgba(104, 84, 255, 0.1), transparent 70%),
+      url("/skins/stardust-frost.svg") 0 0 / 320px 320px,
+      var(--bg);
+  }
+
+  .stardust-sky {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    height: 100lvh;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* Each layer is drawn once; StardustShine only changes their opacity and transform, so moving never repaints */
+  .stardust-sky > i {
+    position: absolute;
+    inset: -16px;
+    will-change: opacity, transform;
+  }
+
+  .stardust-sky .sd-a {
+    background: url("/skins/stardust-spark-a.svg") 0 0 / 720px 720px;
+  }
+
+  .stardust-sky .sd-b {
+    background: url("/skins/stardust-spark-b.svg") 263px 117px / 660px 660px;
+  }
+
+  .stardust-sky .sd-c {
+    background: url("/skins/stardust-spark-c.svg") 491px 389px / 780px 780px;
+  }
+
+  /* A broad band of light that slides across as the page moves */
+  .stardust-sky .sd-sheen {
+    inset: 0 -60vw;
+    /* Many stops, so the band fades out smoothly instead of showing an edge */
+    background: linear-gradient(
+      105deg,
+      transparent 22%,
+      rgba(150, 172, 255, 0.01) 30%,
+      rgba(150, 172, 255, 0.028) 38%,
+      rgba(200, 212, 255, 0.05) 44%,
+      rgba(226, 233, 255, 0.07) 50%,
+      rgba(200, 212, 255, 0.05) 56%,
+      rgba(150, 172, 255, 0.028) 62%,
+      rgba(150, 172, 255, 0.01) 70%,
+      transparent 78%
+    );
+  }
+
+  /* Calmer toward the middle, where page titles sit, so the glitter frames the page instead of sitting under text */
+  .stardust-sky .sd-veil {
+    inset: 0;
+    background: radial-gradient(
+      ellipse 64% 58% at 50% 44%,
+      color-mix(in srgb, var(--bg) 66%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 34%, transparent) 55%,
+      transparent 100%
+    );
+    will-change: auto;
+  }
+
+  /* The nav and tab bar: smoked glass over the glitter */
+  :root[data-skin="stardust"] .nav,
+  :root[data-skin="stardust"] .bottom-tabs {
+    border-color: rgba(200, 212, 255, 0.06);
+    background: color-mix(in srgb, #0c0e19 66%, transparent);
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* The nav's polished rim: a 1px ring with a bright highlight StardustShine turns around it (--sd-glint) as the page
+   moves. The nav's backdrop-filter already makes it the box its menus are placed in, so position: relative moves
+   nothing. */
+:root[data-skin="stardust"] .nav {
+  position: relative;
+}
+
+:root[data-skin="stardust"] .nav::after,
+:root[data-skin="stardust"] .bottom-tabs::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--sd-glint, 210deg),
+    rgba(200, 212, 255, 0.1) 0deg,
+    rgba(240, 244, 255, 0.9) 26deg,
+    rgba(200, 212, 255, 0.14) 64deg,
+    rgba(200, 212, 255, 0.07) 160deg,
+    rgba(160, 180, 255, 0.5) 206deg,
+    rgba(200, 212, 255, 0.1) 244deg,
+    rgba(200, 212, 255, 0.1) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+:root[data-skin="stardust"] .panel {
+  border-color: rgba(196, 208, 255, 0.075);
+}
+
+/* The main button: brushed steel with a bright top edge, like the watch's hands */
+:root[data-skin="stardust"] .btn-primary {
+  border-color: #e9edf6;
+  background: linear-gradient(180deg, #f7f9fd 0%, #dfe4ef 48%, #c5ccdc 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 0 rgba(80, 92, 130, 0.28),
+    0 8px 22px -10px rgba(150, 170, 255, 0.6);
+}
+
+:root[data-skin="stardust"] .btn-primary:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: linear-gradient(180deg, #ffffff 0%, #eaeef6 48%, #d0d6e5 100%);
 }
 
 /* Shop pictures that show whatever theme you're in: the Snowfall swatch, the drop banner's snow and the Laurel
