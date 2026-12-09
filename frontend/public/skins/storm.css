@@ -1,0 +1,218 @@
+/* The storm theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Storm: a thunderstorm at night, in the gunmetal teal of a polished slide with cold cyan light along its edges.
+   Dark only: lib/theme.ts turns dark mode on while it's worn, whatever the account menu says, so it has one set of
+   colors and every dark-mode rule applies with it.
+   The page is a thundercloud deck (public/skins/storm-*.webp, from frontend/scripts/make-storm.py). Every so often
+   lightning strikes: components/StormSky.tsx draws a new bolt each time and fades in a lit copy of the clouds
+   (storm-lit-*.webp) behind it, changing only opacity, so the page never repaints. A big tick calls a bolt down
+   onto the checkmark. Panels stay solid, with a cyan edge along the top like the slide's polished rim.
+   Text: --ink-3 is 5.2:1 or more on everything it sits on (the lowest is your own chat bubble) and 4.5:1 on the
+   brightest edge of the resting clouds (make-storm.py keeps them that dark), the accent 10:1 or more, and the white
+   on the main button 4.9:1 on its lightest part. A text field's edge is 3.8:1 or more.
+   ========================================================= */
+
+:root[data-skin="storm"] {
+  color-scheme: dark;
+
+  --bg: #040a0c;
+  --surface: #0a1519;
+  --subtle: #102026;
+  --border: #15272d;
+  --border-strong: #1f363d;
+  --border-hover: #2d4d55;
+  --input-border: #55808a;
+  --input-border-hover: #6e98a1;
+  --ink: #e9f7f9;
+  --ink-hover: #ffffff;
+  --ink-2: #b0c9ce;
+  --ink-3: #8eb0b7;
+
+  /* The cyan of the light on the slide's edges, as text; a deeper one for glows */
+  --accent: #74e4f4;
+  --accent-subtle: #0d2a31;
+  --accent-glow: #17bfdf;
+  --gold: #f2c76a;
+  --gold-subtle: #231d10;
+  --danger: #ff8b81;
+  --danger-subtle: #2a1517;
+  --warn: #f0a868;
+  --warn-subtle: #231a12;
+
+  /* Gunmetal teal (the main button itself is a polished gradient, below; this is for everything else filled with it) */
+  --primary: #1f5d69;
+  --primary-hover: #256c79;
+  --on-primary: #ffffff;
+  --bubble-mine: #123a44;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #16292f;
+  --btn-border: rgba(150, 230, 245, 0.05);
+  --btn-border-hover: rgba(150, 230, 245, 0.12);
+  --chip-border: transparent;
+  --chip-bg-hover: #16292f;
+  --grid-line: #0f1d22;
+
+  /* Every raised thing has a faint cyan highlight along its top edge, like light on the slide's bevel */
+  --shadow-sm: inset 0 1px 0 rgba(150, 232, 248, 0.07), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-panel: inset 0 1px 0 rgba(150, 232, 248, 0.09), 0 14px 34px -16px rgba(0, 0, 0, 0.85);
+  --shadow-float: 0 0 0 1px rgba(150, 232, 248, 0.09), 0 22px 56px -12px rgba(0, 0, 0, 0.85);
+  --scrim: rgba(1, 5, 7, 0.68);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #b2c4c8;
+
+  --code-bg: #061013;
+  --code-keyword: #8fe8f5;
+  --code-string: #9fe0b0;
+  --code-number: #f0c674;
+
+  /* The clouds: a wide picture for computers, a tall one for phones, so only the one that fits is downloaded */
+  --storm-art: url("/skins/storm-wide.webp");
+  --storm-lit: url("/skins/storm-lit-wide.webp");
+  /* Calmer toward the middle, where page titles sit, so the storm frames the page instead of sitting under text */
+  --storm-veil: radial-gradient(
+    ellipse 66% 58% at 50% 50%,
+    color-mix(in srgb, var(--bg) 72%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 40%, transparent) 55%,
+    transparent 100%
+  );
+}
+
+@media (orientation: portrait) {
+  :root[data-skin="storm"] {
+    --storm-art: url("/skins/storm-tall.webp");
+    --storm-lit: url("/skins/storm-lit-tall.webp");
+  }
+}
+
+@layer components {
+  :root[data-skin="storm"] body::before {
+    background:
+      var(--storm-veil),
+      var(--storm-art) center top / cover no-repeat,
+      var(--bg);
+  }
+
+  /* StormSky's layers: the clouds as lightning lights them, then the bolt. Same size and place as body::before, so
+     the lit clouds sit exactly on the dark ones. Each is drawn once; a strike only changes their opacity. */
+  .storm-sky {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    height: 100lvh;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .storm-sky > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    will-change: opacity;
+  }
+
+  .storm-sky .st-lit {
+    background:
+      var(--storm-veil),
+      var(--storm-lit) center top / cover no-repeat,
+      var(--bg);
+  }
+
+  /* A bolt called down onto a big tick, over the page for a moment (like the confetti, just under it) */
+  .storm-strike {
+    position: fixed;
+    inset: 0;
+    z-index: 79;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+
+  /* The nav and tab bar: smoked glass over the storm */
+  :root[data-skin="storm"] .nav,
+  :root[data-skin="storm"] .bottom-tabs {
+    border-color: rgba(150, 232, 248, 0.07);
+    background: color-mix(in srgb, #0a1519 68%, transparent);
+  }
+
+  :root[data-skin="storm"] .panel {
+    border-color: rgba(150, 232, 248, 0.08);
+  }
+
+  /* The main button: the slide itself, polished gunmetal teal with a bright cyan lip on top and a glow under it */
+  :root[data-skin="storm"] .btn-primary {
+    border-color: #0b2a31;
+    background: linear-gradient(180deg, #2f7584 0%, #1d525d 46%, #123c45 54%, #194a55 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(170, 242, 255, 0.55),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+      0 8px 22px -10px rgba(23, 191, 223, 0.65);
+  }
+
+  :root[data-skin="storm"] .btn-primary:hover:not(:disabled) {
+    border-color: #0e343c;
+    background: linear-gradient(180deg, #307a89 0%, #22606c 46%, #164852 54%, #1e5864 100%);
+  }
+
+  :root[data-skin="storm"] .bubble.mine {
+    background:
+      linear-gradient(165deg, rgba(170, 242, 255, 0.14) 0%, rgba(170, 242, 255, 0.03) 38%, rgba(170, 242, 255, 0) 52%, rgba(170, 242, 255, 0.05) 100%),
+      var(--bubble-mine);
+    box-shadow: inset 0 1px 0 rgba(170, 242, 255, 0.16);
+  }
+
+  /* Page titles in polished metal: pale steel with a cyan reflection through the middle. Its darkest part keeps 9:1
+     on the page. Titles only, where the letters are big. */
+  :root[data-skin="storm"] .page-title {
+    background: linear-gradient(180deg, #ffffff 0%, #d4eef2 44%, #6fd8ea 52%, #c4ecf2 64%, #f2fbfc 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* The nav's polished rim: a 1px cyan ring, brightest along the top like light catching an edge, that flares when
+   lightning strikes (StormSky animates its opacity). The nav's backdrop-filter already makes it the box its menus
+   are placed in, so position: relative moves nothing. */
+
+:root[data-skin="storm"] .nav {
+  position: relative;
+}
+
+:root[data-skin="storm"] .nav::after,
+:root[data-skin="storm"] .bottom-tabs::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(160, 238, 252, 0.85) 0%,
+    rgba(110, 214, 234, 0.25) 35%,
+    rgba(110, 214, 234, 0.08) 70%,
+    rgba(110, 214, 234, 0.2) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0.4;
+  pointer-events: none;
+}

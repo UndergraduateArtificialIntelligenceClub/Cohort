@@ -21,6 +21,10 @@ export const CONFETTI_COLORS = ["#e69f00", "#17734f", "#0072b2", "#cc79a7"];
 // The secret badge's colors
 export const AURA_COLORS = ["#f7d27a", "#ff7ad9", "#8f7bff", "#5ee7ff"];
 
+// Sent with every burst, for a theme that joins in (Storm calls a lightning bolt down onto it, components/StormSky.tsx)
+export const BURST_EVENT = "cohort:burst";
+export type BurstDetail = { x: number; y: number };
+
 let layer: HTMLDivElement | null = null;
 
 function getLayer(): HTMLDivElement {
@@ -38,6 +42,7 @@ export function burstConfetti(x: number, y: number, colors: string[], options: O
   const glyph = options.glyph === undefined ? (myConfetti()?.text ?? null) : options.glyph;
   const count = options.count ?? 26;
   const root = getLayer();
+  window.dispatchEvent(new CustomEvent<BurstDetail>(BURST_EVENT, { detail: { x, y } }));
 
   for (let i = 0; i < count; i++) {
     const piece = document.createElement("i");
