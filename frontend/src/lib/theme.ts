@@ -13,11 +13,15 @@ const DARK = window.matchMedia("(prefers-color-scheme: dark)");
 // --bg in index.css, for the phone's status bar and browser chrome
 const BAR_COLOR = { light: "#f5f5f1", dark: "#0d0d0c" };
 
-// Shop themes that only come in dark (Stardust: a black glitter watch dial can't be pale). While one is on, the page
-// is dark whatever is picked in the account menu, so every dark-mode rule in index.css applies too, and the choice
-// comes back when it's taken off. Each one's --bg is here for the status bar. lib/shop.ts applySkin calls
-// refreshTheme() when the theme changes, and index.html's script repeats this list so a reload never flashes light.
-const ALWAYS_DARK: Record<string, string> = { stardust: "#05060c" };
+// Shop themes that are one look whatever is picked in the account menu: Stardust only comes in dark (a black glitter
+// watch dial can't be pale), Chrome only in light (liquid silver). While one is on, the page stays in its mode, so
+// that mode's rules in index.css apply and the other's never mix in, and the choice comes back when it's taken off.
+// Each one's --bg is here for the status bar. lib/shop.ts applySkin calls refreshTheme() when the theme changes, and
+// index.html's script repeats this list so a reload never flashes the other mode.
+const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
+  stardust: { mode: "dark", bar: "#05060c" },
+  chrome: { mode: "light", bar: "#e4e7eb" },
+};
 
 const listeners = new Set<() => void>();
 
@@ -46,10 +50,10 @@ let asked = document.documentElement.dataset.theme;
 
 function apply(origin: Origin = null) {
   const root = document.documentElement;
-  const skinBar = ALWAYS_DARK[root.dataset.skin ?? ""];
-  const resolved = skinBar ? "dark" : theme === "system" ? (DARK.matches ? "dark" : "light") : theme;
+  const pinned = PINNED[root.dataset.skin ?? ""];
+  const resolved = pinned?.mode ?? (theme === "system" ? (DARK.matches ? "dark" : "light") : theme);
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-    meta.setAttribute("content", skinBar ?? BAR_COLOR[resolved]);
+    meta.setAttribute("content", pinned?.bar ?? BAR_COLOR[resolved]);
   }
   // index.html already set it before the first paint
   if (asked === resolved) return;
@@ -112,7 +116,7 @@ window.addEventListener("storage", (e) => {
   if (e.key === KEY || e.key === null) update(readTheme());
 });
 
-// The shop theme changed (lib/shop.ts applySkin): an always-dark one may have gone on or come off
+// The shop theme changed (lib/shop.ts applySkin): one pinned to light or dark may have gone on or come off
 export function refreshTheme() {
   apply();
 }

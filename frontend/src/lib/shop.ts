@@ -35,7 +35,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -59,8 +59,10 @@ export const ITEMS: Item[] = [
   { id: "theme-gold", kind: "theme", name: "Gilded", swatch: ["#f8f4ea", "#fffdf7", "#8a6510", "#e3bf5a"] },
   { id: "theme-floral", kind: "theme", name: "Floral", swatch: ["#f3f5f7", "#ffffff", "#1b6c86", "#9aa4af"], pattern: "floral" },
   { id: "theme-snowfall", kind: "theme", name: "Snowfall", swatch: ["#f1f6fb", "#ffffff", "#1d5f99", "#8fc3ee"], pattern: "snowfall", drop: "finals-2026" },
-  // Dark only, whatever the account menu says (ALWAYS_DARK in lib/theme.ts), and it glints as the page moves
+  // Dark only, whatever the account menu says (PINNED in lib/theme.ts), and it glints as the page moves
   // (components/StardustShine.tsx)
+  // Light only (PINNED in lib/theme.ts)
+  { id: "theme-chrome", kind: "theme", name: "Chrome", swatch: ["#e4e7eb", "#fbfcfd", "#15181c", "#9aa2ac"], pattern: "chrome" },
   { id: "theme-stardust", kind: "theme", name: "Stardust", swatch: ["#05060c", "#0c0e19", "#aebcff", "#dfe4f0"], pattern: "stardust" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
@@ -238,7 +240,7 @@ export function applySkin(theme: string | null, remember = true) {
   const skin = theme?.replace(/^theme-/, "") ?? "";
   if (skin) document.documentElement.dataset.skin = skin;
   else delete document.documentElement.dataset.skin;
-  // Stardust is dark only (ALWAYS_DARK in lib/theme.ts)
+  // Stardust is dark only and Chrome light only (PINNED in lib/theme.ts)
   refreshTheme();
   if (!remember) return;
   try {
