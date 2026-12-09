@@ -87,8 +87,8 @@ export default function ProfileCard() {
         </Link>
       </div>
       <p className="muted mt-3 text-xs">
-        People you share a chat with see your frame, name color, font, title and pinned badges. Your theme and confetti are
-        only for you.
+        People you share a chat with see your frame, name color, title and pinned badges. Your theme and app font are only
+        for you.
       </p>
 
       {naming && <NameEditor onClose={() => setNaming(false)} />}

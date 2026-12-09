@@ -1,9 +1,9 @@
-import { useEffect, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { setBalance } from "./coins";
 import { supabase, supabaseConfigured } from "./supabase";
 import { pinOf, refreshTheme } from "./theme";
 
-// The shop: app themes, avatar frames, name colors, titles, name fonts and tick confetti, bought with coins
+// The shop: app themes, app fonts, avatar frames, name colors and titles, bought with coins
 // (lib/coins.ts). No UI here; pages/Rewards.tsx draws it. Prices, and which badge unlocks an item, are in the
 // database (shop_items in supabase/migrations/20261216130000_coins_quests_badges.sql, same ids as ITEMS); what
 // each item looks like is here, in public/skins/<name>.css (a theme), pages/shop-looks.css (its shop card) and index.css
@@ -13,10 +13,15 @@ import { pinOf, refreshTheme } from "./theme";
 // sold_until and earned_only, in 20261218100000_rarity_drops_display_names.sql); a drop's name and banner are DROPS
 // here. Everything is bought with coins people earn: nothing is sold for money and nothing is random.
 //
-// Theme and confetti are only for you. Frame, name color, title, font and pinned badges show to the people you share
-// an active chat with (conversation_flair()), next to your first name.
+// Theme and app font are only for you. Frame, name color, title and pinned badges show to the people you share an
+// active chat with (conversation_flair()), next to your first name.
+//
+// Every item's price comes from its rarity (public.rarity_price() in 20270103110000_price_by_rarity_trim_shop.sql):
+// Common 100, Uncommon 200, Rare 400, Epic 600, Legendary 900, Mythical 1200, and earned-only items are free. That
+// migration also took out name fonts, confetti and the Ring, Stitched and Double frames; the database still has
+// their 'font' and 'confetti' kinds for older copies of the app, with nothing in them.
 
-export type ItemKind = "theme" | "app_font" | "frame" | "name_color" | "title" | "font" | "confetti";
+export type ItemKind = "theme" | "app_font" | "frame" | "name_color" | "title";
 
 export const KINDS: { kind: ItemKind; label: string; blurb: string }[] = [
   { kind: "theme", label: "Themes", blurb: "Reskin the whole app. Only you see it." },
@@ -24,15 +29,13 @@ export const KINDS: { kind: ItemKind; label: string; blurb: string }[] = [
   { kind: "frame", label: "Frames", blurb: "A ring around your picture in chats." },
   { kind: "name_color", label: "Name colors", blurb: "Your name in chats and on your profile." },
   { kind: "title", label: "Titles", blurb: "A line under your name." },
-  { kind: "font", label: "Name fonts", blurb: "The font your name shows in, in chats and on your profile." },
-  { kind: "confetti", label: "Confetti", blurb: "What flies when a big tick lands. Only you see it." },
 ];
 
 export type Item = {
   id: string;
   kind: ItemKind;
   name: string;
-  // theme: [page, surface, accent, second accent] for the swatch. font and app_font: the CSS font-family.
+  // theme: [page, surface, accent, second accent] for the swatch. app_font: the CSS font-family.
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
@@ -45,7 +48,7 @@ export type Item = {
   family?: string;
   // Google Fonts family to load before showing a font
   load?: string;
-  // An app or name font whose letters are much smaller than usual at the same size (Tangerine, Great Vibes): the
+  // An app font whose letters are much smaller than usual at the same size (Tangerine): the
   // font-size-adjust that brings its lowercase up to a normal height, so text isn't tiny and the layout doesn't change
   adjust?: number;
   // No longer sold (its sold_until has passed): only shown to people who already own it
@@ -87,8 +90,7 @@ export const ITEMS: Item[] = [
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
-  // choice (20261228100000_tangerine_app_font.sql); it's sized up with `adjust`. The other loud fonts (pixel,
-  // poster) are name fonts only.
+  // choice (20261228100000_tangerine_app_font.sql); it's sized up with `adjust`.
   { id: "app-font-nunito", kind: "app_font", name: "Nunito", family: "'Nunito', system-ui, sans-serif", load: "Nunito:wght@400..800" },
   { id: "app-font-playpen", kind: "app_font", name: "Playpen Sans", family: "'Playpen Sans', system-ui, sans-serif", load: "Playpen+Sans:wght@400..700" },
   { id: "app-font-literata", kind: "app_font", name: "Literata", family: "'Literata', Georgia, serif", load: "Literata:opsz,wght@7..72,400..700" },
@@ -99,9 +101,6 @@ export const ITEMS: Item[] = [
   { id: "app-font-inter", kind: "app_font", name: "Inter", family: "'Inter', system-ui, sans-serif", load: "Inter:wght@400..700", retired: true },
   { id: "app-font-plex", kind: "app_font", name: "IBM Plex Sans", family: "'IBM Plex Sans', system-ui, sans-serif", load: "IBM+Plex+Sans:wght@400;500;600;700", retired: true },
 
-  { id: "frame-ring", kind: "frame", name: "Ring" },
-  { id: "frame-dashed", kind: "frame", name: "Stitched" },
-  { id: "frame-double", kind: "frame", name: "Double" },
   { id: "frame-glow", kind: "frame", name: "Glow" },
   { id: "frame-gold", kind: "frame", name: "Gold" },
   { id: "frame-flame", kind: "frame", name: "Flame" },
@@ -134,26 +133,8 @@ export const ITEMS: Item[] = [
   { id: "title-unstoppable", kind: "title", name: "Unstoppable", text: "Unstoppable" },
   { id: "title-streak-legend", kind: "title", name: "Streak legend", text: "Streak legend" },
   { id: "title-finals-szn", kind: "title", name: "Finals szn", text: "Finals szn '26", drop: "finals-2026" },
-
-  { id: "font-serif", kind: "font", name: "Editorial", family: "'Instrument Serif', Georgia, serif", load: "Instrument+Serif:ital@0;1" },
-  { id: "font-grotesk", kind: "font", name: "Grotesk", family: "'Space Grotesk', system-ui, sans-serif", load: "Space+Grotesk:wght@500;700" },
-  { id: "font-mono", kind: "font", name: "Terminal", family: "'JetBrains Mono', ui-monospace, monospace", load: "JetBrains+Mono:wght@500;700" },
-  { id: "font-hand", kind: "font", name: "Handwritten", family: "'Caveat', cursive", load: "Caveat:wght@600;700" },
-  // Formal calligraphy, like the Tangerine app font, so it reads nothing like Handwritten (Caveat). It was Dancing
-  // Script, which looked too close to Handwritten; people who bought Script now get this. Its letters are small for
-  // their size, so `adjust` brings them up, and it has one weight, so names never get a fake bold.
-  { id: "font-script", kind: "font", name: "Calligraphy", family: "'Great Vibes', cursive", load: "Great+Vibes", adjust: 0.5 },
-  { id: "font-display", kind: "font", name: "Poster", family: "'Unbounded', system-ui, sans-serif", load: "Unbounded:wght@500;700" },
-  { id: "font-pixel", kind: "font", name: "Pixel", family: "'Silkscreen', monospace", load: "Silkscreen" },
-
-  { id: "confetti-hearts", kind: "confetti", name: "Hearts", text: "♥" },
-  { id: "confetti-stars", kind: "confetti", name: "Stars", text: "★" },
-  { id: "confetti-petals", kind: "confetti", name: "Petals", text: "❀" },
-  { id: "confetti-coins", kind: "confetti", name: "Coins", text: "●" },
-  { id: "confetti-fire", kind: "confetti", name: "Fire", text: "🔥" },
-  { id: "confetti-sparkles", kind: "confetti", name: "Sparkles", text: "✦" },
-  // U+FE0E: the text snowflake, not the emoji, so it takes the confetti's colors
-  { id: "confetti-snow", kind: "confetti", name: "Snow", text: "❄\uFE0E", drop: "finals-2026" },
+  // The Questor badge's reward (quests-10), in place of the Sparkles confetti
+  { id: "title-side-quest", kind: "title", name: "Side quest enjoyer", text: "Side quest enjoyer" },
 ];
 
 export const itemById = (id: string | null | undefined) => (id ? ITEMS.find((i) => i.id === id) : undefined);
@@ -217,13 +198,11 @@ export type Look = {
   frame: string | null;
   name_color: string | null;
   title: string | null;
-  font: string | null;
-  confetti: string | null;
   pinned_badges: string[];
 };
 
 export const DEFAULT_LOOK: Look = {
-  theme: null, app_font: null, frame: null, name_color: null, title: null, font: null, confetti: null, pinned_badges: [],
+  theme: null, app_font: null, frame: null, name_color: null, title: null, pinned_badges: [],
 };
 
 // ---------- My look, shared by the whole app ----------
@@ -231,7 +210,6 @@ export const DEFAULT_LOOK: Look = {
 // Keys index.html's first script reads too
 const SKIN_KEY = "cohort:skin";
 const PIN_KEY = "cohort:skin-pin";
-const CONFETTI_KEY = "cohort:confetti";
 let look: Look | null = null;
 const listeners = new Set<() => void>();
 
@@ -259,11 +237,6 @@ function setLook(next: Look) {
   // Something being tried on in the shop stays on until it's taken off (endTryOn)
   applySkin(trying?.kind === "theme" ? trying.id : next.theme, trying?.kind !== "theme");
   applyAppFont(trying?.kind === "app_font" ? trying.id : next.app_font, trying?.kind !== "app_font");
-  try {
-    localStorage.setItem(CONFETTI_KEY, next.confetti ?? "");
-  } catch {
-    // Storage blocked: the confetti just stays the default until the look loads
-  }
   listeners.forEach((l) => l());
 }
 
@@ -361,7 +334,7 @@ export function applySavedSkin() {
 }
 
 // The app font goes in place of Geist for headings and text (the --font-body and --font-heading tokens), set on
-// <html> so it wins over index.css. Name fonts still win on names, since they're set on the name itself.
+// <html> so it wins over index.css.
 const APP_FONT_KEY = "cohort:app-font";
 
 export function applyAppFont(id: string | null, remember = true) {
@@ -387,28 +360,17 @@ export function applyAppFont(id: string | null, remember = true) {
   }
 }
 
-// The confetti I'm wearing, for components/DoneToast.tsx. Read from this device first so it works before the look
-// has loaded.
-export function myConfetti(): Item | undefined {
-  if (look) return itemById(look.confetti);
-  try {
-    return itemById(localStorage.getItem(CONFETTI_KEY));
-  } catch {
-    return undefined;
-  }
-}
-
 export async function loadLook(): Promise<Look> {
   if (!supabaseConfigured) return DEFAULT_LOOK;
   let { data, error } = await supabase
     .from("equipped_items")
-    .select("theme, app_font, frame, name_color, title, font, confetti, pinned_badges")
+    .select("theme, app_font, frame, name_color, title, pinned_badges")
     .maybeSingle();
   // Before 20261217100000_app_fonts_floral.sql has run there's no app_font column: load the rest
   if (error?.code === "42703") {
     ({ data, error } = await supabase
       .from("equipped_items")
-      .select("theme, frame, name_color, title, font, confetti, pinned_badges")
+      .select("theme, frame, name_color, title, pinned_badges")
       .maybeSingle());
   }
   if (error) throw new Error(`Couldn't load your look: ${error.message}`);
@@ -433,7 +395,7 @@ export function useLook(): Look | null {
 
 // ---------- Trying something on in the shop ----------
 // Try puts an item on for a look before buying, on this screen only: a theme or app font changes the whole app
-// (nothing is saved, so a reload or leaving the shop puts yours back), and a frame, name color, title or name font
+// (nothing is saved, so a reload or leaving the shop puts yours back), and a frame, name color or title
 // shows in the shop's "How classmates see you" card. Nobody else ever sees something being tried. pages/Rewards.tsx
 // takes it off when the Shop tab is left.
 
@@ -540,17 +502,9 @@ export async function pinBadges(badges: string[]): Promise<void> {
 
 // ---------- Fonts ----------
 
-// How a name font is applied to a name: its family, sized up if its letters run small, and never a faked bold,
-// which smears a one-weight script
-export function fontStyle(item: Item): CSSProperties {
-  return item.adjust
-    ? { fontFamily: item.family, fontSizeAdjust: item.adjust, fontSynthesis: "none", fontWeight: 400 }
-    : { fontFamily: item.family };
-}
-
 const loadedFonts = new Set<string>();
 
-// Add a Google Fonts stylesheet for a name font the first time it's shown (the security policy already allows
+// Add a Google Fonts stylesheet for an app font the first time it's shown (the security policy already allows
 // fonts.googleapis.com and fonts.gstatic.com, for the app's own font)
 export function loadFont(item: Item | undefined) {
   if (!item?.load || loadedFonts.has(item.load)) return;
@@ -568,7 +522,6 @@ export type Flair = {
   frame: string | null;
   name_color: string | null;
   title: string | null;
-  font: string | null;
   badges: string[];
   // Their member number, only while First 100 is pinned (conversation_flair(), 20261231100000_flair_founder_number.sql)
   founder_number?: number | null;
@@ -581,7 +534,6 @@ export async function loadChatFlair(conversationId: number): Promise<Record<stri
   const out: Record<string, Flair> = {};
   for (const row of data as Flair[]) {
     out[row.user_id] = row;
-    loadFont(itemById(row.font));
   }
   return out;
 }
@@ -593,7 +545,6 @@ export function flairOf(l: Look | null, userId = "me"): Flair {
     frame: l?.frame ?? null,
     name_color: l?.name_color ?? null,
     title: l?.title ?? null,
-    font: l?.font ?? null,
     badges: l?.pinned_badges ?? [],
   };
 }

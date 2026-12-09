@@ -395,7 +395,8 @@ export function ledgerLabel(row: LedgerRow): string {
     case "bug_report":
       return "Bug report: thank you";
     case "refund":
-      return "Refund: an item left the shop";
+      // A price that went down (20270103110000_price_by_rarity_trim_shop.sql) pays back the difference
+      return row.ref.includes(":price-") ? "Refund: an item got cheaper" : "Refund: an item left the shop";
     default:
       return row.reason;
   }

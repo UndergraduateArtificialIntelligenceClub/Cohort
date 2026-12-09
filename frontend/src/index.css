@@ -5048,13 +5048,6 @@
     will-change: transform, opacity;
   }
 
-  .confetti-piece.is-glyph {
-    width: auto;
-    height: auto;
-    margin: -8px 0 0 -6px;
-    line-height: 1;
-  }
-
   .side-row-text {
     flex: 1;
     min-width: 0;
@@ -7471,20 +7464,6 @@ em-emoji-picker {
   .framed > * {
     position: relative;
     z-index: 1;
-  }
-
-  .frame-ring::before {
-    box-shadow: 0 0 0 2px var(--accent);
-  }
-
-  .frame-dashed::before {
-    inset: -4px;
-    border: 2px dashed var(--ink-2);
-  }
-
-  .frame-double::before {
-    inset: -5px;
-    box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 3px var(--surface), inset 0 0 0 4.5px var(--ink);
   }
 
   .frame-glow::before {

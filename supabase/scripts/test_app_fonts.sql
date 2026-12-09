@@ -27,17 +27,18 @@ BEGIN
         RAISE EXCEPTION 'FAIL: the app font wasn''t worn';
     END IF;
 
-    PERFORM public.buy_item('font-pixel');
+    -- Something that isn't an app font can't be worn as one (name fonts were taken out in
+    -- 20270103110000_price_by_rarity_trim_shop.sql, so a theme stands in)
+    PERFORM public.buy_item('theme-floral');
     BEGIN
-        PERFORM public.equip_item('app_font', 'font-pixel');
-        RAISE EXCEPTION 'FAIL: a name font was worn as the app font';
+        PERFORM public.equip_item('app_font', 'theme-floral');
+        RAISE EXCEPTION 'FAIL: a theme was worn as the app font';
     EXCEPTION WHEN raise_exception THEN
         IF SQLERRM LIKE 'FAIL%' THEN RAISE; END IF;
     END;
 
-    PERFORM public.buy_item('theme-floral');
     PERFORM public.equip_item('theme', 'theme-floral');
-    IF public.my_coins() <> 2000 - 250 - 350 - 700 THEN
+    IF public.my_coins() <> 2000 - (SELECT sum(price) FROM public.shop_items WHERE id IN ('app-font-grotesk', 'theme-floral')) THEN
         RAISE EXCEPTION 'FAIL: % coins left', public.my_coins();
     END IF;
 

@@ -36,7 +36,7 @@ BEGIN
     RAISE NOTICE 'ok: Gilded is gone';
 
     -- Other items keep the rarity they had
-    IF (SELECT rarity FROM public.shop_items WHERE id = 'frame-ring') <> 'common'
+    IF (SELECT rarity FROM public.shop_items WHERE id = 'title-night-owl') <> 'common'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'frame-laurel') <> 'legendary'
        OR (SELECT rarity FROM public.shop_items WHERE id = 'name-glitch') <> 'legendary' THEN
         RAISE EXCEPTION 'FAIL: an item that isn''t a theme changed rarity';
@@ -44,10 +44,13 @@ BEGIN
     RAISE NOTICE 'ok: other items keep theirs';
 
     -- The two new tiers are allowed, and anything else still isn't
-    UPDATE public.shop_items SET rarity = 'uncommon' WHERE id = 'frame-ring';
-    UPDATE public.shop_items SET rarity = 'mythical' WHERE id = 'frame-ring';
+    UPDATE public.shop_items SET rarity = 'uncommon' WHERE id = 'title-night-owl';
+    UPDATE public.shop_items SET rarity = 'mythical' WHERE id = 'title-night-owl';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'FAIL: the test item is missing';
+    END IF;
     BEGIN
-        UPDATE public.shop_items SET rarity = 'ultra' WHERE id = 'frame-ring';
+        UPDATE public.shop_items SET rarity = 'ultra' WHERE id = 'title-night-owl';
         RAISE EXCEPTION 'FAIL: a made-up rarity was accepted';
     EXCEPTION WHEN check_violation THEN
         NULL;

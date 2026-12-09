@@ -37,7 +37,6 @@ import {
   endTryOn,
   equipItem,
   flairOf,
-  fontStyle,
   itemById,
   loadFont,
   loadShop,
@@ -213,14 +212,8 @@ function Rewards() {
         .catch(() => {});
     });
 
-  // Confetti is tried by throwing some; everything else is put on until it's taken off or the tab is left
-  const tryItem = (item: Item, from: HTMLElement) => {
-    if (item.kind === "confetti") {
-      burstFrom(from, CONFETTI_COLORS, { glyph: item.text ?? null });
-      return;
-    }
-    tryOn(trying?.id === item.id ? null : item);
-  };
+  // Put on until it's taken off or the tab is left
+  const tryItem = (item: Item) => tryOn(trying?.id === item.id ? null : item);
 
   const wear = (item: Item, on: boolean) => run(item.id, () => equipItem(item.kind, on ? item.id : null));
 
@@ -255,7 +248,7 @@ function Rewards() {
   const myFlair = flairOf(look);
   // What the preview card shows: my look, with whatever is being tried on in place of what I'm wearing
   const shownFlair =
-    trying && (["frame", "name_color", "title", "font"] as ItemKind[]).includes(trying.kind)
+    trying && (["frame", "name_color", "title"] as ItemKind[]).includes(trying.kind)
       ? { ...myFlair, [trying.kind]: trying.id }
       : myFlair;
 
@@ -694,9 +687,9 @@ function Rewards() {
                           <button
                             type="button"
                             className="btn btn-sm shop-try"
-                            aria-pressed={item.kind === "confetti" ? undefined : trying?.id === item.id}
+                            aria-pressed={trying?.id === item.id}
                             title={item.kind === "theme" || item.kind === "app_font" ? "See the whole app in it until you leave the shop" : undefined}
-                            onClick={(e) => tryItem(item, e.currentTarget)}
+                            onClick={() => tryItem(item)}
                           >
                             {trying?.id === item.id ? "Trying" : "Try"}
                           </button>
@@ -744,7 +737,7 @@ function Rewards() {
               <FlairName name={name} flair={shownFlair} className="font-semibold" />
               <div>library at 7? bringing snacks</div>
             </div>
-            <p className="muted text-xs">Only people you share a chat with see this. Your theme and confetti are just for you.</p>
+            <p className="muted text-xs">Only people you share a chat with see this. Your theme and app font are just for you.</p>
           </aside>
         </div>
       </section>
@@ -940,36 +933,6 @@ function ItemPreview({ item, name, look }: { item: Item; name: string; look: Loo
         </span>
       );
     }
-    case "font": {
-      loadFont(item);
-      return (
-        <span className="text-[26px] leading-none" style={fontStyle(item)}>
-          {name}
-        </span>
-      );
-    }
-    case "confetti":
-      return (
-        <span className="relative block h-full w-full" aria-hidden="true">
-          {Array.from({ length: 9 }, (_, i) => (
-            <span
-              key={i}
-              className="absolute"
-              style={
-                {
-                  left: `${10 + ((i * 37) % 80)}%`,
-                  top: `${12 + ((i * 53) % 70)}%`,
-                  transform: `rotate(${(i * 47) % 360}deg)`,
-                  color: CONFETTI_COLORS[i % 4],
-                  fontSize: 14 + (i % 3) * 5,
-                } as CSSProperties
-              }
-            >
-              {item.text}
-            </span>
-          ))}
-        </span>
-      );
   }
 }
 
