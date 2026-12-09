@@ -36,7 +36,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -78,6 +78,9 @@ export const ITEMS: Item[] = [
   // The low sun breaking into gold on the sea, always moving behind the page (components/FirstLoveSky.tsx). It
   // follows the light/dark switch: golden hour in light mode, dusk in dark mode.
   { id: "theme-firstlove", kind: "theme", name: "First Love", swatch: ["#f6e8d8", "#fffaf3", "#963514", "#e7a35a"], pattern: "firstlove" },
+  // Light only (PINNED in lib/theme.ts): a misty lake in the rain, painted like a Chinese ink landscape, art from
+  // frontend/scripts/make-westlake.py. Still, nothing moves.
+  { id: "theme-westlake", kind: "theme", name: "West Lake", swatch: ["#e6ebe7", "#fbfcf9", "#1c4a3b", "#8fc0a2"], pattern: "westlake" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by

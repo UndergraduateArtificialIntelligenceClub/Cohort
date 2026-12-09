@@ -186,6 +186,38 @@
     background: url("/skins/heavenly-thumb.webp") center 70% / cover, var(--m-bg);
   }
 
+  /* West Lake's card shows the painting at full strength (a small copy: the pavilion on the lake), and
+     the lantern's warm light grows a little when you point at it */
+  .theme-mock.is-westlake {
+    background: url("/skins/westlake-thumb.webp") center / cover, var(--m-bg);
+  }
+
+  .theme-mock.is-westlake::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(18% 40% at 9% 70%, rgba(240, 194, 126, 0.5), transparent 70%);
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  .shop-item:hover .theme-mock.is-westlake::after {
+    opacity: 1;
+  }
+
+  .theme-mock.is-westlake .m-nav {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 12px -4px rgba(40, 72, 58, 0.25);
+  }
+
+  .theme-mock.is-westlake .m-panel {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7), 0 10px 22px -10px rgba(40, 72, 58, 0.35);
+  }
+
+  .theme-mock.is-westlake .m-chip {
+    background: linear-gradient(180deg, #3f7965 0%, #336a57 50%, #2a5c4a 100%);
+  }
+
   .theme-mock.is-heavenly::after {
     content: "";
     position: absolute;

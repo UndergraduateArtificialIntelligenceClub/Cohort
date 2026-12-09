@@ -1,0 +1,170 @@
+/* The West Lake theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   West Lake: a misty lake in the rain, painted like a Chinese ink landscape. Peaks fade into mist the farther they
+   are, a pagoda stands on a far hill, a pavilion with a lantern lit inside stands out on the water, lotus float in
+   front and willow hangs in from the corner. The painting is drawn by frontend/scripts/make-westlake.py
+   (public/skins/westlake-*.webp: a wide one for computers and a tall one for phones; only the one that fits is
+   downloaded, and only by people wearing it). It's still: no rain falls and no mist drifts, so it costs nothing to
+   leave open.
+
+   It shows at full strength behind the nav, the phone tab bar and, on wide screens, the margins beside the page, and
+   through mist where text sits. The mist is thicker than Heavenly's, since the painting has dark ink in it (the
+   pavilion, the willow bough): --ink-3 keeps 5.0:1 or more over the darkest spot under it, and the accent 4.8:1.
+   Panels are rice paper with a pale jade edge. Buttons are celadon, the jade-green glaze from Longquan, near
+   Hangzhou; your chat bubbles are deep jade; page titles are lettered in ink fading to jade.
+
+   Light only, like Chrome and Heavenly: lib/theme.ts (PINNED) keeps the page in light mode under it, so the switch in
+   the account menu doesn't change it. Everything here builds on light mode.
+   ========================================================= */
+
+:root[data-skin="westlake"] {
+  --bg: #e6ebe7;
+  --surface: #fbfcf9;
+  --subtle: #f0f4f0;
+  --border: #e1e7e1;
+  --border-strong: #d0dad2;
+  --border-hover: #b4c3b9;
+  --input-border: #6b7f75;
+  --input-border-hover: #586b62;
+  --ink: #141f1a;
+  --ink-hover: #26352e;
+  --ink-2: #2a3832;
+  --ink-3: #33433c;
+  /* Deep jade, the hills up close, dark enough to read as text over the mist */
+  --accent: #1c4a3b;
+  --accent-subtle: #e2eee7;
+  --accent-glow: #8fc0a2;
+  --gold: #6e4c00;
+  --gold-subtle: #f7efdc;
+  /* Celadon (the button itself is a glazed gradient, below) */
+  --primary: #2d5f4d;
+  --primary-hover: #336c58;
+  --on-primary: #ffffff;
+  --bubble-mine: #2d5f4d;
+  --on-bubble-mine: #ffffff;
+  --btn-border: #d9e2db;
+  --btn-border-hover: #c2cfc6;
+  --chip-border: #dde5df;
+  --grid-line: #e9eee9;
+
+  /* Panels sit like paper on the mist: a pale edge and a soft grey-green shadow */
+  --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 1px 2px rgba(30, 52, 42, 0.06);
+  --shadow-panel:
+    0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 1px 2px rgba(30, 52, 42, 0.06),
+    0 18px 40px -22px rgba(40, 72, 58, 0.34);
+  --shadow-float:
+    0 0 0 1px rgba(255, 255, 255, 0.6),
+    0 2px 6px rgba(30, 52, 42, 0.08),
+    0 24px 56px -14px rgba(40, 72, 58, 0.36);
+  --scrim: rgba(22, 36, 30, 0.32);
+
+  /* The mist over the painting where text sits: rain-pale, a touch of green, thick enough for text over the darkest
+     ink and thin enough that the hills and the pavilion still show through */
+  --westlake-mist: color-mix(in srgb, #eef2ee 66%, transparent);
+  --westlake-art: url("/skins/westlake-wide.webp");
+  --westlake-celadon: linear-gradient(180deg, #3f7965 0%, #336a57 50%, #2a5c4a 100%);
+  --westlake-celadon-hover: linear-gradient(180deg, #3c7561 0%, #2f6352 50%, #26543f 100%);
+}
+
+@media (orientation: portrait) {
+  :root[data-skin="westlake"] {
+    --westlake-art: url("/skins/westlake-tall.webp");
+  }
+}
+
+@layer components {
+  /* Clear behind the nav, misted by the time the page title starts (about 110px down on a phone) */
+  :root[data-skin="westlake"] body::before {
+    background:
+      linear-gradient(180deg, transparent 0, color-mix(in srgb, #eef2ee 24%, transparent) 44px, var(--westlake-mist) 104px) top / 100% 104px no-repeat,
+      linear-gradient(var(--westlake-mist), var(--westlake-mist)) bottom / 100% calc(100% - 104px) no-repeat,
+      var(--westlake-art) center / cover no-repeat,
+      #c7d2cc;
+  }
+
+  /* Wide enough for margins beside the page: mist only the page's column, so the lake runs down both sides */
+  @media (min-width: 1280px) {
+    :root[data-skin="westlake"] body::before {
+      background:
+        linear-gradient(90deg, transparent calc(50% - 790px), var(--westlake-mist) calc(50% - 610px), var(--westlake-mist) calc(50% + 610px), transparent calc(50% + 790px)),
+        var(--westlake-art) center / cover no-repeat,
+        #c7d2cc;
+    }
+  }
+
+  /* Rice-paper glass over the lake */
+  :root[data-skin="westlake"] .nav,
+  :root[data-skin="westlake"] .bottom-tabs {
+    border-color: rgba(255, 255, 255, 0.75);
+    background: color-mix(in srgb, var(--surface) 74%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 1px 2px rgba(30, 52, 42, 0.06),
+      0 12px 30px -14px rgba(40, 72, 58, 0.3);
+  }
+
+  /* The phone tab bar sits on the misted part of the page, so it carries its own slice of the lotus under the glass */
+  :root[data-skin="westlake"] .bottom-tabs {
+    background:
+      linear-gradient(color-mix(in srgb, var(--surface) 76%, transparent), color-mix(in srgb, var(--surface) 76%, transparent)),
+      var(--westlake-art) center 96% / cover no-repeat;
+  }
+
+  /* Panels: rice paper, a little warmer at the top */
+  :root[data-skin="westlake"] .panel {
+    background: linear-gradient(180deg, #fdfdf9 0%, var(--surface) 40%, #f9fbf8 100%);
+  }
+
+  /* Celadon: a glaze with a soft shine on top and a deeper pool of color at the bottom */
+  :root[data-skin="westlake"] .btn-primary {
+    border-color: #2a5c4a;
+    background: var(--westlake-celadon);
+    box-shadow:
+      inset 0 1px 0 rgba(235, 255, 242, 0.38),
+      inset 0 -1px 0 rgba(0, 30, 20, 0.15),
+      0 1px 2px rgba(22, 36, 30, 0.22),
+      0 8px 20px -8px rgba(53, 109, 89, 0.5);
+  }
+
+  :root[data-skin="westlake"] .btn-primary:hover:not(:disabled) {
+    border-color: #2f6351;
+    background: var(--westlake-celadon-hover);
+  }
+
+  :root[data-skin="westlake"] .bubble.mine {
+    background: linear-gradient(160deg, #3d7563 0%, var(--bubble-mine) 55%, #275443 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(235, 255, 242, 0.2),
+      0 1px 2px rgba(22, 36, 30, 0.16),
+      0 8px 18px -10px rgba(40, 72, 58, 0.45);
+  }
+
+  /* Titles in ink fading to jade, with a soft halo of mist behind them. Each color keeps 4.5:1 on the mist. */
+  :root[data-skin="westlake"] .page-title {
+    background: linear-gradient(100deg, #141f1a 0%, #1f3a30 50%, #1c4a3b 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgba(246, 250, 246, 0.95));
+  }
+
+  /* The Locker's coin card: the lake at dusk, deep jade with the lantern's warm glow in one corner. Its white text
+     keeps 4.5:1 on the lightest corner. */
+  :root[data-skin="westlake"] .rw-hero {
+    background:
+      radial-gradient(80% 120% at 100% 0%, rgba(240, 194, 126, 0.28), transparent 60%),
+      radial-gradient(70% 100% at 0% 100%, rgba(143, 192, 162, 0.22), transparent 62%),
+      linear-gradient(160deg, #15302a 0%, #1f4237 50%, #2a5546 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(235, 255, 242, 0.16),
+      0 18px 40px -20px rgba(40, 72, 58, 0.45);
+  }
+
+  :root[data-skin="westlake"] ::selection {
+    background: #f2d3dc;
+    color: var(--ink);
+  }
+}
