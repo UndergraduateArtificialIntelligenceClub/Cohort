@@ -110,7 +110,7 @@ export type BadgeKey =
 
 // glyph: the badge's mark, drawn by components/BadgeMark.tsx. tier sets its finish. hidden: until it's earned, the
 // badge shows as "???" with "?" for how to get it (badgeMeta()).
-export type BadgeMeta = { name: string; how: string; glyph: string; tier: "bronze" | "silver" | "gold" | "holo" | "void"; hidden?: boolean };
+export type BadgeMeta = { name: string; how: string; glyph: string; tier: "bronze" | "silver" | "gold" | "holo" | "founder" | "void"; hidden?: boolean };
 
 export const BADGES: Record<BadgeKey, BadgeMeta> = {
   "first-course": { name: "First steps", how: "Put your first course on Cohort", glyph: "✦", tier: "bronze" },
@@ -132,7 +132,8 @@ export const BADGES: Record<BadgeKey, BadgeMeta> = {
   // From your member number (20261230150000_member_numbers_secret_badge.sql): #1 to #100, then #101 to #500. Only
   // listed to the people who have them.
   // Its mark is the number they joined as (#1 shows "1"), wherever it's known: badgeGlyph()
-  "first-100": { name: "First 100", how: "One of the first 100 people on Cohort", glyph: "#", tier: "holo" },
+  // Its own finish, "founder" (index.css): black and still, no rainbow, because being early is quiet status
+  "first-100": { name: "First 100", how: "One of the first 100 people on Cohort", glyph: "#", tier: "founder" },
   "first-500": { name: "First 500", how: "One of the first 500 people on Cohort", glyph: "500", tier: "gold" },
   // From the vault (pages/Vault.tsx). Even once it's earned it stays a "?": a black, ominous mark with no name, and
   // the only words anyone sees are "Found the secret". Never say how in the app.
