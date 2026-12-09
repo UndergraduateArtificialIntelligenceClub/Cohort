@@ -66,6 +66,38 @@
     background: linear-gradient(180deg, #5b626b 0%, #2a2f36 44%, #0b0d10 50%, #3a4048 100%);
   }
 
+  /* Heavenly's card shows its sky at full strength (a small copy, so the shop doesn't fetch the big one), and a soft
+     glow rises from the clouds when you point at it */
+  .theme-mock.is-heavenly {
+    background: url("/skins/heavenly-thumb.webp") center 70% / cover, var(--m-bg);
+  }
+
+  .theme-mock.is-heavenly::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(70% 60% at 30% 25%, rgba(255, 248, 236, 0.55), transparent 70%);
+    opacity: 0;
+    transition: opacity 700ms var(--ease);
+    pointer-events: none;
+  }
+
+  .shop-item:hover .theme-mock.is-heavenly::after {
+    opacity: 1;
+  }
+
+  .theme-mock.is-heavenly .m-nav {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 12px -4px rgba(110, 72, 160, 0.3);
+  }
+
+  .theme-mock.is-heavenly .m-panel {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7), 0 10px 22px -10px rgba(110, 72, 160, 0.4);
+  }
+
+  .theme-mock.is-heavenly .m-chip {
+    background: linear-gradient(180deg, #6d5bb0 0%, #4c3d8a 52%, #3b2e70 100%);
+  }
+
   .drop-finals-2026 {
     background:
       linear-gradient(90deg, rgba(12, 35, 64, 0.92) 0%, rgba(12, 35, 64, 0.55) 40%, transparent 75%),

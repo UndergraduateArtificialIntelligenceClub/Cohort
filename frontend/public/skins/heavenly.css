@@ -1,0 +1,167 @@
+/* The heavenly theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Heavenly: a painted sky at dawn. Pink and cream clouds pile up under a lavender sky with a thin crescent moon,
+   soft rays fall from behind them, and a still lake at the bottom mirrors it all, glinting. The painting is drawn by
+   frontend/scripts/make-heavenly.py (public/skins/heavenly-*.webp: a wide one for computers and a tall one for
+   phones; only the one that fits is downloaded, and only by people wearing it).
+
+   It shows at full strength behind the nav, the phone tab bar and, on wide screens, the margins beside the page, and
+   through a thin pearly mist where text sits. The painting is all pastel, so the mist can stay thin and the sky still
+   shows: --ink-3 keeps 4.5:1 or more over the darkest spot under it, and so does the accent. Panels are solid pearl
+   with a bright rim and a lilac glow under them, like light through cloud. Twilight-violet buttons and chat bubbles,
+   page titles lettered from dusk to rose with a soft halo.
+
+   Light only, like Chrome: lib/theme.ts (PINNED) keeps the page in light mode under it, so the switch in the account
+   menu doesn't change it. Everything here builds on light mode.
+   ========================================================= */
+
+:root[data-skin="heavenly"] {
+  --bg: #ece6f2;
+  --surface: #fffcfd;
+  --subtle: #f6eff6;
+  --border: #ebdfec;
+  --border-strong: #ddcfe2;
+  --border-hover: #c5b4cf;
+  --input-border: #7d6d8f;
+  --input-border-hover: #685879;
+  --ink: #211a33;
+  --ink-hover: #3a2f50;
+  --ink-2: #4a3f5e;
+  --ink-3: #554a69;
+  /* Rose, the pink in the clouds, deep enough to read as text */
+  --accent: #82325f;
+  --accent-subtle: #f8e7f0;
+  --accent-glow: #f0a6c8;
+  --gold: #744b00;
+  --gold-subtle: #fbf0dc;
+  /* Twilight violet, the sky's top darkened to dusk (the button itself is a gradient, below) */
+  --primary: #43357a;
+  --primary-hover: #50418c;
+  --on-primary: #ffffff;
+  --bubble-mine: #4a3b84;
+  --on-bubble-mine: #ffffff;
+  --btn-border: #e1d4e6;
+  --btn-border-hover: #cbbad4;
+  --chip-border: #e6dae8;
+  --grid-line: #efe5f0;
+
+  /* Every panel has a bright pearl rim and a soft lilac glow under it, as if lit from behind by the sky */
+  --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(74, 48, 110, 0.06);
+  --shadow-panel:
+    0 0 0 1px rgba(255, 255, 255, 0.65),
+    0 1px 2px rgba(74, 48, 110, 0.06),
+    0 18px 40px -20px rgba(110, 72, 160, 0.34);
+  --shadow-float:
+    0 0 0 1px rgba(255, 255, 255, 0.6),
+    0 2px 6px rgba(74, 48, 110, 0.08),
+    0 24px 56px -14px rgba(110, 72, 160, 0.38);
+  --scrim: rgba(44, 30, 78, 0.3);
+
+  /* The mist over the painting where text sits. Pearl with a little lilac, thin enough that the clouds and moon show
+     through. */
+  --heavenly-mist: color-mix(in srgb, #f7f1f7 60%, transparent);
+  --heavenly-art: url("/skins/heavenly-wide.webp");
+  --heavenly-dusk: linear-gradient(180deg, #6d5bb0 0%, #4c3d8a 52%, #3b2e70 100%);
+  --heavenly-dusk-hover: linear-gradient(180deg, #7a68bd 0%, #574796 52%, #45377c 100%);
+}
+
+@media (orientation: portrait) {
+  :root[data-skin="heavenly"] {
+    --heavenly-art: url("/skins/heavenly-tall.webp");
+  }
+}
+
+@layer components {
+  /* Clear behind the nav, misted by the time the page title starts (about 110px down on a phone) */
+  :root[data-skin="heavenly"] body::before {
+    background:
+      linear-gradient(180deg, transparent 0, color-mix(in srgb, #f7f1f7 22%, transparent) 44px, var(--heavenly-mist) 104px) top / 100% 104px no-repeat,
+      linear-gradient(var(--heavenly-mist), var(--heavenly-mist)) bottom / 100% calc(100% - 104px) no-repeat,
+      var(--heavenly-art) center / cover no-repeat,
+      #c9bfe2;
+  }
+
+  /* Wide enough for margins beside the page: mist only the page's column, so the sky runs down both sides */
+  @media (min-width: 1280px) {
+    :root[data-skin="heavenly"] body::before {
+      background:
+        linear-gradient(90deg, transparent calc(50% - 790px), var(--heavenly-mist) calc(50% - 610px), var(--heavenly-mist) calc(50% + 610px), transparent calc(50% + 790px)),
+        var(--heavenly-art) center / cover no-repeat,
+        #c9bfe2;
+    }
+  }
+
+  /* Pearly glass over the sky */
+  :root[data-skin="heavenly"] .nav,
+  :root[data-skin="heavenly"] .bottom-tabs {
+    border-color: rgba(255, 255, 255, 0.75);
+    background: color-mix(in srgb, var(--surface) 74%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 1px 2px rgba(74, 48, 110, 0.06),
+      0 12px 30px -14px rgba(110, 72, 160, 0.32);
+  }
+
+  /* The phone tab bar sits on the misted part of the page, so it carries its own slice of the lake under the glass */
+  :root[data-skin="heavenly"] .bottom-tabs {
+    background:
+      linear-gradient(color-mix(in srgb, var(--surface) 74%, transparent), color-mix(in srgb, var(--surface) 74%, transparent)),
+      var(--heavenly-art) center 92% / cover no-repeat;
+  }
+
+  /* Panels: pearl, warmer at the top where the light falls */
+  :root[data-skin="heavenly"] .panel {
+    background: linear-gradient(180deg, #fffdfb 0%, var(--surface) 40%, #fdf9fd 100%);
+  }
+
+  :root[data-skin="heavenly"] .btn-primary {
+    border-color: #3b2e70;
+    background: var(--heavenly-dusk);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 -1px 0 rgba(255, 210, 235, 0.12),
+      0 1px 2px rgba(44, 30, 78, 0.25),
+      0 8px 20px -8px rgba(150, 90, 190, 0.55);
+  }
+
+  :root[data-skin="heavenly"] .btn-primary:hover:not(:disabled) {
+    border-color: #45377c;
+    background: var(--heavenly-dusk-hover);
+  }
+
+  :root[data-skin="heavenly"] .bubble.mine {
+    background: linear-gradient(160deg, #5b4a98 0%, var(--bubble-mine) 55%, #43357a 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 1px 2px rgba(44, 30, 78, 0.18),
+      0 8px 18px -10px rgba(110, 72, 160, 0.5);
+  }
+
+  /* Titles lettered from dusk to rose, with a soft halo of light behind them. Each color keeps 4.5:1 on the mist. */
+  :root[data-skin="heavenly"] .page-title {
+    background: linear-gradient(100deg, #3b2e70 0%, #5e3b85 45%, #82325f 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgba(255, 240, 248, 0.95));
+  }
+
+  /* The Locker's coin card: the sky after dusk instead of near-black, with the gold glow kept and a rose one rising.
+     Its white text keeps 4.5:1 on the lightest corner. */
+  :root[data-skin="heavenly"] .rw-hero {
+    background:
+      radial-gradient(80% 120% at 100% 0%, rgba(255, 214, 150, 0.3), transparent 60%),
+      radial-gradient(70% 100% at 0% 100%, rgba(240, 166, 200, 0.26), transparent 62%),
+      linear-gradient(160deg, #2a2160 0%, #3b2e70 50%, #553a7c 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 18px 40px -20px rgba(110, 72, 160, 0.45);
+  }
+
+  :root[data-skin="heavenly"] ::selection {
+    background: #f3cfe1;
+    color: var(--ink);
+  }
+}
