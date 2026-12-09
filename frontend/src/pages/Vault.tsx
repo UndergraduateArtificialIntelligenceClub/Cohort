@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
+import BinaryName from "../components/BinaryName";
 import { BadgeMark } from "../components/Flair";
 import { syncRewards, trySecretCode } from "../lib/coins";
 import { AURA_COLORS, burstConfetti } from "../lib/confetti";
@@ -159,7 +160,7 @@ function Terminal() {
             <BadgeMark badge="secret" size={112} />
             <p className="vault-prize-title">You found the secret.</p>
             <p className="vault-prize-body">
-              The ? badge is yours, and so is <span className="name-glitch" data-text="Aura">Aura</span>: your name now
+              The ? badge is yours, and so is <span className="name-glitch"><BinaryName name="Aura" /></span>: your name now
               glitches for everyone you chat with. Wear it from the Locker. Plus 50 coins. Don't tell anyone how you got
               here.
             </p>

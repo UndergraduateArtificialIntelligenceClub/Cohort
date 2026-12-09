@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BADGES, badgeMeta, type BadgeKey } from "../lib/coins";
 import { fontStyle, itemById, loadFont, type Flair } from "../lib/shop";
+import BinaryName from "./BinaryName";
 
 // How someone's looks from the shop show next to their first name (lib/shop.ts): a frame around their picture,
 // their name in a color and font, a title under it, and up to 3 pinned badges. With no flair, everything looks
@@ -33,9 +34,9 @@ export function FlairName({
   const title = itemById(flair?.title)?.text;
   return (
     <>
-      {/* data-text: the glitch name (.name-glitch) draws its torn copies from it */}
-      <span className={`${className} ${color}`.trim()} style={style} data-text={name}>
-        {name}
+      <span className={`${className} ${color}`.trim()} style={style}>
+        {/* Aura, the secret badge's name, corrupts into 0s and 1s */}
+        {color === "name-glitch" ? <BinaryName name={name} /> : name}
       </span>
       {withTitle && title && (
         <span className="flair-title">{title}</span>
