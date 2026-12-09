@@ -265,6 +265,7 @@ function Upload() {
             pickFile(e.dataTransfer.files[0]);
           }}
           className={`panel dropzone${dragging ? " is-drag" : ""}`}
+          data-tour="upload-file"
         >
           <input
             type="file"
@@ -341,7 +342,7 @@ function Upload() {
       {!isPhone && errorNotice}
 
       {/* Side by side on a computer, one under the other on a phone (.import-pair in index.css) */}
-      <div className="import-pair">
+      <div className="import-pair" data-tour="upload-imports">
         <CanvasImport
           disabled={loading || saving}
           onLoadingChange={setCanvasLoading}
@@ -353,7 +354,7 @@ function Upload() {
 
       <fieldset className="options">
         <legend className="section-title">Options</legend>
-        <label className="option">
+        <label className="option" data-tour="upload-share">
           <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
           <span>
             <span className="option-label">Share with classmates</span>

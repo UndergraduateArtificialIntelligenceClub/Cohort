@@ -105,7 +105,7 @@ export default function ClassmatesInbox(props: Props) {
           <h2 id="inbox-title" className="inbox-title">{title}</h2>
         </div>
         {layout === "row" && (
-          <button type="button" className="btn btn-sm" onClick={props.onAddFriend}>
+          <button type="button" className="btn btn-sm" onClick={props.onAddFriend} data-tour="classmates-friend">
             <IconQr size={16} />
             Add a friend
           </button>
@@ -235,7 +235,7 @@ function SpaceCard({
     if (sections.length > 0) return <Searching inbox={inbox} busyCourse={busyCourse} onStopSearching={onStopSearching} onPickSpace={onPickSpace} />;
     if (inbox.courses.length === 0) {
       return (
-        <div className="space-card">
+        <div className="space-card" data-tour="classmates-find">
           <p className="space-card-lead">
             No upcoming deadlines yet. <Link to="/upload" className="link">Upload a syllabus</Link> and your courses
             show up here, each with classmates to study with.
@@ -244,7 +244,7 @@ function SpaceCard({
       );
     }
     return (
-      <div className="space-card">
+      <div className="space-card" data-tour="classmates-find">
         <p className="space-card-title">Find your study people</p>
         <p className="space-card-lead">
           Get paired with a classmate who's also looking. Only your first name is shared.
@@ -281,7 +281,7 @@ function SpaceCard({
   const full = info.buddies >= MAX_BUDDIES_PER_COURSE;
   const busy = busyCourse !== null;
   return (
-    <div className="space-card is-course" style={tint(colorOf(space))}>
+    <div className="space-card is-course" style={tint(colorOf(space))} data-tour="classmates-find">
       <div className="space-card-row">
         <div className="min-w-0">
           <p className="space-card-stat">

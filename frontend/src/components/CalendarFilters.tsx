@@ -116,7 +116,7 @@ function CalendarFilters({ courseColors, colorChoices, filters, onChange, onPick
   }
 
   return (
-    <div ref={ref} className="courses">
+    <div ref={ref} className="courses" data-tour="cal-courses">
       <button
         ref={button}
         type="button"

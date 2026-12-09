@@ -11130,6 +11130,102 @@ em-emoji-picker {
 }
 
 /* =========================================================
+   Tab tips (components/PageTips.tsx, lib/tour.ts): the page dims, a ring lights up one real button or section, and
+   a card beside it says what it's for. Outside any layer, like the welcome cards, so it sits over everything,
+   phones' bottom tabs included. The ring's huge shadow is the dimming, so the target shows through undimmed.
+   ========================================================= */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+
+.tour-ring {
+  position: fixed;
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 9999px var(--scrim);
+  pointer-events: none;
+  transition:
+    left 260ms var(--ease),
+    top 260ms var(--ease),
+    width 260ms var(--ease),
+    height 260ms var(--ease),
+    opacity 200ms ease;
+}
+
+/* Before the first target is found, and while one is being checked: dim the page but show no ring yet */
+.tour-ring.is-waiting {
+  box-shadow: 0 0 0 9999px var(--scrim);
+}
+
+.tour-card {
+  position: fixed;
+  width: min(340px, calc(100vw - 24px));
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  outline: none;
+  transition:
+    top 260ms var(--ease),
+    left 260ms var(--ease),
+    opacity 200ms ease;
+}
+
+.tour-card.is-waiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Phones: docked to the top or bottom of the screen at full width, away from what it points at */
+.tour-card.is-docked {
+  right: 12px;
+  left: 12px;
+  width: auto;
+}
+
+.tour-step {
+  animation: welcome-step 260ms var(--ease);
+}
+
+.tour-count {
+  margin-bottom: var(--space-1);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.tour-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.tour-body {
+  margin-top: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-step {
+    animation: none !important;
+  }
+}
+
+/* =========================================================
    The crack on the 404 page and the vault behind it (pages/NotFound.tsx, pages/Vault.tsx). The crack is a hairline
    in the corner, faint on purpose: it's found or it isn't. The terminal is black in every theme.
    ========================================================= */

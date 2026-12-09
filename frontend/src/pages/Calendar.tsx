@@ -684,7 +684,7 @@ function Calendar() {
         school or anything else{isPhone ? "." : ": click any day."}
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <Link to="/upload" className="btn btn-primary">
+        <Link to="/upload" className="btn btn-primary" data-tour="cal-start">
           Upload a syllabus
         </Link>
         <button type="button" className="btn" onClick={() => setSelectedDeadline(draft(today))}>
@@ -703,7 +703,7 @@ function Calendar() {
         <h1 className="page-title">Calendar</h1>
         <div className="page-actions">
           {isPhone && (
-            <div className="seg" role="group" aria-label="Calendar view">
+            <div className="seg" role="group" aria-label="Calendar view" data-tour="cal-views">
               <Glider className="seg-glider" selector='[aria-pressed="true"]' />
               <button type="button" aria-pressed={view === "plan"} onClick={() => setView("plan")}>
                 Plan
@@ -729,6 +729,7 @@ function Calendar() {
             type="button"
             className={`btn${hasDeadlines ? " btn-primary" : ""}${isPhone ? " btn-icon" : ""}`}
             aria-label={isPhone ? "Add an event" : undefined}
+            data-tour="cal-add"
             onClick={() => setSelectedDeadline(draft(phoneGrid ? pickedDay : today))}
           >
             <IconPlus />
@@ -1003,7 +1004,7 @@ function Calendar() {
           {emptyCard}
           {/* Nothing to switch to before there are deadlines: just the planner */}
           {(loading || hasDeadlines) && (
-            <div className="seg side-switch" role="tablist" aria-label="Next to the calendar">
+            <div className="seg side-switch" role="tablist" aria-label="Next to the calendar" data-tour="cal-side">
               <Glider className="seg-glider" selector='[aria-selected="true"]' />
               <button type="button" role="tab" aria-selected={sideTab === "week"} onClick={() => pickSideTab("week")}>
                 This week

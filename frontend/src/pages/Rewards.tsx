@@ -355,7 +355,7 @@ function Rewards() {
 
   return (
     <main className="page">
-      <section className="rw-hero" aria-label="Your coins">
+      <section className="rw-hero" aria-label="Your coins" data-tour="locker-coins">
         <div className="rw-hero-top">
           <div>
             <span className="eyebrow">Your coins</span>
@@ -397,7 +397,7 @@ function Rewards() {
       </section>
 
       {/* Quests · Shop · Badges, kept in the address (?tab=) so the coin pill and links can open one */}
-      <div className="rw-tabs">
+      <div className="rw-tabs" data-tour="locker-tabs">
         <div className="seg" role="tablist" aria-label="Locker">
           <Glider className="seg-glider" selector='[aria-selected="true"]' />
           {TABS.map((t) => (
@@ -429,6 +429,7 @@ function Rewards() {
         <section
           ref={starterBox}
           className={`rw-section starter-section${startersEnd ? ` is-${startersEnd}` : ""}`}
+          data-tour="locker-starters"
           aria-labelledby="starter-title"
         >
           <div className="starter-fold">

@@ -29,7 +29,9 @@ import StormWeather from "./components/StormWeather";
 import BatFlock from "./components/BatFlock";
 import FirstLove from "./components/FirstLove";
 import Welcome from "./components/Welcome";
+import PageTips from "./components/PageTips";
 import { needsWelcome } from "./lib/welcome";
+import { replayTour, useTourReplays } from "./lib/tour";
 import { lazyPage } from "./lib/lazyPage";
 import { rememberTab } from "./lib/lastTab";
 import { useQuestsReady } from "./lib/coins";
@@ -104,6 +106,8 @@ function App() {
   const [termsAttempt, setTermsAttempt] = useState(0);
   const userId = session?.user.id;
   const unread = useUnreadCount(userId);
+  // Bumped by "Replay the tour" in the account menu, which shows the welcome cards again (lib/tour.ts)
+  const tourReplays = useTourReplays(session?.user);
   const termsStatus = userId && terms?.userId === userId ? terms.status : null;
 
   // On page load: are we already logged in? Then keep listening for login/logout
@@ -218,8 +222,10 @@ function App() {
     <BrowserRouter>
       {session && <NotificationListener />}
       {session && <LookLoader />}
-      {/* A new account's first visit: the welcome tour */}
-      {session && needsWelcome(session.user) && <Welcome user={session.user} />}
+      {/* A new account's first visit: the welcome cards, then a few tips the first time each tab opens. Replay
+          shows the cards again (keyed, so they start from the first). */}
+      {session && (needsWelcome(session.user) || tourReplays > 0) && <Welcome key={tourReplays} user={session.user} />}
+      {session && <PageTips user={session.user} />}
       {/* Only draw anything while the Stardust, Storm, Bat Flock or a First Love theme is on */}
       <StardustShine />
       <StormWeather />
@@ -237,7 +243,7 @@ function App() {
             <Logo />
             <span className="brand-name">{APP_NAME}</span>
           </NavLink>
-          <div className="tabs">
+          <div className="tabs" data-tour="nav-tabs">
             <Glider className="tab-glider" selector="a.active" />
             {tabLinks().map((link) => (
               <NavLink key={link.to} to={link.to} end className="tab" onPointerEnter={preload(link.load)} onFocus={preload(link.load)}>
@@ -254,6 +260,7 @@ function App() {
               <button
                 type="button"
                 className="icon-btn nav-search"
+                data-tour="nav-search"
                 aria-label="Search"
                 title={`Search (${SEARCH_SHORTCUT})`}
                 onClick={() => setSearchOpen(true)}
@@ -272,7 +279,7 @@ function App() {
                   <IconBell size={18} />
                 </button>
               </span>
-              <AccountMenu email={session.user.email} />
+              <AccountMenu email={session.user.email} onReplayTour={() => replayTour(session.user)} />
             </div>
           )}
         </nav>
@@ -280,7 +287,7 @@ function App() {
       {notificationsOpen && <NotificationSettings onClose={() => setNotificationsOpen(false)} />}
       {session && searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
       {/* Phones: the pages as tabs along the bottom, where thumbs reach (hidden on desktop in index.css) */}
-      <nav className={`bottom-tabs${contestTabShown() ? " has-5" : ""}`} aria-label="Pages">
+      <nav className={`bottom-tabs${contestTabShown() ? " has-5" : ""}`} aria-label="Pages" data-tour="nav-tabs">
         <Glider className="btab-glider" selector="a.active" />
         {tabLinks().map(({ to, label, icon: Icon, load }) => (
           <NavLink key={to} to={to} end className="btab" onTouchStart={preload(load)}>
