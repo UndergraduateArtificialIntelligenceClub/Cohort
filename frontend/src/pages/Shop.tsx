@@ -30,6 +30,7 @@ import {
 } from "../lib/shop";
 import { Coin, FlairName, Framed } from "../components/Flair";
 import Avatar from "../components/Avatar";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { ItemPreview, LookPreview } from "../components/ShopLooks";
 import { IconCheck, IconClock, IconLock } from "../components/Icons";
 // Each theme's shop card and the drop banners, loaded with this page only
@@ -55,6 +56,9 @@ function Shop() {
   const [now] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  // Buy was pressed: asks first, since coins spent here don't come back and one slip while scrolling on a phone
+  // could cost weeks of ticks
+  const [confirming, setConfirming] = useState<Item | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -302,7 +306,7 @@ function Shop() {
                                 className="btn btn-sm btn-primary"
                                 disabled={busy !== null || !price || short}
                                 title={short ? "Not enough coins yet" : undefined}
-                                onClick={() => buy(item)}
+                                onClick={() => setConfirming(item)}
                               >
                                 {busy === item.id && <span className="spinner" />}
                                 Buy
@@ -335,10 +339,31 @@ function Shop() {
           })()}
           note={shop?.owned.has(trying.id) ? null : badgeNote(priceOf(trying.id), badges)}
           busy={busy !== null}
-          onBuy={() => buy(trying)}
+          onBuy={() => setConfirming(trying)}
           onStop={endTryOn}
         />
       )}
+      {confirming && (() => {
+        const cost = priceOf(confirming.id)?.price ?? 0;
+        return (
+          <ConfirmDialog
+            title={`Buy ${confirming.name}?`}
+            confirmLabel={`Buy for ${cost.toLocaleString()}`}
+            onCancel={() => setConfirming(null)}
+            onConfirm={() => {
+              const item = confirming;
+              setConfirming(null);
+              void buy(item);
+            }}
+          >
+            <p>
+              It costs {cost.toLocaleString()} coins
+              {coins !== null && `, leaving you ${Math.max(coins - cost, 0).toLocaleString()}`}. Coins spent in the shop
+              don't come back.
+            </p>
+          </ConfirmDialog>
+        );
+      })()}
     </main>
   );
 }
