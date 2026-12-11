@@ -92,7 +92,8 @@ function Rewards() {
         if (!live) return;
         loadBadges().then((b) => live && setBadges(b)).catch(() => live && setBadges([]));
         loadMemberNumber().then((n) => live && setMemberNumber(n));
-        loadShop().then((s) => live && setShop(s)).catch(() => {});
+        // Said like the shop does: quietly failing left the Locker on grey placeholders forever
+        loadShop().then((s) => live && setShop(s)).catch((e: Error) => live && setError(e.message));
       });
     return () => {
       live = false;
