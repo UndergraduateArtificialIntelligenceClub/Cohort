@@ -1,6 +1,7 @@
 import type { Deadline } from "../types";
 import { isPersonal } from "./courses";
 import { addDays, bySchedule, courseCount, daysUntil, inEdmonton, isFinalExam, isSatExam, weekStart, weightOf } from "./planner";
+import { myEntries } from "./library";
 import { streakOf } from "./rewards";
 import { loadChats } from "./studyBuddy";
 import { supabase } from "./supabase";
@@ -99,7 +100,7 @@ export type Wrapped = {
   // card's looks draws it as a calendar page
   month: { start: string; days: Record<string, string[]> } | null;
   ticked: number;
-  // The next four only count deadlines whose done time is known
+  // The next four only count deadlines whose done time is known, and not exams you sit
   timed: number;
   lastMinute: number; // ticked on the day it was due, or after
   early: number; // ticked 2 or more days before
@@ -145,7 +146,9 @@ export function makeWrapped(deadlines: WrappedDeadline[], term: Term, today: str
   const size = (days: Record<string, string[]>) => Object.values(days).reduce((n, list) => n + list.length, 0);
   const [busyMonth, busyDays] = [...months.entries()].sort((a, b) => size(b[1]) - size(a[1]) || a[0].localeCompare(b[0]))[0] ?? [];
 
-  const timed = mine.filter((d) => d.done && d.done_at);
+  // Not exams you sit: they're ticked after you've sat them, whenever (like on time, lib/rewards.ts), so they'd all
+  // count as last-minute
+  const timed = mine.filter((d) => d.done && d.done_at && !isSatExam(d));
   let lastMinute = 0;
   let early = 0;
   let nightOwl = 0;
@@ -224,17 +227,20 @@ export async function loadWrappedExtras(term: Term): Promise<WrappedExtras> {
     .then((chats) => chats.filter((chat) => chat.course !== null && inTerm(inEdmonton(chat.created_at).date)).length)
     .catch(() => 0);
 
-  const helped = supabase.auth.getSession().then(async ({ data: session }) => {
-    const me = session.session?.user.id;
-    if (!me) return 0;
-    const { data } = await supabase
-      .from("shared_syllabi")
-      .select("use_count")
-      .eq("uploaded_by", me)
-      .gte("last_deadline", term.start)
-      .lte("last_deadline", term.end);
-    return (data ?? []).reduce((sum, row) => sum + (row.use_count as number), 0);
-  });
+  // Which entries are mine comes from my_library_entries(): the app can't read uploaded_by, so filtering on it was
+  // refused and this always said nobody was helped
+  const helped = myEntries()
+    .then(async (mine) => {
+      if (mine.size === 0) return 0;
+      const { data } = await supabase
+        .from("shared_syllabi")
+        .select("use_count")
+        .in("id", [...mine])
+        .gte("last_deadline", term.start)
+        .lte("last_deadline", term.end);
+      return (data ?? []).reduce((sum, row) => sum + (row.use_count as number), 0);
+    })
+    .catch(() => 0);
 
   const [cookedAnswers, buddyCount, helpedCount] = await Promise.all([cooked, buddies, helped]);
   return { cooked: cookedAnswers, buddies: buddyCount, helped: helpedCount };

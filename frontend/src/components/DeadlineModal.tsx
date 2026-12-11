@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CATEGORIES, type Category, type Deadline } from "../types";
 import { isPersonal, itemName, normalizeCourse } from "../lib/courses";
 import { useDialog } from "../lib/useDialog";
@@ -123,6 +123,15 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
     );
   }
 
+  // Enter in a box saves (Add or Save changes), like the planner and chat. Not while asking about delete, and not
+  // in the course box: Enter there picks one of its suggestions. Not mid-word in an IME either.
+  function onFieldKey(e: KeyboardEvent<HTMLDivElement>) {
+    const box = e.target as HTMLElement;
+    if (e.key !== "Enter" || e.nativeEvent.isComposing || box.tagName !== "INPUT" || box.hasAttribute("list")) return;
+    e.preventDefault();
+    if (!busy && !askDelete) save();
+  }
+
   // Uses the saved course, not the one being edited in the box, since that's the course whose dates get deleted
   const canDeleteCourse = !!onDeleteCourse && !isPersonal(deadline) && courseDates > 1;
 
@@ -174,7 +183,7 @@ function DeadlineModal({ deadline, courses, onClose, onSave, onDone, onDelete, o
             : "A deadline or exam for one of your courses."}
         </p>
 
-        <div className="fields">
+        <div className="fields" onKeyDown={onFieldKey}>
           {!personal && (
             <label className="field field-wide">
               <span className="field-label">Course</span>
