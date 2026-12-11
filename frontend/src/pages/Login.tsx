@@ -48,8 +48,10 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 const btn = `inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-3 font-medium transition-colors active:enabled:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
 const btnSecondary = `${btn} border-(--border-strong) bg-(--surface) shadow-[0_1px_2px_rgba(28,26,23,0.05)] hover:enabled:border-(--border-hover) hover:enabled:bg-(--subtle)`;
 const btnPrimary = `${btn} border-(--primary) bg-(--primary) text-(--on-primary) shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(28,26,23,0.2)] hover:enabled:border-(--primary-hover) hover:enabled:bg-(--primary-hover)`;
+// pointer-coarse: 16px text on phones, because iOS zooms the whole page into a field with smaller text, and that was
+// the first thing anyone signing up on an iPhone saw. The shared .input class does the same in index.css.
 const input =
-  "h-8 w-full rounded-md border border-(--input-border) bg-(--surface) px-2.5 shadow-[0_1px_2px_rgba(28,26,23,0.05)] transition-[border-color,box-shadow] placeholder:text-(--ink-3) hover:not-focus:border-(--input-border-hover) focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-subtle)] focus:outline-none";
+  "h-8 w-full pointer-coarse:text-[16px] rounded-md border border-(--input-border) bg-(--surface) px-2.5 shadow-[0_1px_2px_rgba(28,26,23,0.05)] transition-[border-color,box-shadow] placeholder:text-(--ink-3) hover:not-focus:border-(--input-border-hover) focus:border-(--accent) focus:shadow-[0_0_0_3px_var(--accent-subtle)] focus:outline-none";
 
 function Login() {
   const id = useId();
