@@ -57,7 +57,8 @@ const loadStudyBuddy = () => import("./pages/StudyBuddy");
 const StudyBuddy = lazyPage(loadStudyBuddy);
 const loadRewards = () => import("./pages/Rewards");
 const Rewards = lazyPage(loadRewards);
-const Shop = lazyPage(() => import("./pages/Shop"));
+const loadShop = () => import("./pages/Shop");
+const Shop = lazyPage(loadShop);
 const Terms = lazyPage(() => import("./pages/Terms"));
 const loadUpload = () => import("./pages/Upload");
 const Upload = lazyPage(loadUpload);
@@ -109,6 +110,12 @@ function App() {
   const userId = session?.user.id;
   const unread = useUnreadCount(userId);
   const tour = useTour();
+  const touring = tour !== null;
+  // The tour visits these pages one after another: have their code ready, so each step doesn't wait on a download
+  useEffect(() => {
+    if (!touring) return;
+    for (const load of [loadCalendar, loadUpload, loadStudyBuddy, loadShop]) load().catch(() => {});
+  }, [touring]);
   // A tour left running when someone logs out isn't the next person's to finish. Only when the account really
   // changes (not a cleanup, which development's double mount also runs)
   const tourUser = useRef(userId);

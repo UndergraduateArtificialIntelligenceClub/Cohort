@@ -98,7 +98,7 @@ export default function ClassmatesInbox(props: Props) {
   const empty = sections.length === 0;
 
   return (
-    <section className={`inbox is-${layout}`} aria-labelledby="inbox-title">
+    <section className={`inbox is-${layout}`} aria-labelledby="inbox-title" data-tour="classmates">
       <header className="inbox-head">
         <div className="min-w-0">
           <h1 className="inbox-eyebrow">Classmates</h1>
