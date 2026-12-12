@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useMe } from "../lib/avatar";
 import { useLogOut } from "../lib/logout";
+import { startTour } from "../lib/tour";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
 import Avatar from "./Avatar";
-import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
+import { IconLogout, IconMonitor, IconMoon, IconSparkle, IconSun, IconUserCircle } from "./Icons";
 import Sheet from "./Sheet";
 import Glider from "./Glider";
 
@@ -17,7 +18,7 @@ const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
 
 // The account button at the right of the top bar: your picture, plus your email on desktop.
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
-// then Log out, and under them light or dark mode (System follows the device, and is the default). Shop themes are worn
+// Replay the tour (the guided tour from lib/tour.ts, again), then Log out, and under them light or dark mode (System follows the device, and is the default). Shop themes are worn
 // from the Locker, not here. The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
 function AccountMenu({ email }: { email: string | undefined }) {
@@ -42,6 +43,19 @@ function AccountMenu({ email }: { email: string | undefined }) {
         >
           <IconUserCircle size={20} />
           Manage account
+        </button>
+      </li>
+      <li>
+        <button
+          type="button"
+          className="sheet-item"
+          onClick={() => {
+            close();
+            startTour(true);
+          }}
+        >
+          <IconSparkle size={20} />
+          Replay the tour
         </button>
       </li>
       <li>

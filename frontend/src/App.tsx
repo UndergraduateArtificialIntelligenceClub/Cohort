@@ -29,7 +29,9 @@ import StormWeather from "./components/StormWeather";
 import BatFlock from "./components/BatFlock";
 import FirstLove from "./components/FirstLove";
 import Welcome from "./components/Welcome";
+import Tour from "./components/Tour";
 import { needsWelcome } from "./lib/welcome";
+import { useTour } from "./lib/tour";
 import { lazyPage } from "./lib/lazyPage";
 import { rememberTab } from "./lib/lastTab";
 import { openCoins, useCoinsSheet } from "./lib/coinsSheet";
@@ -106,6 +108,7 @@ function App() {
   const [termsAttempt, setTermsAttempt] = useState(0);
   const userId = session?.user.id;
   const unread = useUnreadCount(userId);
+  const tour = useTour();
   const termsStatus = userId && terms?.userId === userId ? terms.status : null;
 
   // On page load: are we already logged in? Then keep listening for login/logout
@@ -221,8 +224,10 @@ function App() {
       {session && <NotificationListener />}
       {session && <LookLoader />}
       {session && <CoinsHost />}
-      {/* A new account's first visit: the welcome tour */}
-      {session && needsWelcome(session.user) && <Welcome user={session.user} />}
+      {/* A new account's first visit: the welcome card (hidden while the tour it starts is running) */}
+      {session && needsWelcome(session.user) && !tour && <Welcome user={session.user} />}
+      {/* Then the guided tour through each page, which "Replay the tour" in the account menu runs again */}
+      {session && <Tour user={session.user} />}
       {/* Only draw anything while the Stardust, Storm, Bat Flock or a First Love theme is on */}
       <StardustShine />
       <StormWeather />

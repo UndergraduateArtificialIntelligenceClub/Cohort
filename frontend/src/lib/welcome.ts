@@ -5,8 +5,7 @@ import { supabase, supabaseConfigured } from "./supabase";
 // in the account (user_metadata.welcomed_at), so a second phone doesn't show it again, and on this device in case
 // saving that fails.
 
-// How long an account counts as new, for the welcome cards and the tab tips (lib/tour.ts)
-export const NEW_FOR_MS = 14 * 86400000;
+const NEW_FOR_MS = 14 * 86400000;
 const seenKey = (userId: string) => `cohort:welcomed:${userId}`;
 
 export function needsWelcome(user: User): boolean {

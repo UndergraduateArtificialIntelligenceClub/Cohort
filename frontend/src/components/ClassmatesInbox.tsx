@@ -105,7 +105,7 @@ export default function ClassmatesInbox(props: Props) {
           <h2 id="inbox-title" className="inbox-title">{title}</h2>
         </div>
         {layout === "row" && (
-          <button type="button" className="btn btn-sm" onClick={props.onAddFriend} data-tour="classmates-friend">
+          <button type="button" className="btn btn-sm" onClick={props.onAddFriend}>
             <IconQr size={16} />
             Add a friend
           </button>

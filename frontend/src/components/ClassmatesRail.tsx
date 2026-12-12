@@ -45,7 +45,7 @@ export default function ClassmatesRail({ inbox, space, onPick, colorOf, onAddFri
 
   const column = layout === "column";
   return (
-    <nav className={`rail is-${layout}`} aria-label="Chat spaces" data-tour="classmates-spaces">
+    <nav className={`rail is-${layout}`} aria-label="Chat spaces">
       <ul className="rail-list">
         {tile(
           ALL,
@@ -83,7 +83,7 @@ export default function ClassmatesRail({ inbox, space, onPick, colorOf, onAddFri
         )}
       </ul>
       {column && (
-        <button type="button" className="rail-tile rail-add" aria-label="Add a friend" data-tip="Add a friend" data-tour="classmates-friend" onClick={onAddFriend}>
+        <button type="button" className="rail-tile rail-add" aria-label="Add a friend" data-tip="Add a friend" onClick={onAddFriend}>
           <IconQr size={20} />
         </button>
       )}

@@ -41,7 +41,7 @@ export default function NameEditor({ onClose }: { onClose: () => void }) {
   }, []);
 
   const accountName = me?.accountName ?? "your first name";
-  // An email account from before signup asked for a first name has none to go back to
+  // An email account that never gave a first name has none to go back to
   const hasAccountName = me?.accountNamed ?? true;
   const clean = cleanName(draft);
   const problem = nameProblem(draft);

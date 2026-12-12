@@ -105,7 +105,7 @@ function SharedLibrary({ disabled, onUse }: Props) {
   }
 
   // No login (Supabase not set up locally) or nothing shared yet: don't show an empty box. While the list is still
-  // loading, an invisible marker tells the tab tips (components/PageTips.tsx) to wait for this box, which comes first.
+  // loading, an invisible marker tells the guided tour (components/Tour.tsx) to wait for this box before deciding it isn't there.
   if (!supabaseConfigured) return null;
   if (results === null) return <span data-tour-loading hidden />;
   if (results.length === 0 && !query && !error) return null;

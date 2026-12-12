@@ -677,14 +677,14 @@ function Calendar() {
   // An empty calendar: what to do first. Computers show it where the sidebar goes, so the month is the same size
   // as on a full calendar; it used to sit above a grid stretched across the whole page. Phones show it above.
   const emptyCard = deadlines?.length === 0 && (
-    <div className={`empty${isPhone ? " mb-4" : " cal-empty"}`}>
+    <div className={`empty${isPhone ? " mb-4" : " cal-empty"}`} data-tour={isPhone ? "calendar" : undefined}>
       <h2 className="modal-title">No deadlines yet</h2>
       <p className="muted">
         Upload a syllabus and its deadlines show up here after you check them. You can also add events yourself, for
         school or anything else{isPhone ? "." : ": click any day."}
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <Link to="/upload" className="btn btn-primary" data-tour="cal-start">
+        <Link to="/upload" className="btn btn-primary">
           Upload a syllabus
         </Link>
         <button type="button" className="btn" onClick={() => setSelectedDeadline(draft(today))}>
@@ -703,7 +703,7 @@ function Calendar() {
         <h1 className="page-title">Calendar</h1>
         <div className="page-actions">
           {isPhone && (
-            <div className="seg" role="group" aria-label="Calendar view" data-tour="cal-views">
+            <div className="seg" role="group" aria-label="Calendar view">
               <Glider className="seg-glider" selector='[aria-pressed="true"]' />
               <button type="button" aria-pressed={view === "plan"} onClick={() => setView("plan")}>
                 Plan
@@ -729,7 +729,6 @@ function Calendar() {
             type="button"
             className={`btn${hasDeadlines ? " btn-primary" : ""}${isPhone ? " btn-icon" : ""}`}
             aria-label={isPhone ? "Add an event" : undefined}
-            data-tour="cal-add"
             onClick={() => setSelectedDeadline(draft(phoneGrid ? pickedDay : today))}
           >
             <IconPlus />
@@ -881,7 +880,7 @@ function Calendar() {
         />
       ) : (
         <div className={isPhone ? undefined : "cal-layout"}>
-          <section className="panel cal-panel" aria-label="Month">
+          <section className="panel cal-panel" aria-label="Month" data-tour="calendar">
             {/* The label on the grid is hidden from screen readers (FullCalendar's week labels are), so say it here */}
             {hell && <p className="sr-only">{`${hellLabel}: ${weekLabel(hell.start)}`}</p>}
             <FullCalendar
@@ -1004,7 +1003,7 @@ function Calendar() {
           {emptyCard}
           {/* Nothing to switch to before there are deadlines: just the planner */}
           {(loading || hasDeadlines) && (
-            <div className="seg side-switch" role="tablist" aria-label="Next to the calendar" data-tour="cal-side">
+            <div className="seg side-switch" role="tablist" aria-label="Next to the calendar">
               <Glider className="seg-glider" selector='[aria-selected="true"]' />
               <button type="button" role="tab" aria-selected={sideTab === "week"} onClick={() => pickSideTab("week")}>
                 This week

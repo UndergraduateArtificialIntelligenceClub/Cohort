@@ -48,8 +48,8 @@ function accountFirstName(user: User): string {
 
 // Me and my picture, shared by the account button and the picker so a change shows in both at once.
 // name is the name my buddies see (my display name, or my first name), for the letter. accountName is the first
-// name from my account, for "Use my first name". accountNamed: false for an email signup from before the signup
-// form asked for a first name, so with no display name either, classmates see "Classmate" (unnamed() below).
+// name from my account, for "Use my first name". accountNamed: false for an email signup that hasn't given a first name
+// (the tour asks, optionally, components/Tour.tsx), so with no display name either, classmates see "Classmate" (unnamed() below).
 export type Me = { name: string; accountName: string; accountNamed: boolean; displayName: string | null; look: AvatarLook };
 
 export function unnamed(me: Me): boolean {
@@ -125,6 +125,11 @@ async function loadMe(): Promise<void> {
     accountNamed: accountFirstName(user) !== "",
     look: error ? DEFAULT_LOOK : fromRow(data),
   });
+}
+
+// After the account's own first name is saved (the tour's "What should classmates call you?", components/Tour.tsx)
+export function reloadMe() {
+  if (supabaseConfigured) loading = loadMe();
 }
 
 // After saving a display name (lib/displayName.ts)
