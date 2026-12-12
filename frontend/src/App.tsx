@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useNavigationType, type NavLinkProps } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { APP_NAME } from "./lib/config";
@@ -31,7 +31,7 @@ import FirstLove from "./components/FirstLove";
 import Welcome from "./components/Welcome";
 import Tour from "./components/Tour";
 import { needsWelcome } from "./lib/welcome";
-import { useTour } from "./lib/tour";
+import { stopTour, useTour } from "./lib/tour";
 import { lazyPage } from "./lib/lazyPage";
 import { rememberTab } from "./lib/lastTab";
 import { openCoins, useCoinsSheet } from "./lib/coinsSheet";
@@ -109,6 +109,14 @@ function App() {
   const userId = session?.user.id;
   const unread = useUnreadCount(userId);
   const tour = useTour();
+  // A tour left running when someone logs out isn't the next person's to finish. Only when the account really
+  // changes (not a cleanup, which development's double mount also runs)
+  const tourUser = useRef(userId);
+  useEffect(() => {
+    if (tourUser.current === userId) return;
+    tourUser.current = userId;
+    stopTour();
+  }, [userId]);
   const termsStatus = userId && terms?.userId === userId ? terms.status : null;
 
   // On page load: are we already logged in? Then keep listening for login/logout

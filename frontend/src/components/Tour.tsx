@@ -14,7 +14,7 @@ import type { User } from "@supabase/supabase-js";
 import { reloadMe, unnamed, useMe } from "../lib/avatar";
 import { MAX_DISPLAY_NAME, cleanName, nameProblem } from "../lib/displayName";
 import { supabase, supabaseConfigured } from "../lib/supabase";
-import { goToStep, stopTour, TOUR, useTour } from "../lib/tour";
+import { goToStep, stopTour, TOUR, useTour, type TourStep } from "../lib/tour";
 import { markWelcomed } from "../lib/welcome";
 import { useDialog } from "../lib/useDialog";
 import { useIsPhone } from "../lib/useIsPhone";
@@ -31,11 +31,13 @@ import { useIsPhone } from "../lib/useIsPhone";
 const RING_PAD = 6;
 const CARD_GAP = 12;
 const EDGE = 12;
+// Room for the sticky top bar when scrolling a tall target's top into view
+const TOP_BAR = 96;
 // How often to look for the page being ready, how many looks in a row it has to stay ready (parts of a page load at
-// different times), and how long to wait before skipping the step
+// different times), and how long to wait for that before going ahead anyway
 const POLL_MS = 150;
 const SETTLED_LOOKS = 3;
-const GIVE_UP_MS = 12000;
+const GIVE_UP_MS = 6000;
 
 export default function Tour({ user }: { user: User }) {
   const tour = useTour();
@@ -53,6 +55,8 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
   const [target, setTarget] = useState<Element | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [ready, setReady] = useState(false);
+  // Waiting for something else that's open to close
+  const [paused, setPaused] = useState(false);
   const card = useRef<HTMLDivElement>(null);
   const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
   const isPhone = useIsPhone();
@@ -103,22 +107,34 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
   // Each step: go to its page, wait for it to load, then find what to light up
   useEffect(() => {
     if (window.location.pathname !== step.to) navigate(step.to);
-    const started = Date.now();
+    let started = Date.now();
     let looks = 0;
     const timer = setInterval(() => {
+      // Something else is open (the account menu, search): wait for it to close, with the page undimmed so it can
+      // be used, and without counting the time
+      const blocked = popupOpen();
+      setPaused(blocked);
+      if (blocked) {
+        started = Date.now();
+        looks = 0;
+        return;
+      }
+      // Something on the page is taking long (a part that never finishes loading): light up the target if it's
+      // there anyway, rather than skip a step that can be shown
       if (Date.now() - started > GIVE_UP_MS) {
         clearInterval(timer);
-        return skip.current();
+        const el = window.location.pathname === step.to ? findStepTarget(step) : null;
+        return el ? setTarget(el) : skip.current();
       }
       // Still loading (placeholders up, or a part that's coming), somewhere else, or something else is open
       const loading = document.querySelector(".skel, [data-tour-loading]");
-      if (window.location.pathname !== step.to || document.visibilityState !== "visible" || loading || popupOpen()) {
+      if (window.location.pathname !== step.to || document.visibilityState !== "visible" || loading) {
         looks = 0;
         return;
       }
       if (++looks < SETTLED_LOOKS) return;
       clearInterval(timer);
-      const el = findTarget(step.target);
+      const el = findStepTarget(step);
       if (el) setTarget(el);
       else skip.current();
     }, POLL_MS);
@@ -129,12 +145,15 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
   useEffect(() => {
     if (!target) return;
     const box = target.getBoundingClientRect();
-    const inView = box.top >= EDGE && box.bottom <= window.innerHeight - EDGE;
-    if (!inView)
-      target.scrollIntoView({
-        block: "center",
-        behavior: reducedMotion() ? "auto" : "smooth",
-      });
+    const behavior = reducedMotion() ? "auto" : "smooth";
+    // Something taller than most of the screen (the calendar, the shop's items): its top in view, below the top
+    // bar, rather than centred with its top cut off
+    const tall = box.height > window.innerHeight * 0.6;
+    const inView = tall
+      ? box.top >= TOP_BAR && box.top <= window.innerHeight * 0.4
+      : box.top >= EDGE && box.bottom <= window.innerHeight - EDGE;
+    if (!inView && tall) window.scrollTo({ top: window.scrollY + box.top - TOP_BAR, behavior });
+    else if (!inView) target.scrollIntoView({ block: "center", behavior });
     const check = setTimeout(
       () => {
         if (covered(target)) skip.current();
@@ -212,7 +231,7 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
   return createPortal(
     // While the next page loads the page is dimmed but still takes clicks, so a popup that opens meanwhile can be
     // closed. Once the card is up, the layer takes every click so nothing changes under it.
-    <div className={`tour-layer${showing ? "" : " is-waiting"}`}>
+    <div className={`tour-layer${showing ? "" : " is-waiting"}${paused && !showing ? " is-paused" : ""}`}>
       <div className={`tour-ring${showing ? "" : " is-waiting"}`} style={ring} aria-hidden="true" />
       <div
         ref={(el) => {
@@ -222,7 +241,6 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
         tabIndex={-1}
         role="dialog"
         aria-modal={showing}
-        aria-hidden={!showing}
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         className={`tour-card${isPhone ? " is-docked" : ""}${showing ? "" : " is-waiting"}`}
@@ -322,6 +340,10 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
 
 // ---------- Helpers ----------
 
+function findStepTarget(step: TourStep): Element | null {
+  return findTarget(step.target) ?? (step.fallback ? findTarget(step.fallback) : null);
+}
+
 // The first element matching the selector that's actually on screen (not display: none, not in a popup's
 // closing copy)
 function findTarget(selector: string): Element | null {
@@ -341,11 +363,16 @@ function popupOpen(): boolean {
   return false;
 }
 
-// Is something else on top of the target's middle (a chat over the page on a phone, a sticky bar)?
+// Is something else on top of the middle of the target's part on screen (a chat over the page on a phone)? The part
+// on screen, so a target taller than the screen isn't tested at its very bottom, under the phone's bottom tabs.
 function covered(el: Element): boolean {
   const box = el.getBoundingClientRect();
-  const x = Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 1);
-  const y = Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 1);
+  const left = Math.max(box.left, 0);
+  const right = Math.min(box.right, window.innerWidth);
+  const top = Math.max(box.top, 0);
+  const bottom = Math.min(box.bottom, window.innerHeight);
+  const x = Math.min(Math.max((left + right) / 2, 1), window.innerWidth - 1);
+  const y = Math.min(Math.max((top + bottom) / 2, 1), window.innerHeight - 1);
   const hit = document.elementsFromPoint(x, y).find((h) => !h.closest(".tour-layer"));
   return !!hit && !el.contains(hit) && !hit.contains(el);
 }

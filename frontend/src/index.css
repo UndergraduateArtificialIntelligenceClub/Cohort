@@ -11034,6 +11034,11 @@ em-emoji-picker {
   pointer-events: none;
 }
 
+/* Something else is open over the page: no dimming until it closes */
+.tour-layer.is-paused {
+  opacity: 0;
+}
+
 .tour-ring {
   position: fixed;
   border-radius: var(--radius);

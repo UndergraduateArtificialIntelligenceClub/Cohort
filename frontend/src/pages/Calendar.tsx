@@ -703,7 +703,7 @@ function Calendar() {
         <h1 className="page-title">Calendar</h1>
         <div className="page-actions">
           {isPhone && (
-            <div className="seg" role="group" aria-label="Calendar view">
+            <div className="seg" role="group" aria-label="Calendar view" data-tour="calendar-views">
               <Glider className="seg-glider" selector='[aria-pressed="true"]' />
               <button type="button" aria-pressed={view === "plan"} onClick={() => setView("plan")}>
                 Plan

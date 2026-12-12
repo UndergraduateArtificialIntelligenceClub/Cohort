@@ -13,12 +13,15 @@ import { useSyncExternalStore } from "react";
 // version. A step whose target still isn't there once the page has loaded (the library before anyone shared a
 // syllabus) is skipped. askName: email signups have no name, so this is where they're asked for one, as an optional
 // field on the card, instead of on the signup form.
-export type TourStep = { to: string; target: string; title: string; body: string; askName?: boolean };
+// fallback: what to light up instead when the target isn't there (a phone left on the Plan view has no calendar
+// showing, so its List / Month switch).
+export type TourStep = { to: string; target: string; fallback?: string; title: string; body: string; askName?: boolean };
 
 export const TOUR: TourStep[] = [
   {
     to: "/",
     target: '[data-tour="calendar"]',
+    fallback: '[data-tour="calendar-views"]',
     title: "This is your calendar",
     body: "Every deadline and exam from your courses lands here, with a reminder the day before.",
   },
