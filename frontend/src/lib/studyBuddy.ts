@@ -306,6 +306,16 @@ export async function revokeGroupInvite(inviteId: number): Promise<Exclude<Study
   return data as Exclude<StudyGroupInviteStatus, "pending">;
 }
 
+// The group's owner takes someone out of it (20270106100000_remove_group_member.sql). False if they'd already gone.
+export async function removeGroupMember(conversationId: ChatKey, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("remove_study_group_member", {
+    p_conversation_id: conversationId,
+    p_user_id: userId,
+  });
+  if (error) throw new Error(`Couldn't remove them: ${error.message}`);
+  return data as boolean;
+}
+
 export async function leaveStudyGroup(conversationId: ChatKey): Promise<boolean> {
   const { data, error } = await supabase.rpc("leave_study_group", { p_conversation_id: conversationId });
   if (error) throw new Error(`Couldn't leave the group chat: ${error.message}`);

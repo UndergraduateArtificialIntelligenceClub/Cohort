@@ -5,6 +5,7 @@ import {
   inviteGroupMember,
   leaveStudyGroup,
   loadEligibleGroupBuddies,
+  removeGroupMember,
   renameStudyGroup,
   revokeGroupInvite,
   type StudyGroupBuddy,
@@ -42,6 +43,8 @@ export function StudyGroupDetails({ conversationId, details, me, onClose, onChan
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // The member the owner pressed Remove on, waiting for "Remove them?"
+  const [removing, setRemoving] = useState<StudyGroupMember | null>(null);
 
   const nextExpiry = Math.min(...(details?.invites ?? [])
     .filter((invite) => invite.status === "pending")
@@ -126,6 +129,27 @@ export function StudyGroupDetails({ conversationId, details, me, onClose, onChan
           </p>
         )}
         {error && <p role="alert" className="error-text mt-2">{error}</p>}
+      </ConfirmDialog>
+    );
+  }
+
+  // Owners can take someone out of the group, after a confirm: they lose the chat at once, earlier messages included
+  if (removing) {
+    return (
+      <ConfirmDialog
+        title={`Remove ${removing.first_name} from the group?`}
+        confirmLabel="Remove"
+        danger
+        busy={busy}
+        onConfirm={() =>
+          void manage(async () => {
+            const removed = await removeGroupMember(conversationId, removing.user_id);
+            return removed ? `${removing.first_name} was removed.` : `${removing.first_name} had already left.`;
+          }).finally(() => setRemoving(null))
+        }
+        onCancel={() => setRemoving(null)}
+      >
+        <p>They'll lose this group's chat straight away, earlier messages included. You can invite them back later.</p>
       </ConfirmDialog>
     );
   }
@@ -219,18 +243,33 @@ export function StudyGroupDetails({ conversationId, details, me, onClose, onChan
                 </>
               );
               return (
-                <li key={member.user_id}>
+                <li key={member.user_id} className="flex items-center gap-1">
                   {onMemberClick && member.user_id !== me ? (
                     <button
                       type="button"
-                      className="flex min-h-11 w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-subtle"
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left hover:bg-subtle"
                       disabled={busy}
                       onClick={() => onMemberClick(member)}
                     >
                       {content}
                       <span className="sr-only">View profile</span>
                     </button>
-                  ) : <div className="flex min-h-11 items-center gap-2 p-2">{content}</div>}
+                  ) : <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 p-2">{content}</div>}
+                  {details.can_manage && member.user_id !== me && (
+                    <button
+                      type="button"
+                      className="btn btn-quiet btn-lg btn-danger-text shrink-0"
+                      aria-label={`Remove ${member.first_name} from the group`}
+                      disabled={busy}
+                      onClick={() => {
+                        setError("");
+                        setNotice("");
+                        setRemoving(member);
+                      }}
+                    >
+                      Remove
+                    </button>
+                  )}
                 </li>
               );
             })}
