@@ -11020,48 +11020,59 @@ em-emoji-picker {
 
 /* =========================================================
    The guided tour (components/Tour.tsx, lib/tour.ts): the page dims, a ring lights up one real part of it, and a
-   card beside it says what it's for. Outside any layer, like the welcome cards, so it sits over everything,
-   phones' bottom tabs included. The ring's huge shadow is the dimming, so the target shows through undimmed.
+   card at the top or bottom of the screen says what it's for. Outside any layer, like the welcome card, so it sits
+   over everything, phones' bottom tabs included. The dimming is four panels moved only with transforms, so moving
+   the light never repaints the page underneath (a theme's effects keep running smoothly). They don't slide between
+   targets (mid-slide their edges blur into faint lines); the ring fades in instead.
    ========================================================= */
 .tour-layer {
   position: fixed;
   inset: 0;
   z-index: 70;
+  animation: tour-in 220ms ease;
 }
 
-/* While the next page loads: dimmed, but clicks still go through, so a popup that opens meanwhile can be closed */
-.tour-layer.is-waiting {
+/* Something else is open over the page: out of the way until it closes */
+.tour-layer.is-paused {
+  opacity: 0;
   pointer-events: none;
 }
 
-/* Something else is open over the page: no dimming until it closes */
-.tour-layer.is-paused {
-  opacity: 0;
+.tour-block {
+  position: fixed;
+  inset: 0;
+}
+
+.tour-dim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  background: var(--scrim);
+  pointer-events: none;
+  will-change: transform;
 }
 
 .tour-ring {
   position: fixed;
-  border-radius: var(--radius);
-  box-shadow:
-    0 0 0 2px var(--accent),
-    0 0 0 9999px var(--scrim);
+  top: 0;
+  left: 0;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--accent);
   pointer-events: none;
-  transition:
-    left 260ms var(--ease),
-    top 260ms var(--ease),
-    width 260ms var(--ease),
-    height 260ms var(--ease),
-    opacity 200ms ease;
+  will-change: transform;
+  transition: opacity 180ms ease;
 }
 
-/* Before the first target is found, and while one is being checked: dim the page but show no ring yet */
-.tour-ring.is-waiting {
-  box-shadow: 0 0 0 9999px var(--scrim);
+.tour-ring.is-hidden {
+  opacity: 0;
 }
 
+/* Docked to the bottom of the screen, or the top when the lit part is down there */
 .tour-card {
   position: fixed;
-  width: min(340px, calc(100vw - 24px));
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  left: 50%;
+  width: min(400px, calc(100vw - 24px));
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -11069,22 +11080,27 @@ em-emoji-picker {
   box-shadow: var(--shadow-float);
   color: var(--ink);
   outline: none;
-  transition:
-    top 260ms var(--ease),
-    left 260ms var(--ease),
-    opacity 200ms ease;
+  transform: translateX(-50%);
 }
 
-.tour-card.is-waiting {
-  opacity: 0;
-  pointer-events: none;
+.tour-card.is-top {
+  top: calc(env(safe-area-inset-top) + 16px);
+  bottom: auto;
 }
 
-/* Phones: docked to the top or bottom of the screen at full width, away from what it points at */
-.tour-card.is-docked {
-  right: 12px;
-  left: 12px;
-  width: auto;
+.tour-card.is-phone {
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+}
+
+.tour-card.is-phone.is-top {
+  top: calc(env(safe-area-inset-top) + 12px);
+  bottom: auto;
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .tour-step {
@@ -11138,8 +11154,13 @@ em-emoji-picker {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tour-layer,
   .tour-step {
     animation: none !important;
+  }
+
+  .tour-ring {
+    transition: none;
   }
 }
 

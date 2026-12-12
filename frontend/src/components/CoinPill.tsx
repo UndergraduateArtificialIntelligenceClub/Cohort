@@ -42,6 +42,7 @@ function CoinPill() {
       key={bump}
       type="button"
       className={`coin-pill${bump ? " is-bumped" : ""}`}
+      data-tour="coins"
       aria-label={`${coins} coins${ready ? `, ${ready} quest${ready === 1 ? "" : "s"} ready to claim` : ""}. Open your coins and quests`}
       title="Your coins and quests"
       onClick={() => openCoins()}

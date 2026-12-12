@@ -57,7 +57,8 @@ const loadStudyBuddy = () => import("./pages/StudyBuddy");
 const StudyBuddy = lazyPage(loadStudyBuddy);
 const loadRewards = () => import("./pages/Rewards");
 const Rewards = lazyPage(loadRewards);
-const Shop = lazyPage(() => import("./pages/Shop"));
+const loadShop = () => import("./pages/Shop");
+const Shop = lazyPage(loadShop);
 const Terms = lazyPage(() => import("./pages/Terms"));
 const loadUpload = () => import("./pages/Upload");
 const Upload = lazyPage(loadUpload);
@@ -109,6 +110,12 @@ function App() {
   const userId = session?.user.id;
   const unread = useUnreadCount(userId);
   const tour = useTour();
+  const touring = tour !== null;
+  // The tour visits these pages one after another: have their code ready, so each step doesn't wait on a download
+  useEffect(() => {
+    if (!touring) return;
+    for (const load of [loadCalendar, loadUpload, loadStudyBuddy, loadShop]) load().catch(() => {});
+  }, [touring]);
   // A tour left running when someone logs out isn't the next person's to finish. Only when the account really
   // changes (not a cleanup, which development's double mount also runs)
   const tourUser = useRef(userId);
@@ -234,7 +241,7 @@ function App() {
       {session && <CoinsHost />}
       {/* A new account's first visit: the welcome card (hidden while the tour it starts is running) */}
       {session && needsWelcome(session.user) && !tour && <Welcome user={session.user} />}
-      {/* Then the guided tour through each page, which "Replay the tour" in the account menu runs again */}
+      {/* Then the guided tour through each page, once */}
       {session && <Tour user={session.user} />}
       {/* Only draw anything while the Stardust, Storm, Bat Flock or a First Love theme is on */}
       <StardustShine />

@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import type { User } from "@supabase/supabase-js";
 import { reloadMe, unnamed, useMe } from "../lib/avatar";
+import { openCoins } from "../lib/coinsSheet";
 import { MAX_DISPLAY_NAME, cleanName, nameProblem } from "../lib/displayName";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 import { goToStep, stopTour, TOUR, useTour, type TourStep } from "../lib/tour";
@@ -19,51 +20,53 @@ import { markWelcomed } from "../lib/welcome";
 import { useDialog } from "../lib/useDialog";
 import { useIsPhone } from "../lib/useIsPhone";
 
-// The guided tour (lib/tour.ts has the steps): it goes to each step's page itself, the page dims, and a ring lights
-// up the one thing on it, with a card next to it saying what it's for. Next, Back, Skip (or Escape) to stop. The
-// last card sends a new account to its first upload; the starter quests carry on from there.
+// The guided tour (lib/tour.ts has the steps). It goes to each step's page itself, dims it, and lights up the one
+// thing on it, with a card at the top or bottom of the screen, whichever is away from it. The card shows the moment
+// a step starts; the light lands as soon as what it points at is on the page and has stopped moving, so a page
+// that's still loading other parts never holds it up. Next, Back, Skip (or Escape) to stop. The last card sends a
+// new account to its first upload, or to its quests.
 //
-// Each step waits for its page to be ready: the page's code and data load after it opens, and anything else open
-// over it must close first, so the ring never lands on a loading placeholder or under a popup. A step whose target
-// isn't there once the page has loaded (the course library before anyone shared a syllabus), or is covered by
-// something, is skipped rather than pointing at nothing. Nothing on the page can be clicked while a card is up.
+// Kept light on purpose, because it runs over everything, theme effects included: the dimming is four plain panels
+// around the lit part, moved only with transforms, so moving the light never repaints the screen, and where the lit
+// part is gets checked on scroll and resize, not every frame.
 
-const RING_PAD = 6;
-const CARD_GAP = 12;
-const EDGE = 12;
-// Room for the sticky top bar when scrolling a tall target's top into view
-const TOP_BAR = 96;
-// How often to look for the page being ready, how many looks in a row it has to stay ready (parts of a page load at
-// different times), and how long to wait for that before going ahead anyway
-const POLL_MS = 150;
-const SETTLED_LOOKS = 3;
-const GIVE_UP_MS = 6000;
+const PAD = 6; // Room around the lit part
+const POLL_MS = 120; // How often to look for a step's target
+const SETTLE_LOOKS = 4; // Looks in a row with nothing loading before an optional step's target counts as missing
+const SETTLE_MS = 800; // How long the light follows its target every frame, while the page slides in and settles
+const GIVE_UP_MS = 6000; // How long to keep looking for a target before leaving the card on its own
+const TOP_BAR = 96; // Room for the sticky top bar when scrolling a tall target's top into view
+
+// Where the lit part is, and for which step. It never slides between targets: mid-slide the panels' edges land on
+// fractions of a pixel and show as faint lines, so it opens where it goes and the ring fades in.
+type Hole = { at: number; x: number; y: number; w: number; h: number };
 
 export default function Tour({ user }: { user: User }) {
   const tour = useTour();
   if (!tour) return null;
-  return <TourRun user={user} at={tour.step} replay={tour.replay} />;
+  return <TourRun user={user} at={tour.step} />;
 }
 
-function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean }) {
+function TourRun({ user, at }: { user: User; at: number }) {
   const navigate = useNavigate();
   const step = TOUR[at];
   const last = at === TOUR.length - 1;
-  // Which way we're going, so a step that can't be shown is skipped in that direction
-  const direction = useRef<1 | -1>(1);
-  // The target's place on screen, and whether it's been checked as visible (so the card doesn't flash first)
-  const [target, setTarget] = useState<Element | null>(null);
-  const [rect, setRect] = useState<DOMRect | null>(null);
-  const [ready, setReady] = useState(false);
-  // Waiting for something else that's open to close
-  const [paused, setPaused] = useState(false);
-  const card = useRef<HTMLDivElement>(null);
-  const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
   const isPhone = useIsPhone();
   const titleId = useId();
   const bodyId = useId();
-
-  const showing = ready && !!rect;
+  const card = useRef<HTMLDivElement>(null);
+  // Which way we're going, so an optional step that isn't there is skipped in that direction
+  const direction = useRef<1 | -1>(1);
+  // What's lit up and where it is on screen, each kept with its step, so a new step starts with nothing lit (the
+  // whole page dimmed) without resetting anything
+  const [found, setFound] = useState<{ at: number; el: Element } | null>(null);
+  const [lit, setLit] = useState<Hole | null>(null);
+  const target = found?.at === at ? found.el : null;
+  const hole = lit?.at === at ? lit : null;
+  // Something else is open (the account menu, search): stand aside until it closes
+  const [paused, setPaused] = useState(false);
+  const [view, setView] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  const [cardHeight, setCardHeight] = useState(0);
 
   // Email signups have no first name, so classmates would see "Classmate": the Classmates step asks for one
   const me = useMe();
@@ -85,15 +88,13 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
     (next: number) => {
       direction.current = next < at ? -1 : 1;
       if (next >= TOUR.length) return finish();
-      setTarget(null);
-      setReady(false);
       goToStep(Math.max(next, 0));
     },
     [at, finish],
   );
 
-  // This step can't be shown: carry on the way we were going. Going back past the first, go forward instead, so
-  // the tour never sits with nothing to show. Held in a ref so the page re-rendering doesn't restart the wait.
+  // An optional step that isn't there: on the way we were going. Back past the first goes forward instead.
+  // In a ref, so the step's search below doesn't restart when this changes.
   const skip = useRef(() => {});
   useLayoutEffect(() => {
     skip.current = () => {
@@ -104,99 +105,131 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
 
   const { ref } = useDialog({ onEscape: () => finish(), onBackdrop: () => {} });
 
-  // Each step: go to its page, wait for it to load, then find what to light up
+  // Each step: go to its page, then look for its target. Lit the moment it's there; the light follows it while the
+  // page slides in and settles (below)
   useEffect(() => {
-    if (window.location.pathname !== step.to) navigate(step.to);
+    if (step.to && window.location.pathname !== step.to) navigate(step.to);
     let started = Date.now();
-    let looks = 0;
+    let quiet = 0;
     const timer = setInterval(() => {
-      // Something else is open (the account menu, search): wait for it to close, with the page undimmed so it can
-      // be used, and without counting the time
       const blocked = popupOpen();
       setPaused(blocked);
       if (blocked) {
+        // Its time doesn't count
         started = Date.now();
-        looks = 0;
         return;
       }
-      // Something on the page is taking long (a part that never finishes loading): light up the target if it's
-      // there anyway, rather than skip a step that can be shown
-      if (Date.now() - started > GIVE_UP_MS) {
-        clearInterval(timer);
-        const el = window.location.pathname === step.to ? findStepTarget(step) : null;
-        return el ? setTarget(el) : skip.current();
-      }
-      // Still loading (placeholders up, or a part that's coming), somewhere else, or something else is open
-      const loading = document.querySelector(".skel, [data-tour-loading]");
-      if (window.location.pathname !== step.to || document.visibilityState !== "visible" || loading) {
-        looks = 0;
-        return;
-      }
-      if (++looks < SETTLED_LOOKS) return;
-      clearInterval(timer);
+      if (step.to && window.location.pathname !== step.to) return;
       const el = findStepTarget(step);
-      if (el) setTarget(el);
-      else skip.current();
+      if (el) {
+        clearInterval(timer);
+        setFound({ at, el });
+        return;
+      }
+      quiet = document.querySelector(".skel, [data-tour-loading]") ? 0 : quiet + 1;
+      // An optional step is skipped once the page has finished loading without it. Any other step keeps looking
+      // for a while, with its card up on its own.
+      if (step.optional && quiet >= SETTLE_LOOKS) {
+        clearInterval(timer);
+        skip.current();
+      } else if (Date.now() - started > GIVE_UP_MS) {
+        clearInterval(timer);
+        if (step.optional) skip.current();
+      }
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [step, navigate]);
+  }, [at, step, navigate]);
 
-  // Once found: bring it into view, and check nothing is covering it before showing the card
+  // Once found: bring it into view, then keep the light on it. Every frame while its page slides in and settles,
+  // then only when something happens (a scroll, a resize, the page changing size as a part above it loads)
   useEffect(() => {
     if (!target) return;
-    const box = target.getBoundingClientRect();
-    const behavior = reducedMotion() ? "auto" : "smooth";
-    // Something taller than most of the screen (the calendar, the shop's items): its top in view, below the top
-    // bar, rather than centred with its top cut off
+    let el = target;
+    const box = el.getBoundingClientRect();
+    const behavior: ScrollBehavior = reducedMotion() ? "auto" : "smooth";
+    // Taller than most of the screen (the calendar, the shop): its top in view below the top bar, not its middle
     const tall = box.height > window.innerHeight * 0.6;
     const inView = tall
       ? box.top >= TOP_BAR && box.top <= window.innerHeight * 0.4
-      : box.top >= EDGE && box.bottom <= window.innerHeight - EDGE;
+      : box.top >= 8 && box.bottom <= window.innerHeight - 8;
     if (!inView && tall) window.scrollTo({ top: window.scrollY + box.top - TOP_BAR, behavior });
-    else if (!inView) target.scrollIntoView({ block: "center", behavior });
-    const check = setTimeout(
-      () => {
-        if (covered(target)) skip.current();
-        else setReady(true);
-      },
-      inView ? 0 : 450,
-    );
-    return () => clearTimeout(check);
-  }, [target]);
+    else if (!inView) el.scrollIntoView({ block: "center", behavior });
 
-  // Follow the target while it moves (a smooth scroll, the page settling, the window resizing)
-  useEffect(() => {
-    if (!target) return;
+    const began = performance.now();
     let frame = 0;
-    let lastKey = "";
-    const follow = () => {
-      if (target.isConnected) {
-        const box = target.getBoundingClientRect();
-        const key = `${box.left}|${box.top}|${box.width}|${box.height}`;
-        if (key !== lastKey) {
-          lastKey = key;
-          setRect(box);
-        }
+    const measure = () => {
+      frame = 0;
+      // Redrawn by its page (the coin pill is, each time coins come in): find it again
+      if (!el.isConnected) {
+        const again = findStepTarget(step);
+        if (!again) return;
+        el = again;
+        observer.disconnect();
+        observer.observe(el);
       }
-      frame = requestAnimationFrame(follow);
+      const b = el.getBoundingClientRect();
+      const next = {
+        at,
+        x: Math.round(b.left - PAD),
+        y: Math.round(b.top - PAD),
+        w: Math.round(b.width + PAD * 2),
+        h: Math.round(b.height + PAD * 2),
+      };
+      setLit((h) =>
+        h && h.at === at && h.x === next.x && h.y === next.y && h.w === next.w && h.h === next.h ? h : next,
+      );
+      setView((v) =>
+        v.w === window.innerWidth && v.h === window.innerHeight ? v : { w: window.innerWidth, h: window.innerHeight },
+      );
     };
-    frame = requestAnimationFrame(follow);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
+    // At most once a frame, and only when something happened
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    let settling = 0;
+    const settle = () => {
+      measure();
+      if (performance.now() - began < SETTLE_MS) settling = requestAnimationFrame(settle);
+    };
+    const observer = new ResizeObserver(soon);
+    observer.observe(el);
+    // The page growing or shrinking moves what's under it
+    const page = new ResizeObserver(soon);
+    page.observe(document.body);
+    // Capture, so a column that scrolls on its own (Classmates' chats) counts too
+    window.addEventListener("scroll", soon, { capture: true, passive: true });
+    window.addEventListener("resize", soon);
+    // Something above it changing size moves it without a scroll or a resize
+    const slow = setInterval(soon, 400);
+    settling = requestAnimationFrame(settle);
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(settling);
+      observer.disconnect();
+      page.disconnect();
+      window.removeEventListener("scroll", soon, { capture: true });
+      window.removeEventListener("resize", soon);
+      clearInterval(slow);
+    };
+  }, [target, step, at]);
 
-  // The card's size, to place it next to the target without running off the screen
+  // Keep the dimming right when the window changes size with nothing lit up
+  useEffect(() => {
+    const onResize = () => setView({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // The card's height, to tell whether it fits above or below the lit part
   useLayoutEffect(() => {
     const el = card.current;
-    if (!el) return;
-    const { offsetWidth: width, offsetHeight: height } = el;
-    setCardSize((size) => (size.width === width && size.height === height ? size : { width, height }));
-  }, [at, ready, isPhone, askName, nameError]);
+    if (el) setCardHeight(el.offsetHeight);
+  }, [at, askName, nameError, isPhone]);
 
-  // The card mounts hidden while the first page loads, so autoFocus wouldn't do it: focus the name field or the main
-  // button each time a card shows
+  // Focus the name field or the main button on each card, so Enter goes on
   useEffect(() => {
-    if (showing) card.current?.querySelector<HTMLElement>("[data-tour-focus]")?.focus();
-  }, [showing, at]);
+    if (!paused) card.current?.querySelector<HTMLElement>("[data-tour-focus]")?.focus();
+  }, [at, paused, askName]);
 
   // Next, saving the name first if one was typed. Saved as the account's full_name, where Google puts its name and
   // where study_buddy_first_name() looks, so it isn't a display name and doesn't start the once-a-week limit.
@@ -208,9 +241,7 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
       const problem = nameProblem(clean);
       if (problem) return setNameError(problem);
       setSaving(true);
-      const { error } = await supabase.auth.updateUser({
-        data: { full_name: clean },
-      });
+      const { error } = await supabase.auth.updateUser({ data: { full_name: clean } });
       setSaving(false);
       if (error) return setNameError("Couldn't save your name. Try again, or leave it for now.");
       reloadMe();
@@ -218,21 +249,36 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
     go(at + 1);
   }
 
-  const ring: CSSProperties | undefined =
-    showing && rect
-      ? {
-          left: rect.left - RING_PAD,
-          top: rect.top - RING_PAD,
-          width: rect.width + RING_PAD * 2,
-          height: rect.height + RING_PAD * 2,
-        }
-      : undefined;
+  // The dimming: four plain panels around the lit part, moved with transforms (the two beside it also take its
+  // height; stretching a thin one with a transform blurs its edges into a visible line). With nothing lit, a hole of no size in the middle, so the panels cover everything.
+  const { w: vw, h: vh } = view;
+  const hx = hole ? Math.max(hole.x, 0) : vw / 2;
+  const hy = hole ? Math.max(hole.y, 0) : vh / 2;
+  const hw = hole ? Math.max(Math.min(hole.x + hole.w, vw) - hx, 0) : 0;
+  const hh = hole ? Math.max(Math.min(hole.y + hole.h, vh) - hy, 0) : 0;
+  const panels: CSSProperties[] = [
+    { width: vw, height: vh, transform: `translate3d(0, ${hy - vh}px, 0)` },
+    { width: vw, height: vh, transform: `translate3d(0, ${hy + hh}px, 0)` },
+    { width: vw, height: hh, transform: `translate3d(${hx - vw}px, ${hy}px, 0)` },
+    { width: vw, height: hh, transform: `translate3d(${hx + hw}px, ${hy}px, 0)` },
+  ];
+  const ring: CSSProperties | undefined = hole
+    ? { width: hole.w, height: hole.h, transform: `translate3d(${hole.x}px, ${hole.y}px, 0)` }
+    : undefined;
+
+  // The card goes where there's room: below the lit part, else above it, else at the bottom over it
+  const gap = 12;
+  const room = { above: hole ? hole.y - gap : vh, below: hole ? vh - (hole.y + hole.h) - gap : vh };
+  const atTop = !!hole && room.below < cardHeight + gap && room.above > room.below;
 
   return createPortal(
-    // While the next page loads the page is dimmed but still takes clicks, so a popup that opens meanwhile can be
-    // closed. Once the card is up, the layer takes every click so nothing changes under it.
-    <div className={`tour-layer${showing ? "" : " is-waiting"}${paused && !showing ? " is-paused" : ""}`}>
-      <div className={`tour-ring${showing ? "" : " is-waiting"}`} style={ring} aria-hidden="true" />
+    <div className={`tour-layer${paused ? " is-paused" : ""}`}>
+      {/* Takes every click, so nothing on the page changes under the card */}
+      <div className="tour-block" />
+      {panels.map((style, i) => (
+        <div key={i} className="tour-dim" style={style} aria-hidden="true" />
+      ))}
+      <div className={`tour-ring${hole ? "" : " is-hidden"}`} style={ring} aria-hidden="true" />
       <div
         ref={(el) => {
           ref.current = el;
@@ -240,11 +286,10 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
         }}
         tabIndex={-1}
         role="dialog"
-        aria-modal={showing}
+        aria-modal={!paused}
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className={`tour-card${isPhone ? " is-docked" : ""}${showing ? "" : " is-waiting"}`}
-        style={rect ? placeCard(rect, cardSize, isPhone) : undefined}
+        className={`tour-card${atTop ? " is-top" : ""}${isPhone ? " is-phone" : ""}`}
       >
         {/* A form so Enter in the name field goes on, like Next */}
         <form onSubmit={next}>
@@ -281,35 +326,32 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
           </div>
           <div className="tour-actions">
             {last ? (
-              replay ? (
-                <>
-                  <span className="flex-1" />
-                  <button type="button" className="btn btn-sm" onClick={() => go(at - 1)}>
-                    Back
-                  </button>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => finish()} data-tour-focus>
-                    Done
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button type="button" className="btn btn-quiet btn-sm" onClick={() => finish()}>
-                    Look around first
-                  </button>
-                  <span className="flex-1" />
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => finish("/upload")}
-                    data-tour-focus
-                  >
-                    Add my first course
-                  </button>
-                </>
-              )
+              <>
+                <button type="button" className="btn btn-sm" onClick={() => go(at - 1)}>
+                  Back
+                </button>
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={() => {
+                    finish();
+                    openCoins("quests");
+                  }}
+                >
+                  See my quests
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => finish("/upload")}
+                  data-tour-focus
+                >
+                  Add my first course
+                </button>
+              </>
             ) : (
               <>
-                {/* "Replay the tour" in the account menu brings it back */}
                 <button type="button" className="btn btn-quiet btn-sm" onClick={() => finish()}>
                   Skip
                 </button>
@@ -363,65 +405,4 @@ function popupOpen(): boolean {
   return false;
 }
 
-// Is something else on top of the middle of the target's part on screen (a chat over the page on a phone)? The part
-// on screen, so a target taller than the screen isn't tested at its very bottom, under the phone's bottom tabs.
-function covered(el: Element): boolean {
-  const box = el.getBoundingClientRect();
-  const left = Math.max(box.left, 0);
-  const right = Math.min(box.right, window.innerWidth);
-  const top = Math.max(box.top, 0);
-  const bottom = Math.min(box.bottom, window.innerHeight);
-  const x = Math.min(Math.max((left + right) / 2, 1), window.innerWidth - 1);
-  const y = Math.min(Math.max((top + bottom) / 2, 1), window.innerHeight - 1);
-  const hit = document.elementsFromPoint(x, y).find((h) => !h.closest(".tour-layer"));
-  return !!hit && !el.contains(hit) && !hit.contains(el);
-}
-
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-// Computers: next to the target without covering it: under it if there's room, else above, else to its right or
-// left (a tall column like Classmates' course spaces only has room beside it), lined up with it and kept on screen.
-// With no room anywhere (a target nearly as big as the screen, like the calendar), wherever there's the most.
-// Phones: docked to the top or bottom of the screen, whichever is away from the target, at full width.
-function placeCard(rect: DOMRect, size: { width: number; height: number }, docked: boolean): CSSProperties {
-  if (docked) {
-    return rect.top + rect.height / 2 > window.innerHeight / 2
-      ? { top: "calc(env(safe-area-inset-top) + 12px)" }
-      : { bottom: "calc(env(safe-area-inset-bottom) + 12px)" };
-  }
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const room = {
-    below: vh - rect.bottom - RING_PAD - CARD_GAP - EDGE,
-    above: rect.top - RING_PAD - CARD_GAP - EDGE,
-    right: vw - rect.right - RING_PAD - CARD_GAP - EDGE,
-    left: rect.left - RING_PAD - CARD_GAP - EDGE,
-  };
-  const centredX = rect.left + rect.width / 2 - size.width / 2;
-  // Beside a target: level with its top, so the card reads next to where it starts
-  const besideY = rect.top - RING_PAD;
-  const places = {
-    below: { top: rect.bottom + RING_PAD + CARD_GAP, left: centredX },
-    above: {
-      top: rect.top - RING_PAD - CARD_GAP - size.height,
-      left: centredX,
-    },
-    right: { top: besideY, left: rect.right + RING_PAD + CARD_GAP },
-    left: { top: besideY, left: rect.left - RING_PAD - CARD_GAP - size.width },
-  };
-  const fits = {
-    below: room.below >= size.height,
-    above: room.above >= size.height,
-    right: room.right >= size.width,
-    left: room.left >= size.width,
-  };
-  const order = ["below", "above", "right", "left"] as const;
-  // How much of the card a side has room for
-  const share = (s: (typeof order)[number]) => room[s] / (s === "below" || s === "above" ? size.height : size.width);
-  const side = order.find((s) => fits[s]) ?? order.reduce((best, s) => (share(s) > share(best) ? s : best));
-  const { top, left } = places[side];
-  return {
-    top: Math.min(Math.max(top, EDGE), vh - size.height - EDGE),
-    left: Math.min(Math.max(left, EDGE), vw - size.width - EDGE),
-  };
-}
