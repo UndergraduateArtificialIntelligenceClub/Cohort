@@ -33,13 +33,13 @@ import { useIsPhone } from "../lib/useIsPhone";
 const PAD = 6; // Room around the lit part
 const POLL_MS = 120; // How often to look for a step's target
 const SETTLE_LOOKS = 4; // Looks in a row with nothing loading before an optional step's target counts as missing
+const SETTLE_MS = 800; // How long the light follows its target every frame, while the page slides in and settles
 const GIVE_UP_MS = 6000; // How long to keep looking for a target before leaving the card on its own
 const TOP_BAR = 96; // Room for the sticky top bar when scrolling a tall target's top into view
 
-// Where the lit part is, for which step. glide: it just moved to a new target, so it slides there; after that it
-// follows scrolling exactly, without lagging behind.
-type Hole = { at: number; x: number; y: number; w: number; h: number; glide: boolean };
-const GLIDE_MS = 350;
+// Where the lit part is, and for which step. It never slides between targets: mid-slide the panels' edges land on
+// fractions of a pixel and show as faint lines, so it opens where it goes and the ring fades in.
+type Hole = { at: number; x: number; y: number; w: number; h: number };
 
 export default function Tour({ user }: { user: User }) {
   const tour = useTour();
@@ -105,11 +105,11 @@ function TourRun({ user, at }: { user: User; at: number }) {
 
   const { ref } = useDialog({ onEscape: () => finish(), onBackdrop: () => {} });
 
-  // Each step: go to its page, then look for its target until it's there and has stopped moving
+  // Each step: go to its page, then look for its target. Lit the moment it's there; the light follows it while the
+  // page slides in and settles (below)
   useEffect(() => {
     if (step.to && window.location.pathname !== step.to) navigate(step.to);
     let started = Date.now();
-    let lastKey = "";
     let quiet = 0;
     const timer = setInterval(() => {
       const blocked = popupOpen();
@@ -122,17 +122,10 @@ function TourRun({ user, at }: { user: User; at: number }) {
       if (step.to && window.location.pathname !== step.to) return;
       const el = findStepTarget(step);
       if (el) {
-        const box = el.getBoundingClientRect();
-        const key = `${Math.round(box.left)}|${Math.round(box.top)}|${Math.round(box.width)}|${Math.round(box.height)}`;
-        // The same place two looks in a row: done loading in, light it up
-        if (key === lastKey) {
-          clearInterval(timer);
-          setFound({ at, el });
-        }
-        lastKey = key;
+        clearInterval(timer);
+        setFound({ at, el });
         return;
       }
-      lastKey = "";
       quiet = document.querySelector(".skel, [data-tour-loading]") ? 0 : quiet + 1;
       // An optional step is skipped once the page has finished loading without it. Any other step keeps looking
       // for a while, with its card up on its own.
@@ -147,7 +140,8 @@ function TourRun({ user, at }: { user: User; at: number }) {
     return () => clearInterval(timer);
   }, [at, step, navigate]);
 
-  // Once found: bring it into view, then keep the light on it as the page scrolls, resizes or shifts
+  // Once found: bring it into view, then keep the light on it. Every frame while its page slides in and settles,
+  // then only when something happens (a scroll, a resize, the page changing size as a part above it loads)
   useEffect(() => {
     if (!target) return;
     let el = target;
@@ -180,18 +174,9 @@ function TourRun({ user, at }: { user: User; at: number }) {
         y: Math.round(b.top - PAD),
         w: Math.round(b.width + PAD * 2),
         h: Math.round(b.height + PAD * 2),
-        glide: performance.now() - began < GLIDE_MS,
       };
       setLit((h) =>
-        h &&
-        h.at === at &&
-        h.x === next.x &&
-        h.y === next.y &&
-        h.w === next.w &&
-        h.h === next.h &&
-        h.glide === next.glide
-          ? h
-          : next,
+        h && h.at === at && h.x === next.x && h.y === next.y && h.w === next.w && h.h === next.h ? h : next,
       );
       setView((v) =>
         v.w === window.innerWidth && v.h === window.innerHeight ? v : { w: window.innerWidth, h: window.innerHeight },
@@ -201,17 +186,27 @@ function TourRun({ user, at }: { user: User; at: number }) {
     const soon = () => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
+    let settling = 0;
+    const settle = () => {
+      measure();
+      if (performance.now() - began < SETTLE_MS) settling = requestAnimationFrame(settle);
+    };
     const observer = new ResizeObserver(soon);
     observer.observe(el);
+    // The page growing or shrinking moves what's under it
+    const page = new ResizeObserver(soon);
+    page.observe(document.body);
     // Capture, so a column that scrolls on its own (Classmates' chats) counts too
     window.addEventListener("scroll", soon, { capture: true, passive: true });
     window.addEventListener("resize", soon);
     // Something above it changing size moves it without a scroll or a resize
     const slow = setInterval(soon, 400);
-    soon();
+    settling = requestAnimationFrame(settle);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(settling);
       observer.disconnect();
+      page.disconnect();
       window.removeEventListener("scroll", soon, { capture: true });
       window.removeEventListener("resize", soon);
       clearInterval(slow);
@@ -254,8 +249,8 @@ function TourRun({ user, at }: { user: User; at: number }) {
     go(at + 1);
   }
 
-  // The dimming: four panels around the lit part, each a full-screen (or one pixel tall) block moved and stretched
-  // with a transform. With nothing lit, a hole of no size in the middle, so the panels cover everything.
+  // The dimming: four plain panels around the lit part, moved with transforms (the two beside it also take its
+  // height; stretching a thin one with a transform blurs its edges into a visible line). With nothing lit, a hole of no size in the middle, so the panels cover everything.
   const { w: vw, h: vh } = view;
   const hx = hole ? Math.max(hole.x, 0) : vw / 2;
   const hy = hole ? Math.max(hole.y, 0) : vh / 2;
@@ -264,11 +259,9 @@ function TourRun({ user, at }: { user: User; at: number }) {
   const panels: CSSProperties[] = [
     { width: vw, height: vh, transform: `translate3d(0, ${hy - vh}px, 0)` },
     { width: vw, height: vh, transform: `translate3d(0, ${hy + hh}px, 0)` },
-    { width: vw, height: 1, transform: `translate3d(${hx - vw}px, ${hy}px, 0) scaleY(${hh})` },
-    { width: vw, height: 1, transform: `translate3d(${hx + hw}px, ${hy}px, 0) scaleY(${hh})` },
+    { width: vw, height: hh, transform: `translate3d(${hx - vw}px, ${hy}px, 0)` },
+    { width: vw, height: hh, transform: `translate3d(${hx + hw}px, ${hy}px, 0)` },
   ];
-  // Slides to a new target (or closes up while the next page loads); follows scrolling exactly
-  const gliding = !hole || hole.glide;
   const ring: CSSProperties | undefined = hole
     ? { width: hole.w, height: hole.h, transform: `translate3d(${hole.x}px, ${hole.y}px, 0)` }
     : undefined;
@@ -279,7 +272,7 @@ function TourRun({ user, at }: { user: User; at: number }) {
   const atTop = !!hole && room.below < cardHeight + gap && room.above > room.below;
 
   return createPortal(
-    <div className={`tour-layer${paused ? " is-paused" : ""}${gliding ? " is-gliding" : ""}`}>
+    <div className={`tour-layer${paused ? " is-paused" : ""}`}>
       {/* Takes every click, so nothing on the page changes under the card */}
       <div className="tour-block" />
       {panels.map((style, i) => (

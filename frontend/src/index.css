@@ -11022,8 +11022,8 @@ em-emoji-picker {
    The guided tour (components/Tour.tsx, lib/tour.ts): the page dims, a ring lights up one real part of it, and a
    card at the top or bottom of the screen says what it's for. Outside any layer, like the welcome card, so it sits
    over everything, phones' bottom tabs included. The dimming is four panels moved only with transforms, so moving
-   the light never repaints the page underneath (a theme's effects keep running smoothly); they slide only while
-   the light moves to a new target (.is-gliding), and follow scrolling exactly otherwise.
+   the light never repaints the page underneath (a theme's effects keep running smoothly). They don't slide between
+   targets (mid-slide their edges blur into faint lines); the ring fades in instead.
    ========================================================= */
 .tour-layer {
   position: fixed;
@@ -11048,7 +11048,6 @@ em-emoji-picker {
   top: 0;
   left: 0;
   background: var(--scrim);
-  transform-origin: 0 0;
   pointer-events: none;
   will-change: transform;
 }
@@ -11066,18 +11065,6 @@ em-emoji-picker {
 
 .tour-ring.is-hidden {
   opacity: 0;
-}
-
-.tour-layer.is-gliding .tour-dim {
-  transition: transform 320ms var(--ease);
-}
-
-.tour-layer.is-gliding .tour-ring {
-  transition:
-    transform 320ms var(--ease),
-    width 320ms var(--ease),
-    height 320ms var(--ease),
-    opacity 180ms ease;
 }
 
 /* Docked to the bottom of the screen, or the top when the lit part is down there */
@@ -11172,8 +11159,7 @@ em-emoji-picker {
     animation: none !important;
   }
 
-  .tour-layer.is-gliding .tour-dim,
-  .tour-layer.is-gliding .tour-ring {
+  .tour-ring {
     transition: none;
   }
 }
