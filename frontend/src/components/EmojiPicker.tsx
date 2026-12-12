@@ -18,7 +18,13 @@ const HEIGHT = 435 + 76;
 
 let loading: Promise<[typeof import("emoji-mart"), unknown]> | null = null;
 const loadPicker = () =>
-  (loading ??= Promise.all([import("emoji-mart"), import("@emoji-mart/data").then((m) => m.default)]));
+  (loading ??= Promise.all([import("emoji-mart"), import("@emoji-mart/data").then((m) => m.default)]).catch(
+    (error: unknown) => {
+      // Offline, or a deploy replaced the file: the next open tries again instead of failing until a reload
+      loading = null;
+      throw error;
+    },
+  ));
 
 // emoji-mart's grid, in an element React doesn't manage
 function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {

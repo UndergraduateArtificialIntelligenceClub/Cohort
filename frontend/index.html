@@ -70,6 +70,20 @@
       href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap"
     />
     <title>Cohort</title>
+    <!-- What a shared link shows (iMessage, Instagram, Discord, Snapchat, search results). Without these, mycohort.ca
+         and every invite link (/i/...) showed as a bare "Cohort" with no picture. The picture is public/og.png, drawn
+         from scripts/og-image.html. Crawlers don't run the app, so every address gets this same preview. -->
+    <meta name="description" content="Upload a syllabus and Cohort puts every assignment, quiz and exam on one calendar. You check each date before it's saved. For University of Alberta students." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cohort" />
+    <meta property="og:title" content="Cohort: every deadline from your syllabi, on one calendar" />
+    <meta property="og:description" content="Upload a syllabus, check the dates, and find classmates in the same course. For University of Alberta students." />
+    <meta property="og:url" content="https://mycohort.ca/" />
+    <meta property="og:image" content="https://mycohort.ca/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Cohort: a syllabus's deadlines listed by course and date" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>
