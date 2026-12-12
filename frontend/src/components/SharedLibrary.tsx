@@ -104,8 +104,10 @@ function SharedLibrary({ disabled, onUse }: Props) {
     });
   }
 
-  // No login (Supabase not set up locally) or nothing shared yet: don't show an empty box
-  if (!supabaseConfigured || results === null) return null;
+  // No login (Supabase not set up locally) or nothing shared yet: don't show an empty box. While the list is still
+  // loading, an invisible marker tells the guided tour (components/Tour.tsx) to wait for this box before deciding it isn't there.
+  if (!supabaseConfigured) return null;
+  if (results === null) return <span data-tour-loading hidden />;
   if (results.length === 0 && !query && !error) return null;
 
   // Never fold away classmates' reports on something you shared
@@ -113,7 +115,7 @@ function SharedLibrary({ disabled, onUse }: Props) {
   const expanded = !isPhone || open || reportsOnMine;
 
   return (
-    <section aria-labelledby="library-heading" className="panel shared min-w-0">
+    <section aria-labelledby="library-heading" className="panel shared min-w-0" data-tour="upload-library">
       {isPhone ? (
         <button
           type="button"

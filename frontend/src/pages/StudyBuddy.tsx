@@ -70,7 +70,7 @@ function StudyBuddy({ userId }: { userId?: string }) {
   const [askNotify, setAskNotify] = useState(false);
   // Add a friend: my invite link, QR code and the scanner (components/FriendInvite.tsx)
   const [inviting, setInviting] = useState(false);
-  // An email account from before signup asked for a first name shows as "Classmate" until it picks one
+  // An email account that never gave a first name (it's optional on the tour) shows as "Classmate" until it picks one
   const me = useMe();
   const [naming, setNaming] = useState(false);
   const [notice, setNotice] = useState("");

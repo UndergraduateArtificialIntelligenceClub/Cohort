@@ -152,7 +152,7 @@ function AgendaList({
   );
 
   return (
-    <div className="agenda">
+    <div className="agenda" data-tour="calendar">
       {progress}
       {/* ---------- Hell week coming up ---------- */}
       {hell && (

@@ -223,7 +223,7 @@ function Shop() {
                   {RARITY_LABEL[tier.rarity]} <span>{tier.items.length}</span>
                 </h2>
               )}
-              <div className="shop-grid">
+              <div className="shop-grid" data-tour="shop-items">
                 {tier.items.map((item) => {
                   const price = priceOf(item.id);
                   const owned = shop?.owned.has(item.id) ?? false;

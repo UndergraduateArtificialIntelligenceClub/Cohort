@@ -265,6 +265,7 @@ function Upload() {
             pickFile(e.dataTransfer.files[0]);
           }}
           className={`panel dropzone${dragging ? " is-drag" : ""}`}
+          data-tour="upload-file"
         >
           <input
             type="file"

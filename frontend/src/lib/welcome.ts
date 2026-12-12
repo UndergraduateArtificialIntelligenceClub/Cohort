@@ -7,8 +7,12 @@ import { supabase, supabaseConfigured } from "./supabase";
 
 const NEW_FOR_MS = 14 * 86400000;
 const seenKey = (userId: string) => `cohort:welcomed:${userId}`;
+// Also kept for this session: the account takes a moment to save it, and storage can be blocked, and the welcome
+// card must not come back the moment the tour it started ends (App.tsx hides it only while the tour runs)
+const welcomedNow = new Set<string>();
 
 export function needsWelcome(user: User): boolean {
+  if (welcomedNow.has(user.id)) return false;
   if ((user.user_metadata as { welcomed_at?: string } | undefined)?.welcomed_at) return false;
   if (Date.now() - new Date(user.created_at).getTime() > NEW_FOR_MS) return false;
   try {
@@ -19,6 +23,7 @@ export function needsWelcome(user: User): boolean {
 }
 
 export function markWelcomed(user: User) {
+  welcomedNow.add(user.id);
   try {
     localStorage.setItem(seenKey(user.id), "1");
   } catch {

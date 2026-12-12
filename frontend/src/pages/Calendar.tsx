@@ -677,7 +677,7 @@ function Calendar() {
   // An empty calendar: what to do first. Computers show it where the sidebar goes, so the month is the same size
   // as on a full calendar; it used to sit above a grid stretched across the whole page. Phones show it above.
   const emptyCard = deadlines?.length === 0 && (
-    <div className={`empty${isPhone ? " mb-4" : " cal-empty"}`}>
+    <div className={`empty${isPhone ? " mb-4" : " cal-empty"}`} data-tour={isPhone ? "calendar" : undefined}>
       <h2 className="modal-title">No deadlines yet</h2>
       <p className="muted">
         Upload a syllabus and its deadlines show up here after you check them. You can also add events yourself, for
@@ -703,7 +703,7 @@ function Calendar() {
         <h1 className="page-title">Calendar</h1>
         <div className="page-actions">
           {isPhone && (
-            <div className="seg" role="group" aria-label="Calendar view">
+            <div className="seg" role="group" aria-label="Calendar view" data-tour="calendar-views">
               <Glider className="seg-glider" selector='[aria-pressed="true"]' />
               <button type="button" aria-pressed={view === "plan"} onClick={() => setView("plan")}>
                 Plan
@@ -880,7 +880,7 @@ function Calendar() {
         />
       ) : (
         <div className={isPhone ? undefined : "cal-layout"}>
-          <section className="panel cal-panel" aria-label="Month">
+          <section className="panel cal-panel" aria-label="Month" data-tour="calendar">
             {/* The label on the grid is hidden from screen readers (FullCalendar's week labels are), so say it here */}
             {hell && <p className="sr-only">{`${hellLabel}: ${weekLabel(hell.start)}`}</p>}
             <FullCalendar
