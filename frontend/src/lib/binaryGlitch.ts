@@ -1,4 +1,4 @@
-// The timing behind the Aura name (name-glitch, components/BinaryName.tsx): every so often a name corrupts into green
+// The timing behind the Matrix name (name-glitch, components/BinaryName.tsx): every so often a name corrupts into green
 // 0s and 1s for a moment, then comes back. No UI here.
 //
 // One shared timer drives every glitching name on screen, and only while at least one is moving and the tab is

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { startGlitch } from "../lib/binaryGlitch";
 
-// The Aura name (name-glitch, the secret badge's reward): every few seconds random letters corrupt into glowing green
+// The Matrix name (name-glitch, the secret badge's reward): every few seconds random letters corrupt into glowing green
 // 0s and 1s for a moment, then the name comes back. Each digit sits on top of the letter it replaces, so the name never
 // changes width. It only moves inside a .looks-live area (the chat header, a profile popup, Your profile, the shop),
 // like other moving looks, and never with Reduce motion; elsewhere it's the still name with its green edge.

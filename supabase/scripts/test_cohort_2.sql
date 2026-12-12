@@ -1,5 +1,6 @@
 -- Tests for the planner, stickers, chat cards (shared deadlines, study sessions), coins, quests, badges, the shop
--- and session reminders: supabase/migrations/20261216100000_planner.sql to 20261216140000_session_reminders.sql.
+-- and session reminders: supabase/migrations/20261216100000_planner.sql to 20261216140000_session_reminders.sql,
+-- and who can see a planned session (20270105100000_see_planned_sessions.sql).
 --
 -- How to run: after running those migrations, paste the whole file into Supabase → SQL Editor and run it, or
 -- `psql "$DATABASE_URL" -f supabase/scripts/test_cohort_2.sql`.
@@ -223,6 +224,11 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN
         RAISE NOTICE 'ok: who made a sticker is never shown';
     END;
+    -- Her chat's session card needs the session itself (20270105100000_see_planned_sessions.sql)
+    IF NOT EXISTS (SELECT 1 FROM public.study_sessions WHERE id = session AND place = 'Cameron Library')
+       OR NOT EXISTS (SELECT 1 FROM public.study_session_rsvps WHERE session_id = session AND user_id = a AND going) THEN
+        RAISE EXCEPTION 'FAIL: Bea can''t see the session planned in her chat, or that Ada is going';
+    END IF;
     INSERT INTO public.sticker_saves (sticker_id) VALUES (a_sticker);
     INSERT INTO public.study_message_reactions (message_id, sticker_id)
     VALUES ((SELECT id FROM public.study_messages WHERE content_kind = 'session' AND conversation_id = chat), a_sticker);

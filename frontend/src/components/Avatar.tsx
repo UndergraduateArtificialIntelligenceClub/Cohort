@@ -19,9 +19,11 @@ function Avatar({ name, look = DEFAULT_LOOK, size = "sm" }: { name: string; look
   }
 
   const hex = look.color === null ? undefined : PALETTE[look.color]?.hex;
-  // index.css tints the circle from --c: a pale wash of the color, with the letter in a dark shade of it
+  // index.css fills the circle with --c, solid. The letter is white on the darker colors and a deep shade of the
+  // color on the light ones (Gold, Sky, Teal...), where white wouldn't read.
   const style = hex ? ({ "--c": hex } as CSSProperties) : undefined;
-  const classes = `avatar${sizeClass}${hex ? " avatar-colored" : ""}${look.kind === "emoji" ? " avatar-emoji" : ""}`;
+  const tone = hex ? (isLight(hex) ? " avatar-colored is-light" : " avatar-colored") : "";
+  const classes = `avatar${sizeClass}${tone}${look.kind === "emoji" ? " avatar-emoji" : ""}`;
   // Array.from so a name starting with an accented or non-Latin letter keeps the whole character
   const text = look.kind === "emoji" ? look.emoji : (Array.from(name.trim())[0]?.toUpperCase() ?? "?");
   return (
@@ -29,6 +31,15 @@ function Avatar({ name, look = DEFAULT_LOOK, size = "sm" }: { name: string; look
       {text}
     </span>
   );
+}
+
+// Light enough that white text on it falls under about 3:1 (relative luminance over 0.2)
+function isLight(hex: string): boolean {
+  const channel = (i: number) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5) > 0.2;
 }
 
 export default Avatar;

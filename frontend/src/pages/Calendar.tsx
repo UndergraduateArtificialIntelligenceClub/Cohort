@@ -1120,16 +1120,25 @@ function Calendar() {
             // From the list's own copy: the popup's can be older (opened just before a drag was undone)
             const current = deadlines?.find((d) => d.id === selectedDeadline.id) ?? selectedDeadline;
             const done = !current.done;
-            const updated = { ...current, done, done_at: done ? new Date().toISOString() : null };
+            // Like the sidebar's tick: nothing for one added after it was due, which counts as on time
+            const updated = { ...current, done, done_at: done && !addedAfterDue(current) ? new Date().toISOString() : null };
             replaceDeadline(updated);
+            let rewardId = 0;
             if (done) {
               startPop(updated.id!);
-              celebrate(updated);
+              rewardId = celebrate(updated);
             } else if (poppingNow.current.has(updated.id!)) {
               stopPop(updated.id!);
             }
             try {
               await setDone(updated.id!, done);
+              // The same coins, badge and quest news as the sidebar's tick (toggleDone). Ticking here used to pay
+              // without saying so, and left the coin pill on the old balance until a reload.
+              if (done) payOut(rewardId, current);
+              else {
+                coinsAfter().catch(() => {});
+                refreshQuestsReady();
+              }
             } catch (e) {
               // Same as the sidebar's tick: a failed tick stops its cross-off at once
               if (done) stopPop(updated.id!);

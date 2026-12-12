@@ -10,8 +10,8 @@ import NameEditor from "./NameEditor";
 import Sheet from "./Sheet";
 
 // "Your profile" on Manage account: how classmates see you in a chat (your picture with its frame, your name in
-// its color and font, your title and pinned badges), with a way to change your name and which badges are pinned. The full badge
-// grid and the shop stay in the Locker; this links there.
+// its color, your title and pinned badges), with a way to change your name and which badges are pinned. Wearing things
+// and the full badge grid are in the Locker; this links there.
 export default function ProfileCard() {
   const me = useMe();
   const look = useLook();
@@ -79,7 +79,7 @@ export default function ProfileCard() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Link to="/locker?tab=shop" className="btn btn-sm">
+        <Link to="/locker" className="btn btn-sm">
           Edit your look <IconArrowRight size={14} />
         </Link>
         <Link to="/locker?tab=badges" className="btn btn-sm btn-quiet">
@@ -87,8 +87,8 @@ export default function ProfileCard() {
         </Link>
       </div>
       <p className="muted mt-3 text-xs">
-        People you share a chat with see your frame, name color, font, title and pinned badges. Your theme and confetti are
-        only for you.
+        People you share a chat with see your frame, name color, title and pinned badges. Your theme and app font are only
+        for you.
       </p>
 
       {naming && <NameEditor onClose={() => setNaming(false)} />}

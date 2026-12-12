@@ -5,7 +5,7 @@ import { useLogOut } from "../lib/logout";
 import { setTheme, useTheme, type Theme } from "../lib/theme";
 import { useIsPhone } from "../lib/useIsPhone";
 import Avatar from "./Avatar";
-import { IconLogout, IconMonitor, IconMoon, IconSparkle, IconSun, IconUserCircle } from "./Icons";
+import { IconLogout, IconMonitor, IconMoon, IconSun, IconUserCircle } from "./Icons";
 import Sheet from "./Sheet";
 import Glider from "./Glider";
 
@@ -17,9 +17,10 @@ const THEMES: { value: Theme; icon: ReactNode; title: string }[] = [
 
 // The account button at the right of the top bar: your picture, plus your email on desktop.
 // It opens a short menu: Manage account (your bio, notifications and deleting your account, on pages/Account.tsx),
-// Replay the tour (the welcome cards and every tab's tips again, lib/tour.ts), then Log out, and under them light or dark mode (System follows the device, and is the default). The Terms and Privacy links are in the footer at the bottom of every page (#61).
+// then Log out, and under them light or dark mode (System follows the device, and is the default). Shop themes are worn
+// from the Locker, not here. The Terms and Privacy links are in the footer at the bottom of every page (#61).
 // Desktop shows the menu as a dropdown under the button; phones show it as a bottom sheet.
-function AccountMenu({ email, onReplayTour }: { email: string | undefined; onReplayTour?: () => void }) {
+function AccountMenu({ email }: { email: string | undefined }) {
   const [open, setOpen] = useState(false);
   const me = useMe();
   const isPhone = useIsPhone();
@@ -43,21 +44,6 @@ function AccountMenu({ email, onReplayTour }: { email: string | undefined; onRep
           Manage account
         </button>
       </li>
-      {onReplayTour && (
-        <li>
-          <button
-            type="button"
-            className="sheet-item"
-            onClick={() => {
-              close();
-              onReplayTour();
-            }}
-          >
-            <IconSparkle size={20} />
-            Replay the tour
-          </button>
-        </li>
-      )}
       <li>
         <button type="button" className="sheet-item" onClick={logOut} disabled={loggingOut}>
           {loggingOut ? (
@@ -73,8 +59,8 @@ function AccountMenu({ email, onReplayTour }: { email: string | undefined; onRep
     </ul>
   );
 
-  const themes = (
-    <div className="seg account-theme" role="group" aria-label="Theme">
+  const modes = (
+    <div className="seg account-theme" role="group" aria-label="Light or dark">
       <Glider className="seg-glider" selector='[aria-pressed="true"]' />
       {THEMES.map((t) => (
         <button
@@ -112,12 +98,12 @@ function AccountMenu({ email, onReplayTour }: { email: string | undefined; onRep
           <Sheet title="Account" showTitle={false} onClose={close}>
             {email && <p className="muted mb-2 truncate text-xs">Signed in as {email}</p>}
             {items}
-            {themes}
+            {modes}
           </Sheet>
         ) : (
           <Dropdown onClose={close}>
             {items}
-            {themes}
+            {modes}
           </Dropdown>
         ))}
     </div>

@@ -137,8 +137,8 @@ function WelcomeCard({ user, onDone }: { user: User; onDone: () => void }) {
       title: <>Get paid for being on time.</>,
       body: (
         <>
-          Tick things off on time to earn coins and keep your streak going. Spend coins in the Locker on themes,
-          frames and fonts, and collect badges along the way.
+          Tick things off on time to earn coins and keep your streak going. Tap your coins for this week's quests,
+          spend them in the shop on themes and frames, and collect badges in your Locker.
         </>
       ),
     },

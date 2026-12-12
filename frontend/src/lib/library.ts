@@ -42,7 +42,7 @@ async function myId(): Promise<string | undefined> {
 
 // The ids of the entries I shared. Before the privacy migration is run the database has no function for it,
 // and the column it replaces can still be read, so that's used instead.
-async function myEntries(): Promise<Set<string>> {
+export async function myEntries(): Promise<Set<string>> {
   const { data, error } = await supabase.rpc("my_library_entries");
   if (!error) return new Set((data as string[] | null) ?? []);
   if (error.code !== NO_FUNCTION) throw new Error(`Couldn't check which entries are yours: ${error.message}`);

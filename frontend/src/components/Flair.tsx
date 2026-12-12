@@ -1,10 +1,10 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BADGES, badgeMeta, type BadgeKey } from "../lib/coins";
-import { fontStyle, itemById, loadFont, type Flair } from "../lib/shop";
+import { itemById, type Flair } from "../lib/shop";
 import BinaryName from "./BinaryName";
 
 // How someone's looks from the shop show next to their first name (lib/shop.ts): a frame around their picture,
-// their name in a color and font, a title under it, and up to 3 pinned badges. With no flair, everything looks
+// their name in a color, a title under it, and up to 3 pinned badges. With no flair, everything looks
 // exactly as before.
 
 // A frame around an avatar (or anything round). Moving frames only move inside a .looks-live area (index.css), so a
@@ -14,8 +14,7 @@ export function Framed({ frame, children }: { frame: string | null | undefined; 
   return <span className={`framed ${frame}`}>{children}</span>;
 }
 
-// Someone's first name in their color and font, with their title under it when `withTitle`. The font is only for
-// the name: titles always use the app's own font, so they stay readable.
+// Someone's first name in their color, with their title under it when `withTitle`.
 export function FlairName({
   name,
   flair,
@@ -27,15 +26,12 @@ export function FlairName({
   withTitle?: boolean;
   className?: string;
 }) {
-  const font = itemById(flair?.font);
-  loadFont(font);
-  const style: CSSProperties | undefined = font?.family ? fontStyle(font) : undefined;
   const color = flair?.name_color && itemById(flair.name_color) ? flair.name_color : "";
   const title = itemById(flair?.title)?.text;
   return (
     <>
-      <span className={`${className} ${color}`.trim()} style={style}>
-        {/* Aura, the secret badge's name, corrupts into 0s and 1s */}
+      <span className={`${className} ${color}`.trim()}>
+        {/* Matrix, the secret badge's name, corrupts into 0s and 1s */}
         {color === "name-glitch" ? <BinaryName name={name} /> : name}
       </span>
       {withTitle && title && (
@@ -62,7 +58,8 @@ export function BadgeMark({
   const glyph = badge === "first-100" && number ? String(number) : meta.glyph;
   return (
     <span
-      className={`badge-mark tier-${meta.tier}${locked ? " is-locked" : ""}`}
+      // is-long: a three-digit member number ("100") is set a little smaller so it clears First 100's inner edge
+      className={`badge-mark tier-${meta.tier}${locked ? " is-locked" : ""}${glyph.length >= 3 ? " is-long" : ""}`}
       style={{ "--bs": `${size}px` } as CSSProperties}
       aria-hidden="true"
     >
