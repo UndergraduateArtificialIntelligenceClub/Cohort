@@ -78,6 +78,16 @@ function Login() {
     window.history.replaceState(null, "", url);
   }, []);
 
+  // Back from Google's page without signing in: the browser shows this page as it was left (its back/forward
+  // cache), with "Opening Google…" still spinning and every button disabled until a refresh. Put it back as new.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(null);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
   async function signInWithGoogle() {
     setMessage(null);
     setBusy("google");
