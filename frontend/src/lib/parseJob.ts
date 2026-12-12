@@ -40,6 +40,10 @@ function subscribe(onChange: () => void) {
   return () => listeners.delete(onChange);
 }
 
+// A syllabus is being read, or its result is waiting for the Upload page. Reloading now would lose it
+// (lib/lazyPage.ts checks this before reloading for a new version).
+export const parseInProgress = () => job.status !== "idle";
+
 export function useParseJob(): ParseJob {
   return useSyncExternalStore(subscribe, () => job);
 }

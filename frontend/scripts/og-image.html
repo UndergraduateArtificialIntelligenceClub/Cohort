@@ -1,0 +1,41 @@
+<!--
+  The link preview picture (public/og.png, 1200x630), shown when mycohort.ca or an invite link is shared in
+  iMessage, Instagram, Discord and so on. To redraw it: open this file in Chrome at a 1200x630 window and
+  screenshot it (or Playwright: viewport 1200x630, page.screenshot). Colors are the light theme in src/index.css,
+  the logo is public/favicon.svg, and the dots are PALETTE in src/lib/courseColors.ts. The courses are made up.
+-->
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;background:#f5f5f1;font-family:Geist,sans-serif;color:#121211;display:flex;align-items:center;padding:0 72px;gap:56px;overflow:hidden}
+.left{flex:1.05}
+.brand{display:flex;align-items:center;gap:14px;font-weight:700;font-size:34px;letter-spacing:-.02em}
+h1{font-size:62px;line-height:1.04;letter-spacing:-.035em;font-weight:700;margin-top:34px}
+p{font-size:25px;line-height:1.4;color:#57544d;margin-top:22px}
+.url{margin-top:30px;font-size:22px;font-weight:600;color:#17734f}
+.cards{flex:1;display:flex;flex-direction:column;gap:18px}
+.card{background:#fff;border:1px solid #e5e4df;border-radius:18px;padding:22px 26px;box-shadow:0 10px 30px rgba(18,18,17,.06)}
+.file{font-family:'Geist Mono',monospace;font-size:16px;color:#57544d;padding-bottom:12px;border-bottom:1px solid #e5e4df;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:12px;font-size:19px;padding:9px 10px;border-radius:10px}
+.row.on{background:#e6f1eb}
+.dot{width:12px;height:12px;border-radius:4px;flex:none}
+.row b{font-weight:600}.row span.t{color:#57544d}
+.row .d{margin-left:auto;color:#57544d;font-variant-numeric:tabular-nums}
+.tick{color:#17734f;font-weight:700;margin-left:8px}
+</style></head><body>
+<div class="left">
+  <div class="brand"><svg width="44" height="44" viewBox="0 0 32 32"><defs><clipPath id="a"><rect x="3" y="3" width="17" height="17" rx="4"/></clipPath></defs><rect fill="#1c1a17" x="3" y="3" width="17" height="17" rx="4"/><rect fill="#1c1a17" x="12" y="12" width="17" height="17" rx="4"/><rect fill="#1f7a5a" x="12" y="12" width="17" height="17" rx="4" clip-path="url(#a)"/></svg>Cohort</div>
+  <h1>Every deadline from your syllabi, on one calendar.</h1>
+  <p>Upload a syllabus, check the dates, and find classmates in the same course.</p>
+  <div class="url">mycohort.ca · for U of A students</div>
+</div>
+<div class="cards"><div class="card">
+  <div class="file">syllabus.pdf</div>
+  <div class="row"><i class="dot" style="background:#0072b2"></i><b>CMPUT 174</b><span class="t">Assignment 2</span><span class="d">Jan 16</span><span class="tick">✓</span></div>
+  <div class="row on"><i class="dot" style="background:#d55e00"></i><b>MATH 125</b><span class="t">Quiz 3</span><span class="d">Jan 21</span></div>
+  <div class="row"><i class="dot" style="background:#117733"></i><b>BIOL 107</b><span class="t">Lab report</span><span class="d">Jan 28</span></div>
+  <div class="row"><i class="dot" style="background:#0072b2"></i><b>CMPUT 174</b><span class="t">Midterm</span><span class="d">Feb 11</span></div>
+  <div class="row"><i class="dot" style="background:#aa4499"></i><b>ECON 101</b><span class="t">Problem set 4</span><span class="d">Feb 13</span></div>
+</div></div>
+</body></html>

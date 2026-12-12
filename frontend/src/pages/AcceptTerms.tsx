@@ -34,7 +34,9 @@ function AcceptTerms({ email, onAccepted }: Props) {
     try {
       await acceptTerms();
       onAccepted();
-    } catch {
+    } catch (e) {
+      // The real reason, for whoever is helping: #292 (a database refusal) looked like a bad connection here
+      console.error(e);
       setMessage({ text: "Couldn't save that. Check your connection and try again.", kind: "error" });
       setBusy(false);
     }

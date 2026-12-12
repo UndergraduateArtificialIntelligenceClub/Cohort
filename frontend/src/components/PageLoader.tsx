@@ -35,7 +35,12 @@ class LoadBoundary extends Component<Props, State> {
     if (!(error instanceof PageLoadError)) throw error;
     return (
       <div className="p-8 text-center">
-        <p role="alert" className="error-text">This page couldn't load. Check your connection and try again.</p>
+        {/* Online, it's almost always a deploy that replaced the page's file (lib/lazyPage.ts already reloaded once) */}
+        <p role="alert" className="error-text">
+          {navigator.onLine
+            ? "This page couldn't load. Cohort may have just been updated: reload to get the new version."
+            : "This page couldn't load. Check your connection and try again."}
+        </p>
         {/* A reload, because React keeps a failed page download and won't ask for it again */}
         <button type="button" className="btn mt-2" onClick={() => window.location.reload()}>
           Try again
