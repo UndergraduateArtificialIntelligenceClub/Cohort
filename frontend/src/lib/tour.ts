@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 // The guided tour: after the welcome card (components/Welcome.tsx), one short run through the app that goes to each
 // page itself and lights up the one thing on it that matters (components/Tour.tsx): the calendar, where to upload,
 // the course library, finding a study buddy, and the shop. One card per stop, so it takes about 20 seconds; the
-// starter quests (lib/coins.ts) then teach the rest by doing it. "Replay the tour" in the account menu runs it again.
+// starter quests (lib/coins.ts) then teach the rest by doing it.
 //
 // Seeing it is remembered with the welcome card (user_metadata.welcomed_at, lib/welcome.ts): ending it any way
 // (the last card, Skip, Escape) counts.
@@ -53,9 +53,7 @@ export const TOUR: TourStep[] = [
 ];
 
 // ---------- Which step is showing ----------
-// replay: started from the account menu, so the last card says Done instead of "Add my first course".
-
-export type TourState = { step: number; replay: boolean } | null;
+export type TourState = { step: number } | null;
 
 let state: TourState = null;
 const listeners = new Set<() => void>();
@@ -76,8 +74,8 @@ export function useTour(): TourState {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-export function startTour(replay = false) {
-  changed({ step: 0, replay });
+export function startTour() {
+  changed({ step: 0 });
 }
 
 export function goToStep(step: number) {

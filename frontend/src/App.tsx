@@ -234,7 +234,7 @@ function App() {
       {session && <CoinsHost />}
       {/* A new account's first visit: the welcome card (hidden while the tour it starts is running) */}
       {session && needsWelcome(session.user) && !tour && <Welcome user={session.user} />}
-      {/* Then the guided tour through each page, which "Replay the tour" in the account menu runs again */}
+      {/* Then the guided tour through each page, once */}
       {session && <Tour user={session.user} />}
       {/* Only draw anything while the Stardust, Storm, Bat Flock or a First Love theme is on */}
       <StardustShine />

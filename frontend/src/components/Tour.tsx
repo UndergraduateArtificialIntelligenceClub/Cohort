@@ -42,10 +42,10 @@ const GIVE_UP_MS = 6000;
 export default function Tour({ user }: { user: User }) {
   const tour = useTour();
   if (!tour) return null;
-  return <TourRun user={user} at={tour.step} replay={tour.replay} />;
+  return <TourRun user={user} at={tour.step} />;
 }
 
-function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean }) {
+function TourRun({ user, at }: { user: User; at: number }) {
   const navigate = useNavigate();
   const step = TOUR[at];
   const last = at === TOUR.length - 1;
@@ -281,35 +281,22 @@ function TourRun({ user, at, replay }: { user: User; at: number; replay: boolean
           </div>
           <div className="tour-actions">
             {last ? (
-              replay ? (
-                <>
-                  <span className="flex-1" />
-                  <button type="button" className="btn btn-sm" onClick={() => go(at - 1)}>
-                    Back
-                  </button>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => finish()} data-tour-focus>
-                    Done
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button type="button" className="btn btn-quiet btn-sm" onClick={() => finish()}>
-                    Look around first
-                  </button>
-                  <span className="flex-1" />
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => finish("/upload")}
-                    data-tour-focus
-                  >
-                    Add my first course
-                  </button>
-                </>
-              )
+              <>
+                <button type="button" className="btn btn-quiet btn-sm" onClick={() => finish()}>
+                  Look around first
+                </button>
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => finish("/upload")}
+                  data-tour-focus
+                >
+                  Add my first course
+                </button>
+              </>
             ) : (
               <>
-                {/* "Replay the tour" in the account menu brings it back */}
                 <button type="button" className="btn btn-quiet btn-sm" onClick={() => finish()}>
                   Skip
                 </button>
