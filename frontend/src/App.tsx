@@ -8,6 +8,7 @@ import { afterLogout, logOut } from "./lib/logout";
 import { logEvent, logSignupSource, rememberSource } from "./lib/metrics";
 import { rememberResetting, resettingPassword } from "./lib/recovery";
 import { supabase, supabaseConfigured } from "./lib/supabase";
+import { loadLibrary } from "./lib/library";
 import { useUnreadCount } from "./lib/useUnreadCount";
 import { SEARCH_SHORTCUT, useSearchShortcut } from "./lib/useSearchShortcut";
 import AccountMenu from "./components/AccountMenu";
@@ -414,6 +415,8 @@ function AppPages({ children }: { children: ReactNode }) {
     const timer = setTimeout(() => {
       preload(loadUpload)();
       preload(loadStudyBuddy)();
+      // And the course library, so the Upload page can draw it with everything else instead of a moment later
+      if (supabaseConfigured) preload(loadLibrary)();
     }, 2000);
     return () => clearTimeout(timer);
   }, []);

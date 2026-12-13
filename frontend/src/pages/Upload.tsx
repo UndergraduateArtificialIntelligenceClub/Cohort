@@ -10,7 +10,8 @@ import { IconAlert, IconArrowRight, IconUpload } from "../components/Icons";
 import { normalizeCourse } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
 import { linkLibraryDeadlines } from "../lib/dateChanges";
-import { markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
+import { cachedLibrary, loadLibrary, markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
+import { supabaseConfigured } from "../lib/supabase";
 import { logEvent, type EventCounts } from "../lib/metrics";
 import { clearParseJob, startParse, takeParseResult, useParseJob } from "../lib/parseJob";
 import { readSyllabusFile, type SyllabusFile } from "../lib/syllabusFile";
@@ -36,6 +37,9 @@ type Batch = {
   from: Source;
   share: boolean;
 };
+
+// The longest the page waits for the course library before showing without it
+const LIBRARY_WAIT_MS = 3000;
 
 function Upload() {
   const [text, setText] = useState("");
@@ -215,6 +219,36 @@ function Upload() {
     </>
   );
 
+  // The course library sits above the upload box, so the page waits for it (lib/library.ts usually has it already)
+  // and draws everything at once. Before, the upload box showed first and got pushed down when the library came in
+  // a few seconds later. Not forever: after a few seconds the page shows without it.
+  const [libraryReady, setLibraryReady] = useState(() => !supabaseConfigured || cachedLibrary() !== null);
+  useEffect(() => {
+    if (libraryReady) return;
+    let stale = false;
+    const ready = () => {
+      if (!stale) setLibraryReady(true);
+    };
+    const giveUp = setTimeout(ready, LIBRARY_WAIT_MS);
+    loadLibrary().then(ready, ready);
+    return () => {
+      stale = true;
+      clearTimeout(giveUp);
+    };
+  }, [libraryReady]);
+
+  const pageHead = (
+    <div className="page-head">
+      <div>
+        <h1 className="page-title">Upload</h1>
+        <p className="page-sub">
+          Upload your syllabus or paste the text. Assignments, labs, quizzes and exams are pulled out, and you check them
+          before they're saved to your calendar.
+        </p>
+      </div>
+    </div>
+  );
+
   // Shown where the student is looking when it happens: under the upload boxes, next to the button, on desktop,
   // and in the pinned bar above the button on phones. It used to sit under Canvas and calendar import, off screen,
   // so tapping the button seemed to do nothing. role="alert" reads it out to screen readers.
@@ -225,17 +259,21 @@ function Upload() {
     </div>
   );
 
+  if (!libraryReady) {
+    return (
+      <main className="page add-page">
+        {pageHead}
+        <div role="status">
+          <span className="sr-only">Loading the course library</span>
+          <span className="skel upload-wait" aria-hidden="true" />
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="page add-page">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Upload</h1>
-          <p className="page-sub">
-            Upload your syllabus or paste the text. Assignments, labs, quizzes and exams are pulled out, and you check them
-            before they're saved to your calendar.
-          </p>
-        </div>
-      </div>
+      {pageHead}
 
       <SharedLibrary
         disabled={busy}

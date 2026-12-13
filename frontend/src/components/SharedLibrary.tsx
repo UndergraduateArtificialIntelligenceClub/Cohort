@@ -2,8 +2,12 @@ import { useEffect, useState } from "react";
 import { supabaseConfigured } from "../lib/supabase";
 import { loadMyCourses } from "../lib/deadlines";
 import {
+  cachedLibrary,
   dismissReport,
+  libraryIsFresh,
+  loadLibrary,
   loadReports,
+  rememberLibrary,
   reportMistake,
   searchLibrary,
   stopSharing,
@@ -36,9 +40,10 @@ function SharedLibrary({ disabled, onUse }: Props) {
   // Courses already on the user's calendar (normalized, like shared courses)
   const [myCourses, setMyCourses] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
-  // null until the first search comes back
-  const [results, setResults] = useState<SharedSyllabus[] | null>(null);
-  const [reports, setReports] = useState<MistakeReport[]>([]);
+  // null until the first search comes back. The Upload page waits for the opening list before drawing, so it's
+  // usually here already (lib/library.ts).
+  const [results, setResults] = useState<SharedSyllabus[] | null>(() => cachedLibrary()?.results ?? null);
+  const [reports, setReports] = useState<MistakeReport[]>(() => cachedLibrary()?.reports ?? []);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   // The entry whose report form is open, and what's typed in it
@@ -58,24 +63,37 @@ function SharedLibrary({ disabled, onUse }: Props) {
     loadMyCourses().then(setMyCourses).catch(console.error);
   }, []);
 
-  // Search as you type, after a short pause
+  // Search as you type, after a short pause. The opening list (nothing typed) comes from lib/library.ts at once,
+  // and isn't fetched again if the Upload page only just did.
   useEffect(() => {
     if (!supabaseConfigured) return;
+    const cleared = !query.trim();
     let stale = false;
-    const timer = setTimeout(async () => {
-      try {
-        const found = await searchLibrary(query);
-        const foundReports = await loadReports(found.map((s) => s.id));
-        if (stale) return;
-        setResults(found);
-        setReports(foundReports);
-        setError("");
-      } catch (e) {
-        if (stale) return;
-        setResults([]);
-        setError(e instanceof Error ? e.message : "Couldn't search the course library.");
-      }
-    }, 250);
+    const timer = setTimeout(
+      async () => {
+        try {
+          let found: SharedSyllabus[];
+          let foundReports: MistakeReport[];
+          if (cleared && reload === 0) {
+            const fresh = libraryIsFresh() ? cachedLibrary() : null;
+            ({ results: found, reports: foundReports } = fresh ?? (await loadLibrary()));
+          } else {
+            found = await searchLibrary(query);
+            foundReports = await loadReports(found.map((s) => s.id));
+            if (cleared) rememberLibrary({ results: found, reports: foundReports });
+          }
+          if (stale) return;
+          setResults(found);
+          setReports(foundReports);
+          setError("");
+        } catch (e) {
+          if (stale) return;
+          setResults([]);
+          setError(e instanceof Error ? e.message : "Couldn't search the course library.");
+        }
+      },
+      cleared ? 0 : 250,
+    );
     return () => {
       stale = true;
       clearTimeout(timer);

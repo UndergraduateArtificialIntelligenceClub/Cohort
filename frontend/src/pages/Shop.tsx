@@ -211,6 +211,9 @@ function Shop() {
           ) : (
             <p className="muted mb-3 text-sm">{KINDS.find((k) => k.kind === kind)?.blurb}</p>
           )}
+          {/* Prices still loading: the grid splits into rarity rows when they come in, so the guided tour
+              (components/Tour.tsx) waits for that before placing its card */}
+          {!shop && !error && <span data-tour-loading hidden />}
           {tiers.map((tier) => (
             <section
               key={tier.rarity ?? "all"}
