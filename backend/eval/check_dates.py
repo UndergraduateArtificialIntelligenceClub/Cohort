@@ -140,6 +140,16 @@ check("a term with no last day of classes asks, instead of stopping at the last 
 check("unless the syllabus says when it ends",
       parse("STAT 252 Fall 2027", ["2027-11-05"], "2027-09-01", [{**fall_quiz, "end": "2027-12-03"}])[0][-1], "2027-12-03")
 
+# ---------- Titles ----------
+# A grade table that writes the group's name on every row came back as eight items with the same title
+same = GeminiParse.model_validate({"deadlines": [
+    {"course": "PSYCH 104", "title": "Unit Quizzes (1-8)", "date": d, "category": "quiz", "source_text": "s"}
+    for d in ["2026-09-08", "2026-09-15"]
+] + [{"course": "PSYCH 104", "title": "Midterm", "date": "2026-10-20", "category": "midterm", "source_text": "s"}]})
+check("the same title twice in a course gets each one's date",
+      [d.title for d in backend.finish_parse(same, "PSYCH 104 Fall 2026", date(2026, 9, 1))[0]],
+      ["Unit Quizzes (1-8) (Sep 8)", "Unit Quizzes (1-8) (Sep 15)", "Midterm"])
+
 # ---------- Weights ----------
 # The database refuses a weight outside 0 to 100 (20261204120000_weight_range.sql), and one such weight would
 # stop the whole upload from saving, so the parser turns it into "unknown" instead.

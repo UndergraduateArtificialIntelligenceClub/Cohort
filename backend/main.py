@@ -4,6 +4,7 @@ import logging
 import os
 import zipfile
 import zoneinfo
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -945,7 +946,25 @@ def finish_parse(result: GeminiParse, text: str, today: date) -> tuple[list[Dead
     recurring, more_undated = expand_recurring(
         result.recurring, window, open_end, keep, NO_CLASSES.get(term), FIRST_DAY_OF_CLASSES.get(term),
     )
-    return dated + recurring, undated + more_undated
+    return unique_titles(dated + recurring), undated + more_undated
+
+
+def unique_titles(deadlines: list[Deadline]) -> list[Deadline]:
+    """Tell apart items in one course that Gemini gave the same title, by their date, like a repeating rule's.
+
+    The prompt asks for unique titles, but a grade table that writes the group's name on every row ("Unit Quizzes
+    (1-8); will drop lowest score" eight times) was copied as is, so the calendar showed eight items that looked the
+    same. Two with the same title on the same day are one item twice, and saving keeps one (unique_deadlines).
+    """
+    def key(d: Deadline) -> tuple[str, str]:
+        return (" ".join(d.course.lower().split()), " ".join(d.title.lower().split()))
+
+    counts = Counter(key(d) for d in deadlines)
+    for d in deadlines:
+        if counts[key(d)] > 1:
+            when = date.fromisoformat(d.date)
+            d.title = f"{d.title} ({when.strftime('%b')} {when.day})"
+    return deadlines
 
 
 @app.get("/")
