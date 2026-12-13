@@ -3052,6 +3052,12 @@
   }
 
   /* ---------- Upload page ---------- */
+  /* The page waiting a moment for the course library, so the upload box doesn't get pushed down when it comes in */
+  .upload-wait {
+    height: 420px;
+    border-radius: var(--radius-lg);
+  }
+
   /* "Shared by classmates" search above the upload area */
   .shared {
     margin-bottom: var(--space-4);
@@ -11020,7 +11026,7 @@ em-emoji-picker {
 
 /* =========================================================
    The guided tour (components/Tour.tsx, lib/tour.ts): the page dims, a ring lights up one real part of it, and a
-   card at the top or bottom of the screen says what it's for. Outside any layer, like the welcome card, so it sits
+   card next to it says what it's for. Outside any layer, like the welcome card, so it sits
    over everything, phones' bottom tabs included. The dimming is one layer with a rounded hole cut out by a
    clip-path, moved by the component (no transitions on where things are). Its own layer (will-change), so
    redrawing the hole never repaints the page underneath.
@@ -11079,13 +11085,24 @@ em-emoji-picker {
   transition: opacity 220ms ease;
 }
 
-/* Docked to the bottom of the screen, or the top when the lit part is down there, sliding between the two. Placed
-   with a transform (100% is the card's own height), so the slide is smooth and a taller card stays docked. */
+/* The screen minus the notch and the home bar: the component measures it to keep the card inside */
+.tour-safe {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  right: 0;
+  bottom: env(safe-area-inset-bottom);
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Next to the lit part, or docked at the bottom of the screen over a part taller than the screen. The component
+   places it with a transform (and sets its transition: a glide to a new step's place, none while following a
+   scroll), so this only says how it looks. */
 .tour-card {
-  --tour-edge: 16px;
   position: fixed;
   top: 0;
-  left: 50%;
+  left: 0;
   width: min(400px, calc(100vw - 24px));
   padding: var(--space-4);
   border: 1px solid var(--border);
@@ -11094,25 +11111,12 @@ em-emoji-picker {
   box-shadow: var(--shadow-float);
   color: var(--ink);
   outline: none;
-  transform: translate(-50%, calc(100vh - 100% - var(--tour-edge) - env(safe-area-inset-bottom)));
-  transform: translate(-50%, calc(100dvh - 100% - var(--tour-edge) - env(safe-area-inset-bottom)));
   opacity: 0;
+  will-change: transform, opacity;
 }
 
-/* Eased in and out, so it doesn't shoot off: it can travel the whole height of the screen */
 .tour-card.is-placed {
   opacity: 1;
-  transition:
-    transform 460ms cubic-bezier(0.65, 0, 0.35, 1),
-    opacity 200ms ease;
-}
-
-.tour-card.is-top {
-  transform: translate(-50%, calc(var(--tour-edge) + env(safe-area-inset-top)));
-}
-
-.tour-card.is-phone {
-  --tour-edge: 12px;
 }
 
 @keyframes tour-in {
@@ -11175,10 +11179,6 @@ em-emoji-picker {
   .tour-layer,
   .tour-step {
     animation: none !important;
-  }
-
-  .tour-card.is-placed {
-    transition: none;
   }
 }
 

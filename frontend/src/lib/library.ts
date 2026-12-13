@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { supabase, supabaseConfigured } from "./supabase";
 import { normalizeCourse } from "./courses";
 import { todayISO } from "./planner";
 import { CATEGORIES, type Category, type Deadline, type UndatedItem } from "../types";
@@ -252,6 +252,66 @@ export async function loadReports(syllabusIds: string[]): Promise<MistakeReport[
     .order("created_at", { ascending: false });
   if (old.error) throw new Error(`Couldn't load reports: ${old.error.message}`);
   return old.data.map(({ reported_by, ...report }) => ({ ...report, mine: reported_by === me }));
+}
+
+// ---------- The list the Upload page opens with ----------
+// The library sits above the upload box, so it has to be there when the page first draws: the Upload page waits for
+// it (with a skeleton) and draws everything at once, instead of showing the upload box and pushing it down a few
+// seconds later when the library comes in. To keep that wait short it's fetched in the background once the app has
+// opened (App.tsx) and kept for the next visit, so going back to Upload (or back and forth in the guided tour) draws
+// it straight away.
+export type LibraryPage = { results: SharedSyllabus[]; reports: MistakeReport[] };
+
+const FRESH_MS = 60_000; // A list this new isn't fetched again when the page opens
+let opening: { page: LibraryPage; at: number } | null = null;
+let openingLoad: Promise<LibraryPage> | null = null;
+// Bumped on each new login, so a list fetched for the last person is never kept for the next
+let generation = 0;
+
+if (supabaseConfigured) {
+  let libraryUser: string | undefined;
+  supabase.auth.onAuthStateChange((_event, session) => {
+    const id = session?.user.id;
+    if (id === libraryUser) return;
+    libraryUser = id;
+    generation++;
+    opening = null;
+    openingLoad = null;
+  });
+}
+
+// The last list with nothing searched, or null if there isn't one yet
+export function cachedLibrary(): LibraryPage | null {
+  return opening?.page ?? null;
+}
+
+export function libraryIsFresh(): boolean {
+  return !!opening && Date.now() - opening.at < FRESH_MS;
+}
+
+// The list with nothing searched, fetched again. Two callers at once (the background fetch and the page opening)
+// share one fetch.
+export function loadLibrary(): Promise<LibraryPage> {
+  if (openingLoad) return openingLoad;
+  const gen = generation;
+  const load = (async () => {
+    const results = await searchLibrary("");
+    const reports = await loadReports(results.map((s) => s.id));
+    const page = { results, reports };
+    if (gen === generation) opening = { page, at: Date.now() };
+    return page;
+  })();
+  openingLoad = load;
+  const done = () => {
+    if (openingLoad === load) openingLoad = null;
+  };
+  load.then(done, done);
+  return load;
+}
+
+// The library box has the list again after something changed in it (a report, removing an entry)
+export function rememberLibrary(page: LibraryPage) {
+  opening = { page, at: Date.now() };
 }
 
 // Uploader marks a report as dealt with (or a reporter withdraws theirs)
