@@ -1,13 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type FormEvent,
-} from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import type { User } from "@supabase/supabase-js";
@@ -22,24 +13,29 @@ import { useIsPhone } from "../lib/useIsPhone";
 
 // The guided tour (lib/tour.ts has the steps). It goes to each step's page itself, dims it, and lights up the one
 // thing on it, with a card at the top or bottom of the screen, whichever is away from it. The card shows the moment
-// a step starts; the light lands as soon as what it points at is on the page and has stopped moving, so a page
-// that's still loading other parts never holds it up. Next, Back, Skip (or Escape) to stop. The last card sends a
-// new account to its first upload, or to its quests.
+// a step starts and the light lands as soon as what it points at is on the page, so a page still loading other
+// parts never holds it up. Next, Back, Skip (or Escape) to stop. The last card sends a new account to its first
+// upload, or to its quests.
 //
-// Kept light on purpose, because it runs over everything, theme effects included: the dimming is four plain panels
-// around the lit part, moved only with transforms, so moving the light never repaints the screen, and where the lit
-// part is gets checked on scroll and resize, not every frame.
+// Smooth on purpose, because it runs over everything, theme effects included. The dimming is one layer with a
+// rounded hole cut out of it (clip-path), so there are no seams. The hole glides from one target to the next on the
+// same page, and fades closed and open again around the new target when the page changes (createSpot below, which
+// draws straight onto the layer, never through React). The card slides between the top and bottom of
+// the screen instead of jumping. Where the target is gets checked every frame only while its page settles, then on
+// scroll and resize.
 
 const PAD = 6; // Room around the lit part
-const POLL_MS = 120; // How often to look for a step's target
+const RADIUS = 10; // The hole's corners, the same as the ring's
+const POLL_MS = 100; // How often to look for a step's target
 const SETTLE_LOOKS = 4; // Looks in a row with nothing loading before an optional step's target counts as missing
-const SETTLE_MS = 800; // How long the light follows its target every frame, while the page slides in and settles
+const SETTLE_MS = 900; // How long the light follows its target every frame, while the page slides in and settles
 const GIVE_UP_MS = 6000; // How long to keep looking for a target before leaving the card on its own
+const GLIDE_MS = 380; // The hole moving to a new target on the same page
+const CLOSE_MS = 220; // The hole filling in, the same as .tour-cover's fade (finished a little after, to be sure)
 const TOP_BAR = 96; // Room for the sticky top bar when scrolling a tall target's top into view
+const GAP = 12; // Between the lit part and the card
 
-// Where the lit part is, and for which step. It never slides between targets: mid-slide the panels' edges land on
-// fractions of a pixel and show as faint lines, so it opens where it goes and the ring fades in.
-type Hole = { at: number; x: number; y: number; w: number; h: number };
+type Rect = { x: number; y: number; w: number; h: number };
 
 export default function Tour({ user }: { user: User }) {
   const tour = useTour();
@@ -55,18 +51,28 @@ function TourRun({ user, at }: { user: User; at: number }) {
   const titleId = useId();
   const bodyId = useId();
   const card = useRef<HTMLDivElement>(null);
+  const dim = useRef<HTMLDivElement>(null);
+  const ring = useRef<HTMLDivElement>(null);
+  const cover = useRef<HTMLDivElement>(null);
+  const spot = useRef<Spot | null>(null);
   // Which way we're going, so an optional step that isn't there is skipped in that direction
   const direction = useRef<1 | -1>(1);
-  // What's lit up and where it is on screen, each kept with its step, so a new step starts with nothing lit (the
-  // whole page dimmed) without resetting anything
+  // What's lit up, kept with its step, so a new step starts with nothing found without resetting anything
   const [found, setFound] = useState<{ at: number; el: Element } | null>(null);
-  const [lit, setLit] = useState<Hole | null>(null);
   const target = found?.at === at ? found.el : null;
-  const hole = lit?.at === at ? lit : null;
+  // The card at the top of the screen, because the lit part is down where it would go
+  const [atTop, setAtTop] = useState(false);
+  // Its first place is known, so it fades in there rather than sliding from the bottom as the tour opens
+  const [placed, setPlaced] = useState(false);
+  const placing = useRef(false);
+  const place = useCallback(() => {
+    if (placing.current) return;
+    placing.current = true;
+    // A frame after the top or bottom is decided, so it fades in already there
+    requestAnimationFrame(() => setPlaced(true));
+  }, []);
   // Something else is open (the account menu, search): stand aside until it closes
   const [paused, setPaused] = useState(false);
-  const [view, setView] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
-  const [cardHeight, setCardHeight] = useState(0);
 
   // Email signups have no first name, so classmates would see "Classmate": the Classmates step asks for one
   const me = useMe();
@@ -105,10 +111,41 @@ function TourRun({ user, at }: { user: User; at: number }) {
 
   const { ref } = useDialog({ onEscape: () => finish(), onBackdrop: () => {} });
 
-  // Each step: go to its page, then look for its target. Lit the moment it's there; the light follows it while the
-  // page slides in and settles (below)
+  // Shown anyway if the first target takes a while
   useEffect(() => {
-    if (step.to && window.location.pathname !== step.to) navigate(step.to);
+    const id = setTimeout(place, 700);
+    return () => clearTimeout(id);
+  }, [place]);
+
+  // The light, drawn straight onto the dimming layer and the ring
+  useLayoutEffect(() => {
+    if (!dim.current || !ring.current || !cover.current) return;
+    const s = createSpot(dim.current, ring.current, cover.current);
+    spot.current = s;
+    const onResize = () => s.redraw();
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      s.stop();
+      spot.current = null;
+    };
+  }, []);
+
+  // Each step: go to its page, then look for its target. A new page closes the light while it loads; a step on the
+  // same page keeps it where it was until the new target is found, so it glides straight there, unless the target
+  // doesn't turn up quickly (the library when nobody has shared a syllabus), so the old part isn't left lit under
+  // the new card.
+  useEffect(() => {
+    let seen = false;
+    let hold = 0;
+    if (step.to && window.location.pathname !== step.to) {
+      spot.current?.close();
+      navigate(step.to);
+    } else {
+      hold = window.setTimeout(() => {
+        if (!seen) spot.current?.close();
+      }, 250);
+    }
     let started = Date.now();
     let quiet = 0;
     const timer = setInterval(() => {
@@ -122,22 +159,27 @@ function TourRun({ user, at }: { user: User; at: number }) {
       if (step.to && window.location.pathname !== step.to) return;
       const el = findStepTarget(step);
       if (el) {
+        seen = true;
         clearInterval(timer);
         setFound({ at, el });
         return;
       }
       quiet = document.querySelector(".skel, [data-tour-loading]") ? 0 : quiet + 1;
       // An optional step is skipped once the page has finished loading without it. Any other step keeps looking
-      // for a while, with its card up on its own.
+      // for a while, with its card up on its own and nothing lit.
       if (step.optional && quiet >= SETTLE_LOOKS) {
         clearInterval(timer);
         skip.current();
       } else if (Date.now() - started > GIVE_UP_MS) {
         clearInterval(timer);
         if (step.optional) skip.current();
+        else spot.current?.close();
       }
     }, POLL_MS);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(hold);
+    };
   }, [at, step, navigate]);
 
   // Once found: bring it into view, then keep the light on it. Every frame while its page slides in and settles,
@@ -168,19 +210,15 @@ function TourRun({ user, at }: { user: User; at: number }) {
         observer.observe(el);
       }
       const b = el.getBoundingClientRect();
-      const next = {
-        at,
-        x: Math.round(b.left - PAD),
-        y: Math.round(b.top - PAD),
-        w: Math.round(b.width + PAD * 2),
-        h: Math.round(b.height + PAD * 2),
-      };
-      setLit((h) =>
-        h && h.at === at && h.x === next.x && h.y === next.y && h.w === next.w && h.h === next.h ? h : next,
-      );
-      setView((v) =>
-        v.w === window.innerWidth && v.h === window.innerHeight ? v : { w: window.innerWidth, h: window.innerHeight },
-      );
+      const rect = { x: b.left - PAD, y: b.top - PAD, w: b.width + PAD * 2, h: b.height + PAD * 2 };
+      spot.current?.to(rect, at);
+      // The card goes below the lit part if it fits, else above it if there's more room there
+      const cardHeight = card.current?.offsetHeight ?? 0;
+      const below = window.innerHeight - (rect.y + rect.h) - GAP;
+      const above = rect.y - GAP;
+      const top = below < cardHeight + GAP && above > below;
+      setAtTop((was) => (was === top ? was : top));
+      place();
     };
     // At most once a frame, and only when something happened
     const soon = () => {
@@ -211,20 +249,7 @@ function TourRun({ user, at }: { user: User; at: number }) {
       window.removeEventListener("resize", soon);
       clearInterval(slow);
     };
-  }, [target, step, at]);
-
-  // Keep the dimming right when the window changes size with nothing lit up
-  useEffect(() => {
-    const onResize = () => setView({ w: window.innerWidth, h: window.innerHeight });
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  // The card's height, to tell whether it fits above or below the lit part
-  useLayoutEffect(() => {
-    const el = card.current;
-    if (el) setCardHeight(el.offsetHeight);
-  }, [at, askName, nameError, isPhone]);
+  }, [target, step, at, place]);
 
   // Focus the name field or the main button on each card, so Enter goes on
   useEffect(() => {
@@ -249,36 +274,13 @@ function TourRun({ user, at }: { user: User; at: number }) {
     go(at + 1);
   }
 
-  // The dimming: four plain panels around the lit part, moved with transforms (the two beside it also take its
-  // height; stretching a thin one with a transform blurs its edges into a visible line). With nothing lit, a hole of no size in the middle, so the panels cover everything.
-  const { w: vw, h: vh } = view;
-  const hx = hole ? Math.max(hole.x, 0) : vw / 2;
-  const hy = hole ? Math.max(hole.y, 0) : vh / 2;
-  const hw = hole ? Math.max(Math.min(hole.x + hole.w, vw) - hx, 0) : 0;
-  const hh = hole ? Math.max(Math.min(hole.y + hole.h, vh) - hy, 0) : 0;
-  const panels: CSSProperties[] = [
-    { width: vw, height: vh, transform: `translate3d(0, ${hy - vh}px, 0)` },
-    { width: vw, height: vh, transform: `translate3d(0, ${hy + hh}px, 0)` },
-    { width: vw, height: hh, transform: `translate3d(${hx - vw}px, ${hy}px, 0)` },
-    { width: vw, height: hh, transform: `translate3d(${hx + hw}px, ${hy}px, 0)` },
-  ];
-  const ring: CSSProperties | undefined = hole
-    ? { width: hole.w, height: hole.h, transform: `translate3d(${hole.x}px, ${hole.y}px, 0)` }
-    : undefined;
-
-  // The card goes where there's room: below the lit part, else above it, else at the bottom over it
-  const gap = 12;
-  const room = { above: hole ? hole.y - gap : vh, below: hole ? vh - (hole.y + hole.h) - gap : vh };
-  const atTop = !!hole && room.below < cardHeight + gap && room.above > room.below;
-
   return createPortal(
     <div className={`tour-layer${paused ? " is-paused" : ""}`}>
       {/* Takes every click, so nothing on the page changes under the card */}
       <div className="tour-block" />
-      {panels.map((style, i) => (
-        <div key={i} className="tour-dim" style={style} aria-hidden="true" />
-      ))}
-      <div className={`tour-ring${hole ? "" : " is-hidden"}`} style={ring} aria-hidden="true" />
+      <div ref={dim} className="tour-dim" aria-hidden="true" />
+      <div ref={cover} className="tour-cover" aria-hidden="true" />
+      <div ref={ring} className="tour-ring" aria-hidden="true" />
       <div
         ref={(el) => {
           ref.current = el;
@@ -289,7 +291,7 @@ function TourRun({ user, at }: { user: User; at: number }) {
         aria-modal={!paused}
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className={`tour-card${atTop ? " is-top" : ""}${isPhone ? " is-phone" : ""}`}
+        className={`tour-card${atTop ? " is-top" : ""}${isPhone ? " is-phone" : ""}${placed ? " is-placed" : ""}`}
       >
         {/* A form so Enter in the name field goes on, like Next */}
         <form onSubmit={next}>
@@ -378,6 +380,139 @@ function TourRun({ user, at }: { user: User; at: number }) {
     </div>,
     document.body,
   );
+}
+
+// ---------- The light ----------
+// Where the hole in the dimming is and how it moves, drawn straight onto the layer, the ring and the cover (no
+// React render). to(): light this rect for this step. From one target to the next on the same page it glides
+// there, frame by frame. close(): the hole fills in (the cover, a patch of dimming over it, fades in) and the ring
+// fades out; opening on a new page is the reverse. Those two are CSS fades, not frames drawn here, because they
+// happen while a page is loading and drawing, which holds up frames drawn by script but not CSS opacity fades.
+// The same step following its target (a scroll) moves at once, so it never lags behind.
+
+type Spot = { to: (rect: Rect, key: number) => void; close: () => void; redraw: () => void; stop: () => void };
+
+function createSpot(dim: HTMLElement, ring: HTMLElement, cover: HTMLElement): Spot {
+  let shown: Rect | null = null; // What's drawn now; null: closed, the whole page dimmed
+  let goal: Rect | null = null;
+  let goalKey: number | null = null;
+  let tween: { from: Rect; start: number } | null = null;
+  let frame = 0;
+  let closing = 0; // The timer that finishes a close once the cover has faded in
+
+  const place = (el: HTMLElement, r: Rect) => {
+    el.style.width = `${r.w}px`;
+    el.style.height = `${r.h}px`;
+    el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
+  };
+
+  const fade = (el: HTMLElement, to: number, animate: boolean) => {
+    el.style.transition = animate && !reducedMotion() ? "" : "none";
+    el.style.opacity = String(to);
+  };
+
+  const draw = (r: Rect | null) => {
+    if (!r) {
+      dim.style.clipPath = "none";
+      return;
+    }
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const rad = Math.min(RADIUS, r.w / 2, r.h / 2);
+    const f = (n: number) => n.toFixed(1);
+    const { x, y, w, h } = r;
+    // The whole screen, minus a rounded rectangle (evenodd: the inner shape is a hole)
+    const d =
+      `M0 0H${W}V${H}H0Z` +
+      `M${f(x + rad)} ${f(y)}H${f(x + w - rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + w)} ${f(y + rad)}` +
+      `V${f(y + h - rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + w - rad)} ${f(y + h)}` +
+      `H${f(x + rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x)} ${f(y + h - rad)}` +
+      `V${f(y + rad)}A${f(rad)} ${f(rad)} 0 0 1 ${f(x + rad)} ${f(y)}Z`;
+    dim.style.clipPath = `path(evenodd, "${d}")`;
+    place(ring, r);
+    place(cover, r);
+  };
+
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  const tick = (now: number) => {
+    frame = 0;
+    if (!tween || !goal) return;
+    const t = Math.min((now - tween.start) / GLIDE_MS, 1);
+    const e = ease(t);
+    const { from } = tween;
+    shown = {
+      x: from.x + (goal.x - from.x) * e,
+      y: from.y + (goal.y - from.y) * e,
+      w: from.w + (goal.w - from.w) * e,
+      h: from.h + (goal.h - from.h) * e,
+    };
+    if (t >= 1) {
+      tween = null;
+      shown = goal;
+    }
+    draw(shown);
+    if (tween) frame = requestAnimationFrame(tick);
+  };
+
+  // Open at the goal: drawn there with the cover over the hole, then the cover fades out and the ring in
+  const open = () => {
+    if (!goal) return;
+    shown = goal;
+    draw(shown);
+    fade(cover, 1, false);
+    cover.getBoundingClientRect(); // So the fade below starts from fully covered
+    fade(cover, 0, true);
+    fade(ring, 1, true);
+  };
+
+  draw(null);
+  fade(ring, 0, false);
+  fade(cover, 0, false);
+  return {
+    to(rect, key) {
+      goal = rect;
+      if (key !== goalKey) {
+        goalKey = key;
+        cancelAnimationFrame(frame);
+        tween = null;
+        const wasClosing = closing !== 0;
+        clearTimeout(closing);
+        closing = 0;
+        // Lit before (a step on the same page) and not closing: glide from there. Otherwise open here.
+        if (shown && !wasClosing && !reducedMotion()) {
+          tween = { from: shown, start: performance.now() };
+          frame = requestAnimationFrame(tick);
+        } else {
+          open();
+        }
+      } else if (!tween && !closing) {
+        // Following its target: at once. A glide in progress just aims at the new place.
+        shown = rect;
+        draw(rect);
+      }
+    },
+    close() {
+      goalKey = null;
+      goal = null;
+      cancelAnimationFrame(frame);
+      tween = null;
+      if (!shown || closing) return;
+      fade(cover, 1, true);
+      fade(ring, 0, true);
+      closing = window.setTimeout(() => {
+        closing = 0;
+        shown = null;
+        draw(null);
+        fade(cover, 0, false);
+      }, CLOSE_MS + 60);
+    },
+    redraw: () => draw(shown),
+    stop: () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(closing);
+    },
+  };
 }
 
 // ---------- Helpers ----------
