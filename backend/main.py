@@ -459,6 +459,14 @@ LAST_DAY_OF_CLASSES = {
     ("winter", 2027): date(2027, 4, 9),
 }
 
+# The first day of classes. A weekly rule whose syllabus never says when it starts gets a start from Gemini, which
+# guessed the first Sunday of January (the day before Winter classes start) for "quizzes due Sundays", so a
+# repeating rule never makes a date before this. A date the syllabus lists itself (also, or a plain deadline)
+# is kept. Same source and same upkeep as LAST_DAY_OF_CLASSES (lib/campusDates.ts has the same days).
+FIRST_DAY_OF_CLASSES = {
+    ("winter", 2027): date(2027, 1, 4),
+}
+
 # Weeks with no classes, first and last day. "Every Friday" doesn't mean the Friday of Reading Week, so a
 # repeating rule skips these unless the syllabus lists the date itself. Same source and same upkeep as above.
 NO_CLASSES = {
@@ -668,14 +676,15 @@ MAX_RECURRING_DATES = 20
 
 def expand_recurring(
     rules: list[Recurring], window: Window | None, open_end: date | None,
-    keep: list[Window] = [], no_classes: Window | None = None,
+    keep: list[Window] = [], no_classes: Window | None = None, first_day: date | None = None,
 ) -> tuple[list[Deadline], list[UndatedItem]]:
     """Turn each repeating rule into one deadline per date (#103), with the group's weight split evenly over them.
 
     A rule with no end date stops on open_end (see finish_parse). A rule whose dates can't be worked out becomes
     one undated item, so the review popup still asks the student for it instead of it disappearing. That
     includes a rule with nothing to say where it stops: one "Weekly Quiz" carrying all 10% would look complete
-    and isn't. Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself.
+    and isn't. Dates in a week with no classes (no_classes) are left out unless the syllabus lists them itself,
+    and so are dates before classes start (first_day).
     """
     deadlines, undated = [], []
     for rule in rules:
@@ -697,6 +706,8 @@ def expand_recurring(
             end = None
         if end is not None and window is not None:
             end = min(end, window[1])
+        if end is not None and first_day is not None:
+            start = max(start, first_day)
 
         dates = set()
         if end is not None:
@@ -931,7 +942,9 @@ def finish_parse(result: GeminiParse, text: str, today: date) -> tuple[list[Dead
         open_end = LAST_DAY_OF_CLASSES.get(term)
         if open_end is None and window is not None and any(not rule.end for rule in result.recurring):
             log.warning("%s %d isn't in LAST_DAY_OF_CLASSES, so weekly items were asked about", term[0].title(), term[1])
-    recurring, more_undated = expand_recurring(result.recurring, window, open_end, keep, NO_CLASSES.get(term))
+    recurring, more_undated = expand_recurring(
+        result.recurring, window, open_end, keep, NO_CLASSES.get(term), FIRST_DAY_OF_CLASSES.get(term),
+    )
     return dated + recurring, undated + more_undated
 
 

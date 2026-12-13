@@ -114,6 +114,12 @@ weekly = {"course": "TEST 101", "title": "Weekly Quiz", "category": "quiz", "wee
 dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [weekly])
 check("every Friday to the last day of classes", (dates[0], dates[-1], len(dates)), ("2027-01-15", "2027-04-09", 12))
 check("not the Friday of Reading Week", "2027-02-19" in dates, False)
+# "Quizzes due Sundays" with no first date: Gemini guessed Jan 3, the day before Winter classes start
+sunday_quiz = {**weekly, "weekday": "sunday", "start": "2027-01-03"}
+dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [sunday_quiz])
+check("no weekly date before classes start", dates[0], "2027-01-10")
+check("unless the syllabus lists it itself",
+      parse("STAT 252 Winter 2027", [], "2027-01-05", [{**sunday_quiz, "also": ["2027-01-03"]}])[0][0], "2027-01-03")
 dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "also": ["2027-02-19"]}])
 check("unless the syllabus lists that Friday itself", "2027-02-19" in dates, True)
 check("a rule that starts on a date without dashes is asked about",

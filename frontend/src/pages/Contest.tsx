@@ -113,7 +113,7 @@ function Contest() {
             </div>
             <div>
               <span className="contest-big">{board?.me.place ? `#${board.me.place}` : "–"}</span>
-              <span className="muted">{board ? `of ${Math.max(board.inviters, 1)} inviters` : "your place"}</span>
+              <span className="muted">{board ? `of ${Math.max(board.inviters, 1)} ${Math.max(board.inviters, 1) === 1 ? "inviter" : "inviters"}` : "your place"}</span>
             </div>
           </div>
           {board && <p className="contest-next">{nextStep(board)}</p>}

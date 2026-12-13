@@ -88,7 +88,7 @@ export function nextStep(board: Board): string {
     const last = top[top.length - 1];
     return top.length < 10 || !last
       ? "Your first friend puts you on the leaderboard."
-      : `${last.invites} friends gets you into the top 10.`;
+      : `${last.invites} ${last.invites === 1 ? "friend gets" : "friends get"} you into the top 10.`;
   }
   if (me.place === 1) {
     const second = top[1];
