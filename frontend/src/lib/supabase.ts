@@ -40,7 +40,19 @@ export const NETWORK_ERROR = "Couldn't reach the server. Check your connection a
 
 // What to show for a failed login, sign-up, reset email or password change. When the request never got an answer, Supabase
 // returns an error whose message is the browser's own ("Failed to fetch" in Chrome, "Load failed" in Safari),
-// so say what happened instead (#70).
+// so say what happened instead (#70). A wrong password came through as Supabase's "Invalid login credentials", and
+// someone who signed up with Google and then typed a password got the same line with no hint why.
 export function authErrorText(error: AuthError): string {
-  return isAuthRetryableFetchError(error) ? NETWORK_ERROR : error.message;
+  if (isAuthRetryableFetchError(error)) return NETWORK_ERROR;
+  switch (error.code) {
+    case "invalid_credentials":
+      return "That email and password don't match. If you signed up with Google, use Continue with Google, or reset your password with Forgot password.";
+    case "over_request_rate_limit":
+      return "Too many tries for now. Wait a few minutes and try again.";
+    // Too many emails to this address, or Cohort's sending limit for everyone, which can run out on a busy day
+    case "over_email_send_rate_limit":
+      return "Too many emails have gone out for now. Wait a while and try again, or use Continue with Google.";
+    default:
+      return error.message;
+  }
 }

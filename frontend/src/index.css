@@ -9990,8 +9990,12 @@ em-emoji-picker {
     user-select: none;
   }
 
-  .msg:hover > .msg-gutter-time {
-    opacity: 1;
+  /* Only where there's a real hover: a phone keeps :hover on the message last tapped, which left its time showing,
+     cut off at the screen's edge, next to a study session card someone had just pressed Going on */
+  @media (hover: hover) {
+    .msg:hover > .msg-gutter-time {
+      opacity: 1;
+    }
   }
 
   .chat-float {

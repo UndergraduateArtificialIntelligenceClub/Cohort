@@ -191,7 +191,7 @@ function PairStudyChatHeader({
             run(() => unmatch(matchId), `You removed ${name} as a friend.`);
           }}
         >
-          The chat closes for both of you. To be friends again, one of you sends a new invite link. To stop {name}
+          The chat closes for both of you. To be friends again, one of you sends a new invite link. To stop {name}{" "}
           from adding you, block them instead.
         </ConfirmDialog>
       ) : (
@@ -355,7 +355,7 @@ function PairStudyChatHeader({
         <form onSubmit={sendReport} className="flex flex-col gap-2 border-b border-border bg-danger-subtle px-4 py-3">
           <label className="field">
             <span className="field-label">
-              What happened? The Cohort team receives your reason and a copy of this chat. Reporting blocks {name}
+              What happened? The Cohort team receives your reason and a copy of this chat. Reporting blocks {name}{" "}
               and removes you from every group chat you share.
             </span>
             <textarea

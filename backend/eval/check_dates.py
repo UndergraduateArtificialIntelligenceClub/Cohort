@@ -114,6 +114,12 @@ weekly = {"course": "TEST 101", "title": "Weekly Quiz", "category": "quiz", "wee
 dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [weekly])
 check("every Friday to the last day of classes", (dates[0], dates[-1], len(dates)), ("2027-01-15", "2027-04-09", 12))
 check("not the Friday of Reading Week", "2027-02-19" in dates, False)
+# "Quizzes due Sundays" with no first date: Gemini guessed Jan 3, the day before Winter classes start
+sunday_quiz = {**weekly, "weekday": "sunday", "start": "2027-01-03"}
+dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [sunday_quiz])
+check("no weekly date before classes start", dates[0], "2027-01-10")
+check("unless the syllabus lists it itself",
+      parse("STAT 252 Winter 2027", [], "2027-01-05", [{**sunday_quiz, "also": ["2027-01-03"]}])[0][0], "2027-01-03")
 dates, undated = parse("STAT 252 Winter 2027", [], "2027-01-05", [{**weekly, "also": ["2027-02-19"]}])
 check("unless the syllabus lists that Friday itself", "2027-02-19" in dates, True)
 check("a rule that starts on a date without dashes is asked about",
@@ -133,6 +139,16 @@ check("a term with no last day of classes asks, instead of stopping at the last 
       (["2027-10-20", "2027-11-05"], ["Weekly Quiz"]))
 check("unless the syllabus says when it ends",
       parse("STAT 252 Fall 2027", ["2027-11-05"], "2027-09-01", [{**fall_quiz, "end": "2027-12-03"}])[0][-1], "2027-12-03")
+
+# ---------- Titles ----------
+# A grade table that writes the group's name on every row came back as eight items with the same title
+same = GeminiParse.model_validate({"deadlines": [
+    {"course": "PSYCH 104", "title": "Unit Quizzes (1-8)", "date": d, "category": "quiz", "source_text": "s"}
+    for d in ["2026-09-08", "2026-09-15"]
+] + [{"course": "PSYCH 104", "title": "Midterm", "date": "2026-10-20", "category": "midterm", "source_text": "s"}]})
+check("the same title twice in a course gets each one's date",
+      [d.title for d in backend.finish_parse(same, "PSYCH 104 Fall 2026", date(2026, 9, 1))[0]],
+      ["Unit Quizzes (1-8) (Sep 8)", "Unit Quizzes (1-8) (Sep 15)", "Midterm"])
 
 # ---------- Weights ----------
 # The database refuses a weight outside 0 to 100 (20261204120000_weight_range.sql), and one such weight would
