@@ -159,6 +159,7 @@ export function StudyGroupDetails({ conversationId, details, me, onClose, onChan
   const pendingCount = seatsTaken - details.members.length;
   const inviting = details.can_manage && mode === "invite" && !full;
   const renaming = details.can_manage && mode === "rename";
+  const openInvites = details.invites.filter((invite) => invite.status !== "accepted");
 
   return (
     <Sheet title="Group details" onClose={() => { if (!busy) onClose(); }}>
@@ -279,11 +280,13 @@ export function StudyGroupDetails({ conversationId, details, me, onClose, onChan
         {details.can_manage && (
           <section className="border-t border-border pt-3">
             <h3 className="section-title">Invitations</h3>
-            {details.invites.length === 0 ? (
-              <p className="muted mt-1 text-sm">No invitations yet.</p>
+            {/* Accepted ones are left out: whoever is still in the group is under Members, and "Accepted" next to
+                someone who has since left or been removed read as if they were still a member */}
+            {openInvites.length === 0 ? (
+              <p className="muted mt-1 text-sm">No open invitations.</p>
             ) : (
               <ul className="divide-y divide-border">
-                {[...details.invites]
+                {[...openInvites]
                   .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"))
                   .map((invite) => (
                     <li key={invite.invite_id} className="flex flex-wrap items-center gap-2 p-2">
