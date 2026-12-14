@@ -84,10 +84,10 @@ export const ITEMS: Item[] = [
   // Light only (PINNED in lib/theme.ts): a misty lake in the rain, painted like a Chinese ink landscape, art from
   // frontend/scripts/make-westlake.py. Still, nothing moves.
   { id: "theme-westlake", kind: "theme", name: "West Lake", swatch: ["#e6ebe7", "#fbfcf9", "#1c4a3b", "#8fc0a2"], pattern: "westlake" },
-  // Dark only (PINNED in lib/theme.ts): deep indigo stone, cracked all over, with arcane light running through the
-  // cracks all the time, and a surge of it out from every big tick (components/ArcaneSky.tsx). No black or white
-  // anywhere: the darkest it gets is indigo, the lightest a pale arcane violet.
-  { id: "theme-arcane", kind: "theme", name: "Arcane", swatch: ["#0a0920", "#13113a", "#b0b8ff", "#4d4dff"], pattern: "arcane" },
+  // Dark only (PINNED in lib/theme.ts): the darkest navy, marbled with cracked veins of arcane blue that light pulses
+  // through all the time, and a surge of it out from every big tick (components/ArcaneSky.tsx). No pure black or
+  // white anywhere: the darkest it gets is navy, the lightest a pale lavender.
+  { id: "theme-arcane", kind: "theme", name: "Arcane", swatch: ["#05060f", "#0c0d24", "#bcc1ff", "#3a3fc0"], pattern: "arcane" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by

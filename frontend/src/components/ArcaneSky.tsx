@@ -2,12 +2,12 @@ import { useEffect, useRef } from "react";
 import { BURST_EVENT, type BurstDetail } from "../lib/confetti";
 import { FS, VS } from "./arcaneShaders";
 
-// The Arcane theme's stone (lib/shop.ts, public/skins/arcane.css): deep indigo, cracked all over, with arcane light
-// running through the cracks, always moving behind the page. Loaded only while Arcane is on (Arcane.tsx), so nobody
+// The Arcane theme's stone (lib/shop.ts, public/skins/arcane.css): the darkest navy, marbled with cracked veins of
+// arcane blue, with light pulsing through them, always moving behind the page. Loaded only while Arcane is on (Arcane.tsx), so nobody
 // else downloads it. The picture itself is arcaneShaders.ts.
 //
-// What moves: pulses of light drift along the cracks and the web breathes, all the time. Every 8 to 16 seconds a
-// surge, a ring of light, runs out from somewhere and lights the cracks it passes, and a big tick sends one out from
+// What moves: pulses of light drift through the veins and they breathe, all the time. Every 8 to 16 seconds a
+// surge, a ring of light, runs out from somewhere and lights the veins it passes, and a big tick sends one out from
 // the checkmark. Each surge lights the nav's rim for a moment (.arc-lit).
 //
 // It moves all the time, everywhere, so it's built like First Love's water to stay cheap:
@@ -23,8 +23,8 @@ const FPS = 30;
 const BUDGET = 520_000;
 const MIN_QUALITY = 0.35;
 // Where text sits, the light is held under this relative luminance, so every text color in arcane.css keeps 4.5:1
-// (the dimmest, --ink-3, needs 0.064 or less; this leaves a margin for the stretching between pixels and the dither)
-const CEIL = 0.056;
+// (they're checked against 0.072, which leaves a margin for the stretching between pixels and the dither)
+const CEIL = 0.066;
 // How long a surge lasts, in seconds, and how many can be running at once (uS in the shader)
 const SURGE_LIFE = 4;
 const SURGES = 4;

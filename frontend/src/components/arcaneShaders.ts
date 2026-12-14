@@ -1,18 +1,19 @@
-// The Arcane theme's picture (ArcaneSky.tsx): deep indigo stone, cracked all over, with arcane light running through
-// the cracks. One pass on the graphics card, no textures, so it's cheap enough to move all the time.
+// The Arcane theme's picture (ArcaneSky.tsx): the darkest navy, marbled with cracked veins of arcane blue, like a
+// piece of enchanted gear. One pass on the graphics card, no textures, so it's cheap enough to move all the time.
 //
-// - The cracks are a Voronoi pattern (the edges between random cells), bent by noise so they wander and break up
-//   like fractured stone, with a finer web of hairline cracks branching off the big ones. They never move; only the
-//   light in them does.
-// - The light: slow pulses drift along the cracks, the whole web breathes, and a surge (uS) is a ring of light that
-//   runs out from a point and lights every crack it crosses, then lets them fade. A big tick sends one out from the
-//   checkmark; quieter ones start on their own now and then.
+// - The veins are the ridges of warped noise, cut off sharply so they come out as flat pools and streaks with torn
+//   edges, thicker in some places than others, with dark specks through them so they look cracked rather than
+//   painted on. Thin crack tendrils (the edges of a Voronoi pattern) run between them through the dark. None of it
+//   moves; only the light in it does.
+// - The light: slow pulses drift through the veins, they breathe, and a surge (uS) is a ring of light that runs out
+//   from a point and lights every vein it crosses, then lets them fade. A big tick sends one out from the checkmark;
+//   quieter ones start on their own now and then.
 // - Where text sits (the page's column, uCol), the light is held under uCeil relative luminance, so the theme's
-//   text keeps 4.5:1 (arcane.css). That's why the cracks there are a deep electric blue: it's the most vivid color
-//   that stays that dark. In the margins beside the page, on a wide screen, the cracks burn up to a pale arcane
-//   white-violet. The two meet over a wide soft ramp, so there's no visible line.
+//   text keeps 4.5:1 (arcane.css). The veins' arcane blue is about as bright as that allows, so they look the same
+//   there; in the margins beside the page, on a wide screen, they burn up to lavender with a bloom around them. The
+//   two meet over a wide soft ramp, so there's no visible line.
 // Colors are worked out in linear light and turned into sRGB at the end, with a little dither so the dark
-// gradients don't band. There is no black and no white anywhere: the darkest it gets is indigo.
+// gradients don't band. No pure black or white: the darkest it gets is navy.
 //
 // scripts/make-arcane-card.py reads this file to draw the shop card, so keep these as plain template strings.
 
@@ -105,32 +106,20 @@ vec3 toSrgb(vec3 c) {
 }
 
 void main() {
-  // Where this pixel is, in CSS pixels from the top left, and in "stone" units (a big cell is about 300px)
+  // Where this pixel is, in CSS pixels from the top left, and in stone units (about 220px each)
   vec2 px = vec2(v.x * uCss.x, (1.0 - v.y) * uCss.y);
   float cssPx = uCss.x / uRes.x;
-  vec2 q = px / 300.0;
+  vec2 q = px / 220.0;
 
-  // Bend the pattern so the cracks wander, then roughen it so their edges are jagged like broken stone
-  vec2 w = vec2(fbm(q * 0.8 + 3.1), fbm(q * 0.8 + 8.7)) - 0.5;
-  vec2 qa = q + w * 1.15;
-  qa += (vec2(noise(qa * 7.0), noise(qa * 7.0 + 4.3)) - 0.5) * 0.07;
+  // Bend everything so nothing lines up
+  vec2 w = vec2(fbm(q * 0.7 + 3.1), fbm(q * 0.7 + 8.7)) - 0.5;
+  vec2 qa = q + w * 1.3;
 
-  // The big cracks, and the fine web (a smaller pattern, shown mostly near the big ones)
-  float d1 = crack(qa) * 300.0;
-  float d2 = crack(qa * 2.7 + 5.0) * 111.0;
+  // Pulses of light drifting through the stone, and everything breathing slowly
+  float flow = smoothstep(0.45, 0.9, noise(qa * 1.4 + vec2(uT * 0.08, -uT * 0.055)));
+  float breathe = 0.86 + 0.14 * sin(uT * 0.55);
 
-  // Not every crack is lit: some fade off into the stone, so it reads as fractures rather than a net
-  float lit1 = mix(0.22, 1.0, smoothstep(0.38, 0.62, fbm(q * 0.55 + 11.0)));
-  float lit2 = smoothstep(0.4, 0.68, fbm(q * 0.9 + 23.0)) * 0.7 * (0.35 + 0.65 * exp(-d1 / 70.0));
-
-  // Pulses of light drifting along the cracks, and the whole web breathing slowly
-  float flow = smoothstep(0.5, 0.92, noise(qa * 1.6 + vec2(uT * 0.09, -uT * 0.06)));
-  float flow2 = smoothstep(0.55, 0.95, noise(qa * 3.1 - vec2(uT * 0.05, uT * 0.11)));
-  float breathe = 0.82 + 0.18 * sin(uT * 0.55);
-  float energy = (0.42 + 1.1 * flow) * breathe;
-  float energy2 = (0.35 + 1.0 * flow2) * breathe;
-
-  // Surges: a ring of light running out from a point, lighting the cracks as it passes
+  // Surges: a ring of light running out from a point, lighting the stone as it passes
   float surge = 0.0;
   float wash = 0.0;
   for (int i = 0; i < 4; i++) {
@@ -144,55 +133,62 @@ void main() {
     surge += (ring * 2.6 + behind * 0.9) * fade;
     wash += ring * fade;
   }
-  energy += surge;
-  energy2 += surge * 0.8;
-  // Where text sits the cracks can't get brighter than the ceiling, so a surge shows by how far its light spreads:
-  // the glow around each crack it passes widens
+  // Where text sits the stone can't get brighter than the ceiling, so a surge shows by how far its light spreads:
+  // the glow around every splotch it passes widens
   float spread = min(surge, 2.0);
+  float energy = (0.8 + 0.45 * flow) * breathe + surge;
+
+  // The splotches: the ridges of warped noise, cut off sharply, with torn edges, thicker in some places than
+  // others, so they come out as flat pools and veins of light like cracked marble
+  float ridge = 1.0 - abs(2.0 * fbm(qa * 1.3 + 7.0) - 1.0);
+  ridge += (noise(qa * 9.0) - 0.5) * 0.09 + (noise(qa * 23.0) - 0.5) * 0.05 + (noise(qa * 51.0) - 0.5) * 0.025;
+  float thr = mix(0.965, 0.9, smoothstep(0.35, 0.8, noise(qa * 0.9 + 5.0)));
+  float aa = 0.006 * max(1.0, cssPx);
+  float blot = smoothstep(thr - aa, thr + aa, ridge);
+  // A thin brighter rim just inside each edge
+  float rim = blot * (1.0 - smoothstep(thr + 0.01, thr + 0.035, ridge));
+  // The glow just outside, widening as a surge passes
+  float near = smoothstep(thr - 0.2 - 0.25 * spread, thr, ridge) * (1.0 - blot);
+  // Dark specks and holes through the splotches, so they look broken rather than painted on
+  float holes = smoothstep(0.7, 0.74, noise(qa * 13.0 + 9.0)) + smoothstep(0.76, 0.79, noise(qa * 31.0 + 2.0));
+  blot *= 1.0 - 0.92 * min(holes, 1.0);
+
+  // Thin crack tendrils running from splotch to splotch through the dark stone
+  float d1 = crack(qa * 0.9) * 289.0;
+  float lit = max(smoothstep(0.5, 0.66, fbm(q * 0.6 + 11.0)), near * 0.9);
+  float wc = mix(0.7, 2.0, noise(qa * 3.0)) * max(1.0, cssPx);
+  float tend = smoothstep(wc, wc * 0.25, d1) * lit;
+  float tendGlow = exp(-d1 / (6.0 + 14.0 * spread)) * lit;
 
   // How far into the margins this pixel is: 0 in the column, 1 well outside it
   float edge = max(uCol.x - px.x, px.x - uCol.y);
   float hot = smoothstep(0.0, 190.0, edge) * uHot;
 
-  // Line shapes: a sharp core at least a pixel wide, a glow around it and a broad haze
-  float wCore = max(1.3, 1.1 * cssPx);
-  float core1 = smoothstep(wCore, 0.0, d1);
-  float glow1 = exp(-d1 / (9.0 + 16.0 * spread));
-  float haze1 = exp(-d1 / 48.0);
-  float core2 = smoothstep(wCore * 0.8, 0.0, d2);
-  float glow2 = exp(-d2 / 5.0);
-
-  // The stone: indigo, a touch more violet toward the bottom, with slow nebula clouds in it
+  // The stone: the darkest navy, with faint slow clouds of blue in it
   vec2 uv = px / max(uCss.x, uCss.y);
   float neb = fbm(uv * 2.2 + vec2(uT * 0.006, -uT * 0.004));
-  vec3 col = vec3(0.0021, 0.0019, 0.0105);
-  col += vec3(0.0030, 0.0008, 0.0110) * smoothstep(0.2, 1.0, 1.0 - v.y);
-  col += vec3(0.0040, 0.0010, 0.0190) * smoothstep(0.35, 0.8, neb);
-  // Violet veins in the stone itself, like ink in marble
-  float vein = 1.0 - abs(2.0 * fbm(qa * 1.9 + 31.0) - 1.0);
-  col += vec3(0.0020, 0.0004, 0.0100) * pow(vein, 12.0);
-  // Facets: each cell of stone a shade lighter toward its cracks
-  col += vec3(0.0006, 0.0006, 0.0045) * exp(-d1 / 60.0);
+  vec3 col = vec3(0.0012, 0.0015, 0.0050);
+  col += vec3(0.0008, 0.0010, 0.0060) * smoothstep(0.35, 0.85, neb);
+  col += vec3(0.0010, 0.0008, 0.0050) * smoothstep(0.3, 1.0, 1.0 - v.y);
 
-  vec3 blue = vec3(0.050, 0.040, 1.0);
-  vec3 violet = vec3(0.150, 0.025, 0.85);
-  vec3 arcane = vec3(0.62, 0.66, 1.0);
+  // Arcane blue (the splotches), electric blue for glow, pale lavender for light at full strength
+  vec3 splotch = vec3(0.034, 0.040, 0.44);
+  vec3 electric = vec3(0.07, 0.07, 1.0);
+  vec3 lavender = vec3(0.66, 0.68, 1.0);
 
-  float e1 = lit1 * energy;
-  float e2 = lit2 * energy2;
-  col += violet * (haze1 * 0.004 + glow1 * 0.050) * e1;
-  col += blue * core1 * 0.42 * e1;
-  col += blue * (core2 * 0.20 + glow2 * 0.025) * e2;
-  // The surge's wavefront lights the stone itself a little, not just the cracks
-  col += violet * wash * 0.006;
-  // Burning white-violet at the heart of the cracks, only in the margins
-  col += hot * (arcane * core1 * 0.55 * e1 * e1 + arcane * core2 * 0.25 * e2 * e2 + violet * glow1 * 0.20 * e1 + violet * haze1 * 0.05 * e1);
+  col += splotch * (blot * 0.95 + rim * 0.35) * energy;
+  col += splotch * tend * 0.85 * energy;
+  col += electric * (near * near * 0.022 + tendGlow * 0.012) * energy;
+  // The surge's wavefront lights the stone itself a little
+  col += electric * wash * 0.006;
+  // In the margins the light burns lavender at the heart of the splotches and tendrils, with a bloom around them
+  col += hot * (lavender * (rim * 0.5 + blot * 0.12 + tend * 0.45) * energy * energy + electric * (near * 0.09 + tendGlow * 0.05) * energy);
 
-  // Hold the light under the ceiling where text sits: past half the ceiling it bends smoothly toward it, so pulses
-  // still swell and fade there instead of flattening out
+  // Hold the light under the ceiling where text sits: past 70% of it, it bends smoothly toward it, so the
+  // splotches stay flat and pulses still swell instead of clipping
   float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float ceil = mix(uCeil, 1.0, hot);
-  float knee = ceil * 0.5;
+  float knee = ceil * 0.7;
   float Lc = L < knee ? L : knee + (ceil - knee) * (1.0 - exp(-(L - knee) / (ceil - knee)));
   col *= Lc / max(L, 1e-6);
 

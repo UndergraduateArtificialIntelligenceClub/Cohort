@@ -3,8 +3,8 @@ size pages/shop-looks.css shows it at. Keep it under 10 KB, so opening the shop 
 make-card-previews.py).
 
 It's one frame of the theme's own stone, rendered by the same shader the app uses (src/components/arcaneShaders.ts,
-read straight from that file), zoomed out so a few cracks fit across the card. The whole card is drawn the way the
-margins beside the page look on a wide screen, where the cracks burn brightest. Needs Google Chrome (or set CHROME to
+read straight from that file), zoomed out so a few veins fit across the card. It's drawn the way the stone looks
+behind the page (flat arcane-blue veins on navy), held a little brighter so it reads at card size. Needs Google Chrome (or set CHROME to
 a Chromium-based browser) and Pillow. Run it after changing the shader.
 
     python3 frontend/scripts/make-arcane-card.py
@@ -22,7 +22,7 @@ OUT = os.path.join(HERE, "..", "public", "skins", "arcane-card.webp")
 SHADERS = os.path.join(HERE, "..", "src", "components", "arcaneShaders.ts")
 W, H = 320, 100
 # How many CSS pixels of stone the card shows across (a big crack cell is about 300), and the moment to show
-ZOOM = 3.2
+ZOOM = 2.2
 T = 41.0
 
 PAGE = """<!doctype html><style>html,body{margin:0}canvas{display:block;width:%(w)dpx;height:%(h)dpx}</style>
@@ -37,8 +37,8 @@ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRA
 gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 const u=n=>gl.getUniformLocation(p,n);gl.viewport(0,0,cv.width,cv.height);
 gl.uniform2f(u('uRes'),cv.width,cv.height);gl.uniform2f(u('uCss'),%(cw)f,%(ch)f);gl.uniform1f(u('uT'),%(t)f);
-// A column that's nowhere on the card, so all of it is drawn like the margins
-gl.uniform2f(u('uCol'),-1e4,-1e4);gl.uniform1f(u('uCeil'),0.056);gl.uniform1f(u('uHot'),1);
+// All of it drawn like the stone behind the page, a little brighter
+gl.uniform2f(u('uCol'),-1e4,1e4);gl.uniform1f(u('uCeil'),0.09);gl.uniform1f(u('uHot'),0);
 gl.uniform4fv(u('uS[0]'),new Float32Array(16));gl.drawArrays(gl.TRIANGLES,0,3);
 </script>"""
 
@@ -76,7 +76,7 @@ def main():
              "--force-device-scale-factor=2", "--virtual-time-budget=3000", f"--screenshot={png}", f"file://{page}"],
             check=True, capture_output=True,
         )
-        Image.open(png).convert("RGB").save(OUT, quality=88, method=6)
+        Image.open(png).convert("RGB").save(OUT, quality=80, method=6)
     size = os.path.getsize(OUT)
     print("arcane-card.webp", round(size / 1024, 1), "KB")
     if size > 10 * 1024:

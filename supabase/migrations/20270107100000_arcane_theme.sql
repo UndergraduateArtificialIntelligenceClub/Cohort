@@ -1,7 +1,7 @@
 -- The Arcane theme in the shop. Run after 20270103110000_price_by_rarity_trim_shop.sql. Safe to run twice.
 --
--- Deep indigo stone, cracked all over, with arcane light running through the cracks all the time, and a surge of it
--- out across the stone now and then and from every big tick. Like every theme it only changes how the app looks for
+-- The darkest navy, marbled with cracked veins of arcane blue that light pulses through all the time, and a surge of
+-- it out across the stone now and then and from every big tick. Like every theme it only changes how the app looks for
 -- the person wearing it (public/skins/arcane.css; same id as its item in frontend/src/lib/shop.ts). It's dark only,
 -- like Storm and Bat Flock (lib/theme.ts), and the stone is components/ArcaneSky.tsx. Mythical, with the other
 -- themes that move all the time; its price comes from that (rarity_price(), set by the trigger in
