@@ -2,10 +2,10 @@
    in src/index.css). */
 
 /* =========================================================
-   Shirayuki ("white snow"): an ethereal winter night by glowing frozen water, a veil of ice fabric falling down one
-   side, ribbons of silk drifting through it, a stone bridge and frozen spires in the haze, and snow hanging in the
-   air (components/ShirayukiSky.tsx, drawn by the graphics card). It's a moment held still: scrolling sets the snow
-   drifting and falling and the veil and ribbons rippling until they come to rest again, and a tick sends a frost
+   Shirayuki ("white snow"): abstract and ethereal, like Arcane and Moonstone. Drapes of ice silk in the colors of
+   her dress (white, cerulean, azure) sweep through a starry night over fractured ice, ribbons loop through it, and
+   snow hangs in the air (components/ShirayukiSky.tsx, drawn by the graphics card). It's a moment held still:
+   scrolling sets the snow drifting and falling and the drapes and ribbons rippling until they come to rest again, and a tick sends a frost
    bloom out from the checkmark. Left alone it's still. The interface on top is frosted navy ice with silk-white light: the
    main button is a band of pale silk, the current tab a pane of lit ice, page titles are snow-white, panels catch
    a cold light in their top corner, and a thread of silk runs along the nav's edge.
@@ -87,13 +87,14 @@
 }
 
 @layer components {
-  /* What shows until the night's first frame (and instead of it, without WebGL): near-black into a teal haze and a
-     cold glow where the mist lies on the water, no brighter than the picture gets under text */
+  /* What shows until the night's first frame (and instead of it, without WebGL): near-black into deep blue, a
+     sapphire glow where the train of silk falls and the light pooling at the bottom, no brighter than the picture
+     gets under text */
   :root[data-skin="shirayuki"] body::before {
     background:
-      radial-gradient(900px 700px at 82% 40%, rgba(40, 140, 220, 0.14), transparent 70%),
-      radial-gradient(1400px 380px at 50% 76%, rgba(50, 150, 230, 0.16), transparent 70%),
-      linear-gradient(180deg, #02050c 0%, #061529 55%, #0b2a4a 74%, #06162a 100%);
+      radial-gradient(800px 900px at 88% 45%, rgba(30, 90, 210, 0.22), transparent 70%),
+      radial-gradient(1400px 420px at 45% 105%, rgba(40, 110, 220, 0.24), transparent 70%),
+      linear-gradient(180deg, #02040b 0%, #050d20 45%, #0a1d40 100%);
   }
 
   /* The night: one canvas behind the page (ShirayukiSky.tsx). It fades in once its first frame is drawn. It's as
