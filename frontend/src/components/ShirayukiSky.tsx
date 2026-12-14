@@ -2,17 +2,18 @@ import { useEffect, useRef } from "react";
 import { BURST_EVENT, type BurstDetail } from "../lib/confetti";
 import { FS, VS } from "./shirayukiShaders";
 
-// The Shirayuki theme's winter night (lib/shop.ts, public/skins/shirayuki.css): ribbons of icy silk sweeping over a
-// frozen lake, with snow hanging in the air, behind the page. Loaded only while Shirayuki is on (Shirayuki.tsx), so
+// The Shirayuki theme's winter night (lib/shop.ts, public/skins/shirayuki.css): an ethereal night by glowing frozen
+// water, with a veil of ice fabric and ribbons of silk drifting through it and snow hanging in the air, behind the
+// page. Loaded only while Shirayuki is on (Shirayuki.tsx), so
 // nobody else downloads it. The picture itself is shirayukiShaders.ts.
 //
 // It's a moment held still, and it moves only when you do:
-// - Scrolling stirs it: the snow drifts past at different depths and starts to fall, and the ribbons ripple. When
-//   the page stops, everything slows and stops where it is, the snow hanging in the air.
+// - Scrolling stirs it: the snow drifts past at different depths and starts to fall, and the veil and the ribbons
+//   ripple. When the page stops, everything slows and stops where it is, the snow hanging in the air.
 // - Ticking something on the calendar sends a frost bloom out from the checkmark: a ring of ice crystals glinting
 //   out of the air. A big tick (the confetti's cohort:burst event) sends a bigger one, lights the ribbons up, sets
 //   the snow falling for a moment and flares the nav's frosted rim (.sy-lit).
-// - When it goes on, the snow falls and the ribbons unfurl for a few seconds before it all comes to rest, so trying
+// - When it goes on, the snow falls and the veil and ribbons ripple for a few seconds before it all comes to rest, so trying
 //   it on in the shop shows what it does.
 // So it costs nothing while you read. While it moves it's one canvas, one pass, no textures, about 0.56 million
 // pixels stretched to fit and at most 30 frames a second, with fewer pixels if a device falls behind. Once it
