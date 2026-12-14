@@ -1,18 +1,52 @@
-"""Draws the Bat Flock theme's shop-card picture: public/skins/batflock-card.svg, a flock of bats across a 320 x 100
-card (the size pages/shop-looks.css shows it at). Only the bats: the card's violet light and moon are CSS, under them.
+"""Draws the Bat Flock theme's shop card, 320 x 100 (the size pages/shop-looks.css shows it at), in two layers:
 
-The bat is the same shape the theme's flock draws (wing() and batPath() in src/components/BatFlockSky.tsx): seen
-from the front, wingspan 2, flap from -1 (wings down) to 1 (wings up). Change the two together. The file has to
-stay under 10 KB, like every theme's card picture.
+- public/skins/batflock-night.webp: the night under the flock, one frame of the theme's own sky, rendered by the
+  same shader the app uses (src/components/batFlockShaders.ts, read straight from that file), at one and a half
+  times the card's size. The moon hangs in the strip right of the card's little panel. Needs Google Chrome (or set
+  CHROME to a Chromium-based browser) and Pillow. Run it after changing the shader.
+- public/skins/batflock-card.svg: the flock across it, which flies on when you point at the card. The bat is the
+  same shape the theme's flock draws (wing() and batPath() in src/components/BatFlockSky.tsx): seen from the front,
+  wingspan 2, flap from -1 (wings down) to 1 (wings up). Change the two together.
+
+Each file has to stay under 10 KB, like every theme's card picture.
 
     python3 frontend/scripts/make-batflock.py
 """
+import json
 import math
 import os
 import random
+import re
+import subprocess
+import tempfile
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "public", "skins", "batflock-card.svg")
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKINS = os.path.join(HERE, "..", "public", "skins")
+SHADERS = os.path.join(HERE, "..", "src", "components", "batFlockShaders.ts")
+OUT = os.path.join(SKINS, "batflock-card.svg")
 W, H = 320, 100
+# The night is laid out as if on a 480 x 150 screen and drawn at two thirds of its size, so a card this small still
+# shows the moon's craters and the trees. The moon: centre and radius on that screen. The card is narrower than the
+# picture in most places it's shown, so the picture is pinned to the card's right edge (shop-looks.css) and the moon
+# hangs near it, right of the little panel and just under its nav.
+LAYOUT = (480, 150)
+MOON = (459, 54, 19)
+
+PAGE = """<!doctype html><style>html,body{margin:0;background:#000}canvas{display:block;width:%(w)dpx;height:%(h)dpx}</style>
+<canvas id="c" width="%(pw)d" height="%(ph)d"></canvas><script>
+const S=%(shaders)s;
+const cv=document.getElementById('c'),gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:true});
+const p=gl.createProgram();for(const [t,src] of [[gl.VERTEX_SHADER,S.VS],[gl.FRAGMENT_SHADER,S.FS]]){
+  const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);gl.attachShader(p,s)}
+gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);gl.useProgram(p);
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const u=n=>gl.getUniformLocation(p,n);gl.viewport(0,0,cv.width,cv.height);
+gl.uniform2f(u('uRes'),cv.width,cv.height);gl.uniform2f(u('uCss'),%(cw)d,%(ch)d);gl.uniform1f(u('uT'),40);
+gl.uniform2f(u('uCol'),1e5,-1e5);gl.uniform1f(u('uCeil'),.066);gl.uniform1f(u('uHot'),1);
+gl.uniform3f(u('uMoon'),%(mx)s,%(my)s,%(mr)s);gl.uniform1f(u('uMoonHot'),1);gl.uniform4f(u('uLight'),%(lx)s,%(ly)s,%(lr)s,.8);
+gl.drawArrays(gl.TRIANGLES,0,3);
+</script>"""
 
 
 def wing(flap):
@@ -51,7 +85,49 @@ def bat_path(flap):
     return "".join(d)
 
 
+def chrome():
+    for path in (
+        os.environ.get("CHROME"),
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/google-chrome",
+        "/usr/bin/chromium",
+    ):
+        if path and os.path.exists(path):
+            return path
+    raise SystemExit("Chrome not found: set CHROME to its path")
+
+
+def night():
+    from PIL import Image
+
+    src = open(SHADERS).read()
+    shaders = {name: body for name, _, body in re.findall(r"export const (\w+) =\s*([`\"])(.*?)\2;", src, re.S)}
+    if {"VS", "FS"} - shaders.keys():
+        raise SystemExit("Couldn't read VS and FS from batFlockShaders.ts")
+    with tempfile.TemporaryDirectory() as tmp:
+        page = os.path.join(tmp, "night.html")
+        png = os.path.join(tmp, "night.png")
+        with open(page, "w") as f:
+            # The flock's light, low on the left, where the card's bats come up from
+            f.write(PAGE % {"w": W, "h": H, "pw": W * 2, "ph": H * 2, "cw": LAYOUT[0], "ch": LAYOUT[1],
+                            "shaders": json.dumps(shaders), "mx": MOON[0], "my": MOON[1], "mr": MOON[2],
+                            "lx": 20, "ly": 150, "lr": 300})
+        subprocess.run(
+            [chrome(), "--headless=new", "--hide-scrollbars", f"--user-data-dir={tmp}/profile", f"--window-size={W},{H}",
+             "--force-device-scale-factor=2", "--virtual-time-budget=3000", f"--screenshot={png}", f"file://{page}"],
+            check=True, capture_output=True,
+        )
+        out = os.path.join(SKINS, "batflock-night.webp")
+        card = Image.open(png).convert("RGB").resize((W * 3 // 2, H * 3 // 2), Image.LANCZOS)
+        card.save(out, quality=85, method=6)
+        size = os.path.getsize(out)
+        print("batflock-night.webp", round(size / 1024, 1), "KB")
+        if size > 10 * 1024:
+            raise SystemExit("batflock-night.webp is over 10 KB: lower the quality above")
+
+
 def main():
+    night()
     random.seed(7)
     # Three wing poses, each a path in <defs>, reused by every bat
     poses = {"u": 0.8, "m": 0.1, "d": -0.7}
