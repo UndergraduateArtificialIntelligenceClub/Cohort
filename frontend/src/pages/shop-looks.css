@@ -53,14 +53,12 @@
     background: linear-gradient(180deg, #f7f9fd, #c5ccdc);
   }
 
-  /* Bat Flock's card: the violet night and its moon, with a flock across it (public/skins/batflock-card.svg, from
-     scripts/make-batflock.py) that flies on when you point at it. The bats are behind the little nav and card, as
-     they fly behind the page in the app. */
+  /* Bat Flock's card: a frame of the theme's own night (public/skins/batflock-night.webp), pinned to the right so its
+     moon hangs right of the little panel, with a flock across it (batflock-card.svg) that flies on when you point at it. Both are drawn by
+     scripts/make-batflock.py. The bats are behind the little nav and card, as they fly behind the page in the app. */
   .theme-mock.is-batflock {
     background:
-      radial-gradient(circle at 86% 30%, rgba(196, 160, 255, 0.3) 0 9px, rgba(157, 92, 255, 0.16) 10px, transparent 38px),
-      radial-gradient(70% 90% at 6% 70%, rgba(157, 92, 255, 0.42), transparent 70%),
-      radial-gradient(130% 90% at 50% 125%, rgba(124, 58, 237, 0.45), transparent 65%),
+      url("/skins/batflock-night.webp") right top / 320px 100px no-repeat,
       var(--m-bg);
     box-shadow: inset 0 0 0 1px rgba(207, 170, 255, 0.14);
   }

@@ -2,15 +2,21 @@
    in src/index.css). */
 
 /* =========================================================
-   Bat Flock: a violet night. The page is near-black with violet light rising from the bottom and a faint moon,
-   panels are black with a violet edge, and the main button fades from bright violet to black.
-   Every 30 to 60 seconds a flock of bats flies across behind the page: violet light washes in from the side they
-   come from, the nav's rim lights up, the bats pour through and it all fades back to black
-   (components/BatFlockSky.tsx). The bats fly behind every panel and never over text.
+   Bat Flock: a violet night. Behind the page is a moonlit sky drawn by the graphics card
+   (components/BatFlockSky.tsx, batFlockShaders.ts): a small, ashen waning moon in a dim hazy corona, thin clouds
+   drifting across it, stars and a faint Milky Way, and violet light rising from the bottom. Only sky, no ground.
+   Panels are smoked black glass with a violet edge, and the main button fades from bright violet to black.
+   Every 30 to 60 seconds a flock of bats flies across behind the page: violet light swells in from the side they
+   come from (or up from the bottom), the nav's rim lights up, the bats pour through and it all fades back. About
+   half fly past the moon. A big tick sends a flock up from below it. The bats fly behind every panel and never
+   over text.
    Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says.
-   Text: --ink-3 is 5.8:1 or more on everything it sits on, and still 4.6:1 on the brightest the page gets while
-   the flock's light is at its peak (that light is capped for this, in BatFlockSky.tsx). The accent is 9.4:1 or more,
-   white on the main button 5:1 or more where its label sits. A text field's edge is 4.2:1.
+   Text: where text sits, the shader holds the night (the flock's light included) at 0.066 relative luminance or
+   less (CEIL in BatFlockSky.tsx). Against 0.072 every text color keeps 4.5:1 or more: --ink-3 4.9, --accent 5.0,
+   --danger 5.1, --warn 5.2, --gold 5.4. On panels everything is 8.8:1 or more. White on the main button is 5:1 or
+   more where its label sits. A text field's edge is 3.3:1 or more on a panel.
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over a sky that moves every frame it
+   would have to be redone every frame. They're a little more solid instead.
    ========================================================= */
 
 :root[data-skin="batflock"] {
@@ -26,18 +32,18 @@
   --input-border-hover: #9584bb;
   --ink: #f3eefc;
   --ink-hover: #ffffff;
-  --ink-2: #c6badf;
-  --ink-3: #a597c6;
+  --ink-2: #ddd3f2;
+  --ink-3: #c8bde6;
 
   /* Lavender, the color of the light the bats fly through, as text; a deep violet for glows */
-  --accent: #cfaaff;
+  --accent: #d6b8ff;
   --accent-subtle: #1e1236;
   --accent-glow: #8b3dff;
   --gold: #f2c76a;
   --gold-subtle: #241c10;
-  --danger: #ff8f8a;
+  --danger: #ffb3ae;
   --danger-subtle: #2b1219;
-  --warn: #f2a866;
+  --warn: #f7bd85;
   --warn-subtle: #25180f;
 
   /* Deep violet with white on it: 5.8:1, and 5.1:1 on the hover */
@@ -64,6 +70,7 @@
   --tint-hover: 22%;
   --course-lift: 45%;
   --course-mix: #b8b2c8;
+  --glass-blur: none;
 
   --code-bg: #0a0713;
   --code-keyword: #c3a6ff;
@@ -72,52 +79,61 @@
 }
 
 @layer components {
-  /* The night sky: violet light rising from the bottom, a faint glow in the top corner and a dim moon
-     (public/skins/batflock-moon.svg, kept dark enough that text over it stays 5:1). The flock and its light are
-     BatFlockSky's .batflock-sky, a layer above this one. */
+  /* The still night, under the drawn one: what shows before it fades in, and without WebGL. The same colors:
+     violet light rising from the bottom and a little moonlight in the top corner. */
   :root[data-skin="batflock"] body::before {
     background:
-      url("/skins/batflock-moon.svg") right -40px top 40px / 240px 240px no-repeat,
-      radial-gradient(1200px 640px at 50% 115%, rgba(124, 58, 237, 0.3), transparent 70%),
-      radial-gradient(900px 600px at -8% -12%, rgba(157, 92, 255, 0.12), transparent 70%),
-      linear-gradient(180deg, #07050d 0%, #0a0714 55%, #110a22 100%);
+      radial-gradient(160px 160px at calc(100% - 90px) 160px, rgba(150, 140, 210, 0.12), transparent 70%),
+      radial-gradient(1400px 520px at 45% 105%, rgba(106, 50, 190, 0.34), transparent 70%),
+      linear-gradient(180deg, #07050d 0%, #0b0716 50%, #150b2a 100%);
   }
 
+  /* The night and the flock: one canvas for the sky, a small one for the moon's disc over its place in it (placed
+     by BatFlockSky), and one for the bats while a flock flies. The sky is as wide as the whole window, scrollbar
+     included, so a page long enough to scroll never resizes it: a resized canvas has to be redrawn from blank.
+     The sky and the moon fade in once their first frame is drawn. */
   .batflock-sky {
     position: fixed;
     top: 0;
-    right: 0;
     left: 0;
     z-index: -1;
+    width: 100vw;
     height: 100lvh;
     overflow: hidden;
     pointer-events: none;
   }
 
-  /* Only there while a flock flies: the light (only its opacity and position change, so it never repaints) and
-     the canvas the bats are drawn on */
-  .batflock-sky > .bf-light,
-  .batflock-sky > canvas {
+  .batflock-sky > .bf-night,
+  .batflock-sky > .bf-bats {
     position: absolute;
     inset: 0;
-  }
-
-  .batflock-sky > .bf-light {
-    inset: 0 -12vw;
-    opacity: 0;
-    will-change: opacity, transform;
-  }
-
-  .batflock-sky > canvas {
     width: 100%;
     height: 100%;
   }
 
-  /* The nav and tab bar: smoked violet glass */
+  .batflock-sky > .bf-moon {
+    position: absolute;
+  }
+
+  .batflock-sky > .bf-night,
+  .batflock-sky > .bf-moon {
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+  }
+
+  /* The nav and tab bar: smoked violet glass, solid enough to stand in for the blur */
   :root[data-skin="batflock"] .nav,
   :root[data-skin="batflock"] .bottom-tabs {
-    border-color: rgba(207, 170, 255, 0.08);
-    background: color-mix(in srgb, #100b1a 70%, transparent);
+    border-color: rgba(207, 170, 255, 0.1);
+    background: color-mix(in srgb, #0e0a18 90%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root[data-skin="batflock"] .overlay,
+  :root[data-skin="batflock"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   /* Page titles: lavender, fading lighter toward the top, like the light the bats fly through. The darker end is
@@ -132,10 +148,10 @@
 
 /* Outside a layer, like the dark-mode rules they replace */
 
-/* Panels are smoked glass: at rest they look solid (this color over the page comes out as --surface), but when a
-   flock passes its violet light glows through them and the bats show as shadows behind every card, the way the
-   reference's whole surface lights up. Text stays on top, at full strength: the most the light can raise a panel
-   to keeps --ink-3 at 6:1. It costs nothing extra to draw, since the page is drawn over the flock's layer anyway. */
+/* Panels are smoked glass: the night shows faintly through them, and when a flock passes its violet light glows
+   through and the bats show as shadows behind every card. Text stays on top, at full strength: the most the night
+   can raise a panel to keeps --ink-3 at 8.8:1. It costs nothing extra to draw, since the page is drawn over the
+   night's layer anyway. */
 :root[data-skin="batflock"] .panel {
   border-color: rgba(207, 170, 255, 0.075);
   background: rgba(20, 14, 32, 0.68);
