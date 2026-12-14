@@ -34,16 +34,24 @@ const LIT_MS = 700;
 type Surge = { x: number; y: number; born: number; strength: number };
 type Sky = { surge: (x: number, y: number, strength: number) => void; stop: () => void };
 
+// How far an element's box is from the left of the page, ignoring transforms: a page sliding in (.page-slot in
+// index.css) would otherwise read as a column that's somewhere else for a moment
+function leftOf(el: HTMLElement) {
+  let x = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) x += e.offsetLeft;
+  return x;
+}
+
 // The text column: the page, the nav and the footer's text, padded a little. The light is held down inside it;
-// beside it, on a wide screen, the cracks can burn bright. Null: nothing found, so hold it down everywhere.
+// beside it, on a wide screen, the veins can burn bright. Null: nothing found, so hold it down everywhere.
 function measureColumn(): [number, number] | null {
   let left = Infinity;
   let right = -Infinity;
-  for (const el of document.querySelectorAll(".page, .nav, .site-footer > *")) {
-    const box = el.getBoundingClientRect();
-    if (!box.width) continue;
-    left = Math.min(left, box.left);
-    right = Math.max(right, box.right);
+  for (const el of document.querySelectorAll<HTMLElement>(".page, .nav, .site-footer > *")) {
+    if (!el.offsetWidth) continue;
+    const x = leftOf(el);
+    left = Math.min(left, x);
+    right = Math.max(right, x + el.offsetWidth);
   }
   return left < right ? [left - 16, right + 16] : null;
 }
@@ -83,7 +91,10 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog!, name));
     return loc.get(name)!;
   };
-  let column = measureColumn();
+  // The column the light is held down in: where it's drawn now, gliding toward where the page is (goal), so moving
+  // to a page of another width never makes the margins jump
+  let goal = measureColumn();
+  let column = goal;
   let surges: Surge[] = [];
   const S = new Float32Array(SURGES * 4);
 
@@ -113,12 +124,17 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     size();
   }
 
+  // Changing a canvas's size wipes it, even to the size it already is, and it stays blank until the next frame is
+  // drawn, which on a page that's busy opening (the Locker) showed as a flash. So it's only changed when the size
+  // really changes, and every caller draws straight after, before the browser shows anything.
   function size() {
     const cw = canvas.clientWidth || window.innerWidth;
     const ch = canvas.clientHeight || window.innerHeight;
     const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(BUDGET / (cw * ch))) * quality;
-    canvas.width = Math.max(64, Math.round(cw * scale));
-    canvas.height = Math.max(64, Math.round(ch * scale));
+    const w = Math.max(64, Math.round(cw * scale));
+    const h = Math.max(64, Math.round(ch * scale));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
   }
 
   function draw() {
@@ -157,7 +173,7 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     t += dt;
-    draw();
+    // The device has been struggling: draw fewer pixels (then fewer frames), resizing before this frame is drawn
     if (gap) {
       counted++;
       if (gap > (1000 / fps) * 1.6) late++;
@@ -171,6 +187,18 @@ function start(canvas: HTMLCanvasElement): Sky | null {
         late = counted = 0;
       }
     }
+    glide(dt);
+    draw();
+  }
+
+  // Move the column toward the page's, over about half a second
+  function glide(dt: number) {
+    if (!goal || !column) {
+      column = goal;
+      return;
+    }
+    const k = Math.min(1, dt * 6);
+    column = [column[0] + (goal[0] - column[0]) * k, column[1] + (goal[1] - column[1]) * k];
   }
 
   function run() {
@@ -199,15 +227,24 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     resizeQueued = requestAnimationFrame(() => {
       if (!prog) return;
       size();
-      column = measureColumn();
-      if (!raf) draw();
+      // A resized window: jump straight there, since everything else moved at once too
+      column = goal = measureColumn();
+      draw();
     });
   };
   const resizes = new ResizeObserver(onResize);
   // The column changes with the page (Manage account is narrower than the calendar); checking now and then is
   // cheaper than watching every page for changes
   const remeasure = window.setInterval(() => {
-    if (document.visibilityState === "visible") column = measureColumn();
+    if (document.visibilityState !== "visible" || !prog) return;
+    const next = measureColumn();
+    const moved = next?.[0] !== goal?.[0] || next?.[1] !== goal?.[1];
+    goal = next;
+    // Under Reduce motion nothing is animating, so the one still frame is redrawn with the new column at once
+    if (moved && !raf) {
+      column = goal;
+      draw();
+    }
   }, 1500);
   const onLost = (e: Event) => {
     e.preventDefault();
