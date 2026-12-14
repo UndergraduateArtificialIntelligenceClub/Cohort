@@ -39,7 +39,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -101,6 +101,10 @@ export const ITEMS: Item[] = [
   // scroll, point or tick something, which turns the stone like a gem in your hand or sends a glint across it
   // (components/MoonstoneSky.tsx). No pure black or white: the darkest is a blue-black, the lightest an icy white.
   { id: "theme-moonstone", kind: "theme", name: "Moonstone", swatch: ["#05070b", "#0b0f16", "#e9f1ff", "#4a6386"], pattern: "moonstone" },
+  // Dark only (PINNED in lib/theme.ts): ribbons of icy silk sweeping over a frozen lake at night, with snow hanging
+  // in the air, still until you scroll or tick something, which sets the snow falling and the ribbons rippling until
+  // they come to rest again (components/ShirayukiSky.tsx). No pure black or white: the darkest is a navy black.
+  { id: "theme-shirayuki", kind: "theme", name: "Shirayuki", swatch: ["#050a17", "#0a1426", "#eef7ff", "#3d78c9"], pattern: "shirayuki" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by

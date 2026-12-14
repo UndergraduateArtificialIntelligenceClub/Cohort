@@ -8361,8 +8361,7 @@ em-emoji-picker {
   }
 
   /* The shop page's head (pages/Shop.tsx): your coins, which open the Coins sheet, and the way back to the Locker */
-  .shop-head,
-  .locker-head {
+  .shop-head {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -8374,6 +8373,144 @@ em-emoji-picker {
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  /* The way into the shop, at the top of the Locker (ShopBanner in pages/Rewards.tsx): one wide link, the newest
+     themes' cards fanned out on the left (they spread when you point at it), what's new, your coins and Open the
+     shop. Built from the theme's own colors, so it fits every theme. */
+  .locker-shop {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 8px;
+    padding: 16px 22px 16px 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background:
+      radial-gradient(90% 160% at 0% 50%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),
+      var(--surface);
+    box-shadow: var(--shadow-panel);
+    color: var(--ink);
+    text-decoration: none;
+    transition: border-color var(--duration) var(--ease);
+  }
+
+  .locker-shop:hover {
+    border-color: var(--border-hover);
+  }
+
+  .locker-shop-art {
+    position: relative;
+    height: 112px;
+  }
+
+  .locker-shop-card {
+    position: absolute;
+    top: 14px;
+    left: 58px;
+    width: 160px;
+    height: 84px;
+    border-radius: 12px;
+    box-shadow:
+      0 12px 26px -14px rgba(0, 0, 0, 0.55),
+      0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+    transform-origin: 50% 130%;
+    transition: transform 480ms var(--spring);
+  }
+
+  .locker-shop-card .theme-mock {
+    width: 100%;
+    height: 100%;
+  }
+
+  .locker-shop-card:nth-child(1) {
+    transform: translateX(-30px) rotate(-10deg);
+  }
+
+  .locker-shop-card:nth-child(2) {
+    transform: translate(-8px, -3px) rotate(-3deg);
+  }
+
+  .locker-shop-card:nth-child(3) {
+    transform: translateX(16px) rotate(5deg);
+  }
+
+  .locker-shop:hover .locker-shop-card:nth-child(1) {
+    transform: translate(-44px, 2px) rotate(-15deg);
+  }
+
+  .locker-shop:hover .locker-shop-card:nth-child(2) {
+    transform: translate(-10px, -8px) rotate(-4deg);
+  }
+
+  .locker-shop:hover .locker-shop-card:nth-child(3) {
+    transform: translate(28px, -3px) rotate(9deg);
+  }
+
+  .locker-shop-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .locker-shop-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+
+  .locker-shop-blurb {
+    color: var(--ink-2);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .locker-shop-go {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .locker-shop-coins {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+    font: 600 14px / 1 var(--font-mono);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 760px) {
+    .locker-shop {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      padding: 14px 16px 16px;
+      background:
+        radial-gradient(140% 90% at 50% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),
+        var(--surface);
+    }
+
+    .locker-shop-art {
+      height: 96px;
+    }
+
+    .locker-shop-card {
+      top: 8px;
+      left: calc(50% - 80px);
+    }
+
+    .locker-shop-go {
+      justify-content: space-between;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .locker-shop-card {
+      transition: none;
+    }
   }
 
   /* The Locker (pages/Rewards.tsx): what you own, a shelf per kind */
@@ -8407,43 +8544,11 @@ em-emoji-picker {
     color: var(--accent);
   }
 
-  /* The last tile on a shelf: more of this kind in the shop */
-  .locker-more {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 150px;
-    border: 1.5px dashed var(--border-strong);
-    border-radius: 20px;
-    color: var(--ink-2);
-    font-size: 13px;
-    font-weight: 550;
-    text-decoration: none;
-    transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
-  }
-
-  .locker-more:hover {
-    background: var(--subtle);
-    color: var(--ink);
-  }
-
   /* How many of each I own, on the Locker's filter chips */
   .locker-count {
     margin-left: 6px;
     opacity: 0.55;
     font: 500 12px / 1 var(--font-mono);
-  }
-
-  .locker-missing {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-top: 28px;
-    color: var(--ink-2);
-    font-size: 13px;
   }
 
   .locker-empty {

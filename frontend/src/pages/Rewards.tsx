@@ -6,6 +6,7 @@ import {
   loadBadges,
   loadMemberNumber,
   syncRewards,
+  useCoins,
   type Badge,
   type BadgeKey,
 } from "../lib/coins";
@@ -26,18 +27,59 @@ import {
   type ItemKind,
   type Price,
 } from "../lib/shop";
-import { BadgeMark } from "../components/Flair";
+import { BadgeMark, Coin } from "../components/Flair";
 import Glider from "../components/Glider";
 import { ItemPreview, LookPreview } from "../components/ShopLooks";
-import { IconArrowRight, IconCheck, IconLock, IconPin, IconPlus } from "../components/Icons";
+import { IconArrowRight, IconCheck, IconLock, IconPin } from "../components/Icons";
 // Each theme's card picture, shared with the shop
 import "./shop-looks.css";
 
 // The Locker (/locker; the file keeps its old name): your inventory. Everything you own from the shop, by kind, to
 // wear or take off (filtered with All, Themes, App fonts... in ?kind=), and your badges, to pin. This is where shop
-// themes are worn; the account menu only has light and dark. Buying is on its own page, /shop (pages/Shop.tsx), and coins and quests
-// are in the Coins sheet from the coin pill (components/CoinsSheet.tsx). Old Locker links still work: ?tab=shop goes
-// to the shop, ?tab=quests and ?history=1 open the Coins sheet.
+// themes are worn; the account menu only has light and dark. Buying is on its own page, /shop (pages/Shop.tsx),
+// which the wide banner at the top of the Locker opens (ShopBanner, below), and coins and quests are in the Coins
+// sheet from the coin pill (components/CoinsSheet.tsx). Old Locker links still work: ?tab=shop goes to the shop,
+// ?tab=quests and ?history=1 open the Coins sheet.
+
+// The shop's newest themes, newest first: the last ones added to ITEMS, which is in the order they came out. The
+// banner fans out their cards, so a new theme shows up there the day it's added, with nothing else to change.
+const NEWEST_THEMES = ITEMS.filter((i) => i.kind === "theme" && i.pattern).slice(-3).reverse();
+
+// The way into the shop: one wide banner, the whole of it a link, with the newest themes' cards fanned out (they
+// spread when you point at it), what's new, and your coins. It replaced a small Shop button in the corner, which was
+// easy to miss (2026-12-14).
+function ShopBanner({ name }: { name: string }) {
+  const coins = useCoins();
+  const newest = NEWEST_THEMES[0];
+  return (
+    <Link to="/shop" className="locker-shop">
+      <span className="locker-shop-art" aria-hidden="true">
+        {/* Back to front, so the newest is on top */}
+        {[...NEWEST_THEMES].reverse().map((item) => (
+          <span key={item.id} className="locker-shop-card">
+            <ItemPreview item={item} name={name} look={null} />
+          </span>
+        ))}
+      </span>
+      <span className="locker-shop-text">
+        <span className="eyebrow">The shop</span>
+        <span className="locker-shop-title">{newest ? `New: ${newest.name}` : "Themes and more"}</span>
+        <span className="locker-shop-blurb">Themes, frames, name colors and titles, bought with the coins you earn.</span>
+      </span>
+      <span className="locker-shop-go">
+        {coins !== null && (
+          <span className="locker-shop-coins" title="Your coins">
+            <Coin />
+            {coins.toLocaleString()}
+          </span>
+        )}
+        <span className="btn btn-primary">
+          Open the shop <IconArrowRight size={16} />
+        </span>
+      </span>
+    </Link>
+  );
+}
 
 type LockerTab = "items" | "badges";
 const TABS: { tab: LockerTab; label: string }[] = [
@@ -150,8 +192,6 @@ function Rewards() {
     items: ITEMS.filter((i) => i.kind === k.kind && shop?.owned.has(i.id)).sort((a, b) => rank(a) - rank(b)),
   }));
   const ownsAnything = shelves.some((s) => s.items.length > 0);
-  // Kinds I have none of: on All, one line of links at the end, not an empty shelf each
-  const missing = shelves.filter((s) => s.items.length === 0);
   // What the filter shows: on All, every kind I own something of, each under its name; on one kind, just that one
   const shown = filter ? shelves.filter((s) => s.kind === filter) : shelves.filter((s) => s.items.length > 0);
 
@@ -215,15 +255,14 @@ function Rewards() {
 
   return (
     <main className="page">
-      <div className="page-head locker-head">
+      <div className="page-head">
         <div>
           <span className="eyebrow">Yours</span>
           <h1 className="page-title">Locker</h1>
         </div>
-        <Link to="/shop" className="btn btn-primary">
-          Shop <IconArrowRight size={16} />
-        </Link>
       </div>
+
+      <ShopBanner name={name} />
 
       <div className="rw-tabs">
         <div className="seg" role="tablist" aria-label="Locker">
@@ -320,24 +359,9 @@ function Rewards() {
                           </article>
                         );
                       })}
-                      {/* More of this kind, straight to its shelf in the shop */}
-                      <Link to={`/shop?kind=${shelf.kind}`} className="locker-more">
-                        <IconPlus size={18} />
-                        More {shelf.label.toLowerCase()}
-                      </Link>
                     </div>
                   </section>
                 ))
-              )}
-              {shop && !filter && ownsAnything && missing.length > 0 && (
-                <p className="locker-missing">
-                  Also in the shop:
-                  {missing.map((shelf) => (
-                    <Link key={shelf.kind} to={`/shop?kind=${shelf.kind}`} className="btn btn-sm">
-                      {shelf.label}
-                    </Link>
-                  ))}
-                </p>
               )}
             </div>
             <LookPreview name={name} flair={flairOf(look)} memberNumber={memberNumber} />

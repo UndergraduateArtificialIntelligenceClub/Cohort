@@ -1,0 +1,281 @@
+/* The Shirayuki theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Shirayuki ("white snow"): ribbons of icy silk sweeping over a frozen lake at night, with snow hanging in the air
+   (components/ShirayukiSky.tsx, drawn by the graphics card). It's a moment held still: scrolling sets the snow
+   drifting and falling and the ribbons rippling until they come to rest again, and a tick sends a frost bloom out
+   from the checkmark. Left alone it's still. The interface on top is frosted navy ice with silk-white light: the
+   main button is a band of pale silk, the current tab a pane of lit ice, page titles are snow-white, panels catch
+   a cold light in their top corner, and a thread of silk runs along the nav's edge.
+
+   No pure black or white: the darkest color is a navy black, the lightest an icy white.
+   Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says.
+
+   Text: where text sits, the shader holds the night under 0.066 relative luminance (CEIL in ShirayukiSky.tsx).
+   Against 0.072 every text color keeps 4.5:1 or more: --ink-3 5.0, --accent 5.8, --danger 5.1, --warn 5.6,
+   --gold 6.1. On panels everything is 8.9:1 or more. Navy on the main button is 13:1 or more everywhere its label
+   sits. A text field's edge is 4.2:1 on a panel.
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over a picture that can move every
+   frame it would have to be redone every frame. They're a little more solid instead.
+   ========================================================= */
+
+:root[data-skin="shirayuki"] {
+  color-scheme: dark;
+
+  --bg: #050a17;
+  --surface: #0a1426;
+  --subtle: #101c33;
+  --border: #172540;
+  --border-strong: #22345a;
+  --border-hover: #34507e;
+  --input-border: #6d88b0;
+  --input-border-hover: #8ba4c9;
+  --ink: #eef6ff;
+  --ink-hover: #f6faff;
+  --ink-2: #d2e1f3;
+  --ink-3: #b5c8df;
+
+  /* Icy blue as text; a cold azure for glows */
+  --accent: #b2d8ff;
+  --accent-subtle: #0f2240;
+  --accent-glow: #6fb6ff;
+  --gold: #f4d690;
+  --gold-subtle: #1b1c24;
+  --danger: #ffb3bd;
+  --danger-subtle: #2a121c;
+  --warn: #f8c897;
+  --warn-subtle: #241b1a;
+
+  /* A band of pale silk with deep navy on it: 16:1 */
+  --primary: #eaf5ff;
+  --primary-hover: #f4faff;
+  --on-primary: #08162c;
+  --bubble-mine: #1f4475;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #16243f;
+  --btn-border: rgba(170, 210, 255, 0.09);
+  --btn-border-hover: rgba(170, 210, 255, 0.22);
+  --chip-border: transparent;
+  --chip-bg-hover: #16243f;
+  --grid-line: #111d33;
+  --glass-blur: none;
+
+  /* Shadows are navy, never pure black, and every raised thing has a faint cold edge */
+  --shadow-sm: inset 0 1px 0 rgba(200, 228, 255, 0.07), 0 1px 2px rgba(1, 4, 12, 0.6);
+  --shadow-panel:
+    inset 0 1px 0 rgba(214, 236, 255, 0.1),
+    0 16px 36px -18px rgba(1, 4, 12, 0.95),
+    0 0 44px -24px rgba(111, 182, 255, 0.35);
+  --shadow-float:
+    0 0 0 1px rgba(170, 210, 255, 0.16),
+    0 24px 60px -14px rgba(1, 4, 12, 0.95),
+    0 0 56px -20px rgba(111, 182, 255, 0.45);
+  --scrim: rgba(2, 6, 16, 0.74);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #c3d0e2;
+
+  --code-bg: #071022;
+  --code-keyword: #a9cfff;
+  --code-string: #9fe0d6;
+  --code-number: #c4d8f4;
+}
+
+@layer components {
+  /* What shows until the night's first frame (and instead of it, without WebGL): navy into a cold glow low down,
+     where the mist lies on the ice, no brighter than the picture gets under text */
+  :root[data-skin="shirayuki"] body::before {
+    background:
+      radial-gradient(1200px 520px at 30% 82%, rgba(60, 120, 210, 0.16), transparent 70%),
+      linear-gradient(180deg, #03060f 0%, #071230 55%, #0d2350 80%, #050b1a 100%);
+  }
+
+  /* The night: one canvas behind the page (ShirayukiSky.tsx). It fades in once its first frame is drawn. It's as
+     wide as the whole window, scrollbar included, so a page long enough to scroll never resizes it: a resized
+     canvas has to be redrawn from blank. */
+  .shirayuki-sky {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 100vw;
+    height: 100lvh;
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  /* The nav and tab bar: frosted navy ice, solid enough to stand in for the blur */
+  :root[data-skin="shirayuki"] .nav,
+  :root[data-skin="shirayuki"] .bottom-tabs {
+    border-color: rgba(170, 210, 255, 0.14);
+    background: color-mix(in srgb, #0a1426 90%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root[data-skin="shirayuki"] .overlay,
+  :root[data-skin="shirayuki"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* The current tab: a pane of lit ice, its top edge catching the light, with a cold glow. The pill glides between
+     tabs as usual. */
+  :root[data-skin="shirayuki"] .tab-glider {
+    background: linear-gradient(180deg, rgba(200, 228, 255, 0.16), rgba(120, 175, 255, 0.07));
+    box-shadow:
+      inset 0 1px 0 rgba(240, 248, 255, 0.6),
+      inset 0 0 0 1px rgba(170, 210, 255, 0.32),
+      0 0 16px rgba(90, 160, 255, 0.3);
+  }
+
+  :root[data-skin="shirayuki"] .btab-glider::before {
+    background: linear-gradient(180deg, rgba(200, 228, 255, 0.16), rgba(120, 175, 255, 0.07));
+    box-shadow:
+      inset 0 1px 0 rgba(240, 248, 255, 0.6),
+      inset 0 0 0 1px rgba(170, 210, 255, 0.32),
+      0 0 14px rgba(90, 160, 255, 0.28);
+  }
+
+  :root[data-skin="shirayuki"] .tab.active,
+  :root[data-skin="shirayuki"] .btab.active {
+    color: #f6fbff;
+    text-shadow: 0 0 10px rgba(150, 200, 255, 0.7);
+  }
+
+  /* Page titles: snow-white into pale ice, with a soft cold glow. The darker end is 6.4:1 on the night at its
+     brightest. Titles only, where the letters are big. */
+  :root[data-skin="shirayuki"] .page-title {
+    background: linear-gradient(180deg, #fbfdff 0%, #eaf4ff 55%, #c6e0ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgba(110, 175, 255, 0.4));
+  }
+
+  :root[data-skin="shirayuki"] ::selection {
+    background: #2a5591;
+    color: var(--ink);
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* Panels are frosted navy ice: at rest nearly solid, but the night shows through faintly, so it seems to run on
+   under the page. Their top edge catches the light, and a cold glow sits in their top left corner, as if the ice
+   were lit from the ribbons (the most it can raise a panel to keeps --ink-3 at 8.9:1). */
+:root[data-skin="shirayuki"] .panel {
+  border-color: rgba(170, 210, 255, 0.11);
+  background:
+    radial-gradient(130% 90% at 0% 0%, rgba(120, 180, 255, 0.075), transparent 55%),
+    rgba(9, 18, 35, 0.86);
+  box-shadow:
+    inset 0 1px 0 rgba(226, 241, 255, 0.18),
+    var(--shadow-panel);
+}
+
+/* Today on the calendar: a chip of pale silk */
+:root[data-skin="shirayuki"] .cal-panel .cal-today > div:first-child > [aria-hidden="true"] {
+  background: linear-gradient(180deg, #fbfdff, #d4e9ff);
+  box-shadow: 0 0 0 1px rgba(150, 200, 255, 0.5), 0 0 10px rgba(130, 190, 255, 0.55);
+  color: var(--on-primary);
+}
+
+/* The nav's edge: a thread of silk along its bottom, brightest a third of the way along and trailing away at both
+   ends like the ribbons (::before), and on a big tick the whole rim flares with frost for a moment (ShirayukiSky
+   adds .sy-lit). Both are drawn all the time, so lighting the rim only changes its opacity. The nav's
+   position: relative moves nothing (it's already the box its menus are placed in); the tab bar is already fixed,
+   and its thread runs along its top. */
+
+:root[data-skin="shirayuki"] .nav {
+  position: relative;
+}
+
+:root[data-skin="shirayuki"] .nav::before,
+:root[data-skin="shirayuki"] .bottom-tabs::before {
+  content: "";
+  position: absolute;
+  right: 18px;
+  bottom: -1px;
+  left: 18px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(150, 200, 255, 0.4) 14%,
+    rgba(240, 248, 255, 0.85) 34%,
+    rgba(150, 200, 255, 0.45) 62%,
+    rgba(220, 238, 255, 0.6) 80%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+:root[data-skin="shirayuki"] .bottom-tabs::before {
+  top: -1px;
+  bottom: auto;
+}
+
+:root[data-skin="shirayuki"] .nav::after,
+:root[data-skin="shirayuki"] .bottom-tabs::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(236, 246, 255, 0.85),
+    inset 0 0 16px rgba(130, 190, 255, 0.35),
+    0 0 14px rgba(200, 228, 255, 0.4),
+    0 0 36px -4px rgba(90, 160, 255, 0.65);
+  opacity: 0;
+  transition: opacity 1400ms var(--ease);
+  pointer-events: none;
+}
+
+:root[data-skin="shirayuki"] .nav.sy-lit::after,
+:root[data-skin="shirayuki"] .bottom-tabs.sy-lit::after {
+  opacity: 1;
+  transition-duration: 180ms;
+}
+
+/* The main button: a band of pale silk, lit along its top edge, with a cold glow around it and deep navy on it
+   (13:1 or more on its darker end). Pointing at it turns the light up. */
+
+:root[data-skin="shirayuki"] .btn-primary {
+  border-color: #eef7ff;
+  background: linear-gradient(180deg, #fafcff 0%, #e6f2ff 55%, #cde4ff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(70, 130, 210, 0.28),
+    0 0 0 1px rgba(150, 200, 255, 0.4),
+    0 0 18px rgba(100, 170, 255, 0.38);
+  color: var(--on-primary);
+}
+
+:root[data-skin="shirayuki"] .btn-primary:hover:not(:disabled) {
+  border-color: #f8fbff;
+  background: linear-gradient(180deg, #fcfdff 0%, #eef6ff 55%, #d8eaff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(70, 130, 210, 0.22),
+    0 0 0 1px rgba(170, 212, 255, 0.55),
+    0 0 26px 2px rgba(110, 178, 255, 0.5);
+}
+
+/* Your chat bubbles: deep ice blue, lit along the top */
+:root[data-skin="shirayuki"] .bubble.mine {
+  background: linear-gradient(170deg, #285a97 0%, var(--bubble-mine) 55%, #18365f 100%);
+  box-shadow: inset 0 1px 0 rgba(214, 236, 255, 0.22), 0 6px 20px -10px rgba(100, 170, 255, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="shirayuki"] .nav::after,
+  :root[data-skin="shirayuki"] .bottom-tabs::after {
+    transition: none;
+  }
+}
