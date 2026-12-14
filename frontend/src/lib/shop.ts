@@ -101,7 +101,7 @@ export const ITEMS: Item[] = [
   // scroll, point or tick something, which turns the stone like a gem in your hand or sends a glint across it
   // (components/MoonstoneSky.tsx). No pure black or white: the darkest is a blue-black, the lightest an icy white.
   { id: "theme-moonstone", kind: "theme", name: "Moonstone", swatch: ["#05070b", "#0b0f16", "#e9f1ff", "#4a6386"], pattern: "moonstone" },
-  // Dark only (PINNED in lib/theme.ts): an ethereal winter night by glowing frozen water, a veil of ice fabric and
+  // Dark only (PINNED in lib/theme.ts): an ethereal winter night over fractured ice crystal, a veil of ice fabric and
   // ribbons of silk drifting through it and snow hanging in the air, still until you scroll or tick something, which
   // sets the snow falling and the veil and ribbons rippling until they come to rest again
   // (components/ShirayukiSky.tsx). No pure black or white: the darkest is a blue black.

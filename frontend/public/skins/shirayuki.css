@@ -2,8 +2,9 @@
    in src/index.css). */
 
 /* =========================================================
-   Shirayuki ("white snow"): an ethereal winter night by glowing frozen water, a veil of ice fabric falling down one
-   side, ribbons of silk drifting through it, a stone bridge and frozen spires in the haze, and snow hanging in the
+   Shirayuki ("white snow"): an ethereal winter night, abstract like Arcane and Moonstone: fractured ice crystal in
+   the reference's colors (black and starry, indigo, frosted teal, glowing periwinkle into white), a veil of ice
+   fabric falling down one side, ribbons of silk drifting through it, and snow hanging in the
    air (components/ShirayukiSky.tsx, drawn by the graphics card). It's a moment held still: scrolling sets the snow
    drifting and falling and the veil and ribbons rippling until they come to rest again, and a tick sends a frost
    bloom out from the checkmark. Left alone it's still. The interface on top is frosted navy ice with silk-white light: the
@@ -87,13 +88,13 @@
 }
 
 @layer components {
-  /* What shows until the night's first frame (and instead of it, without WebGL): near-black into a teal haze and a
-     cold glow where the mist lies on the water, no brighter than the picture gets under text */
+  /* What shows until the night's first frame (and instead of it, without WebGL): black at the top into indigo, teal
+     and a cold glow where the ice is, no brighter than the picture gets under text */
   :root[data-skin="shirayuki"] body::before {
     background:
       radial-gradient(900px 700px at 82% 40%, rgba(40, 140, 220, 0.14), transparent 70%),
-      radial-gradient(1400px 380px at 50% 76%, rgba(50, 150, 230, 0.16), transparent 70%),
-      linear-gradient(180deg, #02050c 0%, #061529 55%, #0b2a4a 74%, #06162a 100%);
+      radial-gradient(1400px 380px at 50% 100%, rgba(60, 140, 230, 0.22), transparent 70%),
+      linear-gradient(180deg, #010205 0%, #04061a 38%, #062038 62%, #0d3350 82%, #123d63 100%);
   }
 
   /* The night: one canvas behind the page (ShirayukiSky.tsx). It fades in once its first frame is drawn. It's as
