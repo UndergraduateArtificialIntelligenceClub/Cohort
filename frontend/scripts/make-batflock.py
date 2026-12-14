@@ -26,11 +26,11 @@ SHADERS = os.path.join(HERE, "..", "src", "components", "batFlockShaders.ts")
 OUT = os.path.join(SKINS, "batflock-card.svg")
 W, H = 320, 100
 # The night is laid out as if on a 480 x 150 screen and drawn at two thirds of its size, so a card this small still
-# shows the moon's craters and the trees. The moon: centre and radius on that screen. The card is narrower than the
+# shows the moon's craters. The moon: centre and radius on that screen. The card is narrower than the
 # picture in most places it's shown, so the picture is pinned to the card's right edge (shop-looks.css) and the moon
 # hangs near it, right of the little panel and just under its nav.
 LAYOUT = (480, 150)
-MOON = (459, 54, 19)
+MOON = (461, 50, 16)
 
 PAGE = """<!doctype html><style>html,body{margin:0;background:#000}canvas{display:block;width:%(w)dpx;height:%(h)dpx}</style>
 <canvas id="c" width="%(pw)d" height="%(ph)d"></canvas><script>
@@ -44,7 +44,7 @@ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 const u=n=>gl.getUniformLocation(p,n);gl.viewport(0,0,cv.width,cv.height);
 gl.uniform2f(u('uRes'),cv.width,cv.height);gl.uniform2f(u('uCss'),%(cw)d,%(ch)d);gl.uniform1f(u('uT'),40);
 gl.uniform2f(u('uCol'),1e5,-1e5);gl.uniform1f(u('uCeil'),.066);gl.uniform1f(u('uHot'),1);
-gl.uniform3f(u('uMoon'),%(mx)s,%(my)s,%(mr)s);gl.uniform1f(u('uMoonHot'),1);gl.uniform4f(u('uLight'),%(lx)s,%(ly)s,%(lr)s,.8);
+gl.uniform3f(u('uMoon'),%(mx)s,%(my)s,%(mr)s);gl.uniform1f(u('uMoonHot'),1);gl.uniform4f(u('uLight'),%(lx)s,%(ly)s,%(lr)s,.8);gl.uniform1f(u('uMoonSurface'),1);
 gl.drawArrays(gl.TRIANGLES,0,3);
 </script>"""
 
@@ -101,7 +101,10 @@ def night():
     from PIL import Image
 
     src = open(SHADERS).read()
-    shaders = {name: body for name, _, body in re.findall(r"export const (\w+) =\s*([`\"])(.*?)\2;", src, re.S)}
+    # The exported shaders are built from the ones above them (${COMMON}), so fill those in as they're read
+    shaders = {}
+    for name, _, body in re.findall(r"(?:export )?const (\w+) =\s*([`\"])(.*?)\2;", src, re.S):
+        shaders[name] = re.sub(r"\$\{(\w+)\}", lambda m: shaders[m.group(1)], body)
     if {"VS", "FS"} - shaders.keys():
         raise SystemExit("Couldn't read VS and FS from batFlockShaders.ts")
     with tempfile.TemporaryDirectory() as tmp:

@@ -1,25 +1,26 @@
 import { useEffect, useRef } from "react";
 import { BURST_EVENT, type BurstDetail } from "../lib/confetti";
-import { FS, VS } from "./batFlockShaders";
+import { FS, MOON_FS, VS } from "./batFlockShaders";
 
 // The Bat Flock theme's night and its flock (lib/shop.ts, public/skins/batflock.css). Loaded only while Bat Flock is
 // on (BatFlock.tsx), so nobody else downloads it.
 //
-// Behind the page is a moonlit night, drawn by the graphics card (batFlockShaders.ts): a cratered moon in a lavender
-// halo with thin clouds drifting across it, stars and a faint Milky Way, and misty ridges with a black fir wood
-// along the bottom. The clouds and mist drift slowly and the stars twinkle, all the time.
+// Behind the page is a moonlit night, drawn by the graphics card (batFlockShaders.ts): a small, ashen waning moon
+// in a dim hazy corona, thin clouds drifting across it, stars and a faint Milky Way, and violet light rising from
+// the bottom. Only sky, no ground. The clouds drift and the stars twinkle, all the time.
 //
 // Soon after the theme goes on, and then every 30 to 60 seconds, a flock flies across in front of the night. Violet
-// light swells in from the side it comes from (or up out of the woods, when the bats rise from them), lighting the
-// clouds and mist, the nav's rim lights up, 28 to 64 bats pour through, and it all fades back. About half the flocks
-// that cross fly past the moon, so the nearest bats show black against it. A big tick (the confetti's cohort:burst
-// event) sends a flock up out of the woods below the checkmark. The bats are drawn in depth: far ones small, slow
-// and hazy, near ones big, fast, black, with violet light on their top edge. Each flaps at its own rate, glides now
-// and then, banks into its turns, and the whole flock rolls like a wave. Sometimes one shoots past close up.
+// light swells in from the side it comes from (or up from the bottom, when the bats rise), lighting the clouds, the
+// nav's rim lights up, 28 to 64 bats pour through, and it all fades back. About half the flocks that cross fly past
+// the moon, so the nearest show black against it. A big tick (the confetti's cohort:burst event) sends a flock up
+// from below the checkmark. The bats are drawn in depth: far ones small, slow and hazy, near ones big, fast, black,
+// with violet light on their top edge. Each flaps at its own rate, glides now and then, banks into its turns, and
+// the whole flock rolls like a wave. Sometimes one shoots past close up.
 //
 // It moves all the time, so it's built like Arcane's stone to stay cheap:
-// - The night is one canvas, one pass, no textures, about half a million pixels whatever the screen, stretched to
-//   fit, at most 24 frames a second, with fewer pixels if the device falls behind. The page scrolls over it without
+// - The sky is one canvas, one pass, no textures, about half a million pixels whatever the screen, stretched to
+//   fit, at most 24 frames a second, with fewer pixels if the device falls behind. The moon's disc is drawn again
+//   on a small canvas of its own at the screen's full sharpness (at most about 60,000 pixels), so it isn't soft. The page scrolls over it without
 //   repainting it, and the theme turns off the frosted-glass blur, which would have to be redone every frame.
 // - The bats are a few dozen filled shapes on a second canvas, there only while a flock flies (about 4 seconds),
 //   kept to about 2 million pixels so even a big screen stays cheap.
@@ -60,18 +61,18 @@ const smooth = (a: number, b: number, v: number) => {
 // A rough bell curve from -1 to 1, so most bats stay near the middle of the flock
 const bell = () => (Math.random() + Math.random() + Math.random()) / 1.5 - 1;
 
-// Where the moon hangs: high on the right. When the window leaves room beside the widest page it hangs there, in
-// the margin, where it can shine at full strength; otherwise it's bigger, over the page, turned down to fit.
+// Where the moon hangs: small and high on the right. When the window leaves room beside the widest page it hangs
+// there, in the margin, where it can shine at full strength; otherwise it's over the page, turned down to fit.
 function placeMoon(w: number, h: number): Moon {
   const room = w - Math.min(w, (w + WIDEST) / 2);
   const r = (room - 90) / 2;
-  if (r >= 64) {
-    const size = Math.min(r, 130);
-    return { x: w - room + 70 + (room - 90) / 2, y: Math.max(h * 0.2, size + 70), r: size };
+  if (r >= 34) {
+    const size = Math.min(r, 54);
+    return { x: w - room + 70 + (room - 90) / 2, y: Math.max(h * 0.2, size + 80), r: size };
   }
-  // Up in the header row, beside the page's title, where it's covered least
-  const size = clamp(Math.min(w, h) * 0.12, 54, 112);
-  return { x: w - size * 1.25, y: Math.max(h * 0.16, size + 56), r: size };
+  // Up in the header row, at the page's right edge, where it's covered least
+  const size = clamp(Math.min(w, h) * 0.055, 30, 48);
+  return { x: w - size - 40, y: Math.max(h * 0.18, size + 70), r: size };
 }
 
 // How far an element's box is from the left of the page, ignoring transforms: a page sliding in (.page-slot in
@@ -200,7 +201,7 @@ const shade = (z: number) => {
   return `rgb(${FAR.map((f, i) => Math.round(lerp(f, NEAR[i], t))).join(",")})`;
 };
 
-// A flock across a w x h sky. from: a big tick's x, to rise out of the woods below it.
+// A flock across a w x h sky. from: a big tick's x, to rise from below it.
 function makeFlock(w: number, h: number, moon: Moon, from?: number): Flock {
   const roll = Math.random();
   const way: Way = from !== undefined ? "rise" : roll < 0.38 ? "left" : roll < 0.76 ? "right" : "rise";
@@ -208,7 +209,7 @@ function makeFlock(w: number, h: number, moon: Moon, from?: number): Flock {
   const scale = 0.6 + 0.4 * Math.min(1, w / 900);
   const count = clamp(Math.round((w * h) / 15000), 28, 64);
   // About half the crossing flocks fly past the moon, so the nearest show black against it
-  const band = Math.random() < 0.5 ? clamp(moon.y + bell() * moon.r * 0.5, h * 0.15, h * 0.7) : h * rand(0.3, 0.62);
+  const band = Math.random() < 0.5 ? clamp(moon.y + bell() * moon.r * 1.2, h * 0.15, h * 0.7) : h * rand(0.3, 0.62);
   // How much a crossing flock climbs (or sinks) from one side to the other
   const climb = rand(-0.2, 0.1) * h;
   const margin = 80 * scale;
@@ -225,7 +226,7 @@ function makeFlock(w: number, h: number, moon: Moon, from?: number): Flock {
     const m = margin + size;
     let at: (t: number) => Pt;
     if (way === "rise") {
-      // Pouring up out of the woods and fanning out, like bats leaving a cave at dusk
+      // Pouring up from below and fanning out, like bats leaving a cave at dusk
       const x0 = clamp(middle + bell() * w * 0.2, 0, w);
       const angle = -Math.PI / 2 + bell() * 0.95 + (x0 / w - 0.5) * 0.6;
       // Far enough to be off the screen (over the top or out a side) when it's done, so none blinks out in view
@@ -403,19 +404,31 @@ function launch(sky: HTMLElement, moon: Moon, from?: number): Flight {
 
 // ---------- The night ----------
 
+type Light = [number, number, number, number];
+
 type Night = {
-  draw: (light: [number, number, number, number], dt: number) => void;
-  // After a resize: the canvas's new size, and a frame drawn at once
+  draw: (light: Light, dt: number) => void;
+  // After a resize: the canvases' new sizes and the moon's new place, and a frame drawn at once
   size: () => void;
-  // Fewer pixels, for a device that's falling behind (false: already as few as it goes)
+  // Fewer pixels for the sky, for a device that's falling behind (false: already as few as it goes)
   coarser: () => boolean;
   stop: () => void;
 };
 
-// The moonlit night on canvas, or null without WebGL (the still background shows instead)
-function startNight(canvas: HTMLCanvasElement, getMoon: () => Moon): Night | null {
+// One canvas and the shader that draws it, filling it with one triangle
+type Pass = {
+  canvas: HTMLCanvasElement;
+  gl: WebGLRenderingContext;
+  prog: WebGLProgram | null;
+  buf: WebGLBuffer | null;
+  fs: string;
+  loc: Map<string, WebGLUniformLocation | null>;
+};
+
+function makePass(canvas: HTMLCanvasElement, fs: string, alpha: boolean): Pass | null {
   const gl = canvas.getContext("webgl", {
-    alpha: false,
+    alpha,
+    premultipliedAlpha: true,
     antialias: false,
     depth: false,
     stencil: false,
@@ -423,64 +436,117 @@ function startNight(canvas: HTMLCanvasElement, getMoon: () => Moon): Night | nul
     preserveDrawingBuffer: false,
   });
   if (!gl) return null;
+  const pass: Pass = { canvas, gl, prog: null, buf: null, fs, loc: new Map() };
+  try {
+    setupPass(pass);
+  } catch {
+    return null;
+  }
+  return pass;
+}
 
-  let prog: WebGLProgram | null = null;
-  let buf: WebGLBuffer | null = null;
+function setupPass(pass: Pass) {
+  const { gl } = pass;
+  const compile = (type: number, src: string) => {
+    const sh = gl.createShader(type)!;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) ?? "shader");
+    return sh;
+  };
+  pass.loc.clear();
+  const p = gl.createProgram()!;
+  const parts = [compile(gl.VERTEX_SHADER, VS), compile(gl.FRAGMENT_SHADER, pass.fs)];
+  for (const part of parts) gl.attachShader(p, part);
+  gl.bindAttribLocation(p, 0, "p");
+  gl.linkProgram(p);
+  for (const part of parts) gl.deleteShader(part);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? "program");
+  pass.prog = p;
+  pass.buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pass.buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+}
+
+const uniform = (pass: Pass, name: string) => {
+  if (!pass.loc.has(name)) pass.loc.set(name, pass.gl.getUniformLocation(pass.prog!, name));
+  return pass.loc.get(name)!;
+};
+
+// Changing a canvas's size wipes it, even to the size it already is, and it stays blank until the next frame is
+// drawn, which would show as a flash. So it's only changed when the size really changes, and every caller draws
+// straight after, before the browser shows anything (as ArcaneSky.tsx learned in #304).
+function resizeCanvas(canvas: HTMLCanvasElement, w: number, h: number) {
+  w = Math.max(16, Math.round(w));
+  h = Math.max(16, Math.round(h));
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+}
+
+function dropPass(pass: Pass | null) {
+  if (!pass) return;
+  if (pass.prog) pass.gl.deleteProgram(pass.prog);
+  pass.gl.deleteBuffer(pass.buf);
+  pass.prog = null;
+}
+
+// The moonlit night: the sky on one canvas behind the page, and the moon's disc on a small one over its place in
+// the sky, drawn at the screen's full sharpness. Null without WebGL (the still background shows instead). Without a
+// second canvas for the moon, the sky draws the moon itself, a little softer.
+function startNight(skyCanvas: HTMLCanvasElement, moonCanvas: HTMLCanvasElement, getMoon: () => Moon): Night | null {
+  const sky = makePass(skyCanvas, FS, false);
+  if (!sky) return null;
+  let moonPass = makePass(moonCanvas, MOON_FS, true);
+  if (!moonPass) moonCanvas.remove();
+
   let quality = 1;
   let t = 0;
   let shown = false;
-  let lastLight: [number, number, number, number] = [0, 0, 1, 0];
-  const loc = new Map<string, WebGLUniformLocation | null>();
-  const u = (name: string) => {
-    if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog!, name));
-    return loc.get(name)!;
-  };
+  let lastLight: Light = [0, 0, 1, 0];
+  // Where the moon's canvas sits, CSS pixels: left, top, width, height
+  let box: [number, number, number, number] = [0, 0, 1, 1];
   // The column the night is held dark in: where it's drawn now, gliding toward where the page is (goal), so moving
   // to a page of another width never makes the margins jump
   let goal = measureColumn();
   let column = goal;
 
-  function compile(type: number, src: string) {
-    const s = gl!.createShader(type)!;
-    gl!.shaderSource(s, src);
-    gl!.compileShader(s);
-    if (!gl!.getShaderParameter(s, gl!.COMPILE_STATUS)) throw new Error(gl!.getShaderInfoLog(s) ?? "shader");
-    return s;
-  }
-
-  function setup() {
-    loc.clear();
-    const p = gl!.createProgram()!;
-    const parts = [compile(gl!.VERTEX_SHADER, VS), compile(gl!.FRAGMENT_SHADER, FS)];
-    for (const part of parts) gl!.attachShader(p, part);
-    gl!.bindAttribLocation(p, 0, "p");
-    gl!.linkProgram(p);
-    for (const part of parts) gl!.deleteShader(part);
-    if (!gl!.getProgramParameter(p, gl!.LINK_STATUS)) throw new Error(gl!.getProgramInfoLog(p) ?? "program");
-    prog = p;
-    buf = gl!.createBuffer();
-    gl!.bindBuffer(gl!.ARRAY_BUFFER, buf);
-    gl!.bufferData(gl!.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl!.STATIC_DRAW);
-    gl!.enableVertexAttribArray(0);
-    gl!.vertexAttribPointer(0, 2, gl!.FLOAT, false, 0, 0);
-    size();
-  }
-
-  // Changing a canvas's size wipes it, even to the size it already is, and it stays blank until the next frame is
-  // drawn, which would show as a flash. So it's only changed when the size really changes, and every caller draws
-  // straight after, before the browser shows anything (as ArcaneSky.tsx learned in #304).
   function size() {
-    const cw = canvas.clientWidth || window.innerWidth;
-    const ch = canvas.clientHeight || window.innerHeight;
+    const cw = skyCanvas.clientWidth || window.innerWidth;
+    const ch = skyCanvas.clientHeight || window.innerHeight;
     const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt((BUDGET * quality * quality) / (cw * ch)));
-    const w = Math.max(64, Math.round(cw * scale));
-    const h = Math.max(64, Math.round(ch * scale));
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== h) canvas.height = h;
+    resizeCanvas(skyCanvas, cw * scale, ch * scale);
+    if (moonPass) {
+      // A little bigger than the disc, so its soft edge isn't cut. Never more than twice the CSS pixels.
+      const moon = getMoon();
+      const side = moon.r * 2 + 4;
+      box = [moon.x - side / 2, moon.y - side / 2, side, side];
+      Object.assign(moonCanvas.style, { left: `${box[0]}px`, top: `${box[1]}px`, width: `${side}px`, height: `${side}px` });
+      const k = Math.min(window.devicePixelRatio || 1, 2);
+      resizeCanvas(moonCanvas, side * k, side * k);
+    }
   }
 
-  function draw(light: [number, number, number, number], dt: number) {
-    if (!prog) return;
+  // The uniforms both passes share
+  function common(pass: Pass, cw: number, ch: number, moon: Moon, light: Light, left: number, right: number) {
+    const { gl } = pass;
+    gl.useProgram(pass.prog);
+    gl.viewport(0, 0, pass.canvas.width, pass.canvas.height);
+    gl.uniform2f(uniform(pass, "uRes"), pass.canvas.width, pass.canvas.height);
+    gl.uniform2f(uniform(pass, "uCss"), cw, ch);
+    gl.uniform1f(uniform(pass, "uT"), t);
+    gl.uniform2f(uniform(pass, "uCol"), left, right);
+    gl.uniform1f(uniform(pass, "uCeil"), CEIL);
+    gl.uniform1f(uniform(pass, "uHot"), 1);
+    gl.uniform3f(uniform(pass, "uMoon"), moon.x, moon.y, moon.r);
+    // The moon shines at full strength only with all of it clear of the column (and the page isn't on its left)
+    gl.uniform1f(uniform(pass, "uMoonHot"), column && left < moon.x - moon.r ? smooth(0, 70, moon.x - moon.r - right) : 0);
+    gl.uniform4f(uniform(pass, "uLight"), ...light);
+  }
+
+  function draw(light: Light, dt: number) {
+    if (!sky!.prog) return;
     lastLight = light;
     t += dt;
     // Move the column toward the page's, over about half a second
@@ -488,59 +554,62 @@ function startNight(canvas: HTMLCanvasElement, getMoon: () => Moon): Night | nul
       const k = Math.min(1, dt * 6);
       column = [column[0] + (goal[0] - column[0]) * k, column[1] + (goal[1] - column[1]) * k];
     } else column = goal;
-    const cw = canvas.clientWidth || window.innerWidth;
-    const ch = canvas.clientHeight || window.innerHeight;
+    const cw = skyCanvas.clientWidth || window.innerWidth;
+    const ch = skyCanvas.clientHeight || window.innerHeight;
     const moon = getMoon();
     // No column found: one that covers everything, so the night is held dark everywhere
     const [left, right] = column ?? [-1e4, 1e4];
-    gl!.useProgram(prog);
-    gl!.viewport(0, 0, canvas.width, canvas.height);
-    gl!.uniform2f(u("uRes"), canvas.width, canvas.height);
-    gl!.uniform2f(u("uCss"), cw, ch);
-    gl!.uniform1f(u("uT"), t);
-    gl!.uniform2f(u("uCol"), left, right);
-    gl!.uniform1f(u("uCeil"), CEIL);
-    gl!.uniform1f(u("uHot"), 1);
-    gl!.uniform3f(u("uMoon"), moon.x, moon.y, moon.r);
-    // The moon shines at full strength only with all of it clear of the column (and the page isn't on its left)
-    gl!.uniform1f(u("uMoonHot"), column && left < moon.x - moon.r ? smooth(0, 70, moon.x - moon.r - right) : 0);
-    gl!.uniform4f(u("uLight"), ...light);
-    gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-    // The canvas fades in once there's a picture on it, so it never flashes a blank frame first
+    const sharpMoon = !!moonPass?.prog;
+
+    common(sky!, cw, ch, moon, light, left, right);
+    sky!.gl.uniform1f(uniform(sky!, "uMoonSurface"), sharpMoon ? 0 : 1);
+    sky!.gl.drawArrays(sky!.gl.TRIANGLES, 0, 3);
+    if (sharpMoon) {
+      common(moonPass!, cw, ch, moon, light, left, right);
+      moonPass!.gl.uniform4f(uniform(moonPass!, "uBox"), ...box);
+      moonPass!.gl.clearColor(0, 0, 0, 0);
+      moonPass!.gl.clear(moonPass!.gl.COLOR_BUFFER_BIT);
+      moonPass!.gl.drawArrays(moonPass!.gl.TRIANGLES, 0, 3);
+    }
+    // The canvases fade in once there's a picture on them, so they never flash a blank frame first
     if (!shown) {
       shown = true;
-      canvas.style.opacity = "1";
+      skyCanvas.style.opacity = "1";
+      moonCanvas.style.opacity = "1";
     }
   }
 
   // The column changes with the page (Manage account is narrower than the calendar); checking now and then is
-  // cheaper than watching every page for changes. A still night (Reduce motion) redraws at once.
+  // cheaper than watching every page for changes
   const remeasure = window.setInterval(() => {
-    if (document.visibilityState !== "visible" || !prog) return;
+    if (document.visibilityState !== "visible" || !sky.prog) return;
     goal = measureColumn();
   }, 1500);
 
-  const onLost = (e: Event) => {
+  // A lost context (the graphics card was reset) comes back on its own: set it up again and redraw
+  const lost = (pass: Pass) => (e: Event) => {
     e.preventDefault();
-    prog = null;
+    pass.prog = null;
   };
-  const onRestored = () => {
+  const restored = (pass: Pass) => () => {
     try {
-      setup();
+      setupPass(pass);
+      size();
       draw(lastLight, 0);
     } catch {
-      // Still broken: the still background behind it shows
+      // Still broken: for the sky, the still background behind it shows; for the moon, the sky draws it
+      if (pass === moonPass) moonPass = null;
     }
   };
-
-  try {
-    setup();
-  } catch {
-    window.clearInterval(remeasure);
-    return null;
+  const listeners: [Pass, (e: Event) => void, () => void][] = [sky, moonPass]
+    .filter((p): p is Pass => !!p)
+    .map((p) => [p, lost(p), restored(p)]);
+  for (const [p, onLost, onRestored] of listeners) {
+    p.canvas.addEventListener("webglcontextlost", onLost);
+    p.canvas.addEventListener("webglcontextrestored", onRestored);
   }
-  canvas.addEventListener("webglcontextlost", onLost);
-  canvas.addEventListener("webglcontextrestored", onRestored);
+
+  size();
 
   return {
     draw,
@@ -550,15 +619,6 @@ function startNight(canvas: HTMLCanvasElement, getMoon: () => Moon): Night | nul
       column = goal = measureColumn();
       draw(lastLight, 0);
     },
-    stop() {
-      window.clearInterval(remeasure);
-      canvas.removeEventListener("webglcontextlost", onLost);
-      canvas.removeEventListener("webglcontextrestored", onRestored);
-      // Give the graphics memory back now (not by losing the context: a quick remount would find it dead)
-      if (prog) gl.deleteProgram(prog);
-      gl.deleteBuffer(buf);
-      prog = null;
-    },
     coarser() {
       if (quality <= MIN_QUALITY) return false;
       quality = Math.max(MIN_QUALITY, quality * 0.8);
@@ -566,16 +626,26 @@ function startNight(canvas: HTMLCanvasElement, getMoon: () => Moon): Night | nul
       draw(lastLight, 0);
       return true;
     },
+    stop() {
+      window.clearInterval(remeasure);
+      for (const [p, onLost, onRestored] of listeners) {
+        p.canvas.removeEventListener("webglcontextlost", onLost);
+        p.canvas.removeEventListener("webglcontextrestored", onRestored);
+      }
+      // Give the graphics memory back now (not by losing the context: a quick remount would find it dead)
+      dropPass(sky);
+      dropPass(moonPass);
+    },
   };
 }
 
 // ---------- Running it all ----------
 
-function start(sky: HTMLElement, canvas: HTMLCanvasElement) {
+function start(sky: HTMLElement, canvas: HTMLCanvasElement, moonCanvas: HTMLCanvasElement) {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   let moon = placeMoon(sky.clientWidth || window.innerWidth, sky.clientHeight || window.innerHeight);
-  const night = startNight(canvas, () => moon);
-  const dark: [number, number, number, number] = [0, 0, 1, 0];
+  const night = startNight(canvas, moonCanvas, () => moon);
+  const dark: Light = [0, 0, 1, 0];
 
   let flight: Flight | null = null;
   let lastFlockEnd = 0;
@@ -637,7 +707,7 @@ function start(sky: HTMLElement, canvas: HTMLCanvasElement) {
   };
   const later = () => next(rand(...BETWEEN_MS));
 
-  // A big tick sends a flock up out of the woods below it
+  // A big tick sends a flock up from below it
   const onBurst = (e: Event) => {
     if (flight || performance.now() - lastFlockEnd < TICK_GAP_MS) return;
     fly((e as CustomEvent<BurstDetail>).detail.x);
@@ -699,15 +769,17 @@ function start(sky: HTMLElement, canvas: HTMLCanvasElement) {
 export default function BatFlockSky() {
   const sky = useRef<HTMLDivElement>(null);
   const night = useRef<HTMLCanvasElement>(null);
+  const moon = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    if (!sky.current || !night.current) return;
-    return start(sky.current, night.current);
+    if (!sky.current || !night.current || !moon.current) return;
+    return start(sky.current, night.current, moon.current);
   }, []);
 
   return (
     <div ref={sky} className="batflock-sky" aria-hidden="true">
       <canvas ref={night} className="bf-night" />
+      <canvas ref={moon} className="bf-moon" />
     </div>
   );
 }
