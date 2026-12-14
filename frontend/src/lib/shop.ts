@@ -39,7 +39,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -97,6 +97,10 @@ export const ITEMS: Item[] = [
   // Dark only (PINNED in lib/theme.ts): northern lights over a spruce treeline, still until you scroll or tick
   // something, which sways them or sends light along them (components/AuroraSky.tsx)
   { id: "theme-aurora", kind: "theme", name: "Aurora", swatch: ["#04080f", "#0a1320", "#7ff3c8", "#1f6f5c"], pattern: "aurora" },
+  // Dark only (PINNED in lib/theme.ts): slabs of faceted moonstone crystal set in black under a moon, still until you
+  // scroll, point or tick something, which turns the stone like a gem in your hand or sends a glint across it
+  // (components/MoonstoneSky.tsx). No pure black or white: the darkest is a blue-black, the lightest an icy white.
+  { id: "theme-moonstone", kind: "theme", name: "Moonstone", swatch: ["#05070b", "#0b0f16", "#e9f1ff", "#4a6386"], pattern: "moonstone" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by

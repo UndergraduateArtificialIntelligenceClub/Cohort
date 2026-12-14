@@ -36,6 +36,8 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   darkroom: { mode: "dark", bar: "#140708" },
   // Northern lights over a spruce treeline
   aurora: { mode: "dark", bar: "#04080f" },
+  // Faceted moonstone crystal set in black, under a moon
+  moonstone: { mode: "dark", bar: "#05070b" },
 };
 
 // What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch

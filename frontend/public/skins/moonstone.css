@@ -1,0 +1,279 @@
+/* The Moonstone theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Moonstone: slabs of faceted moonstone crystal set in black, lit by a moon hanging above them
+   (components/MoonstoneSky.tsx, drawn by the graphics card). It turns like a gem in your hand: scrolling rocks it,
+   so its facets light up and go dark in turn and its blue sheen glides through the crystal, a mouse leans the moon
+   toward it, and a tick sends a glint wave out from the checkmark. Left alone it's still. The interface on top is
+   lit like the white neon on a piece of moon-lit gear: icy white light with a cool blue bloom on the main button,
+   the current tab, Today and the page titles, and panel edges that catch the moon like a cut stone's bevel. A line
+   of moonlight slides along the nav's rim with the moon (--moon-x, set by MoonstoneSky).
+
+   No pure black or white: the darkest color is a blue-black, the lightest an icy white.
+   Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says.
+
+   Text: where text sits, the shader holds the stone at 0.066 relative luminance or less (CEIL in MoonstoneSky.tsx).
+   Against 0.072 every text color keeps 4.5:1 or more: --ink-3 5.0, --accent 5.5, --danger 5.0, --warn 5.3,
+   --gold 5.9. On panels everything is 10:1 or more. Navy on the main button is 12:1 or more everywhere its label
+   sits. A text field's edge is 4.4:1 on a panel.
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over a stone that can move every
+   frame it would have to be redone every frame. They're a little more solid instead.
+   ========================================================= */
+
+:root[data-skin="moonstone"] {
+  color-scheme: dark;
+
+  --bg: #05070b;
+  --surface: #0b0f16;
+  --subtle: #121822;
+  --border: #1b2330;
+  --border-strong: #263142;
+  --border-hover: #3a4a60;
+  --input-border: #6c7f98;
+  --input-border-hover: #8597b0;
+  --ink: #eef4fc;
+  --ink-hover: #f6f9fe;
+  --ink-2: #d3dde9;
+  --ink-3: #b9c6d6;
+
+  /* Moonlit blue as text; a cool blue for glows */
+  --accent: #b6d0ff;
+  --accent-subtle: #121d30;
+  --accent-glow: #7aa6ff;
+  --gold: #f2d38a;
+  --gold-subtle: #1c1b1f;
+  --danger: #ffb0b8;
+  --danger-subtle: #2a1219;
+  --warn: #f6c28f;
+  --warn-subtle: #241a17;
+
+  /* A bar of icy white light with deep navy on it: 16:1 */
+  --primary: #e9f1ff;
+  --primary-hover: #f4f8ff;
+  --on-primary: #0a1424;
+  --bubble-mine: #263c5c;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #19212d;
+  --btn-border: rgba(190, 212, 255, 0.08);
+  --btn-border-hover: rgba(190, 212, 255, 0.2);
+  --chip-border: transparent;
+  --chip-bg-hover: #19212d;
+  --grid-line: #141b26;
+  --glass-blur: none;
+
+  /* Shadows are blue-black, never pure black, and every raised thing has a faint cool edge */
+  --shadow-sm: inset 0 1px 0 rgba(210, 226, 255, 0.07), 0 1px 2px rgba(1, 3, 8, 0.6);
+  --shadow-panel:
+    inset 1px 1px 0 rgba(222, 234, 255, 0.1),
+    0 16px 36px -18px rgba(1, 3, 8, 0.95),
+    0 0 44px -24px rgba(122, 166, 255, 0.35);
+  --shadow-float:
+    0 0 0 1px rgba(200, 220, 255, 0.16),
+    0 24px 60px -14px rgba(1, 3, 8, 0.95),
+    0 0 56px -20px rgba(122, 166, 255, 0.45);
+  --scrim: rgba(2, 4, 9, 0.74);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #c3ccd9;
+
+  --code-bg: #080b11;
+  --code-keyword: #b6c8ff;
+  --code-string: #9fd9c8;
+  --code-number: #c6d6f0;
+}
+
+@layer components {
+  /* What shows until the stone's first frame (and instead of it, without WebGL): blue-black with a faint moonlit
+     glow where the moon rests, no brighter than the stone gets under text */
+  :root[data-skin="moonstone"] body::before {
+    background:
+      radial-gradient(1000px 640px at 24% 16%, rgba(70, 110, 200, 0.14), transparent 70%),
+      radial-gradient(900px 560px at 100% 100%, rgba(60, 80, 130, 0.12), transparent 70%),
+      linear-gradient(180deg, #06080d 0%, #05070b 55%, #070a10 100%);
+  }
+
+  /* The stone: one canvas behind the page (MoonstoneSky.tsx). It fades in once its first frame is drawn. It's as wide
+     as the whole window, scrollbar included, so a page long enough to scroll never resizes it: a resized canvas has
+     to be redrawn from blank. */
+  .moonstone-sky {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 100vw;
+    height: 100lvh;
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  /* The nav and tab bar: smoked graphite glass, solid enough to stand in for the blur */
+  :root[data-skin="moonstone"] .nav,
+  :root[data-skin="moonstone"] .bottom-tabs {
+    border-color: rgba(200, 220, 255, 0.14);
+    background: color-mix(in srgb, #0b0f16 90%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root[data-skin="moonstone"] .overlay,
+  :root[data-skin="moonstone"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* The current tab: a ring of white neon with a cool blue bloom, and its name lit inside. The pill glides between
+     tabs as usual. */
+  :root[data-skin="moonstone"] .tab-glider {
+    background: rgba(200, 220, 255, 0.08);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(242, 248, 255, 0.92),
+      inset 0 0 10px rgba(140, 180, 255, 0.4),
+      0 0 10px rgba(200, 222, 255, 0.55),
+      0 0 22px rgba(110, 160, 255, 0.4);
+  }
+
+  :root[data-skin="moonstone"] .btab-glider::before {
+    background: rgba(200, 220, 255, 0.08);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(242, 248, 255, 0.92),
+      inset 0 0 8px rgba(140, 180, 255, 0.4),
+      0 0 9px rgba(200, 222, 255, 0.5),
+      0 0 18px rgba(110, 160, 255, 0.38);
+  }
+
+  :root[data-skin="moonstone"] .tab.active,
+  :root[data-skin="moonstone"] .btab.active {
+    color: #f7faff;
+    text-shadow: 0 0 8px rgba(170, 200, 255, 0.85);
+  }
+
+  /* Page titles: icy white light with a cool bloom, like the neon. The darker end is 6.2:1 on the stone at its
+     brightest. Titles only, where the letters are big. */
+  :root[data-skin="moonstone"] .page-title {
+    background: linear-gradient(180deg, #fbfdff 0%, #e6efff 50%, #c9dcff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 6px rgba(200, 222, 255, 0.55)) drop-shadow(0 0 22px rgba(110, 160, 255, 0.45));
+  }
+
+  :root[data-skin="moonstone"] ::selection {
+    background: #34507c;
+    color: var(--ink);
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* Panels are smoked graphite glass: at rest nearly solid, but the crystal shows through faintly, so the stone seems
+   to run on under the page (the most it can raise a panel to keeps --ink-3 at 10:1). Their edges are cut like a
+   stone's bevel: the top and left catch the moon (which rests up and to the left), the bottom and right fall into
+   shadow. */
+:root[data-skin="moonstone"] .panel {
+  border-color: rgba(200, 220, 255, 0.1);
+  background: rgba(11, 15, 22, 0.86);
+  box-shadow:
+    inset 1px 1px 0 rgba(232, 241, 255, 0.2),
+    inset -1px -1px 0 rgba(1, 3, 8, 0.55),
+    var(--shadow-panel);
+}
+
+/* Today on the calendar: a chip of white neon */
+:root[data-skin="moonstone"] .cal-panel .cal-today > div:first-child > [aria-hidden="true"] {
+  background: linear-gradient(180deg, #fbfdff, #d9e6ff);
+  box-shadow: 0 0 0 1px rgba(160, 196, 255, 0.55), 0 0 8px rgba(210, 228, 255, 0.7), 0 0 16px rgba(110, 160, 255, 0.5);
+  color: var(--on-primary);
+}
+
+/* The nav's rim: a faint cool line all the time, a line of moonlight that slides along its top edge with the moon
+   (::before, placed by --moon-x), and on a big tick the whole rim flares for a moment (MoonstoneSky adds .ms-lit).
+   Both are drawn all the time, so moving the light only moves a background on a strip a few pixels high, and
+   lighting the rim only changes its opacity. The nav's position: relative moves nothing (it's already the box its
+   menus are placed in); the tab bar is already fixed. */
+
+:root[data-skin="moonstone"] .nav {
+  position: relative;
+}
+
+:root[data-skin="moonstone"] .nav::before,
+:root[data-skin="moonstone"] .bottom-tabs::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 26px;
+  left: 26px;
+  height: 13px;
+  background:
+    radial-gradient(closest-side, rgb(250, 252, 255), rgba(190, 214, 255, 0.7) 45%, transparent) no-repeat,
+    radial-gradient(closest-side, rgba(150, 190, 255, 0.5), transparent) no-repeat;
+  background-position: calc(var(--moon-x, 0.24) * 100%) 50%;
+  background-size: 34% 2px, 34% 13px;
+  pointer-events: none;
+}
+
+:root[data-skin="moonstone"] .nav::after,
+:root[data-skin="moonstone"] .bottom-tabs::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 247, 255, 0.85),
+    inset 0 0 14px rgba(140, 180, 255, 0.35),
+    0 0 12px rgba(210, 228, 255, 0.45),
+    0 0 34px -4px rgba(110, 160, 255, 0.7);
+  opacity: 0.16;
+  transition: opacity 1400ms var(--ease);
+  pointer-events: none;
+}
+
+:root[data-skin="moonstone"] .nav.ms-lit::after,
+:root[data-skin="moonstone"] .bottom-tabs.ms-lit::after {
+  opacity: 1;
+  transition-duration: 180ms;
+}
+
+/* The main button: a bar of white neon, like the glowing parts on the gear: an icy white core, a lit edge and a
+   cool blue bloom around it, with deep navy on it (12:1 or more on its darker end). Pointing at it turns the light
+   up. */
+
+:root[data-skin="moonstone"] .btn-primary {
+  border-color: #f2f7ff;
+  background: linear-gradient(180deg, #fcfdff 0%, #e8f0ff 55%, #cfdffb 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(90, 130, 200, 0.3),
+    0 0 0 1px rgba(170, 202, 255, 0.5),
+    0 0 10px 1px rgba(214, 230, 255, 0.6),
+    0 0 30px 2px rgba(110, 160, 255, 0.42);
+  color: var(--on-primary);
+}
+
+:root[data-skin="moonstone"] .btn-primary:hover:not(:disabled) {
+  border-color: #fbfdff;
+  background: linear-gradient(180deg, #fdfeff 0%, #f0f5ff 55%, #dae7fd 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(90, 130, 200, 0.25),
+    0 0 0 1px rgba(190, 215, 255, 0.65),
+    0 0 14px 3px rgba(220, 234, 255, 0.75),
+    0 0 44px 6px rgba(110, 160, 255, 0.5);
+}
+
+/* Your chat bubbles: steel blue, like the crystal's facets, with a lit edge */
+:root[data-skin="moonstone"] .bubble.mine {
+  background: linear-gradient(160deg, #31507a 0%, var(--bubble-mine) 55%, #1f3150 100%);
+  box-shadow: inset 1px 1px 0 rgba(220, 234, 255, 0.22), 0 6px 20px -10px rgba(110, 160, 255, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="moonstone"] .nav::after,
+  :root[data-skin="moonstone"] .bottom-tabs::after {
+    transition: none;
+  }
+}
