@@ -34,8 +34,8 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   readingroom: { mode: "dark", bar: "#0d1512" },
   // A darkroom under the red safelight
   darkroom: { mode: "dark", bar: "#140708" },
-  // Northern lights over a spruce treeline
-  aurora: { mode: "dark", bar: "#04080f" },
+  // Northern lights over a snowy mountain and a frozen lake
+  aurora: { mode: "dark", bar: "#040c0d" },
   // Faceted moonstone crystal set in black, under a moon
   moonstone: { mode: "dark", bar: "#05070b" },
 };

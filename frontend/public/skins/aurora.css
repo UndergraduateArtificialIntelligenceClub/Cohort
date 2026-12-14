@@ -2,16 +2,18 @@
    in src/index.css). */
 
 /* =========================================================
-   Aurora: northern lights over a black spruce treeline and a still lake, on a clear winter night. The sky is drawn
-   by the graphics card behind the page (components/AuroraSky.tsx, auroraShaders.ts). It's still until you do
+   Aurora: northern lights over a snowy mountain and a frozen lake on a winter night, an orange glow low on the
+   horizon. The sky is drawn by the graphics card behind the page (components/AuroraSky.tsx, auroraShaders.ts). It's
+   still until you do
    something: scrolling sways the curtains, ticking something sends a wave of light along them from where you
    ticked, and a big tick makes the whole sky flare. Then it settles and stops drawing.
    Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says, so it has
    one set of colors and every dark-mode rule applies with it.
-   The lights show at full strength behind the nav and, on wide screens, in the margins beside the page. Where text
-   sits the shader holds the sky no brighter than 0.052 relative luminance (CEIL in AuroraSky.tsx), so every text
-   color here is 4.5:1 or more on it at its brightest: --ink-3 5.3, --danger 5.0, --warn 5.5, --accent 7.6. On panels
-   everything is 8:1 or more, and --ink-3 is 5.6:1 on your own chat bubble. White on the main button is 5.2:1 on its lightest part.
+   The lights show at full strength on wide screens, in the margins beside the page. Where text sits (the page's
+   column, measured from the page) the shader holds the sky under 0.066 relative luminance (CEIL in AuroraSky.tsx).
+   Against 0.072 every text color here keeps 4.5:1 or more: --ink-3 4.9, --danger 4.6, --warn 4.6, --gold 5.4,
+   --accent 6.4. On panels everything is 9:1 or more, and --ink-3 is 5.6:1 or more on your own chat bubble. White on
+   the main button is 5.2:1 on its lightest part.
    The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over a sky that moves it would have to
    be redone every frame. They're a little more solid instead.
    ========================================================= */
@@ -19,18 +21,18 @@
 :root[data-skin="aurora"] {
   color-scheme: dark;
 
-  --bg: #04080f;
-  --surface: #0a1320;
-  --subtle: #0f1b2b;
-  --border: #142236;
-  --border-strong: #1d2f48;
-  --border-hover: #2c4566;
-  --input-border: #5c7899;
-  --input-border-hover: #7591b3;
+  --bg: #040c0d;
+  --surface: #0a1719;
+  --subtle: #0f1f22;
+  --border: #162a2d;
+  --border-strong: #1f383c;
+  --border-hover: #2e5054;
+  --input-border: #668a96;
+  --input-border-hover: #7fa2ad;
   --ink: #eef5ff;
   --ink-hover: #ffffff;
   --ink-2: #c6d4e3;
-  --ink-3: #a9bccf;
+  --ink-3: #b3c6d2;
 
   /* The lights' green, as text; a deeper one for glows */
   --accent: #7ff3c8;
@@ -38,7 +40,7 @@
   --accent-glow: #36c79a;
   --gold: #f2c76a;
   --gold-subtle: #221c10;
-  --danger: #ff9a8a;
+  --danger: #ffa898;
   --danger-subtle: #2a1517;
   --warn: #f0b070;
   --warn-subtle: #231a12;
@@ -52,48 +54,49 @@
   --on-bubble-mine: var(--ink);
 
   --btn-bg: var(--subtle);
-  --btn-bg-hover: #142236;
+  --btn-bg-hover: #142629;
   --btn-border: rgba(127, 243, 200, 0.06);
   --btn-border-hover: rgba(127, 243, 200, 0.14);
   --chip-border: transparent;
-  --chip-bg-hover: #142236;
-  --grid-line: #0d1726;
+  --chip-bg-hover: #142629;
+  --grid-line: #0d1b1d;
   --glass-blur: none;
 
   /* Every raised thing has a faint green highlight along its top edge, like the lights reflected in ice */
   --shadow-sm: inset 0 1px 0 rgba(127, 243, 200, 0.07), 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-panel: inset 0 1px 0 rgba(127, 243, 200, 0.09), 0 14px 34px -16px rgba(0, 0, 0, 0.85);
-  --shadow-float: 0 0 0 1px rgba(140, 200, 255, 0.1), 0 22px 56px -12px rgba(0, 0, 0, 0.85);
+  --shadow-float: 0 0 0 1px rgba(140, 230, 210, 0.1), 0 22px 56px -12px rgba(0, 0, 0, 0.85);
   --scrim: rgba(1, 3, 7, 0.68);
   --tint: 14%;
   --tint-hover: 22%;
   --course-lift: 45%;
   --course-mix: #b8c6d6;
 
-  --code-bg: #060c16;
+  --code-bg: #061012;
   --code-keyword: #7ff3c8;
   --code-string: #c3afff;
   --code-number: #f2c76a;
 }
 
 @layer components {
-  /* What shows until the sky's first frame (and instead of it, without WebGL): a faint green and violet glow in the
-     night sky, no brighter than the sky is held to under text */
+  /* What shows until the sky's first frame (and instead of it, without WebGL): the teal night with a faint green
+     glow up high and the orange one low at the left, no brighter than the sky is held to under text */
   :root[data-skin="aurora"] body::before {
     background:
-      radial-gradient(1100px 460px at 28% -8%, rgba(60, 220, 160, 0.2), transparent 70%),
-      radial-gradient(900px 420px at 78% -4%, rgba(140, 100, 255, 0.16), transparent 70%),
-      var(--bg);
+      radial-gradient(1100px 460px at 30% 10%, rgba(60, 200, 120, 0.16), transparent 70%),
+      radial-gradient(500px 260px at 21% 66%, rgba(200, 110, 50, 0.14), transparent 70%),
+      linear-gradient(180deg, #04100f 0%, #061412 60%, #040c0d 100%);
   }
 
   /* The sky: one canvas behind the page (AuroraSky.tsx). It fades in once its first frame is drawn. */
+  /* As wide as the whole window, scrollbar included, so a page long enough to scroll never resizes it: a resized
+     canvas has to be redrawn from blank (#304) */
   .aurora-sky {
     position: fixed;
     top: 0;
-    right: 0;
     left: 0;
     z-index: -1;
-    width: 100%;
+    width: 100vw;
     height: 100lvh;
     opacity: 0;
     transition: opacity 900ms var(--ease);
@@ -103,7 +106,7 @@
   /* The nav and tab bars: dark ice, solid enough to stand in for the blur */
   :root[data-skin="aurora"] .nav,
   :root[data-skin="aurora"] .bottom-tabs {
-    border-color: rgba(140, 200, 255, 0.1);
+    border-color: rgba(140, 230, 210, 0.1);
     background: color-mix(in srgb, var(--surface) 84%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -116,13 +119,14 @@
   }
 
   :root[data-skin="aurora"] .panel {
-    border-color: rgba(140, 200, 255, 0.09);
+    border-color: rgba(140, 230, 210, 0.09);
   }
 
-  /* The main button: aurora green running into violet, a bright edge on top and a green glow under it */
+  /* The main button: aurora green running into the deep teal of the sky, a bright edge on top and a green glow
+     under it */
   :root[data-skin="aurora"] .btn-primary {
     border-color: #17594a;
-    background: linear-gradient(120deg, #237a65 0%, #1f6f5c 45%, #2a4f8a 100%);
+    background: linear-gradient(120deg, #237a65 0%, #1f6f5c 45%, #1f5f63 100%);
     box-shadow:
       inset 0 1px 0 rgba(170, 255, 225, 0.4),
       inset 0 -1px 0 rgba(0, 0, 0, 0.3),
@@ -131,18 +135,18 @@
 
   :root[data-skin="aurora"] .btn-primary:hover:not(:disabled) {
     border-color: #1b6553;
-    background: linear-gradient(120deg, #26826b 0%, #237a65 45%, #2f5899 100%);
+    background: linear-gradient(120deg, #26826b 0%, #237a65 45%, #23676b 100%);
   }
 
   :root[data-skin="aurora"] .bubble.mine {
-    background: linear-gradient(165deg, #13443a 0%, var(--bubble-mine) 55%, #142a44 100%);
+    background: linear-gradient(165deg, #13443a 0%, var(--bubble-mine) 55%, #11343a 100%);
     box-shadow: inset 0 1px 0 rgba(170, 255, 225, 0.12);
   }
 
-  /* Page titles: snow white into aurora green into violet. Its darkest part keeps 6:1 on the sky at its
-     brightest. Titles only, where the letters are big. */
+  /* Page titles: snow white into aurora green into the rose at the lights' tops. Its darkest part keeps 5.7:1 on
+     the sky at its brightest. Titles only, where the letters are big. */
   :root[data-skin="aurora"] .page-title {
-    background: linear-gradient(100deg, #f0fff9 0%, #a6f6d6 45%, #cdbdff 100%);
+    background: linear-gradient(100deg, #f0fff9 0%, #a6f6d6 50%, #f4c6d8 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

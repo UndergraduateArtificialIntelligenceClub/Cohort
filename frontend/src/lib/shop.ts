@@ -94,9 +94,9 @@ export const ITEMS: Item[] = [
   // Dark only (PINNED in lib/theme.ts): a darkroom under the red safelight, prints drying on a line, art from
   // frontend/scripts/make-darkroom.py. Still, except that a ticked deadline "develops" (public/skins/darkroom.css).
   { id: "theme-darkroom", kind: "theme", name: "Darkroom", swatch: ["#140708", "#1e0d0e", "#ff8a72", "#b52e1c"], pattern: "darkroom" },
-  // Dark only (PINNED in lib/theme.ts): northern lights over a spruce treeline, still until you scroll or tick
-  // something, which sways them or sends light along them (components/AuroraSky.tsx)
-  { id: "theme-aurora", kind: "theme", name: "Aurora", swatch: ["#04080f", "#0a1320", "#7ff3c8", "#1f6f5c"], pattern: "aurora" },
+  // Dark only (PINNED in lib/theme.ts): northern lights over a snowy mountain and a frozen lake, still until you
+  // scroll or tick something, which sways them or sends light along them (components/AuroraSky.tsx)
+  { id: "theme-aurora", kind: "theme", name: "Aurora", swatch: ["#040c0d", "#0a1719", "#7ff3c8", "#1f6f5c"], pattern: "aurora" },
   // Dark only (PINNED in lib/theme.ts): slabs of faceted moonstone crystal set in black under a moon, still until you
   // scroll, point or tick something, which turns the stone like a gem in your hand or sends a glint across it
   // (components/MoonstoneSky.tsx). No pure black or white: the darkest is a blue-black, the lightest an icy white.
