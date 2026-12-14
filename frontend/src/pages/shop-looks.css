@@ -523,6 +523,62 @@
     box-shadow: 0 0 6px rgba(214, 230, 255, 0.7), 0 0 12px rgba(110, 160, 255, 0.45);
   }
 
+  /* Shirayuki's card: one frame of the theme's own night (scripts/make-shirayuki-card.py), and pointing at it lets a
+     little snow drift down over it and hang there, as scrolling does in the app. The little nav and card are frosted
+     ice lit along the top, and the little button is pale silk. */
+  .theme-mock.is-shirayuki {
+    background:
+      url("/skins/shirayuki-card.webp") 0 0 / 320px 100px no-repeat,
+      var(--m-bg);
+    box-shadow: inset 0 0 0 1px rgba(170, 210, 255, 0.14);
+  }
+
+  .theme-mock.is-shirayuki::after {
+    content: "";
+    position: absolute;
+    inset: -16px 0 0;
+    background:
+      radial-gradient(1.2px 1.2px at 12px 9px, rgba(238, 247, 255, 0.95), transparent),
+      radial-gradient(1px 1px at 41px 27px, rgba(238, 247, 255, 0.8), transparent),
+      radial-gradient(1.6px 1.6px at 66px 14px, rgba(238, 247, 255, 0.9), transparent),
+      radial-gradient(1px 1px at 88px 38px, rgba(238, 247, 255, 0.7), transparent),
+      radial-gradient(1.3px 1.3px at 27px 44px, rgba(238, 247, 255, 0.85), transparent);
+    background-size: 104px 52px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .shop-item:hover .theme-mock.is-shirayuki::after {
+    animation: shirayuki-card-snow 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+  }
+
+  @keyframes shirayuki-card-snow {
+    0% { opacity: 0; transform: translateY(0); }
+    25% { opacity: 1; }
+    100% { opacity: 0.9; transform: translateY(16px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shop-item:hover .theme-mock.is-shirayuki::after {
+      animation: none;
+    }
+  }
+
+  .theme-mock.is-shirayuki .m-nav,
+  .theme-mock.is-shirayuki .m-panel {
+    z-index: 1;
+    box-shadow: inset 0 1px 0 rgba(226, 241, 255, 0.26), inset 0 0 0 1px rgba(170, 210, 255, 0.1);
+  }
+
+  .theme-mock.is-shirayuki .m-line {
+    background: rgba(210, 225, 243, 0.18);
+  }
+
+  .theme-mock.is-shirayuki .m-chip {
+    background: linear-gradient(180deg, #fafcff, #cde4ff);
+    box-shadow: 0 0 8px rgba(110, 178, 255, 0.55);
+  }
+
   .drop-finals-2026 {
     background:
       linear-gradient(90deg, rgba(12, 35, 64, 0.92) 0%, rgba(12, 35, 64, 0.55) 40%, transparent 75%),
