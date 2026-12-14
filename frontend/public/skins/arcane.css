@@ -1,0 +1,223 @@
+/* The Arcane theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Arcane: deep indigo stone, cracked all over, with arcane light running through the cracks. Pulses drift along
+   them all the time, and every so often a surge of light runs out across the stone and lights the nav's rim; a big
+   tick sends one out from the checkmark (components/ArcaneSky.tsx, drawn by the graphics card). The interface on top
+   is lit the same way: the main button is a bar of pale arcane light, panels are smoked indigo glass with a lit
+   strip along their top edge, and page titles glow.
+
+   No black and no white anywhere: the darkest color is indigo, the lightest a pale violet.
+   Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says.
+
+   Text: where text sits, the shader holds the stone at 0.056 relative luminance or less (CEIL in ArcaneSky.tsx). The
+   cracks there are electric blue, the most vivid color that stays that dark; beside the page, on a wide screen, they
+   burn up to pale violet. Against 0.064 every text color keeps 4.5:1 or more: --ink-3 4.7, --accent 4.9, --danger
+   5.0, --warn 5.1, --gold 6.1. On panels everything is 8:1 or more. Indigo on the main button is 8:1 or more
+   everywhere its label sits. A text field's edge is 4.5:1.
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over stone that moves every frame it
+   would have to be redone every frame. They're a little more solid instead.
+   ========================================================= */
+
+:root[data-skin="arcane"] {
+  color-scheme: dark;
+
+  --bg: #0a0920;
+  --surface: #13113a;
+  --subtle: #1b1849;
+  --border: #24215a;
+  --border-strong: #302c72;
+  --border-hover: #4a43a3;
+  --input-border: #7b75cc;
+  --input-border-hover: #958fe0;
+  --ink: #eeedff;
+  --ink-hover: #f7f6ff;
+  --ink-2: #d0cef7;
+  --ink-3: #b6b3f2;
+
+  /* Periwinkle, the light in the cracks, as text; electric blue for glows */
+  --accent: #b0b8ff;
+  --accent-subtle: #1d1a55;
+  --accent-glow: #5b5cff;
+  --gold: #f4cd74;
+  --gold-subtle: #241f35;
+  --danger: #ffa6b9;
+  --danger-subtle: #2d1340;
+  --warn: #f8b37e;
+  --warn-subtle: #2a1a36;
+
+  /* A bar of pale arcane light with deep indigo on it: 9:1 */
+  --primary: #b3b9ff;
+  --primary-hover: #c3c8ff;
+  --on-primary: #15114a;
+  --bubble-mine: #302d9f;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #231f5a;
+  --btn-border: rgba(170, 178, 255, 0.08);
+  --btn-border-hover: rgba(170, 178, 255, 0.18);
+  --chip-border: transparent;
+  --chip-bg-hover: #231f5a;
+  --grid-line: #1d1a4f;
+  --glass-blur: none;
+
+  /* Shadows are deep indigo, never black, and every raised thing has a faint periwinkle edge */
+  --shadow-sm: inset 0 1px 0 rgba(170, 178, 255, 0.07), 0 1px 2px rgba(4, 3, 22, 0.6);
+  --shadow-panel:
+    inset 0 1px 0 rgba(170, 178, 255, 0.08),
+    0 0 0 1px rgba(110, 116, 255, 0.07),
+    0 16px 36px -18px rgba(4, 3, 22, 0.95),
+    0 0 40px -22px rgba(91, 92, 255, 0.35);
+  --shadow-float:
+    0 0 0 1px rgba(150, 156, 255, 0.14),
+    0 24px 60px -14px rgba(4, 3, 22, 0.95),
+    0 0 56px -20px rgba(91, 92, 255, 0.45);
+  --scrim: rgba(6, 5, 26, 0.72);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #bdbae0;
+
+  --code-bg: #0d0b2a;
+  --code-keyword: #b9a8ff;
+  --code-string: #8fd8c4;
+  --code-number: #a9c0ff;
+}
+
+@layer components {
+  /* What shows until the stone's first frame (and instead of it, without WebGL): indigo, more violet toward the
+     bottom, with the glow of the cracks in two corners, no brighter than the stone gets under text */
+  :root[data-skin="arcane"] body::before {
+    background:
+      radial-gradient(900px 560px at 100% 0%, rgba(77, 77, 255, 0.16), transparent 70%),
+      radial-gradient(1100px 620px at 0% 110%, rgba(120, 60, 255, 0.18), transparent 70%),
+      linear-gradient(180deg, #07061a 0%, #0a0920 50%, #110c2c 100%);
+  }
+
+  /* The stone: one canvas behind the page (ArcaneSky.tsx). It fades in once its first frame is drawn. */
+  .arcane-sky {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100lvh;
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  /* The nav and tab bar: smoked indigo glass, solid enough to stand in for the blur */
+  :root[data-skin="arcane"] .nav,
+  :root[data-skin="arcane"] .bottom-tabs {
+    border-color: rgba(150, 156, 255, 0.14);
+    background: color-mix(in srgb, #13113a 88%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root[data-skin="arcane"] .overlay,
+  :root[data-skin="arcane"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Page titles: pale arcane light, glowing electric blue. The darker end is 4.9:1 on the stone at its brightest.
+     Titles only, where the letters are big. */
+  :root[data-skin="arcane"] .page-title {
+    background: linear-gradient(180deg, #f3f2ff 0%, #d4d6ff 50%, #b2b7ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgba(77, 80, 255, 0.55));
+  }
+
+  :root[data-skin="arcane"] ::selection {
+    background: #3b35b8;
+    color: var(--ink);
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* Panels are smoked indigo glass: at rest they look nearly solid, but the cracks show through them faintly, so the
+   stone seems to run on under the page. Text stays on top at full strength: the most the stone can raise a panel to
+   keeps --ink-3 at 8:1. A strip of light runs along each one's top edge, brightest in the middle, like the lit
+   edges on a piece of arcane gear; it stops short of the rounded corners. */
+:root[data-skin="arcane"] .panel {
+  border-color: rgba(150, 156, 255, 0.13);
+  background:
+    linear-gradient(90deg, transparent, rgba(190, 196, 255, 0.55) 50%, transparent) top center / 72% 1px no-repeat,
+    rgba(19, 17, 58, 0.84);
+}
+
+/* The nav's rim: a faint periwinkle line all the time, and when a surge runs across the stone it flares up for a
+   moment (ArcaneSky adds .arc-lit). It's drawn all the time, so lighting it only changes its opacity. The nav's
+   position: relative moves nothing (it's already the box its menus are placed in). */
+
+:root[data-skin="arcane"] .nav {
+  position: relative;
+}
+
+:root[data-skin="arcane"] .nav::after,
+:root[data-skin="arcane"] .bottom-tabs::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(185, 190, 255, 0.8),
+    inset 0 0 16px rgba(77, 80, 255, 0.35),
+    0 0 34px -6px rgba(77, 80, 255, 0.75);
+  opacity: 0.22;
+  transition: opacity 1400ms var(--ease);
+  pointer-events: none;
+}
+
+:root[data-skin="arcane"] .nav.arc-lit::after,
+:root[data-skin="arcane"] .bottom-tabs.arc-lit::after {
+  opacity: 1;
+  transition-duration: 200ms;
+}
+
+/* The main button: a bar of pale arcane light, glowing electric blue around it, with deep indigo on it (8:1 or more
+   on its darkest end). Pointing at it turns the light up. */
+
+:root[data-skin="arcane"] .btn-primary {
+  border-color: #c9cdff;
+  background: linear-gradient(180deg, #e2e4ff 0%, #c0c5ff 48%, #a3aaff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(246, 246, 255, 0.9),
+    inset 0 -1px 0 rgba(60, 58, 180, 0.35),
+    0 0 0 1px rgba(91, 92, 255, 0.35),
+    0 0 18px -2px rgba(77, 80, 255, 0.7),
+    0 6px 26px -6px rgba(120, 70, 255, 0.55);
+  color: #15114a;
+}
+
+:root[data-skin="arcane"] .btn-primary:hover:not(:disabled) {
+  border-color: #d8dbff;
+  background: linear-gradient(180deg, #ebecff 0%, #ccd0ff 48%, #b0b6ff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(248, 248, 255, 0.95),
+    inset 0 -1px 0 rgba(60, 58, 180, 0.3),
+    0 0 0 1px rgba(110, 112, 255, 0.5),
+    0 0 26px 0 rgba(77, 80, 255, 0.8),
+    0 8px 34px -6px rgba(120, 70, 255, 0.65);
+}
+
+/* Your chat bubbles: electric indigo with a faint lit edge */
+:root[data-skin="arcane"] .bubble.mine {
+  background: linear-gradient(160deg, #3834b4 0%, var(--bubble-mine) 55%, #26238a 100%);
+  box-shadow: inset 0 1px 0 rgba(190, 196, 255, 0.22), 0 6px 20px -10px rgba(77, 80, 255, 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="arcane"] .nav::after,
+  :root[data-skin="arcane"] .bottom-tabs::after {
+    transition: none;
+  }
+}

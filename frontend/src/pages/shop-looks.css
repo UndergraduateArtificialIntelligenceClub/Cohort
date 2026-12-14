@@ -297,6 +297,66 @@
     background: linear-gradient(180deg, #2f7584 0%, #1d525d 46%, #123c45 54%, #194a55 100%);
   }
 
+  /* Arcane's card: a frame of its cracked stone (public/skins/arcane-card.webp, from scripts/make-arcane-card.py),
+     and a surge of light runs out across it when you point at it, as one does across the app now and then. The
+     little main button is a bar of pale arcane light, like the theme's. */
+  .theme-mock.is-arcane {
+    background:
+      url("/skins/arcane-card.webp") 0 0 / 320px 100px no-repeat,
+      var(--m-bg);
+    box-shadow: inset 0 0 0 1px rgba(150, 156, 255, 0.16);
+  }
+
+  .theme-mock.is-arcane::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 22%;
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 2px rgba(190, 196, 255, 0.55),
+      0 0 18px 6px rgba(77, 80, 255, 0.55),
+      inset 0 0 14px 4px rgba(120, 90, 255, 0.4);
+    opacity: 0;
+    transform: scale(0.2);
+    pointer-events: none;
+  }
+
+  .shop-item:hover .theme-mock.is-arcane::after {
+    animation: arcane-card-surge 1.2s var(--ease);
+  }
+
+  @keyframes arcane-card-surge {
+    0% { opacity: 0; transform: scale(0.2); }
+    12% { opacity: 1; }
+    100% { opacity: 0; transform: scale(9); }
+  }
+
+  /* The surge runs behind the little nav and card, as it does behind the app's */
+  .theme-mock.is-arcane .m-nav,
+  .theme-mock.is-arcane .m-panel {
+    z-index: 1;
+    box-shadow: inset 0 0 0 1px rgba(150, 156, 255, 0.14), inset 0 1px 0 rgba(190, 196, 255, 0.28);
+  }
+
+  .theme-mock.is-arcane .m-line {
+    background: rgba(208, 206, 247, 0.18);
+  }
+
+  .theme-mock.is-arcane .m-chip {
+    background: linear-gradient(180deg, #e2e4ff, #a3aaff);
+    box-shadow: 0 0 8px rgba(77, 80, 255, 0.8);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shop-item:hover .theme-mock.is-arcane::after {
+      animation: none;
+    }
+  }
+
   .drop-finals-2026 {
     background:
       linear-gradient(90deg, rgba(12, 35, 64, 0.92) 0%, rgba(12, 35, 64, 0.55) 40%, transparent 75%),

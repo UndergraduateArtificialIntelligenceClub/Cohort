@@ -28,6 +28,8 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   batflock: { mode: "dark", bar: "#07050d" },
   // A misty lake in the rain, painted in ink
   westlake: { mode: "light", bar: "#e6ebe7" },
+  // Indigo stone with arcane light running through its cracks
+  arcane: { mode: "dark", bar: "#0a0920" },
 };
 
 // What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch
