@@ -1,25 +1,26 @@
 // The Aurora theme's sky (AuroraSky.tsx), as WebGL shaders. They're plain strings in their own file so
 // frontend/scripts/make-aurora-card.py can read them too and draw the shop card from the same picture.
 //
-// A winter night by a frozen lake: a teal sky full of stars, tall curtains of northern lights in green with magenta
-// and red at their tops, an orange glow low on the horizon at the left, a snow-covered mountain rising to the right,
-// and the ice below mirroring all of it. One pass, no textures.
+// A winter night by a frozen lake, after a photo: curtains of northern lights in green with magenta at their tops, a
+// teal sky full of stars, an orange glow low on the horizon at the left, a snowy mountain rising to the right, and
+// the ice below mirroring it all. One pass, no textures.
 //
-// - The curtains are four bands, each a wandering line across the sky with a sharp bright lower edge and a long fade
-//   upward. They're streaked with fine rays (noise stretched tall and thin, slanting a little) and bunch into bright
-//   folds in places and thin to nothing in others. uT moves them; AuroraSky.tsx only moves it while the page is
-//   scrolling or settling, so a page left alone is a still picture. uR holds up to four ripples (a tick): a wave of
-//   light running along the curtains both ways from where it started. uF brightens the whole sky for a moment (a big
-//   tick).
-// - The mountain is a ridge line with a rough edge, its snow lit faintly green by the lights, darker where rock and
-//   forest show through toward its foot. A strip of snowy shore runs along the water.
-// - The lake is the scene above, mirrored, its rays softened and shivering a little, darker the nearer it gets,
-//   with patches of frosted ice.
-// - Where text sits (the page's column, uCol), everything is held under uCeil relative luminance, so the theme's
-//   text keeps 4.5:1 (public/skins/aurora.css). Beside the page, on a wide screen, it shows at full strength. The two
-//   meet over a wide soft ramp. uHot 0 holds it everywhere.
-// Colors are worked out in linear light and turned into sRGB at the end, with a little dither so the dark gradients
-// don't band.
+// The lights are drawn the way they really hang: as tall curtains in the sky, some near and some far. Each pixel
+// looks out along its line of sight and samples the layer of sky the lights glow in at 30 heights; at each height
+// the curtains are wavy lines across the ground plan. Stacked up, those lines become sheets that rise from a sharp
+// lower edge and fade upward, near ones tall and wide, far ones squeezed down toward the horizon, and the variation
+// along each curtain turns into vertical rays. A sample also widens the curtain by however far its step travels, so
+// a thin curtain never slips between two samples and flickers.
+//
+// uT moves the curtains (they wave and their rays drift); AuroraSky.tsx only runs it while the page is scrolling or
+// settling, so a page left alone is a still picture. uR holds up to four ripples (a tick): a wave of light running
+// across the sky both ways from where it started. uF brightens everything for a moment (a big tick).
+//
+// Where text sits (the page's column, uCol), everything is held under uCeil relative luminance, so the theme's text
+// keeps 4.5:1 (public/skins/aurora.css). Beside the page, on a wide screen, it shows at full strength. The two meet
+// over a wide soft ramp. uHot 0 holds it everywhere.
+// Colors are worked out in linear light, tone-mapped like a long exposure and turned into sRGB at the end, with a
+// little dither so the dark gradients don't band.
 
 export const VS = "attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}";
 
@@ -77,7 +78,7 @@ vec3 toSrgb(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
-// How much brighter the curtains are at fx (0 to 1 across the window), from the ripples running along them
+// How much brighter the lights are at fx (0 to 1 across the window), from the ripples running across them
 float ripple(float fx) {
   float b = 0.0;
   for (int i = 0; i < 4; i++) {
@@ -91,118 +92,197 @@ float ripple(float fx) {
   return b;
 }
 
-// The northern lights at x (across, in screen heights) and h (height above the horizon, in screen heights). soft
-// 0 is the sky itself; 1 blurs the rays, for their reflection in the ice.
-vec3 aurora(float x, float h, float fx, float soft) {
+float h1(float x) {
+  return fract(sin(x * 127.1) * 43758.5453);
+}
+
+// Smooth 1D noise, cheaper than the 2D kind
+float v1(float x) {
+  float i = floor(x);
+  float f = fract(x);
+  return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f));
+}
+
+// The northern lights along a line of sight rd (y up, z ahead). steps: how many heights to sample (fewer for the
+// reflection, which is blurred anyway). seed jitters where the samples fall, so their spacing never shows as bands.
+vec3 lights(vec3 rd, float steps, float seed) {
+  if (rd.y <= 0.002) return vec3(0.0);
   vec3 c = vec3(0.0);
-  float boost = 1.0 + ripple(fx) * 1.4 + uF * 1.1;
-  for (int i = 0; i < 5; i++) {
+  float A0 = 1.5;
+  float A1 = 6.5;
+  for (int i = 0; i < 30; i++) {
     float fi = float(i);
-    float xs = x * (0.75 + fi * 0.2) + fi * 7.3;
-    // The ribbon's middle swings up and down across the sky in big S-curves, and folds a little as it waves
-    float mid = 0.1 + fi * 0.09 + 0.46 * (fbm1(xs * 1.3 + uT * 0.04 + fi * 3.1) - 0.5) + 0.025 * sin(xs * 5.1 + uT * 0.3 + fi);
-    float d = h - mid;
-    // A glowing band, sharper underneath than on top, with faint streaks rising from it
-    float band = exp(-pow(d / (d < 0.0 ? 0.018 : 0.05), 2.0));
-    float tall = 0.13 + 0.05 * fi;
-    float rise = d < 0.0 ? 0.0 : exp(-d / tall) * (1.0 - band);
-    float rx = xs * 70.0 + d * (6.0 + 6.0 * fi) + 4.0 * fbm1(xs * 2.0 + uT * 0.12 + fi);
-    float ray = noise(vec2(rx, d * 3.0 + fi * 9.0 - uT * 0.25)) * 0.65 + noise(vec2(rx * 2.3, d * 5.0 + fi)) * 0.35;
-    ray = mix(0.4 + 1.0 * ray * ray, 0.6, soft);
-    // Bright stretches and gaps along the ribbon, so the sky between them shows through dark
-    float fold = smoothstep(0.32, 0.72, fbm1(xs * 0.9 + fi * 5.0 + uT * 0.03));
-    // Brightest low at the left, over the glow, as in a long exposure looking toward town
-    float near = 0.75 + 0.6 * exp(-pow((fx - 0.25) / 0.25, 2.0)) * exp(-h / 0.3);
-    float k = (band * (0.7 + 0.3 * ray) * 0.75 + rise * ray * 0.4) * fold * near * (1.0 - fi * 0.14);
-    // Green in the band, a cooler green in the streaks, magenta where they reach highest
-    vec3 col = mix(vec3(0.10, 0.62, 0.20), vec3(0.06, 0.42, 0.26), smoothstep(0.0, tall, d));
-    col = mix(col, vec3(0.34, 0.07, 0.24), smoothstep(tall * 0.8, tall * 2.4, d));
-    c += col * k;
+    if (fi >= steps) break;
+    // Heights packed closer near the bottom, where the light is brightest
+    float u = (fi + seed) / steps;
+    float a = A0 + (A1 - A0) * u * u;
+    float da = (A1 - A0) * (2.0 * u + 1.0 / steps) / steps;
+    float t = a / rd.y;
+    vec2 q = rd.xz * t;
+    // Rays lean a little as they rise; the offset keeps the window's middle from lining up with a gap
+    q.x += a * 0.18 + 6.3 + q.y * 0.15;
+    // The curtains: the lines of a warped field across the ground plan, so they snake and fold
+    float wv = q.y * 0.6 + 3.2 * (0.5 * v1(q.x * 0.22 + q.y * 0.05 + uT * 0.035) + 0.32 * v1(q.x * 0.55 - uT * 0.05 + 4.0) + 0.18 * v1(q.x * 1.3 + 9.0));
+    float k = floor(wv);
+    float d = abs(fract(wv) - 0.5);
+    // How far this step travels across the curtains, so the curtain is widened to match
+    float dv = 0.6 * da / max(rd.y, 0.01) * abs(rd.z) * 0.6;
+    // Soft, as in a long exposure, and far ones softer still through the air, which also keeps them from speckling
+    float w = sqrt(0.004 + dv * dv + t * t * 0.00004);
+    float line = exp(-d * d / (w * w)) * (0.05 / w);
+    float haze = exp(-d / 0.15) * 0.035;
+    // Each curtain is bright in stretches and gone in others, and its lower edge rises and falls
+    float lit = smoothstep(0.38, 0.78, v1(q.x * 0.07 + k * 7.31 + uT * 0.02) * 0.75 + h1(k + 3.0) * 0.4);
+    float edge = A0 + 0.5 * v1(q.x * 0.35 + k * 3.1);
+    float f = (a - edge) / (A1 - edge);
+    // A bright hem along the bottom, then a long fade up through the rays
+    float prof = smoothstep(-0.012, 0.015, f) * (exp(-max(f, 0.0) / 0.035) * 1.2 + exp(-max(f, 0.0) * 4.5) * 0.55 + exp(-max(f, 0.0) * 1.3) * 0.3);
+    // Rays: variation along the curtain that barely changes with height, so it streaks upward
+    float ray = v1(q.x * 3.1 + k * 13.0 + a * 0.15 - uT * 0.08) * 0.6 + v1(q.x * 9.3 + k * 5.0 + uT * 0.05) * 0.4;
+    ray = 0.45 + 0.8 * ray * ray;
+    // Green low down, into magenta and red where the curtains reach highest, and a pink fringe right at the bottom
+    vec3 col = mix(vec3(0.16, 1.0, 0.40), vec3(0.08, 0.7, 0.42), smoothstep(0.05, 0.4, f));
+    col = mix(col, vec3(0.6, 0.12, 0.4), smoothstep(0.5, 1.0, f));
+    col += vec3(0.6, 0.1, 0.4) * exp(-pow((f + 0.005) / 0.008, 2.0)) * 0.25;
+    // Far curtains dim into the air near the horizon, and none hang right overhead (one that close would fill the
+    // top of the window as a flat haze)
+    float far = exp(-t * 0.022) * smoothstep(3.0, 6.0, q.y);
+    // Weighted by how far the line of sight travels through this slice of sky, which is longer looking low (softened,
+    // as a camera's exposure would, so the curtains overhead still show)
+    c += col * (line * ray + haze) * prof * lit * far * da / pow(max(rd.y, 0.04), 0.55);
   }
-  // A faint green veil over the upper sky, and a rosy haze low at the left
-  c += vec3(0.006, 0.035, 0.02) * smoothstep(0.05, 0.5, h) * fbm(vec2(x * 1.5, h * 2.0) + uT * 0.02);
-  c += vec3(0.05, 0.015, 0.025) * exp(-pow((fx - 0.08) / 0.2, 2.0)) * exp(-pow((h - 0.15) / 0.15, 2.0));
-  return c * boost;
+  return c * 2.4;
 }
 
 // The ridge line's height above the horizon at fx (0 to 1 across the window), in screen heights: low hills at the
-// left, then a mountain rising steeply and running on up to the right, with a rough edge
+// left, then a long shoulder rising to a flat top, a saddle, and a steady climb to the right, with a rough edge
 float ridge(float fx, float x) {
-  float hills = 0.016 + 0.012 * fbm1(x * 9.0);
-  float m = 0.19 * smoothstep(0.21, 0.36, fx) + 0.28 * smoothstep(0.32, 1.15, fx) + 0.02 * sin(fx * 9.0);
-  return max(hills, m + 0.012 * (fbm1(x * 14.0) - 0.5) + 0.004 * (n1(x * 60.0) - 0.5));
+  float hills = 0.014 + 0.01 * fbm1(x * 9.0);
+  float m = 0.2 * pow(smoothstep(0.22, 0.48, fx), 0.6) - 0.016 * exp(-pow((fx - 0.53) / 0.045, 2.0))
+          + 0.27 * smoothstep(0.5, 1.08, fx);
+  return max(hills, m + 0.006 * (fbm1(x * 22.0) - 0.5) + 0.003 * (n1(x * 90.0) - 0.5) + 0.0015 * (n1(x * 300.0) - 0.5));
 }
 
-// The sky, the lights and the mountain at (x, h), h at or above the horizon
-vec3 scene(float x, float h, float fx, float soft, vec2 px) {
-  // The sky: teal-black overhead, a lighter teal lower down, and the orange glow low at the left
-  vec3 sky = mix(vec3(0.0045, 0.020, 0.018), vec3(0.0035, 0.012, 0.012), smoothstep(0.0, 0.55, h));
-  float gd = length(vec2((fx - 0.215) * uCss.x / uCss.y, h * 1.25));
-  sky += vec3(0.95, 0.5, 0.2) * exp(-gd / 0.06) * 1.1 + vec3(0.42, 0.16, 0.07) * exp(-gd / 0.15) * 0.45;
-  // Stars, a few bright and many faint, dimmer low down and behind the lights
-  vec2 cell = floor(px / 9.0);
-  vec2 off = vec2(hash(cell + 7.0), hash(cell + 3.0)) - 0.5;
-  float sd = length(fract(px / 9.0) - 0.5 - off * 0.6);
-  float star = step(0.93, hash(cell)) * smoothstep(0.12, 0.0, sd) * (0.15 + 0.85 * pow(hash(cell + 1.0), 3.0));
-  vec3 a = aurora(x, h, fx, soft);
-  vec3 c = sky + a + vec3(0.55, 0.6, 0.65) * star * smoothstep(0.02, 0.2, h) * (1.0 - soft) * 0.6;
-
-  // The mountain in front: snow lit faintly by the sky and the lights, rock and forest showing through lower down
-  float top = ridge(fx, x);
-  if (h < top) {
-    float down = (top - h) / max(top, 0.02);
-    // Even snow, brightest along the ridge, with dark rock breaking through, drawn out a little down the slope, and
-    // fine grain
-    float rocks = fbm(vec2(x * 38.0 + h * 22.0, h * 60.0) + 2.0);
-    float rock = smoothstep(0.55, 0.66, rocks) * smoothstep(0.04, 0.25, down);
-    float patchy = 0.75 + 0.5 * fbm(vec2(x * 5.0, h * 9.0));
-    float grit = noise(px / 2.0);
-    vec3 snow = vec3(0.06, 0.07, 0.085) * pow(1.0 - down, 1.1) * patchy * (0.9 + 0.2 * grit) * (1.35 - 0.55 * fx);
-    snow *= 1.0 - 0.6 * rock;
-    snow += vec3(0.004, 0.022, 0.01) * (1.0 + uF) * (1.0 - down);
-    snow += vec3(0.07, 0.03, 0.012) * exp(-pow((fx - 0.25) / 0.08, 2.0)) * (1.0 - down);
-    // The dark forest along its foot, with a ragged top edge
-    float forest = smoothstep(0.42, 0.6, down + 0.4 * (fbm(vec2(x * 26.0, h * 50.0)) - 0.5));
-    c = mix(snow, vec3(0.0015, 0.004, 0.004), forest * 0.94);
-  }
+// The sky behind the lights at height h (screen heights above the horizon): teal-black overhead, lighter low down,
+// and the orange glow low at the left
+vec3 sky(float h, float fx, float aspect) {
+  vec3 c = mix(vec3(0.006, 0.026, 0.024), vec3(0.002, 0.008, 0.009), smoothstep(0.0, 0.6, h));
+  float gd = length(vec2((fx - 0.215) * aspect, h * 1.25));
+  c += vec3(0.95, 0.5, 0.2) * exp(-gd / 0.06) * 1.5 + vec3(0.5, 0.2, 0.08) * exp(-gd / 0.15) * 0.6;
+  c += vec3(0.06, 0.015, 0.03) * exp(-pow((fx - 0.1) / 0.25, 2.0)) * exp(-h / 0.25);
+  // Airglow: the sky is always a little brighter, and greener, toward the horizon
+  c += vec3(0.003, 0.016, 0.011) * exp(-h / 0.18);
   return c;
+}
+
+// The relief of the mountain's face: gullies running down the fall line (down and to the left, across a slope that
+// climbs to the right), sharp-crested like eroded snow, with finer bumps over them
+float relief(float x, float h) {
+  vec2 p = vec2(x - 0.45 * h, h + 0.45 * x);
+  float g = 1.0 - abs(2.0 * fbm(vec2(p.x * 13.0, p.y * 2.2) + 3.0) - 1.0);
+  return g * 0.6 + fbm(vec2(p.x * 45.0, p.y * 12.0) + 9.0) * 0.4;
+}
+
+// The snowy mountain at (x, h), already known to be below the ridge (top)
+vec3 mountain(float x, float h, float fx, float top, vec2 px, vec3 glow) {
+  float down = (top - h) / max(top, 0.02);
+  // Light from the upper left falls across the relief, so one side of every gully is lit and the other in shade
+  float e = 0.0015;
+  float r0 = relief(x, h);
+  vec3 n = normalize(vec3((r0 - relief(x + e, h)) / e * 0.018, (r0 - relief(x, h + e)) / e * 0.018, 1.0));
+  float sun = max(dot(n, normalize(vec3(-0.55, 0.6, 0.55))), 0.0);
+  // Snow, grey-blue, brightest high up, peppered with rock that shows more lower down
+  vec3 snow = vec3(0.016, 0.019, 0.024) * (0.15 + 1.3 * sun) * (1.15 - 0.6 * down) * (1.2 - 0.35 * fx);
+  // Soft mottling and patches of rock, more of them lower down, and a fine grain
+  float mottle = fbm(vec2(x * 18.0, h * 26.0) + 7.0);
+  // Rock and shrub, in narrow streaks running down the fall line, and fine flecks of them
+  vec2 fall = vec2(x - 0.45 * h, h + 0.45 * x);
+  float rock = smoothstep(0.56 - 0.1 * down, 0.7, fbm(vec2(fall.x * 110.0, fall.y * 14.0) + 5.0));
+  float fleck = smoothstep(0.6, 0.78, fbm(vec2(fall.x * 400.0, fall.y * 90.0) + 13.0)) * (0.4 + 0.6 * down);
+  snow *= (0.75 + 0.5 * mottle) * (1.0 - 0.75 * rock) * (1.0 - 0.6 * fleck) * (0.93 + 0.14 * noise(px / 1.5));
+  snow += glow * 0.3 * (0.3 + 0.7 * sun) * (1.0 - down);
+  // The orange glow catches the shoulder nearest it
+  snow += vec3(0.09, 0.04, 0.015) * exp(-pow((fx - 0.26) / 0.09, 2.0)) * (0.4 + sun) * (1.0 - 0.6 * down);
+  // Birch forest along the foot: its edge climbs up the gullies and is ragged with single trees, and between the dark
+  // trunks a little snow shows through
+  float line = 0.42 + 0.18 * (fbm1(x * 7.0) - 0.5) - 0.25 * (r0 - 0.5) + 0.12 * (fbm(vec2(x * 30.0, h * 25.0)) - 0.5);
+  float forest = smoothstep(line, line + 0.16, down);
+  // Snowy clearings among the trees
+  forest *= 1.0 - 0.6 * smoothstep(0.6, 0.8, fbm(vec2(x * 22.0, h * 35.0) + 31.0));
+  vec3 woods = vec3(0.0025, 0.0035, 0.0045) * (0.7 + 0.6 * fbm(vec2(x * 40.0, h * 30.0)));
+  woods += vec3(0.008, 0.009, 0.011) * smoothstep(0.75, 0.95, noise(px / vec2(1.3, 3.0))) * (1.0 - forest * 0.5);
+  // Thinning trees above the edge darken the snow
+  float stray = smoothstep(line - 0.2, line, down) * smoothstep(0.45, 0.7, fbm(vec2(x * 120.0, h * 60.0)));
+  return mix(mix(snow, woods, stray * 0.7), woods, forest);
 }
 
 void main() {
   vec2 px = vec2(v.x * uCss.x, (1.0 - v.y) * uCss.y);
   float H = uCss.y;
+  float aspect = uCss.x / uCss.y;
   // The horizon, a little below the middle (lower on a tall phone, so there's more sky)
-  float yh = H * mix(0.64, 0.7, smoothstep(1.0, 2.0, uCss.y / uCss.x));
+  float yh = H * mix(0.64, 0.7, smoothstep(1.0, 2.0, 1.0 / aspect));
   float x = px.x / H;
   float fx = px.x / uCss.x;
   float h = (yh - px.y) / H;
+  // The line of sight: looking level at the horizon, the window about 90 degrees wide on a laptop
+  vec3 rd = normalize(vec3((px.x - uCss.x * 0.5) / H, h, 0.75));
+  // Where the samples fall, shifted at random per pixel, so their spacing never shows as bands
+  float seed = hash(floor(px) * 0.71 + 3.0);
+  // Brightest low at the left, over the glow, as in the photo
+  float boost = (1.0 + ripple(fx) * 1.4 + uF * 1.1) * (0.8 + 0.9 * exp(-pow((fx - 0.22) / 0.3, 2.0)));
+  // The light the curtains throw on the snow: a faint green, stronger in a flare
+  vec3 glow = vec3(0.004, 0.03, 0.014) * (1.0 + uF * 1.5);
 
   vec3 c;
   if (h >= 0.0) {
-    c = scene(x, h, fx, 0.0, px);
+    float top = ridge(fx, x);
+    if (h < top) {
+      c = mountain(x, h, fx, top, px, glow);
+    } else {
+      c = sky(h, fx, aspect);
+      vec3 a = lights(rd, 30.0, seed) * boost;
+      // Stars, a few bright and many faint, dimmer low down and fading behind the lights
+      vec2 cell = floor(px / 9.0);
+      vec2 off = vec2(hash(cell + 7.0), hash(cell + 3.0)) - 0.5;
+      float sd = length(fract(px / 9.0) - 0.5 - off * 0.6);
+      float star = step(0.93, hash(cell)) * smoothstep(0.12, 0.0, sd) * (0.15 + 0.85 * pow(hash(cell + 1.0), 3.0));
+      star *= smoothstep(0.02, 0.2, h) / (1.0 + dot(a, vec3(4.0)));
+      c += a + vec3(0.5, 0.55, 0.6) * star * 0.6;
+    }
     // The snowy shore along the water, with dark tufts of brush
-    float shore = smoothstep(0.012, 0.004, h);
-    vec3 bank = vec3(0.03, 0.04, 0.044) * (0.4 + 1.6 * smoothstep(0.45, 1.0, fx));
-    bank = mix(bank, vec3(0.003, 0.005, 0.006), step(0.7, n1(px.x / 4.0)) * smoothstep(0.004, 0.011, h));
+    // The snowy bank along the water, wider and brighter toward the right, with dark tufts of shrub along its top
+    float bankTop = mix(0.006, 0.026, smoothstep(0.35, 1.0, fx)) + 0.004 * (fbm1(x * 30.0) - 0.5);
+    float shore = smoothstep(bankTop, bankTop - 0.003, h);
+    vec3 bank = vec3(0.03, 0.034, 0.04) * (0.5 + 0.9 * smoothstep(0.35, 1.0, fx)) * (0.8 + 0.4 * fbm(px / 6.0)) + glow * 0.25;
+    float shrub = smoothstep(0.62, 0.8, fbm(vec2(px.x / 3.0, px.y / 1.5) + 2.0)) * smoothstep(bankTop - 0.012, bankTop, h);
+    bank = mix(bank, vec3(0.002, 0.003, 0.004), shrub * 0.9);
     c = mix(c, bank, shore);
   } else {
-    // The ice: the scene above, mirrored, shivering a little and softened, darker toward you, with frosted patches
+    // The ice: the scene above, mirrored. Its surface isn't perfectly flat, so the reflection is smeared into
+    // vertical streaks, more the nearer you look, and it's darker toward you, with frosted patches of snow.
     float dd = -h;
-    float shiver = 0.0015 * sin(dd * 260.0 + x * 9.0 + uT * 0.8) * smoothstep(0.0, 0.05, dd);
-    // Reflections on ice smear downward, so what's just above the horizon stretches a long way toward you
-    vec3 m = scene(x + shiver, dd * 0.5 + 0.004, fx, 1.0, vec2(px.x, yh - dd * H * 0.5));
-    c = m * mix(0.75, 0.08, smoothstep(0.0, 0.3, dd));
-    c += vec3(0.004, 0.017, 0.015) * (0.5 + 1.0 * smoothstep(0.0, 0.35, dd));
-    // Frosted patches and long streaks in the ice, catching a little of the light
-    float frost = smoothstep(0.5, 0.75, fbm(vec2(x * 3.0, dd * 14.0) + 11.0));
-    float streak = fbm(vec2(x * 1.2, dd * 70.0) + 3.0);
-    c *= 0.75 + 0.5 * streak;
-    c = mix(c, vec3(0.016, 0.03, 0.03) + m * 0.1, frost * 0.55);
+    float rough = (noise(vec2(px.x / 10.0, dd * 40.0)) - 0.5) * 0.5 + (noise(vec2(px.x / 34.0, dd * 12.0)) - 0.5);
+    float mh = dd + rough * 0.045 * smoothstep(0.0, 0.15, dd) + 0.002;
+    float top = ridge(fx, x);
+    vec3 m;
+    if (mh < top) {
+      m = mountain(x, mh, fx, top, px, glow) * 0.45;
+    } else {
+      vec3 rr = normalize(vec3((px.x - uCss.x * 0.5) / H, mh, 0.75));
+      m = sky(mh, fx, aspect) + lights(rr, 12.0, seed) * boost;
+    }
+    c = m * mix(0.65, 0.1, smoothstep(0.0, 0.25, dd));
+    c += vec3(0.003, 0.014, 0.013) * (0.5 + 1.0 * smoothstep(0.0, 0.35, dd));
+    float frost = smoothstep(0.55, 0.75, fbm(vec2(x * 1.6, dd * 45.0) + 11.0)) * smoothstep(0.0, 0.08, dd);
+    c = mix(c, vec3(0.016, 0.03, 0.03) + m * 0.1 + glow * 0.6, frost * 0.45);
   }
 
   // How far into the margins this pixel is: 0 in the column, 1 well outside it
   float edge = max(uCol.x - px.x, px.x - uCol.y);
   float hot = smoothstep(0.0, 190.0, edge) * uHot;
+  // Tone-mapped like a long exposure, so the bright cores roll off softly instead of clipping
+  c = 1.0 - exp(-c * 1.6);
   // In the column the sky is exposed darker (keeping its shapes), then held under the ceiling; past 70% of it, the
   // light bends smoothly toward it, so the lights still swell instead of clipping
   c *= mix(0.55, 1.0, hot);
