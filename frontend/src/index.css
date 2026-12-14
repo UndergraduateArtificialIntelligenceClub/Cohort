@@ -8375,103 +8375,103 @@ em-emoji-picker {
     gap: 8px;
   }
 
-  /* The way into the shop, at the top of the Locker (ShopBanner in pages/Rewards.tsx): one wide link, the newest
-     themes' cards fanned out on the left (they spread when you point at it), what's new, your coins and Open the
-     shop. Built from the theme's own colors, so it fits every theme. */
+  /* The way into the shop, at the top of the Locker (ShopBanner in pages/Rewards.tsx): one wide link. "Shop", a
+     line about it, a Browse button and your coins on the left; theme cards fanned on the right, running off its
+     edge, which spread when you point at it. Built from the theme's own colors, so it fits every theme. */
   .locker-shop {
+    position: relative;
     display: grid;
-    grid-template-columns: 264px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 380px;
     align-items: center;
-    gap: 24px;
+    min-height: 176px;
     margin-bottom: 8px;
-    padding: 16px 22px 16px 16px;
     overflow: hidden;
+    isolation: isolate;
     border: 1px solid var(--border);
-    border-radius: 22px;
+    border-radius: 24px;
     background:
-      radial-gradient(90% 160% at 0% 50%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),
-      var(--surface);
+      radial-gradient(60% 120% at 88% 40%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+      linear-gradient(180deg, color-mix(in srgb, var(--ink) 3%, var(--surface)), var(--surface));
     box-shadow: var(--shadow-panel);
     color: var(--ink);
     text-decoration: none;
-    transition: border-color var(--duration) var(--ease);
+    transition: border-color 200ms var(--ease);
   }
 
   .locker-shop:hover {
     border-color: var(--border-hover);
   }
 
-  .locker-shop-art {
-    position: relative;
-    height: 112px;
-  }
-
-  .locker-shop-card {
-    position: absolute;
-    top: 14px;
-    left: 58px;
-    width: 160px;
-    height: 84px;
-    border-radius: 12px;
-    box-shadow:
-      0 12px 26px -14px rgba(0, 0, 0, 0.55),
-      0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
-    transform-origin: 50% 130%;
-    transition: transform 480ms var(--spring);
-  }
-
-  .locker-shop-card .theme-mock {
-    width: 100%;
-    height: 100%;
-  }
-
-  .locker-shop-card:nth-child(1) {
-    transform: translateX(-30px) rotate(-10deg);
-  }
-
-  .locker-shop-card:nth-child(2) {
-    transform: translate(-8px, -3px) rotate(-3deg);
-  }
-
-  .locker-shop-card:nth-child(3) {
-    transform: translateX(16px) rotate(5deg);
-  }
-
-  .locker-shop:hover .locker-shop-card:nth-child(1) {
-    transform: translate(-44px, 2px) rotate(-15deg);
-  }
-
-  .locker-shop:hover .locker-shop-card:nth-child(2) {
-    transform: translate(-10px, -8px) rotate(-4deg);
-  }
-
-  .locker-shop:hover .locker-shop-card:nth-child(3) {
-    transform: translate(28px, -3px) rotate(9deg);
-  }
-
   .locker-shop-text {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 26px 0 26px 28px;
   }
 
   .locker-shop-title {
-    font-size: 22px;
+    font-size: 30px;
     font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.15;
+    letter-spacing: -0.035em;
+    line-height: 1;
   }
 
   .locker-shop-blurb {
     color: var(--ink-2);
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.45;
   }
 
   .locker-shop-go {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 14px;
+    margin-top: 12px;
+  }
+
+  /* The button: a solid pill in the theme's ink, with its arrow in a circle of the page's color that slides on when
+     you point at the banner */
+  .shop-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    height: 44px;
+    padding: 0 6px 0 20px;
+    border-radius: 999px;
+    background: var(--ink);
+    box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--ink) 60%, transparent);
+    color: var(--bg);
+    font-size: 15px;
+    font-weight: 620;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transition: transform 240ms var(--spring), box-shadow 240ms var(--ease);
+  }
+
+  .shop-cta-arrow {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--ink);
+    transition: transform 320ms var(--spring);
+  }
+
+  .locker-shop:hover .shop-cta {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 26px -10px color-mix(in srgb, var(--ink) 70%, transparent);
+  }
+
+  .locker-shop:hover .shop-cta-arrow {
+    transform: translateX(3px) rotate(-45deg);
+  }
+
+  .locker-shop:active .shop-cta {
+    transform: scale(0.98);
   }
 
   .locker-shop-coins {
@@ -8483,32 +8483,107 @@ em-emoji-picker {
     white-space: nowrap;
   }
 
-  @media (max-width: 760px) {
+  /* The cards: fanned, the newest in front, the front one running off the banner's right edge */
+  .locker-shop-art {
+    position: relative;
+    align-self: stretch;
+    min-height: 176px;
+  }
+
+  .locker-shop-card {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 196px;
+    height: 112px;
+    margin-top: -56px;
+    border-radius: 14px;
+    box-shadow:
+      0 18px 34px -16px rgba(0, 0, 0, 0.6),
+      0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+    transform-origin: 50% 140%;
+    transition: transform 520ms var(--spring);
+  }
+
+  .locker-shop-card .theme-mock {
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+  }
+
+  .locker-shop-card:nth-child(1) {
+    transform: translate(-178px, 6px) rotate(-11deg);
+  }
+
+  .locker-shop-card:nth-child(2) {
+    transform: translate(-92px, -10px) rotate(-2deg);
+  }
+
+  .locker-shop-card:nth-child(3) {
+    transform: translate(-4px, 14px) rotate(8deg);
+  }
+
+  /* Spread on hover, only with a pointer and the cards side by side (a phone lays them out differently, below) */
+  @media (hover: hover) and (min-width: 721px) {
+    .locker-shop:hover .locker-shop-card:nth-child(1) {
+      transform: translate(-196px, 2px) rotate(-15deg);
+    }
+
+    .locker-shop:hover .locker-shop-card:nth-child(2) {
+      transform: translate(-96px, -18px) rotate(-3deg);
+    }
+
+    .locker-shop:hover .locker-shop-card:nth-child(3) {
+      transform: translate(6px, 8px) rotate(12deg);
+    }
+  }
+
+  /* A phone: the cards across the top, then the words, then the button */
+  @media (max-width: 720px) {
     .locker-shop {
       grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
-      padding: 14px 16px 16px;
       background:
-        radial-gradient(140% 90% at 50% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),
+        radial-gradient(120% 70% at 60% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
         var(--surface);
     }
 
     .locker-shop-art {
-      height: 96px;
+      order: -1;
+      min-height: 128px;
     }
 
     .locker-shop-card {
-      top: 8px;
-      left: calc(50% - 80px);
+      right: 50%;
+      width: 150px;
+      height: 86px;
+      margin: -36px -75px 0 0;
     }
 
-    .locker-shop-go {
-      justify-content: space-between;
+    .locker-shop-card:nth-child(1) {
+      transform: translate(-92px, 8px) rotate(-11deg);
+    }
+
+    .locker-shop-card:nth-child(2) {
+      transform: translate(0, -4px) rotate(-1deg);
+    }
+
+    .locker-shop-card:nth-child(3) {
+      transform: translate(92px, 10px) rotate(10deg);
+    }
+
+    .locker-shop-text {
+      padding: 4px 20px 20px;
+    }
+
+    .locker-shop-title {
+      font-size: 26px;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .locker-shop-card {
+    .locker-shop-card,
+    .shop-cta,
+    .shop-cta-arrow {
       transition: none;
     }
   }

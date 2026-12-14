@@ -41,41 +41,41 @@ import "./shop-looks.css";
 // sheet from the coin pill (components/CoinsSheet.tsx). Old Locker links still work: ?tab=shop goes to the shop,
 // ?tab=quests and ?history=1 open the Coins sheet.
 
-// The shop's newest themes, newest first: the last ones added to ITEMS, which is in the order they came out. The
-// banner fans out their cards, so a new theme shows up there the day it's added, with nothing else to change.
-const NEWEST_THEMES = ITEMS.filter((i) => i.kind === "theme" && i.pattern).slice(-3).reverse();
+// The themes the banner fans out: the shop's three newest (the last ones added to ITEMS, which is in the order they
+// came out), so the banner changes as the shop does, with nothing else to update
+const SHOWCASE = ITEMS.filter((i) => i.kind === "theme" && i.pattern).slice(-3);
 
-// The way into the shop: one wide banner, the whole of it a link, with the newest themes' cards fanned out (they
-// spread when you point at it), what's new, and your coins. It replaced a small Shop button in the corner, which was
-// easy to miss (2026-12-14).
+// The way into the shop: one wide banner, the whole of it a link. "Shop" and what's in it on the left, with your
+// coins and a Browse button, and theme cards fanned out on the right, running off its edge, which spread when you
+// point at it. It replaced a small Shop button in the corner, which was easy to miss (2026-12-14).
 function ShopBanner({ name }: { name: string }) {
   const coins = useCoins();
-  const newest = NEWEST_THEMES[0];
   return (
     <Link to="/shop" className="locker-shop">
+      <span className="locker-shop-text">
+        <span className="locker-shop-title">Shop</span>
+        <span className="locker-shop-blurb">Themes, frames, name colors and titles, for the coins you earn.</span>
+        <span className="locker-shop-go">
+          <span className="shop-cta">
+            Browse the shop
+            <span className="shop-cta-arrow">
+              <IconArrowRight size={16} />
+            </span>
+          </span>
+          {coins !== null && (
+            <span className="locker-shop-coins" title="Your coins">
+              <Coin />
+              {coins.toLocaleString()}
+            </span>
+          )}
+        </span>
+      </span>
       <span className="locker-shop-art" aria-hidden="true">
-        {/* Back to front, so the newest is on top */}
-        {[...NEWEST_THEMES].reverse().map((item) => (
+        {SHOWCASE.map((item) => (
           <span key={item.id} className="locker-shop-card">
             <ItemPreview item={item} name={name} look={null} />
           </span>
         ))}
-      </span>
-      <span className="locker-shop-text">
-        <span className="eyebrow">The shop</span>
-        <span className="locker-shop-title">{newest ? `New: ${newest.name}` : "Themes and more"}</span>
-        <span className="locker-shop-blurb">Themes, frames, name colors and titles, bought with the coins you earn.</span>
-      </span>
-      <span className="locker-shop-go">
-        {coins !== null && (
-          <span className="locker-shop-coins" title="Your coins">
-            <Coin />
-            {coins.toLocaleString()}
-          </span>
-        )}
-        <span className="btn btn-primary">
-          Open the shop <IconArrowRight size={16} />
-        </span>
       </span>
     </Link>
   );

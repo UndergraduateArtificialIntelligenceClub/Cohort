@@ -38,7 +38,7 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   aurora: { mode: "dark", bar: "#040c0d" },
   // Faceted moonstone crystal set in black, under a moon
   moonstone: { mode: "dark", bar: "#05070b" },
-  // Ribbons of icy silk over a frozen lake at night, snow hanging in the air
+  // An ethereal winter night by frozen water: a veil of ice fabric, silk ribbons, snow hanging in the air
   shirayuki: { mode: "dark", bar: "#050a17" },
 };
 

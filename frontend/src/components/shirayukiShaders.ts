@@ -86,10 +86,11 @@ float fbm(vec2 p) {
 }
 
 // The colors, in linear light
-const vec3 SILK = vec3(0.80, 0.90, 1.0);  // a ribbon facing you
-const vec3 EDGE = vec3(0.18, 0.48, 1.0);  // its edges and its glow
-const vec3 ICE = vec3(0.86, 0.94, 1.0);   // snow and glints
-const vec3 MIST = vec3(0.30, 0.62, 1.0);  // the mist on the lake
+const vec3 SILK = vec3(0.76, 0.92, 1.0);   // a ribbon facing you
+const vec3 EDGE = vec3(0.08, 0.50, 1.0);   // its edges and its glow
+const vec3 ICE = vec3(0.84, 0.95, 1.0);    // snow, glints, the brightest frost
+const vec3 MIST = vec3(0.28, 0.74, 1.0);   // the glow off the water
+const vec3 AZURE = vec3(0.05, 0.34, 0.95); // the deep blue in the veil's cloth
 
 // One ribbon of silk, along a path (see ribbons()). x is how far along it this pixel is and dist how far off its
 // middle (both in units of the screen's height), len its length, hw its widest half-width, tw how fast it twists and
@@ -113,8 +114,8 @@ vec4 silk(float x, float dist, float slope, float len, float hw, vec2 tw, float 
   // Edge-on, it's a single thread of light
   col += ICE * (1.0 - face) * (1.0 - face) * 0.8;
   // Its cold glow in the air around it
-  float glow = exp(-pow(dist / (0.022 + blur * 2.0), 2.0)) * ends;
-  return vec4(col * cover + EDGE * glow * 0.035, 1.0 - cover * (0.15 + 0.2 * face));
+  float glow = exp(-pow(dist / (0.03 + blur * 2.0), 2.0)) * ends;
+  return vec4(col * cover + EDGE * glow * 0.05, 1.0 - cover * (0.15 + 0.2 * face));
 }
 
 // The ribbons, over bg: three trailing together in a long loose sweep up from the lower left, parting and braiding
@@ -195,18 +196,107 @@ vec3 snow(vec2 px, float cell, float fall, float par, float rad, float blur, flo
   return ICE * (disk + g) * b;
 }
 
-// The night sky at p (no stars, so the lake can mirror it): deep navy overhead into a cold cerulean light low
-// down, with soft banks of mist hanging in it, lit from below
-vec3 sky(vec2 p, float hz, float aspect) {
+// The night sky at p: near-black overhead into a deep teal haze, glowing cyan low down where the water lights it
+vec3 sky(vec2 p, float hz) {
   float h = clamp(p.y / hz, 0.0, 1.0);
-  vec3 c = mix(vec3(0.0008, 0.0016, 0.0045), vec3(0.0018, 0.0062, 0.024), smoothstep(0.0, 0.8, h));
-  c = mix(c, vec3(0.006, 0.028, 0.10), smoothstep(0.6, 1.0, h));
-  // A broad cold light, low on the left, as if from the ice itself
-  float gl = length((p - vec2(aspect * 0.3, hz * 0.78)) / vec2(1.25, 0.8));
-  c += vec3(0.004, 0.022, 0.085) * exp(-gl * gl * 2.6);
-  float cloud = fbm(vec2(p.x * 1.6, p.y * 3.2) + vec2(3.0, uDrift / 2400.0));
-  c += vec3(0.003, 0.016, 0.06) * smoothstep(0.42, 0.85, cloud) * smoothstep(0.15, 0.9, h);
+  vec3 c = mix(vec3(0.0005, 0.0012, 0.003), vec3(0.0012, 0.0075, 0.02), smoothstep(0.1, 0.9, h));
+  c += vec3(0.003, 0.04, 0.105) * exp(-max(hz - p.y, 0.0) / 0.16);
+  // Banks of haze hanging in it, lit from below
+  float cloud = fbm(vec2(p.x * 1.4, p.y * 3.0) + vec2(3.0, uDrift / 2400.0));
+  c += vec3(0.002, 0.016, 0.042) * smoothstep(0.4, 0.85, cloud) * smoothstep(0.25, 1.0, h);
   return c;
+}
+
+// The top of the far shore, as a height above the water (in units of the screen's height) at x: a soft, uneven
+// line of frozen woods with spires of ice standing up out of it in places, like the ruins and frozen trees in the
+// reference, half lost in the haze.
+float shore(float x, float tall, float seed) {
+  float woods = fbm(vec2(x * 5.0, seed)) * tall;
+  // Spires: narrow ridges of noise, only where the woods are thick
+  float r = 1.0 - abs(noise(vec2(x * 38.0, seed + 3.0)) * 2.0 - 1.0);
+  float spire = pow(r, 6.0) * smoothstep(0.45, 0.7, noise(vec2(x * 4.0, seed + 8.0))) * tall * 0.9;
+  return woods * 0.7 + spire + (noise(vec2(x * 90.0, seed)) - 0.5) * 0.006;
+}
+
+// The old bridge on the left: how solid it is at p, a stone arch springing from the water, its deck a little
+// above the top of the arch. y is the height above the water (negative below it, for its reflection), k how big
+// (smaller on a phone) and soft how soft its edges are (the mist blurs it).
+float bridge(vec2 p, float y, float aspect, float k, float soft) {
+  float cx = clamp(aspect * 0.17, 0.12, 0.27);
+  float dx = abs(p.x - cx) / k;
+  y /= k;
+  // The deck rises a little to the middle and runs down into sloping banks at either end
+  float top = 0.1 - dx * dx * 0.35 - max(dx - 0.12, 0.0) * 0.75 + (noise(vec2(p.x * 40.0, 2.0)) - 0.5) * 0.003;
+  float deck = 1.0 - smoothstep(top - soft, top + soft, abs(y));
+  // The arch: a round arch standing on the water, its crown just under the deck
+  float arch = smoothstep(1.0 - soft * 12.0, 1.0 + soft * 12.0, length(vec2(dx / 0.088, abs(y) / 0.084)));
+  return deck * arch;
+}
+
+// The veil: a long sleeve of ice fabric falling down the right side, flaring as it falls. Its cloth is a
+// crystalline mottle of deep azure and white, like frost on silk, in long folds that catch the light, with lit
+// hems, and it's translucent. Returns its light (rgb) and how much of what's behind it shows through (a).
+vec4 veil(vec2 p, float aspect, float k) {
+  // On a phone it falls steeper and narrower, near the edge, so it doesn't fill the screen
+  float a = mix(1.74, 1.98, k);
+  vec2 o = vec2(aspect - 0.06 * k, -0.12);
+  vec2 dir = vec2(cos(a), sin(a));
+  vec2 d0 = p - o;
+  float x = dot(d0, dir);
+  float y = dot(d0, vec2(-dir.y, dir.x));
+  float t = x / 1.05;
+  if (t < -0.05 || t > 1.05) return vec4(0.0, 0.0, 0.0, 1.0);
+  float yc = 0.07 * sin(2.4 * x + 0.6 + uFlow) + 0.025 * sin(5.0 * x + 2.2 - uFlow);
+  float hw = mix(0.035, 0.15, smoothstep(0.0, 1.0, t)) * (1.0 + 0.12 * sin(3.0 * x + uFlow)) * mix(0.55, 1.0, k);
+  float s = (y - yc) / hw;
+  // Past where its glow has faded, nothing to draw
+  if (abs(y - yc) > hw * 1.2 + 0.5) return vec4(0.0, 0.0, 0.0, 1.0);
+  float ends = smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.55, t);
+  // Its hems flow: each side waves on its own, so it reads as cloth rather than a beam of light
+  float side = s < 0.0 ? -1.0 : 1.0;
+  float rim = 0.88 + 0.12 * sin(x * 8.0 + side * 1.9 + uFlow) + 0.05 * sin(x * 19.0 + side * 4.0 - uFlow);
+  float body = (1.0 - smoothstep(rim - 0.3, rim, abs(s))) * ends;
+  // Long folds running down it, rippling with it: the light catches their crests
+  float warp = fbm(vec2(x * 2.0, s * 0.7) + 11.0);
+  float fold = 0.5 + 0.5 * sin(s * 9.0 + x * 1.2 + warp * 3.5 + uFlow);
+  // The cloth, like the reference's: luminous white-cyan, mottled with small patches of azure like watercolor on
+  // ice, frost crystals in the white, and fine glints
+  vec2 tp = vec2(x * 24.0, (y - yc) * 34.0);
+  float mottle = fbm(tp + vec2(fbm(tp * 0.45 + 3.0) * 2.0, 0.0));
+  // Mostly pale: the azure sits in the folds' shadows, broken up by the mottle, as watercolor shading would
+  float white = smoothstep(0.2, 0.55, fold * 0.7 + (mottle - 0.5) * 1.1 + 0.1);
+  // Frost: the edges of small crystal cells, drawn as fine white lines where the cloth is pale
+  vec2 cn = floor(tp * 0.9);
+  vec2 cfr = fract(tp * 0.9);
+  float c1 = 8.0;
+  float c2 = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o2 = g + hash2(cn + g + 17.0) - cfr;
+      float d = dot(o2, o2);
+      if (d < c1) {
+        c2 = c1;
+        c1 = d;
+      } else if (d < c2) {
+        c2 = d;
+      }
+    }
+  }
+  float frost = (1.0 - smoothstep(0.0, 0.05, sqrt(c2) - sqrt(c1))) * smoothstep(0.45, 0.8, mottle) * smoothstep(0.45, 0.7, noise(tp * 0.3 + 5.0));
+  vec2 cid = floor(tp * 1.6);
+  vec2 cf = fract(tp * 1.6) - 0.5 + (hash2(cid) - 0.5) * 0.5;
+  float sparkle = step(0.82, hash1(cid + 4.0)) * exp(-dot(cf, cf) * 60.0);
+  vec3 pale = mix(MIST, ICE, 0.55) * 1.25;
+  vec3 cloth = mix(AZURE * 0.75 + vec3(0.0, 0.05, 0.1), pale, white) * (0.55 + 0.45 * fold);
+  cloth += ICE * (frost * 0.22 + sparkle * (0.5 + 0.8 * white));
+  // Its hems are lit white, and it glows in the air around it
+  float hem = exp(-pow((abs(s) - rim + 0.06) / 0.05, 2.0)) * ends;
+  // It's lit from within: a soft glow over the pale parts, as if the light bled out of them
+  vec3 light = cloth * body * 0.8 + MIST * white * body * 0.08 + ICE * hem * 0.45;
+  float beyond = max(abs(s) - rim, 0.0) * hw;
+  light += EDGE * exp(-pow(beyond / 0.06, 2.0)) * ends * 0.09 + MIST * exp(-pow(beyond / 0.16, 2.0)) * ends * 0.05;
+  return vec4(light, 1.0 - body * 0.75);
 }
 
 vec3 toSrgb(vec3 c) {
@@ -222,61 +312,88 @@ void main() {
   float cssPx = uCss.x / uRes.x;
   float aa = cssPx * 0.9 / H;
 
-  // Where the ice meets the sky
-  float hz = 0.8;
+  // Where the water meets the far shore
+  float hz = 0.74;
+  float up = hz - p.y;
+  // How big the veil and the bridge are drawn: smaller on a narrow screen like a phone's
+  float k = clamp(aspect / 1.3, 0.45, 1.0);
 
-  // ---------- The sky ----------
-  float h = clamp(p.y / hz, 0.0, 1.0);
-  vec3 col = sky(p, hz, aspect);
-  // Stars: fine and faint, thinning toward the horizon, sliding a touch as the page scrolls
-  vec2 sp = (px + vec2(0.0, -uDrift / 2400.0 * 35.0)) / 7.0;
+  // ---------- The night ----------
+  vec3 col = sky(p, hz);
+  // A broad cold light where the veil hangs, as if it lit the air around it
+  vec2 ad = (p - vec2(aspect - 0.3 * k, 0.42)) / vec2(0.5 * k, 0.6);
+  float aura = exp(-dot(ad, ad));
+  col += vec3(0.003, 0.026, 0.075) * aura;
+  // Dust: fine sparkles, some cyan, sliding a touch as the page scrolls
+  vec2 sp = (px + vec2(0.0, -uDrift / 2400.0 * 36.0)) / 6.0;
   vec2 sid = floor(sp);
-  if (hash1(sid) < 0.05) {
+  if (hash1(sid) < 0.06 + 0.08 * aura) {
     vec2 sc = 0.25 + 0.5 * hash2(sid);
-    float sd = length(fract(sp) - sc) * 7.0;
-    col += ICE * (1.0 - smoothstep(0.2, 1.1 + cssPx * 0.5, sd)) * pow(hash1(sid + 4.0), 4.0) * 0.35 * (1.0 - h * 0.9);
+    float sd = length(fract(sp) - sc) * 6.0;
+    col += mix(ICE, MIST, hash1(sid + 9.0)) * (1.0 - smoothstep(0.2, 1.1 + cssPx * 0.5, sd)) * pow(hash1(sid + 4.0), 3.0) * 0.45;
   }
-  col = ribbons(p, col, aspect, aa, 0.0);
 
-  // ---------- The frozen lake: dark glassy ice holding a soft reflection, frosted in drifts ----------
+  // ---------- The far shore: frozen trees and spires in the haze, the nearer row darker ----------
+  float far = 0.035 + shore(p.x + 7.0, 0.13, 1.0);
+  float near = 0.01 + shore(p.x, 0.16, 5.0) * smoothstep(0.2, 0.6, noise(vec2(p.x * 2.0, 4.0)));
+  // Soft-edged, as if seen through the haze; the nearer row a little sharper
+  float inFar = smoothstep(far + 0.006, far - 0.006, up) * step(0.0, up);
+  float inNear = smoothstep(near + 0.003, near - 0.003, up) * step(0.0, up);
+  // Frost running down them in faint streaks
+  float streak = noise(vec2(p.x * 160.0, p.y * 6.0));
+  col = mix(col, col * 0.55 + vec3(0.001, 0.01, 0.026) * (0.6 + 0.6 * streak), inFar);
+  col += MIST * 0.035 * exp(-abs(up - far) / 0.006) * inFar;
+  col = mix(col, col * 0.3 + vec3(0.0006, 0.004, 0.011) * (0.5 + streak), inNear);
+  col += MIST * 0.05 * exp(-abs(up - near) / 0.004) * inNear;
+  // Haze in front of the shore, thickest low down, so it seems far away
+  col += vec3(0.004, 0.045, 0.11) * exp(-max(up, 0.0) / 0.045) * step(0.0, up);
+  // The bridge, nearer, dark against the glow, with only a little mist on it
+  float br = bridge(p, up, aspect, k, 0.002) * step(0.0, up);
+  col = mix(col, col * 0.12 + vec3(0.0008, 0.006, 0.016) * exp(-up / 0.04), br);
+  col += MIST * 0.04 * exp(-max(0.1 * k - up, 0.0) / 0.003) * br;
+
+  // ---------- The water: luminous ice-blue, brightest at the shore, with the shore mirrored darkly in it ----------
   if (p.y > hz) {
     float dz = p.y - hz;
-    float z = 0.06 / (dz + 0.004);
-    vec2 fl = vec2((p.x - aspect * 0.5) * z * 1.4, z * 1.2 + uDrift / 2400.0 * 10.0);
-    // The reflection: the sky mirrored, fading as the ice comes toward you, so the horizon glows and the near ice
-    // is dark glass
-    vec3 refl = sky(vec2(p.x, 2.0 * hz - p.y), hz, aspect);
-    // Frost lying on the ice in drifts, in perspective, and faint long streaks where the wind swept it
-    float frost = smoothstep(0.5, 0.85, fbm(fl * 0.3 + vec2(4.0, 1.0)));
-    float streak = smoothstep(0.55, 0.9, fbm(vec2(fl.x * 0.12, fl.y * 1.6) + 9.0));
-    vec3 ice = vec3(0.0012, 0.0045, 0.017) + vec3(0.03, 0.075, 0.17) * (frost * 0.3 + streak * 0.08);
-    float fres = exp(-dz * 26.0) * 0.9;
-    col = mix(ice, refl, fres * (1.0 - frost * 0.6));
-    // The line where the ice meets the sky, lit by the mist
-    col += MIST * exp(-pow(dz / 0.0035, 2.0)) * 0.05;
-    // Frost crystals catching the light: tiny points, more of them in the frosted drifts
-    vec2 ip = px / 6.0;
-    vec2 iid = floor(ip);
-    if (hash1(iid + 33.0) < 0.03 + 0.12 * frost) {
-      float sd = length(fract(ip) - 0.3 - 0.4 * hash2(iid + 2.0)) * 6.0;
-      col += ICE * (1.0 - smoothstep(0.2, 1.0 + cssPx * 0.5, sd)) * hash1(iid + 8.0) * 0.5 * smoothstep(0.0, 0.03, dz);
-    }
+    vec3 water = vec3(0.01, 0.075, 0.19) * exp(-dz * 5.0) + vec3(0.0015, 0.008, 0.024);
+    water += MIST * 0.22 * exp(-dz / 0.022);
+    // Reflections, wobbling a little and softer the further down
+    float wob = (noise(vec2(p.x * 30.0, dz * 60.0)) - 0.5) * dz * 0.12;
+    float rp = dz + wob;
+    float rNear = smoothstep(near + 0.006, near - 0.006, rp);
+    float rFar = smoothstep(far + 0.006, far - 0.006, rp);
+    float rBr = bridge(vec2(p.x + wob, 0.0), -rp, aspect, k, 0.008);
+    water *= 1.0 - (max(rNear, rBr) * 0.6 + rFar * 0.25) * exp(-dz * 4.0);
+    // Mist swirling over it
+    vec2 wq = vec2(p.x * 3.2, dz * 12.0) + vec2(uDrift / 2400.0 * 3.0, 0.0);
+    wq += 0.8 * vec2(fbm(wq * 0.7 + 1.3), fbm(wq * 0.7 + 6.1));
+    float swirl = smoothstep(0.48, 0.85, fbm(wq));
+    water += MIST * swirl * 0.14 + ICE * swirl * swirl * swirl * 0.12;
+    // The veil's light, a soft streak in the water below where it falls
+    water += MIST * 0.07 * exp(-pow((p.x - aspect + 0.45 * k) / 0.09, 2.0)) * exp(-dz * 7.0) * (0.6 + 0.6 * swirl);
+    // Into the mist at the shore, with no hard line
+    col = mix(col, water, smoothstep(0.0, 0.01, dz));
   }
 
-  // ---------- The mist on the ice, brightest at the horizon ----------
-  float mh = (p.y - hz) / 0.05;
+  // ---------- Mist lying on the water, brightest along the shore ----------
+  float mh = (p.y - hz) / 0.045;
   float wisp = fbm(vec2(p.x * 3.0, p.y * 9.0) + vec2(uDrift / 2400.0 * 2.0, 0.0));
-  float mist = exp(-mh * mh) * (0.55 + 0.6 * wisp) + exp(-pow((p.y - hz - 0.02) / 0.13, 2.0)) * 0.22 * wisp;
-  col += MIST * mist * 0.11;
+  float mist = exp(-mh * mh) * (0.5 + 0.7 * wisp) + exp(-pow((p.y - hz + 0.04) / 0.1, 2.0)) * 0.25 * wisp;
+  col += MIST * mist * 0.17;
 
-  // ---------- The snow, far to near ----------
+  // ---------- The veil and the ribbons ----------
+  vec4 vl = veil(p, aspect, k);
+  col = col * vl.a + vl.rgb * (1.0 + uFlare * 0.8);
+  col = ribbons(p, col, aspect, aa, 0.0);
+
+  // ---------- The snow, far to near, a little cyan ----------
   vec3 flakes = vec3(0.0);
-  flakes += snow(px, 20.0, 28.0, 12.0, 0.55, 0.0, 0.35, 0.0, 0.0) * 0.35;
-  flakes += snow(px, 34.0, 30.0, 20.0, 0.8, 0.2, 0.32, 13.0, 0.012) * 0.55;
-  flakes += snow(px, 56.0, 30.0, 25.0, 1.2, 0.5, 0.3, 29.0, 0.02) * 0.75;
+  flakes += snow(px, 20.0, 28.0, 12.0, 0.55, 0.0, 0.4, 0.0, 0.0) * 0.4;
+  flakes += snow(px, 34.0, 30.0, 20.0, 0.8, 0.2, 0.34, 13.0, 0.03) * 0.6;
+  flakes += snow(px, 56.0, 30.0, 25.0, 1.2, 0.5, 0.3, 29.0, 0.05) * 0.8;
   flakes += snow(px, 96.0, 24.0, 20.0, 2.0, 1.6, 0.22, 47.0, 0.0) * 0.5;
   flakes += snow(px, 170.0, 20.0, 15.0, 4.2, 3.6, 0.2, 71.0, 0.0) * 0.28;
-  col += flakes;
+  col += flakes * mix(vec3(1.0), MIST * 1.3, 0.25);
 
   // ---------- Frost blooms: as each ring passes, ice crystals glint out of the air and a cold light runs with it ----------
   float bloom = 0.0;
@@ -306,15 +423,17 @@ void main() {
   float edge = max(uCol.x - px.x, px.x - uCol.y);
   float hot = smoothstep(0.0, 240.0, edge) * uHot;
   // In the column, light is rolled off so it never reaches the ceiling, L / (1 + L / ceiling): the dark sky is
-  // barely touched, and brighter things stay brighter than dimmer ones, so a ribbon keeps its lit edges and its
-  // sheen. Beside the page only the very brightest is rolled off, past 70%.
+  // barely touched, and brighter things stay brighter than dimmer ones, so a ribbon keeps its lit edges and the
+  // veil its folds. Beside the page only the very brightest is rolled off, past 70%.
   float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float Lk = L < 0.7 ? L : 0.7 + 0.3 * (1.0 - exp(-(L - 0.7) / 0.3));
-  float Lc = mix(L / (1.0 + L / uCeil), Lk, hot);
+  // (exposed a little darker first, so the veil's folds keep apart)
+  float Le = L * 0.6;
+  float Lc = mix(Le / (1.0 + Le / uCeil), Lk, hot);
   col *= Lc / max(L, 1e-6);
   // What was dimmed most turns sapphire at the same brightness: blue adds little to luminance, so the ribbons and
   // snow can still glow there without costing the text any contrast
-  vec3 sapphire = vec3(0.07, 0.26, 1.0);
+  vec3 sapphire = vec3(0.04, 0.36, 1.0);
   float squeezed = clamp((L - Lc) / max(L, 1e-6), 0.0, 1.0);
   col = mix(col, sapphire * (Lc / dot(sapphire, vec3(0.2126, 0.7152, 0.0722))), smoothstep(0.3, 0.9, squeezed) * 0.75);
 

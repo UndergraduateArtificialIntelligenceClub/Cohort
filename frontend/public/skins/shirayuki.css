@@ -2,10 +2,11 @@
    in src/index.css). */
 
 /* =========================================================
-   Shirayuki ("white snow"): ribbons of icy silk sweeping over a frozen lake at night, with snow hanging in the air
-   (components/ShirayukiSky.tsx, drawn by the graphics card). It's a moment held still: scrolling sets the snow
-   drifting and falling and the ribbons rippling until they come to rest again, and a tick sends a frost bloom out
-   from the checkmark. Left alone it's still. The interface on top is frosted navy ice with silk-white light: the
+   Shirayuki ("white snow"): an ethereal winter night by glowing frozen water, a veil of ice fabric falling down one
+   side, ribbons of silk drifting through it, a stone bridge and frozen spires in the haze, and snow hanging in the
+   air (components/ShirayukiSky.tsx, drawn by the graphics card). It's a moment held still: scrolling sets the snow
+   drifting and falling and the veil and ribbons rippling until they come to rest again, and a tick sends a frost
+   bloom out from the checkmark. Left alone it's still. The interface on top is frosted navy ice with silk-white light: the
    main button is a band of pale silk, the current tab a pane of lit ice, page titles are snow-white, panels catch
    a cold light in their top corner, and a thread of silk runs along the nav's edge.
 
@@ -39,7 +40,7 @@
   /* Icy blue as text; a cold azure for glows */
   --accent: #b2d8ff;
   --accent-subtle: #0f2240;
-  --accent-glow: #6fb6ff;
+  --accent-glow: #5cc6ff;
   --gold: #f4d690;
   --gold-subtle: #1b1c24;
   --danger: #ffb3bd;
@@ -68,11 +69,11 @@
   --shadow-panel:
     inset 0 1px 0 rgba(214, 236, 255, 0.1),
     0 16px 36px -18px rgba(1, 4, 12, 0.95),
-    0 0 44px -24px rgba(111, 182, 255, 0.35);
+    0 0 44px -24px rgba(70, 190, 255, 0.35);
   --shadow-float:
     0 0 0 1px rgba(170, 210, 255, 0.16),
     0 24px 60px -14px rgba(1, 4, 12, 0.95),
-    0 0 56px -20px rgba(111, 182, 255, 0.45);
+    0 0 56px -20px rgba(70, 190, 255, 0.45);
   --scrim: rgba(2, 6, 16, 0.74);
   --tint: 14%;
   --tint-hover: 22%;
@@ -86,12 +87,13 @@
 }
 
 @layer components {
-  /* What shows until the night's first frame (and instead of it, without WebGL): navy into a cold glow low down,
-     where the mist lies on the ice, no brighter than the picture gets under text */
+  /* What shows until the night's first frame (and instead of it, without WebGL): near-black into a teal haze and a
+     cold glow where the mist lies on the water, no brighter than the picture gets under text */
   :root[data-skin="shirayuki"] body::before {
     background:
-      radial-gradient(1200px 520px at 30% 82%, rgba(60, 120, 210, 0.16), transparent 70%),
-      linear-gradient(180deg, #03060f 0%, #071230 55%, #0d2350 80%, #050b1a 100%);
+      radial-gradient(900px 700px at 82% 40%, rgba(40, 140, 220, 0.14), transparent 70%),
+      radial-gradient(1400px 380px at 50% 76%, rgba(50, 150, 230, 0.16), transparent 70%),
+      linear-gradient(180deg, #02050c 0%, #061529 55%, #0b2a4a 74%, #06162a 100%);
   }
 
   /* The night: one canvas behind the page (ShirayukiSky.tsx). It fades in once its first frame is drawn. It's as
@@ -131,7 +133,7 @@
     box-shadow:
       inset 0 1px 0 rgba(240, 248, 255, 0.6),
       inset 0 0 0 1px rgba(170, 210, 255, 0.32),
-      0 0 16px rgba(90, 160, 255, 0.3);
+      0 0 16px rgba(70, 185, 255, 0.3);
   }
 
   :root[data-skin="shirayuki"] .btab-glider::before {
@@ -139,13 +141,13 @@
     box-shadow:
       inset 0 1px 0 rgba(240, 248, 255, 0.6),
       inset 0 0 0 1px rgba(170, 210, 255, 0.32),
-      0 0 14px rgba(90, 160, 255, 0.28);
+      0 0 14px rgba(70, 185, 255, 0.28);
   }
 
   :root[data-skin="shirayuki"] .tab.active,
   :root[data-skin="shirayuki"] .btab.active {
     color: #f6fbff;
-    text-shadow: 0 0 10px rgba(150, 200, 255, 0.7);
+    text-shadow: 0 0 10px rgba(130, 210, 255, 0.7);
   }
 
   /* Page titles: snow-white into pale ice, with a soft cold glow. The darker end is 6.4:1 on the night at its
@@ -155,7 +157,7 @@
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    filter: drop-shadow(0 0 14px rgba(110, 175, 255, 0.4));
+    filter: drop-shadow(0 0 14px rgba(80, 190, 255, 0.4));
   }
 
   :root[data-skin="shirayuki"] ::selection {
@@ -182,7 +184,7 @@
 /* Today on the calendar: a chip of pale silk */
 :root[data-skin="shirayuki"] .cal-panel .cal-today > div:first-child > [aria-hidden="true"] {
   background: linear-gradient(180deg, #fbfdff, #d4e9ff);
-  box-shadow: 0 0 0 1px rgba(150, 200, 255, 0.5), 0 0 10px rgba(130, 190, 255, 0.55);
+  box-shadow: 0 0 0 1px rgba(130, 210, 255, 0.5), 0 0 10px rgba(110, 205, 255, 0.55);
   color: var(--on-primary);
 }
 
@@ -207,9 +209,9 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(150, 200, 255, 0.4) 14%,
+    rgba(130, 210, 255, 0.4) 14%,
     rgba(240, 248, 255, 0.85) 34%,
-    rgba(150, 200, 255, 0.45) 62%,
+    rgba(130, 210, 255, 0.45) 62%,
     rgba(220, 238, 255, 0.6) 80%,
     transparent
   );
@@ -229,9 +231,9 @@
   border-radius: inherit;
   box-shadow:
     inset 0 0 0 1px rgba(236, 246, 255, 0.85),
-    inset 0 0 16px rgba(130, 190, 255, 0.35),
+    inset 0 0 16px rgba(110, 205, 255, 0.35),
     0 0 14px rgba(200, 228, 255, 0.4),
-    0 0 36px -4px rgba(90, 160, 255, 0.65);
+    0 0 36px -4px rgba(70, 185, 255, 0.65);
   opacity: 0;
   transition: opacity 1400ms var(--ease);
   pointer-events: none;
@@ -252,8 +254,8 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     inset 0 -1px 0 rgba(70, 130, 210, 0.28),
-    0 0 0 1px rgba(150, 200, 255, 0.4),
-    0 0 18px rgba(100, 170, 255, 0.38);
+    0 0 0 1px rgba(130, 210, 255, 0.4),
+    0 0 18px rgba(70, 185, 255, 0.38);
   color: var(--on-primary);
 }
 
@@ -264,13 +266,13 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     inset 0 -1px 0 rgba(70, 130, 210, 0.22),
     0 0 0 1px rgba(170, 212, 255, 0.55),
-    0 0 26px 2px rgba(110, 178, 255, 0.5);
+    0 0 26px 2px rgba(80, 190, 255, 0.5);
 }
 
 /* Your chat bubbles: deep ice blue, lit along the top */
 :root[data-skin="shirayuki"] .bubble.mine {
   background: linear-gradient(170deg, #285a97 0%, var(--bubble-mine) 55%, #18365f 100%);
-  box-shadow: inset 0 1px 0 rgba(214, 236, 255, 0.22), 0 6px 20px -10px rgba(100, 170, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(214, 236, 255, 0.22), 0 6px 20px -10px rgba(70, 185, 255, 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {
