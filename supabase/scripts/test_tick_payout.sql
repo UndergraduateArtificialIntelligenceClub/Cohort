@@ -87,9 +87,11 @@ $$;
 RESET ROLE;
 INSERT INTO public.coin_ledger (user_id, amount, reason, ref, created_at)
 SELECT '00000000-0000-4000-8000-0000000005a0', 10, 'deadline', 'made-up-' || n,
-       -- Earlier this week when there is an earlier day, so it's the week's limit and not today's
+       -- Earlier this week when there is an earlier day, so it's the week's limit and not today's. Monday noon is
+       -- built as a plain date and time and only then placed in Edmonton: date_trunc() on a date gives a UTC
+       -- timestamp, which put it at Sunday 11 PM in Edmonton, last week, so this failed every Monday.
        greatest(
-           (date_trunc('week', (now() AT TIME ZONE 'America/Edmonton')::date) + interval '12 hours') AT TIME ZONE 'America/Edmonton',
+           (date_trunc('week', (now() AT TIME ZONE 'America/Edmonton')::date)::date + time '12:00') AT TIME ZONE 'America/Edmonton',
            now() - interval '1 day')
 FROM generate_series(1, 20) n;
 SET LOCAL ROLE authenticated;
