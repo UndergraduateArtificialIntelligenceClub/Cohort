@@ -8,7 +8,8 @@
 //   on, with mist drifting over it. No horizon, ground or buildings.
 // - The ribbons: long, thin bands of silk that twist as they go, so they narrow to a bright line where they turn
 //   edge-on and widen into a pale, translucent sheet where they face you, with lit edges and a sheen across them,
-//   in a faint cold glow. uFlow moves them; ShirayukiSky.tsx moves it only when you scroll or tick.
+//   glowing from within and shining into the air around them in a soft, shimmering halo. uFlow moves them;
+//   ShirayukiSky.tsx moves it only when you scroll or tick.
 // - The snow: five layers, fine and sharp far away up to big soft flakes close by, a few of them glinting like
 //   frost. uFall lets them fall and uDrift slides them past at different depths when the page scrolls; when both
 //   stop, the snow stops where it is, hanging in the air.
@@ -114,9 +115,18 @@ vec4 silk(float x, float dist, float slope, float len, float hw, vec2 tw, float 
   vec3 col = EDGE * (0.04 + 0.07 * face) + SILK * sheen * face * 0.3 + ICE * rim * (0.45 + 0.45 * face);
   // Edge-on, it's a single thread of light
   col += ICE * (1.0 - face) * (1.0 - face) * 0.8;
-  // Its cold glow in the air around it
-  float glow = exp(-pow(dist / (0.03 + blur * 2.0), 2.0)) * ends;
-  return vec4(col * cover + EDGE * glow * 0.05, 1.0 - cover * (0.15 + 0.2 * face));
+  // It glows from within: a luminous core of white-cyan light through the silk, brightest along its middle
+  col += mix(MIST, ICE, 0.6) * exp(-s * s * 3.0) * (0.12 + 0.12 * face);
+  // And it shines into the air around it, in three layers: a tight white-cyan halo hugging it, a cyan one around
+  // that, and a faint wide azure aura. Strongest where it turns edge-on into a thread of light, and brightening and
+  // dimming gently along its length, so it shimmers rather than glowing evenly like a tube.
+  float d = abs(dist);
+  float shimmer = 0.75 + 0.25 * sin(x * 9.0 + tw.y * 3.0 + uFlow);
+  float strength = ends * shimmer * (0.8 + 0.5 * (1.0 - face));
+  vec3 halo = mix(MIST, ICE, 0.7) * exp(-pow(d / (w + 0.004 + blur), 2.0)) * 0.22
+    + MIST * exp(-d / 0.014) * 0.14
+    + EDGE * exp(-pow(d / (0.06 + blur * 2.0), 2.0)) * 0.09;
+  return vec4(col * cover + halo * strength, 1.0 - cover * (0.15 + 0.2 * face));
 }
 
 // The ribbons, over bg: three trailing together in a long loose sweep up from the lower left, parting and braiding
