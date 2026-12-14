@@ -116,16 +116,16 @@ vec4 silk(float x, float dist, float slope, float len, float hw, vec2 tw, float 
   // Edge-on, it's a single thread of light
   col += ICE * (1.0 - face) * (1.0 - face) * 0.8;
   // It glows from within: a luminous core of white-cyan light through the silk, brightest along its middle
-  col += mix(MIST, ICE, 0.6) * exp(-s * s * 3.0) * (0.12 + 0.12 * face);
+  col += mix(MIST, ICE, 0.6) * exp(-s * s * 3.0) * (0.22 + 0.18 * face);
   // And it shines into the air around it, in three layers: a tight white-cyan halo hugging it, a cyan one around
   // that, and a faint wide azure aura. Strongest where it turns edge-on into a thread of light, and brightening and
   // dimming gently along its length, so it shimmers rather than glowing evenly like a tube.
   float d = abs(dist);
   float shimmer = 0.75 + 0.25 * sin(x * 9.0 + tw.y * 3.0 + uFlow);
   float strength = ends * shimmer * (0.8 + 0.5 * (1.0 - face));
-  vec3 halo = mix(MIST, ICE, 0.7) * exp(-pow(d / (w + 0.004 + blur), 2.0)) * 0.22
-    + MIST * exp(-d / 0.014) * 0.14
-    + EDGE * exp(-pow(d / (0.06 + blur * 2.0), 2.0)) * 0.09;
+  vec3 halo = mix(MIST, ICE, 0.7) * exp(-pow(d / (w + 0.005 + blur), 2.0)) * 0.45
+    + MIST * exp(-d / 0.016) * 0.26
+    + EDGE * exp(-pow(d / (0.075 + blur * 2.0), 2.0)) * 0.16;
   return vec4(col * cover + halo * strength, 1.0 - cover * (0.15 + 0.2 * face));
 }
 
@@ -410,7 +410,11 @@ void main() {
   // ---------- The veil and the ribbons ----------
   vec4 vl = veil(p, aspect, k);
   col = col * vl.a + vl.rgb * (1.0 + uFlare * 0.8);
+  vec3 beforeRibbons = col;
   col = ribbons(p, col, aspect, aa, 0.0);
+  // The ribbons' own light, kept apart so that where text sits they can be given the brightest part of what's
+  // allowed (below)
+  vec3 rib = max(col - beforeRibbons, 0.0);
 
   // ---------- The snow, far to near, a little cyan ----------
   vec3 flakes = vec3(0.0);
@@ -448,20 +452,30 @@ void main() {
   // How far into the margins this pixel is: 0 in the column, 1 well outside it
   float edge = max(uCol.x - px.x, px.x - uCol.y);
   float hot = smoothstep(0.0, 240.0, edge) * uHot;
-  // In the column, light is rolled off so it never reaches the ceiling, L / (1 + L / ceiling): the dark sky is
-  // barely touched, and brighter things stay brighter than dimmer ones, so a ribbon keeps its lit edges and the
-  // veil its folds. Beside the page only the very brightest is rolled off, past 70%.
-  float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  // In the column, light is rolled off so it never reaches the ceiling. The ribbons are rolled off apart from
+  // everything else, so they can glow there:
+  // - The rest is exposed darker and held to half the ceiling, L / (1 + L / ceiling): the dark sky is barely
+  //   touched, and brighter things stay brighter than dimmer ones, so the veil keeps its folds. What was dimmed most
+  //   turns sapphire at the same brightness: blue adds little to luminance, so it can still glow there without
+  //   costing the text any contrast.
+  // - The ribbons get the room left above it, rolled off gently, so their cores take nearly all of it and their
+  //   halo much less, and they stay crisp. They turn an electric azure at the same brightness, which reads as light
+  //   where a dim white would read as grey.
+  // Together the two never pass the ceiling. Beside the page only the very brightest is rolled off, past 70%.
+  vec3 W = vec3(0.2126, 0.7152, 0.0722);
+  float L = dot(col, W);
   float Lk = L < 0.7 ? L : 0.7 + 0.3 * (1.0 - exp(-(L - 0.7) / 0.3));
-  // (exposed a little darker first, so the veil's folds keep apart)
-  float Le = L * 0.6;
-  float Lc = mix(Le / (1.0 + Le / uCeil), Lk, hot);
-  col *= Lc / max(L, 1e-6);
-  // What was dimmed most turns sapphire at the same brightness: blue adds little to luminance, so the ribbons and
-  // snow can still glow there without costing the text any contrast
+  vec3 rest = col - rib;
+  float LB = max(dot(rest, W), 1e-6);
+  float LR = max(dot(rib, W), 1e-6);
+  float LBe = LB * 0.5;
+  float LBc = LBe / (1.0 + LBe / (uCeil * 0.5));
   vec3 sapphire = vec3(0.04, 0.36, 1.0);
-  float squeezed = clamp((L - Lc) / max(L, 1e-6), 0.0, 1.0);
-  col = mix(col, sapphire * (Lc / dot(sapphire, vec3(0.2126, 0.7152, 0.0722))), smoothstep(0.3, 0.9, squeezed) * 0.75);
+  vec3 restH = mix(rest * (LBc / LB), sapphire * (LBc / dot(sapphire, W)), smoothstep(0.3, 0.9, 1.0 - LBc / LB) * 0.75);
+  float LRc = (uCeil - LBc) * LR / (LR + 0.35);
+  vec3 azure = vec3(0.02, 0.17, 1.0);
+  vec3 ribH = mix(rib * (LRc / LR), azure * (LRc / dot(azure, W)), smoothstep(0.3, 0.9, 1.0 - LRc / LR) * 0.85);
+  col = mix(restH + ribH, col * (Lk / max(L, 1e-6)), hot);
 
   vec3 c = toSrgb(col);
   c += (hash1(gl_FragCoord.xy + fract(uT * 7.13) * 100.0) - 0.5) / 255.0;
