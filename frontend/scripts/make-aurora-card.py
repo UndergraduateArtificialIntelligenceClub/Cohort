@@ -2,8 +2,9 @@
 pages/shop-looks.css shows it at. Keep it under 10 KB, so opening the shop stays light (see make-card-previews.py).
 
 It's one frame of the theme's own sky, rendered by the same shader the app uses (src/components/auroraShaders.ts,
-read straight from that file) without the hold the app puts on the light under text. The sky is laid out as if on a
-960 x 300 screen and drawn small, so the trees and the lake come out the size they are in the app. Needs Google
+read straight from that file) at full strength, as it shows beside the page on a wide screen, rather than held dark
+as it is under text. The sky is laid out as if on a 640 x 200 screen and drawn at half size, so the lights, the
+mountain and the lake all fit. Needs Google
 Chrome (or set CHROME to a Chromium-based browser) and Pillow. Run it after changing the shader.
 
     python3 frontend/scripts/make-aurora-card.py
@@ -34,7 +35,7 @@ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRA
 gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 const u=n=>gl.getUniformLocation(p,n);gl.viewport(0,0,cv.width,cv.height);
 gl.uniform2f(u('uRes'),cv.width,cv.height);gl.uniform2f(u('uCss'),%(cw)d,%(ch)d);gl.uniform1f(u('uT'),%(t)s);
-gl.uniform1f(u('uF'),0);gl.uniform1f(u('uMist'),%(mist)s);gl.uniform1f(u('uCeil'),.034);gl.uniform3f(u('uBg'),4/255,8/255,15/255);
+gl.uniform1f(u('uF'),0);gl.uniform2f(u('uCol'),1e5,-1e5);gl.uniform1f(u('uCeil'),.066);gl.uniform1f(u('uHot'),1);
 gl.uniform4fv(u('uR[0]'),new Float32Array(16));gl.drawArrays(gl.TRIANGLES,0,3);
 </script>"""
 
@@ -59,13 +60,13 @@ def chrome():
     raise SystemExit("Chrome not found: set CHROME to its path")
 
 
-def render(out_png, w, h, layout, mist=0, t=T):
+def render(out_png, w, h, layout, t=T):
     """One frame, w x h CSS pixels at 2x, laid out as if the screen were layout (width, height)."""
     with tempfile.TemporaryDirectory() as tmp:
         page = os.path.join(tmp, "aurora.html")
         with open(page, "w") as f:
             f.write(PAGE % {"w": w, "h": h, "pw": w * 2, "ph": h * 2, "cw": layout[0], "ch": layout[1],
-                            "shaders": json.dumps(shaders()), "t": t, "mist": mist})
+                            "shaders": json.dumps(shaders()), "t": t})
         subprocess.run(
             [chrome(), "--headless=new", "--hide-scrollbars", f"--user-data-dir={tmp}/profile", f"--window-size={w},{h}",
              "--force-device-scale-factor=2", "--virtual-time-budget=3000", f"--screenshot={out_png}", f"file://{page}"],
@@ -76,7 +77,7 @@ def render(out_png, w, h, layout, mist=0, t=T):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         png = os.path.join(tmp, "card.png")
-        render(png, W, H, (960, 300))
+        render(png, W, H, (640, 200))
         out = os.path.join(SKINS, "aurora-card.webp")
         Image.open(png).convert("RGB").save(out, quality=66, method=6)
         size = os.path.getsize(out)

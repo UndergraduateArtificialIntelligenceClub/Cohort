@@ -435,13 +435,13 @@
     background: linear-gradient(180deg, #c93a24 0%, #b52e1c 50%, #9a2416 100%);
   }
 
-  /* Aurora's card: one frame of the theme's own sky (scripts/make-aurora-card.py), and the lights brighten when you
-     point at it, as they flare on a big tick */
+  /* Aurora's card: one frame of the theme's own sky (scripts/make-aurora-card.py), and the lights and the glow on
+     the horizon brighten when you point at it, as they flare on a big tick */
   .theme-mock.is-aurora {
     background:
       url("/skins/aurora-card.webp") 0 0 / 320px 100px no-repeat,
       var(--m-bg);
-    box-shadow: inset 0 0 0 1px rgba(140, 200, 255, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(140, 230, 210, 0.14);
   }
 
   .theme-mock.is-aurora::after {
@@ -450,7 +450,7 @@
     inset: 0;
     background:
       radial-gradient(60% 90% at 30% 10%, rgba(90, 255, 180, 0.3), transparent 70%),
-      radial-gradient(50% 80% at 80% 0%, rgba(160, 120, 255, 0.24), transparent 70%);
+      radial-gradient(30% 50% at 22% 64%, rgba(255, 150, 90, 0.3), transparent 70%);
     opacity: 0;
     transition: opacity 900ms var(--ease);
     pointer-events: none;
@@ -463,11 +463,11 @@
   .theme-mock.is-aurora .m-nav,
   .theme-mock.is-aurora .m-panel {
     z-index: 1;
-    box-shadow: inset 0 0 0 1px rgba(140, 200, 255, 0.1), inset 0 1px 0 rgba(127, 243, 200, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(140, 230, 210, 0.1), inset 0 1px 0 rgba(127, 243, 200, 0.16);
   }
 
   .theme-mock.is-aurora .m-chip {
-    background: linear-gradient(120deg, #237a65 0%, #1f6f5c 45%, #2a4f8a 100%);
+    background: linear-gradient(120deg, #237a65 0%, #1f6f5c 45%, #1f5f63 100%);
   }
 
   /* Moonstone's card: one frame of the theme's own crystal (scripts/make-moonstone-card.py), and pointing at it

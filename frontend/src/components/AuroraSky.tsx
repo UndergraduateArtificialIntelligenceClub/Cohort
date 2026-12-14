@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { BURST_EVENT, type BurstDetail } from "../lib/confetti";
 import { FS, VS } from "./auroraShaders";
 
-// The Aurora theme's sky (lib/shop.ts, public/skins/aurora.css): northern lights over a spruce treeline and a still
+// The Aurora theme's sky (lib/shop.ts, public/skins/aurora.css): northern lights over a snowy mountain and a frozen
 // lake, behind the page. Loaded only while Aurora is on (Aurora.tsx), so nobody else downloads it. The picture
 // itself is auroraShaders.ts.
 //
@@ -12,24 +12,46 @@ import { FS, VS } from "./auroraShaders";
 // - Ticking something done sends a wave of light along the curtains from where you ticked, and a big tick (the
 //   confetti's cohort:burst event) a bigger one, with the whole sky flaring for a moment.
 // So it costs nothing while you read, and while it does move it stays cheap: one canvas behind the page, one pass, at
-// about 0.3 million pixels stretched to fit (the lights are soft, so it doesn't show), at most 30 frames a second, and
-// fewer pixels if a device falls behind. A hidden tab draws nothing. Reduce motion draws one still frame and never
+// about half a million pixels stretched to fit, at most 30 frames a second, and fewer pixels if a device falls
+// behind. Once it settles it draws one sharper still frame (up to 1.6 million pixels), since the still picture is what
+// you look at most, and the rays are fine. A hidden tab draws nothing. Reduce motion draws one still frame and never
 // reacts. Without WebGL, the theme's still gradient (body::before) shows instead.
 
 const FPS = 30;
-// Pixels drawn, before quality
-const BUDGET = 320_000;
+// Pixels drawn while moving (before quality) and for the still frame it settles on
+const MOVE_BUDGET = 520_000;
+const REST_BUDGET = 1_600_000;
 const MIN_QUALITY = 0.4;
-// Where text sits, the sky is held no brighter than this (relative luminance), so the theme's dimmest text, --ink-3
-// (#a9bccf, 0.489), keeps 4.5:1 on it, with a little margin for the stretching between pixels (aurora.css)
-const CEIL = 0.052;
-// --bg
-const BG = [0x04, 0x08, 0x0f];
+// Where text sits, the sky is held no brighter than this (relative luminance), so every text color in aurora.css
+// keeps 4.5:1 (they're checked against 0.072, which leaves a margin for the stretching between pixels and the dither)
+const CEIL = 0.066;
 // The moment of the sky everyone starts from (each scroll moves it on from there)
 const START = 40;
 
 type Ripple = { x: number; age: number; strength: number };
 type Sky = { stop: () => void };
+
+// How far an element's box is from the left of the page, ignoring transforms: a page sliding in (.page-slot in
+// index.css) would otherwise read as a column that's somewhere else for a moment
+function leftOf(el: HTMLElement) {
+  let x = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) x += e.offsetLeft;
+  return x;
+}
+
+// The text column: the page, the nav and the footer's text, padded a little (as in ArcaneSky.tsx). The sky is held
+// dark inside it; beside it, on a wide screen, it shows at full strength. Null: nothing found, so hold it everywhere.
+function measureColumn(): [number, number] | null {
+  let left = Infinity;
+  let right = -Infinity;
+  for (const el of document.querySelectorAll<HTMLElement>(".page, .nav, .site-footer > *")) {
+    if (!el.offsetWidth) continue;
+    const x = leftOf(el);
+    left = Math.min(left, x);
+    right = Math.max(right, x + el.offsetWidth);
+  }
+  return left < right ? [left - 16, right + 16] : null;
+}
 
 function start(canvas: HTMLCanvasElement): Sky | null {
   const gl = canvas.getContext("webgl", {
@@ -50,6 +72,10 @@ function start(canvas: HTMLCanvasElement): Sky | null {
   const ripples: Ripple[] = [];
   const R = new Float32Array(16);
   let quality = 1;
+  // The still frame a settled sky is drawn as is bigger than the moving ones
+  let sharp = true;
+  // The column the sky is held dark in. It's only measured between frames, never while the sky is moving.
+  let column = measureColumn();
   let raf = 0;
   let last = 0;
   let lastDraw = 0;
@@ -89,12 +115,17 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     size();
   }
 
+  // Changing a canvas's size wipes it, even to the size it already is, so it's only changed when the size really
+  // changes, and every caller draws straight after, before the browser shows anything (#304)
   function size() {
     const cw = canvas.clientWidth || window.innerWidth;
     const ch = canvas.clientHeight || window.innerHeight;
-    const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(BUDGET / (cw * ch))) * quality;
-    canvas.width = Math.max(64, Math.round(cw * scale));
-    canvas.height = Math.max(64, Math.round(ch * scale));
+    const budget = sharp ? REST_BUDGET : MOVE_BUDGET * quality * quality;
+    const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt(budget / (cw * ch)));
+    const w = Math.max(64, Math.round(cw * scale));
+    const h = Math.max(64, Math.round(ch * scale));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
   }
 
   function draw() {
@@ -107,9 +138,11 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     gl!.uniform2f(u("uCss"), canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
     gl!.uniform1f(u("uT"), t);
     gl!.uniform1f(u("uF"), flare);
-    gl!.uniform1f(u("uMist"), 1);
+    // No column found: one that covers everything, so the sky is held dark everywhere
+    const [left, right] = column ?? [-1e4, 1e4];
+    gl!.uniform2f(u("uCol"), left, right);
     gl!.uniform1f(u("uCeil"), CEIL);
-    gl!.uniform3f(u("uBg"), BG[0] / 255, BG[1] / 255, BG[2] / 255);
+    gl!.uniform1f(u("uHot"), 1);
     gl!.uniform4fv(u("uR[0]"), R);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     // The canvas fades in once there's a picture on it, so it never flashes black first
@@ -137,18 +170,28 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     flare *= Math.exp(-dt / 0.6);
     for (const r of ripples) r.age += dt;
     while (ripples.length && ripples[0].age > 3.2) ripples.shift();
-    draw();
     if (!busy()) {
+      // Settled: draw the still picture sharp, and stop
       pause();
+      sharp = true;
+      size();
+      draw();
       return;
     }
+    // Moving: draw at the moving size
+    if (sharp) {
+      sharp = false;
+      size();
+    }
+    draw();
     if (gap) {
       counted++;
       if (gap > (1000 / FPS) * 1.6) late++;
       if (counted === 45) {
         if (late > 22 && quality > MIN_QUALITY) {
-          quality = Math.max(MIN_QUALITY, quality * 0.75);
+          quality = Math.max(MIN_QUALITY, quality * 0.8);
           size();
+          draw();
         }
         late = counted = 0;
       }
@@ -195,6 +238,8 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     pause();
     energy = flare = 0;
     ripples.length = 0;
+    sharp = true;
+    size();
     draw();
   };
   let resizeQueued = 0;
@@ -203,9 +248,19 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     resizeQueued = requestAnimationFrame(() => {
       if (!prog) return;
       size();
-      if (!raf) draw();
+      column = measureColumn();
+      draw();
     });
   });
+  // The column changes with the page (Manage account is narrower than the calendar); checking now and then is
+  // cheaper than watching every page for changes. A still sky is redrawn at once with the new column.
+  const remeasure = window.setInterval(() => {
+    if (document.visibilityState !== "visible" || !prog) return;
+    const next = measureColumn();
+    if (next?.[0] === column?.[0] && next?.[1] === column?.[1]) return;
+    column = next;
+    if (!raf) draw();
+  }, 1500);
   const onLost = (e: Event) => {
     e.preventDefault();
     pause();
@@ -223,6 +278,7 @@ function start(canvas: HTMLCanvasElement): Sky | null {
   try {
     setup();
   } catch {
+    window.clearInterval(remeasure);
     return null;
   }
   draw();
@@ -241,6 +297,7 @@ function start(canvas: HTMLCanvasElement): Sky | null {
       dead = true;
       pause();
       cancelAnimationFrame(resizeQueued);
+      window.clearInterval(remeasure);
       document.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("click", onClick, { capture: true });
       window.removeEventListener(BURST_EVENT, onBurst);
