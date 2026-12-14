@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { BURST_EVENT, type BurstDetail } from "../lib/confetti";
 import { FS, VS } from "./shirayukiShaders";
 
-// The Shirayuki theme's winter night (lib/shop.ts, public/skins/shirayuki.css): an ethereal night by glowing frozen
-// water, with a veil of ice fabric and ribbons of silk drifting through it and snow hanging in the air, behind the
-// page. Loaded only while Shirayuki is on (Shirayuki.tsx), so
+// The Shirayuki theme's winter night (lib/shop.ts, public/skins/shirayuki.css): an ethereal night over fractured
+// crystal in the reference's colors, with a veil of ice fabric and ribbons of silk drifting through it and snow
+// hanging in the air, behind the page. Loaded only while Shirayuki is on (Shirayuki.tsx), so
 // nobody else downloads it. The picture itself is shirayukiShaders.ts.
 //
 // It's a moment held still, and it moves only when you do:
