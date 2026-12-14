@@ -96,14 +96,15 @@
       linear-gradient(180deg, #04050d 0%, #05060f 50%, #080920 100%);
   }
 
-  /* The stone: one canvas behind the page (ArcaneSky.tsx). It fades in once its first frame is drawn. */
+  /* The stone: one canvas behind the page (ArcaneSky.tsx). It fades in once its first frame is drawn. It's as wide as
+     the whole window, scrollbar included, so a page long enough to scroll (the Locker) never resizes it: a resized
+     canvas has to be redrawn from blank. */
   .arcane-sky {
     position: fixed;
     top: 0;
-    right: 0;
     left: 0;
     z-index: -1;
-    width: 100%;
+    width: 100vw;
     height: 100lvh;
     opacity: 0;
     transition: opacity 900ms var(--ease);
