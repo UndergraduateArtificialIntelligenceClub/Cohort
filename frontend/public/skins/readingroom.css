@@ -1,0 +1,147 @@
+/* The Reading Room theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the
+   shop" in src/index.css). */
+
+/* =========================================================
+   Reading Room: the library after dark. Walls of old books fade into shadow, and a green glass reading lamp hangs
+   near the top, throwing one warm pool of light over the shelves under it (public/skins/readingroom-*.webp, from
+   frontend/scripts/make-readingroom.py: a wide one for computers and a tall one for phones; only the one that fits
+   is downloaded, and only by people wearing it). Still: nothing moves.
+   Panels are the desk's deep green-black with a faint brass edge; the main button is lit green lamp glass with a
+   brass rim; ticks, links and the accent are brass; page titles are parchment going to brass.
+   Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says, so it has
+   one set of colors and every dark-mode rule applies with it.
+   Text: no pixel of the art is brighter than 0.037 relative luminance (make-readingroom.py), and a veil darkens the
+   middle of the page further. --ink-3 is 4.8:1 on the brightest pixel of the art and 4.8:1 or more on everything
+   else it sits on (the lowest is your own chat bubble); --accent is 6.5:1 or more. The white-ish text on the main button is 5:1 on its lightest part. A text
+   field's edge is 4:1 or more.
+   ========================================================= */
+
+:root[data-skin="readingroom"] {
+  color-scheme: dark;
+
+  --bg: #0d1512;
+  --surface: #15201b;
+  --subtle: #1b2822;
+  --border: #22302a;
+  --border-strong: #2c3d35;
+  --border-hover: #3f5449;
+  --input-border: #6f8378;
+  --input-border-hover: #869a8f;
+  --ink: #f1e8d6;
+  --ink-hover: #fffaf0;
+  --ink-2: #d2c7b0;
+  --ink-3: #aea48e;
+
+  /* Brass, the lamp's fittings and the gilt on the spines */
+  --accent: #e0b96a;
+  --accent-subtle: #2a2717;
+  --accent-glow: #c9963d;
+  --gold: #ecc878;
+  --gold-subtle: #262013;
+  --danger: #ff9a8a;
+  --danger-subtle: #2c1614;
+  --warn: #f0b070;
+  --warn-subtle: #261a10;
+
+  /* The lamp's green glass (the main button itself is a lit gradient, below; this is for everything else filled
+     with it). Parchment on it is 6:1, and 5.4:1 on the hover. */
+  --primary: #2a6147;
+  --primary-hover: #2f6b4f;
+  --on-primary: #f6eedc;
+  --bubble-mine: #183829;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #22302a;
+  --btn-border: rgba(224, 185, 106, 0.06);
+  --btn-border-hover: rgba(224, 185, 106, 0.14);
+  --chip-border: transparent;
+  --chip-bg-hover: #22302a;
+  --grid-line: #18241f;
+
+  /* Every raised thing catches a little lamplight along its top edge */
+  --shadow-sm: inset 0 1px 0 rgba(255, 214, 150, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-panel: inset 0 1px 0 rgba(255, 214, 150, 0.08), 0 14px 34px -16px rgba(0, 0, 0, 0.85);
+  --shadow-float: 0 0 0 1px rgba(224, 185, 106, 0.09), 0 22px 56px -12px rgba(0, 0, 0, 0.85);
+  --scrim: rgba(4, 7, 6, 0.68);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #c8c0ae;
+
+  --code-bg: #0b1210;
+  --code-keyword: #e0b96a;
+  --code-string: #9fd4b0;
+  --code-number: #f0b070;
+
+  --rr-art: url("/skins/readingroom-wide.webp");
+  /* Darker toward the middle, where page titles sit, so the shelves frame the page instead of sitting under text */
+  --rr-veil: radial-gradient(
+    ellipse 66% 58% at 50% 50%,
+    color-mix(in srgb, var(--bg) 70%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 38%, transparent) 55%,
+    transparent 100%
+  );
+}
+
+@media (orientation: portrait) {
+  :root[data-skin="readingroom"] {
+    --rr-art: url("/skins/readingroom-tall.webp");
+  }
+}
+
+@layer components {
+  :root[data-skin="readingroom"] body::before {
+    background:
+      var(--rr-veil),
+      var(--rr-art) center top / cover no-repeat,
+      var(--bg);
+  }
+
+  /* The nav and tab bar: smoked glass over the shelves, with a brass edge */
+  :root[data-skin="readingroom"] .nav,
+  :root[data-skin="readingroom"] .bottom-tabs {
+    border-color: rgba(224, 185, 106, 0.1);
+    background: color-mix(in srgb, #15201b 70%, transparent);
+  }
+
+  :root[data-skin="readingroom"] .panel {
+    border-color: rgba(224, 185, 106, 0.08);
+  }
+
+  /* The main button: green lamp glass lit from inside, a brass rim, and a soft green glow under it. Parchment text
+     is 5:1 on its lightest part. */
+  :root[data-skin="readingroom"] .btn-primary {
+    border-color: #8f7034;
+    background: linear-gradient(180deg, #326f53 0%, #2a6147 48%, #214d39 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(190, 240, 210, 0.3),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+      0 8px 22px -10px rgba(90, 200, 140, 0.45);
+    color: var(--on-primary);
+  }
+
+  :root[data-skin="readingroom"] .btn-primary:hover:not(:disabled) {
+    border-color: #a8843a;
+    background: linear-gradient(180deg, #357557 0%, #2f6b4f 48%, #245540 100%);
+  }
+
+  :root[data-skin="readingroom"] .bubble.mine {
+    background: linear-gradient(170deg, #1a3d2e 0%, var(--bubble-mine) 60%, #142f22 100%);
+    box-shadow: inset 0 1px 0 rgba(190, 240, 210, 0.12);
+  }
+
+  /* Page titles in parchment, going to brass at the foot of the letters. Its darkest part keeps 6.9:1 on the page.
+     Titles only, where the letters are big. */
+  :root[data-skin="readingroom"] .page-title {
+    background: linear-gradient(180deg, #fbf4e4 0%, #f1e2bf 50%, #e3c07a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  :root[data-skin="readingroom"] ::selection {
+    background: #3d3520;
+    color: var(--ink);
+  }
+}

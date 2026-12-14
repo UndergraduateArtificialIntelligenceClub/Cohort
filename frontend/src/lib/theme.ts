@@ -30,6 +30,12 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   westlake: { mode: "light", bar: "#e6ebe7" },
   // Navy stone marbled with cracked veins of arcane blue
   arcane: { mode: "dark", bar: "#05060f" },
+  // A library after dark, under one green lamp
+  readingroom: { mode: "dark", bar: "#0d1512" },
+  // A darkroom under the red safelight
+  darkroom: { mode: "dark", bar: "#140708" },
+  // Northern lights over a spruce treeline
+  aurora: { mode: "dark", bar: "#04080f" },
 };
 
 // What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch

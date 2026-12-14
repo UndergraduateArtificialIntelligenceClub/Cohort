@@ -39,7 +39,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -88,6 +88,15 @@ export const ITEMS: Item[] = [
   // through all the time, and a surge of it out from every big tick (components/ArcaneSky.tsx). No pure black or
   // white anywhere: the darkest it gets is navy, the lightest a pale lavender.
   { id: "theme-arcane", kind: "theme", name: "Arcane", swatch: ["#05060f", "#0c0d24", "#bcc1ff", "#3a3fc0"], pattern: "arcane" },
+  // Dark only (PINNED in lib/theme.ts): a library after dark, shelves of old books and a green glass lamp hanging over
+  // them, art from frontend/scripts/make-readingroom.py. Still, nothing moves.
+  { id: "theme-readingroom", kind: "theme", name: "Reading Room", swatch: ["#0d1512", "#15201b", "#e0b96a", "#2a6147"], pattern: "readingroom" },
+  // Dark only (PINNED in lib/theme.ts): a darkroom under the red safelight, prints drying on a line, art from
+  // frontend/scripts/make-darkroom.py. Still, except that a ticked deadline "develops" (public/skins/darkroom.css).
+  { id: "theme-darkroom", kind: "theme", name: "Darkroom", swatch: ["#140708", "#1e0d0e", "#ff8a72", "#b52e1c"], pattern: "darkroom" },
+  // Dark only (PINNED in lib/theme.ts): northern lights over a spruce treeline, still until you scroll or tick
+  // something, which sways them or sends light along them (components/AuroraSky.tsx)
+  { id: "theme-aurora", kind: "theme", name: "Aurora", swatch: ["#04080f", "#0a1320", "#7ff3c8", "#1f6f5c"], pattern: "aurora" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
