@@ -1,0 +1,274 @@
+/* The Obsidian theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Obsidian: polished volcanic glass, knapped into shell-shaped flake scars that meet in sharp ridges, under studio
+   lights (components/ObsidianSky.tsx, drawn by the graphics card). Black glass shows only what it reflects, so what
+   moves is the light: scrolling slides the softboxes across the scars and the ridges they reach light up in crisp
+   white lines, a mouse leans the light toward it, and a tick sends a glint along the ridges. Left alone it's still.
+
+   The interface on top is the same glass, made clean: monochrome, a hair cool, no glow. Panels and bars are black
+   glass with a fine highlight along their top edge, the way a polished edge catches a softbox. The main button is a
+   bar of polished silver, the current tab a pill of clear glass, Today a silver chip, and the page titles are lit
+   like the ridges. A line of light slides along the nav's rim with the softboxes (--light-x, set by ObsidianSky).
+
+   No pure black or white: the darkest color is a graphite black, the lightest a silver white.
+   Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says.
+
+   Text: where text sits, the shader holds the glass at 0.066 relative luminance or less (CEIL in ObsidianSky.tsx).
+   Against 0.072 every text color keeps 4.5:1 or more: --ink-3 5.0, --accent 6.0, --danger 5.1, --warn 5.4,
+   --gold 5.7. On panels everything is 10:1 or more. Near-black on the main button is 14:1 or more everywhere its
+   label sits. A text field's edge is 4.1:1 on a panel.
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over glass that can move every frame
+   it would have to be redone every frame. They're a little more solid instead.
+   ========================================================= */
+
+:root[data-skin="obsidian"] {
+  color-scheme: dark;
+
+  --bg: #070708;
+  --surface: #0e0e10;
+  --subtle: #151518;
+  --border: #1f1f23;
+  --border-strong: #2b2b30;
+  --border-hover: #3e3e45;
+  --input-border: #71747c;
+  --input-border-hover: #8a8d95;
+  --ink: #f2f3f5;
+  --ink-hover: #f8f8fa;
+  --ink-2: #d6d8dc;
+  --ink-3: #c3c6cc;
+
+  /* A cool silver as text, just apart from the ink; a neutral light for the few glows */
+  --accent: #cfd9e8;
+  --accent-subtle: #181b21;
+  --accent-glow: #a9b3c2;
+  --gold: #ecd08e;
+  --gold-subtle: #1c1a16;
+  --danger: #ffb3b3;
+  --danger-subtle: #2a1416;
+  --warn: #f3c590;
+  --warn-subtle: #231b14;
+
+  /* A bar of polished silver with near-black on it: 19:1 at its lightest, 14:1 at its darkest */
+  --primary: #eceef1;
+  --primary-hover: #f6f7f9;
+  --on-primary: #0a0b0d;
+  --bubble-mine: #2a2d33;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #1c1c20;
+  --btn-border: rgba(235, 240, 248, 0.07);
+  --btn-border-hover: rgba(235, 240, 248, 0.18);
+  --chip-border: transparent;
+  --chip-bg-hover: #1c1c20;
+  --grid-line: #18181b;
+  --glass-blur: none;
+
+  /* Shadows are graphite, never pure black, and every raised thing has a fine lit top edge */
+  --shadow-sm: inset 0 1px 0 rgba(240, 244, 250, 0.07), 0 1px 2px rgba(2, 2, 3, 0.6);
+  --shadow-panel:
+    inset 0 1px 0 rgba(240, 244, 250, 0.09),
+    0 18px 40px -20px rgba(2, 2, 3, 0.95);
+  --shadow-float:
+    0 0 0 1px rgba(235, 240, 248, 0.14),
+    inset 0 1px 0 rgba(245, 248, 252, 0.12),
+    0 28px 64px -16px rgba(2, 2, 3, 0.95);
+  --scrim: rgba(3, 3, 4, 0.76);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #c9ccd2;
+
+  --code-bg: #0a0a0c;
+  --code-keyword: #cfd9e8;
+  --code-string: #b9d8c8;
+  --code-number: #d6d8dc;
+}
+
+@layer components {
+  /* What shows until the glass's first frame (and instead of it, without WebGL): graphite black with the softboxes'
+     light falling faintly across it from the right, no brighter than the glass gets under text */
+  :root[data-skin="obsidian"] body::before {
+    background:
+      linear-gradient(128deg, transparent 52%, rgba(200, 206, 216, 0.07) 68%, transparent 80%),
+      radial-gradient(1100px 700px at 92% 30%, rgba(160, 166, 176, 0.08), transparent 70%),
+      linear-gradient(180deg, #080809 0%, #070708 55%, #09090b 100%);
+  }
+
+  /* The glass: one canvas behind the page (ObsidianSky.tsx). It fades in once its first frame is drawn. It's as wide
+     as the whole window, scrollbar included, so a page long enough to scroll never resizes it: a resized canvas has
+     to be redrawn from blank. */
+  .obsidian-sky {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 100vw;
+    height: 100lvh;
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  /* The nav and tab bar: black glass, solid enough to stand in for the blur, with a lit top edge */
+  :root[data-skin="obsidian"] .nav,
+  :root[data-skin="obsidian"] .bottom-tabs {
+    border-color: rgba(235, 240, 248, 0.11);
+    background: color-mix(in srgb, #0c0c0e 91%, transparent);
+    box-shadow: inset 0 1px 0 rgba(245, 248, 252, 0.08), 0 18px 40px -22px rgba(2, 2, 3, 0.9);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root[data-skin="obsidian"] .overlay,
+  :root[data-skin="obsidian"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* The current tab: a pill of clear glass, lit along its top edge, with its name in silver white. No glow. The
+     pill glides between tabs as usual. */
+  :root[data-skin="obsidian"] .tab-glider {
+    background: linear-gradient(180deg, rgba(240, 244, 250, 0.13), rgba(240, 244, 250, 0.04));
+    box-shadow:
+      inset 0 0 0 1px rgba(240, 244, 250, 0.2),
+      inset 0 1px 0 rgba(250, 252, 255, 0.45),
+      0 6px 14px -8px rgba(2, 2, 3, 0.9);
+  }
+
+  :root[data-skin="obsidian"] .btab-glider::before {
+    background: linear-gradient(180deg, rgba(240, 244, 250, 0.13), rgba(240, 244, 250, 0.04));
+    box-shadow:
+      inset 0 0 0 1px rgba(240, 244, 250, 0.2),
+      inset 0 1px 0 rgba(250, 252, 255, 0.45);
+  }
+
+  :root[data-skin="obsidian"] .tab.active,
+  :root[data-skin="obsidian"] .btab.active {
+    color: #fafbfc;
+  }
+
+  /* Page titles: lit like the ridges, silver white catching the light at the top and falling to a cool grey. The
+     darker end is 5.4:1 on the glass at its brightest under text. Titles only, where the letters are big. */
+  :root[data-skin="obsidian"] .page-title {
+    background: linear-gradient(180deg, #fbfcfd 0%, #eceef1 46%, #c9cdd4 54%, #e2e5e9 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  :root[data-skin="obsidian"] ::selection {
+    background: #3b3f47;
+    color: var(--ink);
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* Panels are black glass: at rest nearly solid, but the scars show through faintly, so the slab seems to run on
+   under the page (the most it can raise a panel to keeps --ink-3 at 10:1). A fine highlight runs along the top edge,
+   fading out at the ends, and a faint sheen falls from it, the way a polished edge holds a softbox. */
+:root[data-skin="obsidian"] .panel {
+  border-color: rgba(235, 240, 248, 0.08);
+  background:
+    linear-gradient(180deg, rgba(240, 244, 250, 0.03), transparent 120px),
+    rgba(13, 13, 15, 0.87);
+  box-shadow:
+    inset 0 1px 0 rgba(245, 248, 252, 0.11),
+    inset 0 -1px 0 rgba(2, 2, 3, 0.5),
+    var(--shadow-panel);
+}
+
+/* Today on the calendar: a chip of polished silver */
+:root[data-skin="obsidian"] .cal-panel .cal-today > div:first-child > [aria-hidden="true"] {
+  background: linear-gradient(180deg, #fbfcfd, #dfe2e6);
+  box-shadow: inset 0 -1px 0 rgba(10, 11, 13, 0.18), 0 1px 3px rgba(2, 2, 3, 0.6);
+  color: var(--on-primary);
+}
+
+/* The nav's rim: a fine line of light that slides along its top edge with the softboxes (::before, placed by
+   --light-x), and on a big tick the whole rim flares white for a moment (ObsidianSky adds .ob-lit). Both are drawn
+   all the time, so moving the light only moves a background on a strip a few pixels high, and lighting the rim only
+   changes its opacity. The nav's position: relative moves nothing (it's already the box its menus are placed in);
+   the tab bar is already fixed. */
+
+:root[data-skin="obsidian"] .nav {
+  position: relative;
+}
+
+:root[data-skin="obsidian"] .nav::before,
+:root[data-skin="obsidian"] .bottom-tabs::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 22px;
+  left: 22px;
+  height: 3px;
+  background:
+    radial-gradient(closest-side, rgb(252, 253, 255), rgba(225, 231, 240, 0.5) 50%, transparent) no-repeat,
+    radial-gradient(closest-side, rgba(225, 231, 240, 0.28), transparent) no-repeat;
+  background-position: calc(var(--light-x, 0.8) * 100%) 50%;
+  background-size: 34% 1px, 34% 3px;
+  pointer-events: none;
+}
+
+:root[data-skin="obsidian"] .nav::after,
+:root[data-skin="obsidian"] .bottom-tabs::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(248, 250, 253, 0.8),
+    0 0 18px -2px rgba(230, 236, 245, 0.35);
+  opacity: 0;
+  transition: opacity 1400ms var(--ease);
+  pointer-events: none;
+}
+
+:root[data-skin="obsidian"] .nav.ob-lit::after,
+:root[data-skin="obsidian"] .bottom-tabs.ob-lit::after {
+  opacity: 1;
+  transition-duration: 180ms;
+}
+
+/* The main button: a bar of polished silver, lit along the top, a darker band through the middle where it reflects
+   the room, and a crisp edge, with near-black on it (14:1 or more on its darkest part). Pointing at it brightens it,
+   as if tipped toward the light. */
+
+:root[data-skin="obsidian"] .btn-primary {
+  border-color: #f4f5f7;
+  background: linear-gradient(180deg, #fbfbfc 0%, #eceef1 48%, #dcdfe4 52%, #e6e8ec 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(10, 11, 13, 0.16),
+    0 0 0 1px rgba(10, 11, 13, 0.6),
+    0 8px 20px -10px rgba(2, 2, 3, 0.95);
+  color: var(--on-primary);
+}
+
+:root[data-skin="obsidian"] .btn-primary:hover:not(:disabled) {
+  border-color: #fafbfc;
+  background: linear-gradient(180deg, #fdfdfe 0%, #f4f5f7 48%, #e6e8ec 52%, #eff0f3 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(10, 11, 13, 0.12),
+    0 0 0 1px rgba(10, 11, 13, 0.6),
+    0 0 16px -2px rgba(230, 236, 245, 0.25),
+    0 10px 24px -10px rgba(2, 2, 3, 0.95);
+}
+
+/* Your chat bubbles: graphite glass with a lit top edge */
+:root[data-skin="obsidian"] .bubble.mine {
+  background: linear-gradient(170deg, #34373e 0%, var(--bubble-mine) 50%, #22252a 100%);
+  box-shadow: inset 0 1px 0 rgba(245, 248, 252, 0.16), 0 6px 18px -10px rgba(2, 2, 3, 0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="obsidian"] .nav::after,
+  :root[data-skin="obsidian"] .bottom-tabs::after {
+    transition: none;
+  }
+}

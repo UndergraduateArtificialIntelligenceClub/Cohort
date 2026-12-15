@@ -39,7 +39,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki" | "obsidian";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -106,6 +106,11 @@ export const ITEMS: Item[] = [
   // sets the snow falling and the veil and ribbons rippling until they come to rest again
   // (components/ShirayukiSky.tsx). No pure black or white: the darkest is a blue black.
   { id: "theme-shirayuki", kind: "theme", name: "Shirayuki", swatch: ["#050a17", "#0a1426", "#eef7ff", "#3d78c9"], pattern: "shirayuki" },
+  // Dark only (PINNED in lib/theme.ts): polished volcanic glass knapped into shell-shaped flake scars under studio
+  // lights, still until you scroll, point or tick something, which slides the light across the glass and runs crisp
+  // white lines along its ridges (components/ObsidianSky.tsx). Monochrome. No pure black or white: the darkest is a
+  // graphite black, the lightest a silver white.
+  { id: "theme-obsidian", kind: "theme", name: "Obsidian", swatch: ["#070708", "#0e0e10", "#eceef1", "#3e3e45"], pattern: "obsidian" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by

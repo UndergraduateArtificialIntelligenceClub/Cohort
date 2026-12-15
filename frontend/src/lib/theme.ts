@@ -40,6 +40,8 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   moonstone: { mode: "dark", bar: "#05070b" },
   // An ethereal winter night by frozen water: a veil of ice fabric, silk ribbons, snow hanging in the air
   shirayuki: { mode: "dark", bar: "#050a17" },
+  // Polished volcanic glass, knapped, under studio lights
+  obsidian: { mode: "dark", bar: "#070708" },
 };
 
 // What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch

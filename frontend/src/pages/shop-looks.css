@@ -577,6 +577,59 @@
     box-shadow: 0 0 8px rgba(110, 178, 255, 0.55);
   }
 
+  /* Obsidian's card: one frame of the theme's own glass (scripts/make-obsidian-card.py), and pointing at it sweeps a
+     softbox's reflection across it, as scrolling does in the app: a thin, crisp band, no glow. The little nav and card
+     get the theme's lit top edge, and the little button is polished silver. */
+  .theme-mock.is-obsidian {
+    background:
+      url("/skins/obsidian-card.webp") 0 0 / 320px 100px no-repeat,
+      var(--m-bg);
+    box-shadow: inset 0 0 0 1px rgba(235, 240, 248, 0.12);
+  }
+
+  .theme-mock.is-obsidian::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 50%;
+    background: linear-gradient(118deg, transparent 38%, rgba(235, 240, 248, 0.16) 46%, rgba(250, 252, 255, 0.55) 50%, rgba(235, 240, 248, 0.16) 54%, transparent 62%);
+    opacity: 0;
+    transform: translateX(-100%);
+    pointer-events: none;
+  }
+
+  .shop-item:hover .theme-mock.is-obsidian::after {
+    animation: obsidian-card-sweep 1.1s cubic-bezier(0.45, 0, 0.25, 1);
+  }
+
+  @keyframes obsidian-card-sweep {
+    0% { opacity: 0; transform: translateX(-100%); }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(210%); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shop-item:hover .theme-mock.is-obsidian::after {
+      animation: none;
+    }
+  }
+
+  .theme-mock.is-obsidian .m-nav,
+  .theme-mock.is-obsidian .m-panel {
+    z-index: 1;
+    box-shadow: inset 0 1px 0 rgba(245, 248, 252, 0.22), inset 0 0 0 1px rgba(235, 240, 248, 0.08);
+  }
+
+  .theme-mock.is-obsidian .m-line {
+    background: rgba(214, 216, 220, 0.18);
+  }
+
+  .theme-mock.is-obsidian .m-chip {
+    background: linear-gradient(180deg, #fbfbfc 0%, #eceef1 48%, #dcdfe4 52%, #e6e8ec 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(2, 2, 3, 0.7);
+  }
+
   .drop-finals-2026 {
     background:
       linear-gradient(90deg, rgba(12, 35, 64, 0.92) 0%, rgba(12, 35, 64, 0.55) 40%, transparent 75%),
