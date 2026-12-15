@@ -1,0 +1,238 @@
+/* The Nocturne theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Nocturne: downtown at night, seen from the pavement looking straight up, in black and white, from a photo: dark
+   towers running to one point overhead, a few floors still lit, and a small moon behind broken cloud
+   (components/NocturneSky.tsx, drawn by the graphics card). It's a real scene with a camera in it: scrolling walks
+   the camera a few steps, so near towers slide past far ones, and pushes the cloud along; a mouse leans it; a tick
+   switches on a ring of windows. Left alone it's still.
+
+   The interface on top is kept as plain as the photo: black, white and the greys between, with the photo's faint
+   cool cast, flat fills, hairline edges, and no gradients or glows on anything but the main button. Panels and bars
+   are black glass. The main button is a lit window: a flat pane of cool white with near-black on it, and pointing at
+   it turns the light up. The current tab is a pane with the light on low, Today is a lit pane, and titles are plain
+   white.
+
+   Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says.
+
+   Text: where text sits, the shader holds the night at 0.08 relative luminance or less (CEIL in NocturneSky.tsx).
+   Against 0.086 every text color keeps 4.5:1 or more: --ink-3 4.9, --accent 6.2, --danger 4.6, --warn 4.9,
+   --gold 5.3. On panels everything is 8:1 or more. Near-black on the main button is 14:1 or more. A text field's
+   edge is 4.4:1 on a panel.
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over a picture that can move every
+   frame it would have to be redone every frame. They're a little more solid instead.
+   ========================================================= */
+
+:root[data-skin="nocturne"] {
+  color-scheme: dark;
+
+  --bg: #050506;
+  --surface: #0b0b0e;
+  --subtle: #131317;
+  --border: #1d1d22;
+  --border-strong: #292a30;
+  --border-hover: #3c3d45;
+  --input-border: #76787f;
+  --input-border-hover: #8f9199;
+  --ink: #f1f2f5;
+  --ink-hover: #f8f9fb;
+  --ink-2: #d9dbe0;
+  --ink-3: #cbcdd3;
+
+  /* Cool white as text, the light of the windows, just apart from the ink; the same light for the few glows */
+  --accent: #e3e7f0;
+  --accent-subtle: #17181d;
+  --accent-glow: #a9aebb;
+  --gold: #e9d49a;
+  --gold-subtle: #1b1914;
+  --danger: #ffb4b4;
+  --danger-subtle: #291416;
+  --warn: #f1c894;
+  --warn-subtle: #221b13;
+
+  /* A lit window with near-black on it: 17:1 */
+  --primary: #e9ebf0;
+  --primary-hover: #f7f8fa;
+  --on-primary: #08080a;
+  --bubble-mine: #27282e;
+  --on-bubble-mine: var(--ink);
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #1b1b20;
+  --btn-border: rgba(236, 240, 248, 0.07);
+  --btn-border-hover: rgba(236, 240, 248, 0.2);
+  --chip-border: transparent;
+  --chip-bg-hover: #1b1b20;
+  --grid-line: #16161a;
+  --glass-blur: none;
+
+  /* Shadows are the night's blue-black, and every raised thing has a hairline lit top edge */
+  --shadow-sm: inset 0 1px 0 rgba(240, 244, 250, 0.05), 0 1px 2px rgba(2, 2, 3, 0.6);
+  --shadow-panel:
+    inset 0 1px 0 rgba(240, 244, 250, 0.06),
+    0 18px 40px -20px rgba(2, 2, 3, 0.95);
+  --shadow-float:
+    0 0 0 1px rgba(236, 240, 248, 0.13),
+    inset 0 1px 0 rgba(245, 248, 252, 0.08),
+    0 28px 64px -16px rgba(2, 2, 3, 0.95);
+  --scrim: rgba(3, 3, 4, 0.78);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #c9cbd3;
+
+  --code-bg: #08080a;
+  --code-keyword: #e3e7f0;
+  --code-string: #bcd6c8;
+  --code-number: #d9dbe0;
+}
+
+@layer components {
+  /* What shows until the night's first frame (and instead of it, without WebGL): blue-black with the moon's glow
+     behind cloud a little above the middle, no brighter than the night gets under text */
+  :root[data-skin="nocturne"] body::before {
+    background:
+      radial-gradient(60px 60px at 53% 40%, rgba(214, 220, 232, 0.2), transparent 70%),
+      radial-gradient(520px 420px at 53% 40%, rgba(150, 156, 172, 0.13), transparent 72%),
+      linear-gradient(180deg, #060607 0%, #050506 55%, #040405 100%);
+  }
+
+  /* The night: one canvas behind the page (NocturneSky.tsx). It fades in once its first frame is drawn. It's as
+     wide as the whole window, scrollbar included, so a page long enough to scroll never resizes it: a resized canvas
+     has to be redrawn from blank. */
+  .nocturne-sky {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 100vw;
+    height: 100lvh;
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  /* The nav and tab bar: black glass, solid enough to stand in for the blur, with a hairline edge */
+  :root[data-skin="nocturne"] .nav,
+  :root[data-skin="nocturne"] .bottom-tabs {
+    border-color: rgba(236, 240, 248, 0.1);
+    background: color-mix(in srgb, #08080a 93%, transparent);
+    box-shadow: inset 0 1px 0 rgba(245, 248, 252, 0.05), 0 18px 40px -22px rgba(2, 2, 3, 0.9);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* The phone's tab bar is solid: with the blur off, anything less let the page's text show through the tabs */
+  :root[data-skin="nocturne"] .bottom-tabs {
+    background: #09090b;
+  }
+
+  :root[data-skin="nocturne"] .overlay,
+  :root[data-skin="nocturne"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* The current tab: a pane with the light on low, flat, with a hairline frame and its name in white. The pane
+     glides between tabs as usual. */
+  :root[data-skin="nocturne"] .tab-glider {
+    background: rgba(236, 240, 248, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(236, 240, 248, 0.22);
+  }
+
+  :root[data-skin="nocturne"] .btab-glider::before {
+    background: rgba(236, 240, 248, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(236, 240, 248, 0.22);
+  }
+
+  :root[data-skin="nocturne"] .tab.active,
+  :root[data-skin="nocturne"] .btab.active {
+    color: #f8f9fb;
+  }
+
+  :root[data-skin="nocturne"] ::selection {
+    background: #3a3c46;
+    color: var(--ink);
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* Panels are black glass, clear enough that the towers and the cloud run on under the page (the most the night can
+   raise a panel to keeps --ink-3 at 9:1). Flat, with a hairline edge. */
+:root[data-skin="nocturne"] .panel {
+  border-color: rgba(236, 240, 248, 0.09);
+  background: rgba(8, 8, 10, 0.64);
+  box-shadow:
+    inset 0 1px 0 rgba(245, 248, 252, 0.06),
+    var(--shadow-panel);
+}
+
+/* Today on the calendar: a lit pane */
+:root[data-skin="nocturne"] .cal-panel .cal-today > div:first-child > [aria-hidden="true"] {
+  background: var(--primary);
+  box-shadow: 0 0 10px -2px rgba(214, 220, 232, 0.45);
+  color: var(--on-primary);
+}
+
+/* The nav's rim lights up white for a moment on a big tick, as the moon comes out (NocturneSky adds .nc-lit). It's
+   drawn all the time, so lighting it only changes its opacity. The nav's position: relative moves nothing (it's
+   already the box its menus are placed in); the tab bar is already fixed. */
+
+:root[data-skin="nocturne"] .nav {
+  position: relative;
+}
+
+:root[data-skin="nocturne"] .nav::after,
+:root[data-skin="nocturne"] .bottom-tabs::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(246, 248, 252, 0.7),
+    0 0 18px -2px rgba(214, 220, 232, 0.3);
+  opacity: 0;
+  transition: opacity 1800ms var(--ease);
+  pointer-events: none;
+}
+
+:root[data-skin="nocturne"] .nav.nc-lit::after,
+:root[data-skin="nocturne"] .bottom-tabs.nc-lit::after {
+  opacity: 1;
+  transition-duration: 220ms;
+}
+
+/* The main button: a lit window. A flat pane of cool white with near-black on it and the light spilling a little
+   onto the wall around it; pointing at it turns the light up. */
+
+:root[data-skin="nocturne"] .btn-primary {
+  border-color: #f1f3f6;
+  background: var(--primary);
+  box-shadow:
+    0 0 0 1px rgba(8, 8, 10, 0.6),
+    0 0 18px -4px rgba(214, 220, 232, 0.35);
+  color: var(--on-primary);
+}
+
+:root[data-skin="nocturne"] .btn-primary:hover:not(:disabled) {
+  border-color: #fbfcfd;
+  background: var(--primary-hover);
+  box-shadow:
+    0 0 0 1px rgba(8, 8, 10, 0.6),
+    0 0 26px -4px rgba(226, 231, 240, 0.6);
+}
+
+/* Your chat bubbles: flat graphite with a hairline edge */
+:root[data-skin="nocturne"] .bubble.mine {
+  background: var(--bubble-mine);
+  box-shadow: inset 0 0 0 1px rgba(236, 240, 248, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="nocturne"] .nav::after,
+  :root[data-skin="nocturne"] .bottom-tabs::after {
+    transition: none;
+  }
+}
