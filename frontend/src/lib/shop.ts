@@ -39,7 +39,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki" | "obsidian" | "sincerely" | "nocturne";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki" | "obsidian" | "sincerely" | "nocturne" | "peace";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -121,6 +121,10 @@ export const ITEMS: Item[] = [
   // A real scene with a camera in it, still until you scroll, point or tick something: scrolling walks the camera a
   // few steps and pushes the cloud along, a tick switches on a ring of windows (components/NocturneSky.tsx).
   { id: "theme-nocturne", kind: "theme", name: "Nocturne", swatch: ["#050506", "#0b0b0e", "#e9ebf0", "#3c3d45"], pattern: "nocturne" },
+  // Dark only (PINNED in lib/theme.ts): someone asleep in a wide meadow under a heavy sky, in black and white like a
+  // page of manga, art from frontend/scripts/make-peace.py. Everything on top is black, white and grey. Still, except
+  // that a ticked deadline gets a breath of light across its row (public/skins/peace.css).
+  { id: "theme-peace", kind: "theme", name: "Peace", swatch: ["#0a0a0a", "#101010", "#ffffff", "#8a8a8a"], pattern: "peace" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
