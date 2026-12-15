@@ -124,6 +124,12 @@
     background: color-mix(in srgb, #0c0c0c 74%, transparent);
   }
 
+  /* On a phone the tab bar floats over the page's cards rather than the art: more solid there, so a bright card
+     scrolling under it never shows through the tabs' names */
+  :root[data-skin="peace"] .bottom-tabs {
+    background: color-mix(in srgb, #0c0c0c 88%, transparent);
+  }
+
   /* The main button: white paper, a little shaded toward its foot like a page under a lamp. Black on its darkest
      part is 15:1. */
   :root[data-skin="peace"] .btn-primary {
