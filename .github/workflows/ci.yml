@@ -23,6 +23,41 @@ jobs:
       - run: npm run lint
       - run: npm run build
 
+  # Opens the main screens in every shop theme, light and dark, laptop and phone, and fails when text is too faint to
+  # read (frontend/theme-check/check.mjs). No keys: the app runs against a made-up Supabase. Split three ways so it
+  # takes a few minutes. When it fails, the pictures of each problem (boxed in red) are under "Artifacts" on the run
+  theme-check:
+    runs-on: ubuntu-latest
+    # A shard takes about 3 minutes: anything near this is stuck, not slow
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: frontend/theme-check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            frontend/theme-check/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test -- --shard=${{ matrix.shard }}/3
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: theme-check-report-${{ matrix.shard }}
+          path: frontend/theme-check/report/
+          if-no-files-found: ignore
+
   backend:
     runs-on: ubuntu-latest
     defaults:

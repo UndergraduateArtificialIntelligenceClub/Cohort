@@ -1,0 +1,13 @@
+{
+  "name": "cohort-theme-check",
+  "private": true,
+  "description": "Opens the main screens in every shop theme, light and dark, and fails when text is too faint to read. CI runs it; see check.mjs.",
+  "type": "module",
+  "scripts": {
+    "test": "node check.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.0",
+    "pngjs": "7.0.0"
+  }
+}
