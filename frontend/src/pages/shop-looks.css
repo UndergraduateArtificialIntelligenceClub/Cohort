@@ -731,6 +731,8 @@
   .theme-mock.is-nocturne .m-chip {
     background: #e9ebf0;
     box-shadow: 0 0 6px rgba(214, 220, 232, 0.5);
+  }
+
   /* Peace's card: the sleeper in the meadow under the heavy sky (a small copy of the art, scripts/make-peace.py),
      seen through a little panel of smoked glass. Pointing at it sends a breath of light across, as a tick does in
      the app. The little button is white paper. */
