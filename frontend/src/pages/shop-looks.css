@@ -733,6 +733,56 @@
     box-shadow: 0 0 6px rgba(214, 220, 232, 0.5);
   }
 
+  /* Peace's card: the sleeper in the meadow under the heavy sky (a small copy of the art, scripts/make-peace.py),
+     seen through a little panel of smoked glass. Pointing at it sends a breath of light across, as a tick does in
+     the app. The little button is white paper. */
+  .theme-mock.is-peace {
+    background:
+      url("/skins/peace-card.webp") 0 0 / 320px 100px no-repeat,
+      var(--m-bg);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  .theme-mock.is-peace::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 10%, rgba(255, 255, 255, 0.3) 48%, transparent 86%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .shop-item:hover .theme-mock.is-peace::after {
+    animation: peace-card-breath 1.4s var(--ease);
+  }
+
+  @keyframes peace-card-breath {
+    0% { opacity: 0; }
+    18% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shop-item:hover .theme-mock.is-peace::after {
+      animation: none;
+    }
+  }
+
+  .theme-mock.is-peace .m-nav,
+  .theme-mock.is-peace .m-panel {
+    z-index: 1;
+    background: rgba(10, 10, 10, 0.5);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+
+  .theme-mock.is-peace .m-line {
+    background: rgba(255, 255, 255, 0.5);
+  }
+
+  .theme-mock.is-peace .m-chip {
+    background: linear-gradient(180deg, #ffffff, #dcdcdc);
+  }
+
   .drop-finals-2026 {
     background:
       linear-gradient(90deg, rgba(12, 35, 64, 0.92) 0%, rgba(12, 35, 64, 0.55) 40%, transparent 75%),

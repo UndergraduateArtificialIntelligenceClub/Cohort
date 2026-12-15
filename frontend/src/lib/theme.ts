@@ -46,6 +46,8 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   sincerely: { mode: "light", bar: "#dff1f3" },
   // Downtown at night from the pavement, looking up: black towers, lit windows, a moon behind cloud
   nocturne: { mode: "dark", bar: "#050506" },
+  // Someone asleep in a meadow under a heavy sky, in black and white
+  peace: { mode: "dark", bar: "#0a0a0a" },
 };
 
 // What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch

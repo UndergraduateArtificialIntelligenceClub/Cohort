@@ -1,0 +1,215 @@
+/* The Peace theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Peace: someone asleep on their back in a wide meadow, in black and white like a page of manga inked over a
+   photograph. A heavy sky with the light breaking through low on the left, a jagged range, a stand of cottonwoods,
+   and grass drawn blade by blade, growing over the sleeper in front (public/skins/peace-*.webp, from
+   frontend/scripts/make-peace.py: a wide one for computers and a tall one for phones; only the one that fits is
+   downloaded, and only by people wearing it).
+
+   The interface on top is the page it's printed on, turned dark: black, white and greys, nothing else. Panels are
+   smoked black glass with a hairline frame, like a manga panel's border, and the meadow shows through them faintly,
+   so it runs on under the page. The main button is white paper with black ink on it, your own chat bubbles are white
+   speech balloons, and today on the calendar is a white chip. The only colors left are the ones that mean something:
+   course colors, coins, warnings.
+
+   The art is still. The one thing that moves: a deadline you tick gets a breath of light across its row, fading out
+   over a second like wind passing over the grass (only that row, only opacity, and not under Reduce motion).
+   Dark only: lib/theme.ts (PINNED) turns dark mode on while it's worn, whatever the account menu says, so it has
+   one set of colors and every dark-mode rule applies with it.
+
+   Text has two sets of colors, so the picture can be as bright as possible behind the page:
+   - On the open meadow (anything not in a panel: page titles, headings, loose rows) every text color is white or
+     nearly: the art is printed no brighter than 0.15 relative luminance (MAX_LUM in make-peace.py), and against
+     that --ink-3 is 4.6:1, --ink-2 4.8:1, --ink and --accent 5.2:1, --danger, --warn and --gold 4.5:1 or more.
+   - On glass (panels, the nav, popups: the list below) the usual greys come back, so there's still a first,
+     second and third level of text. Through a panel the art is never brighter than 0.02, where --ink-3 is 6.3:1.
+   Black on the main button and on your own chat bubbles is 15:1 or more. A text field's edge is 4.4:1 on a panel.
+   If a new container with its own dark surface looks too white inside, add it to the list.
+   ========================================================= */
+
+:root[data-skin="peace"] {
+  color-scheme: dark;
+
+  --bg: #0a0a0a;
+  --surface: #101010;
+  --subtle: #191919;
+  --border: #242424;
+  --border-strong: #313131;
+  --border-hover: #4a4a4a;
+  --input-border: #7e7e7e;
+  --input-border-hover: #9a9a9a;
+  /* On the open meadow: white, and two whites just under it */
+  --ink: #ffffff;
+  --ink-hover: #ffffff;
+  --ink-2: #f6f6f6;
+  --ink-3: #f0f0f0;
+
+  /* White, as text: there's no color to lean on, so what's a link or the current thing is simply the brightest */
+  --accent: #ffffff;
+  --accent-subtle: #222222;
+  --accent-glow: #bdbdbd;
+  --gold: #faefcb;
+  --gold-subtle: #201c12;
+  --danger: #ffebe8;
+  --danger-subtle: #2b1615;
+  --warn: #fdeed6;
+  --warn-subtle: #261d12;
+
+  /* White paper with black ink on it: 17:1 */
+  --primary: #f0f0f0;
+  --primary-hover: #ffffff;
+  --on-primary: #0a0a0a;
+  --bubble-mine: #ececec;
+  --on-bubble-mine: #0c0c0c;
+
+  --btn-bg: var(--subtle);
+  --btn-bg-hover: #222222;
+  --btn-border: rgba(255, 255, 255, 0.08);
+  --btn-border-hover: rgba(255, 255, 255, 0.2);
+  --chip-border: transparent;
+  --chip-bg-hover: #222222;
+  --grid-line: #1c1c1c;
+
+  /* Ink-black shadows, and a hairline of light along the top of anything raised */
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.6);
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 36px -18px rgba(0, 0, 0, 0.95);
+  --shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 24px 60px -14px rgba(0, 0, 0, 0.95);
+  --scrim: rgba(0, 0, 0, 0.72);
+  --tint: 14%;
+  --tint-hover: 22%;
+  --course-lift: 45%;
+  --course-mix: #d0d0d0;
+
+  --code-bg: #0c0c0c;
+  --code-keyword: #ffffff;
+  --code-string: #f0f0f0;
+  --code-number: #f6f6f6;
+
+  --pc-art: url("/skins/peace-wide.webp");
+}
+
+@media (orientation: portrait) {
+  :root[data-skin="peace"] {
+    --pc-art: url("/skins/peace-tall.webp");
+  }
+}
+
+/* On glass: the greys and the warning colors at their usual strength */
+:root[data-skin="peace"] :is(.panel, .nav, .bottom-tabs, .modal, .classmates, .shop-item, .preview-card, .courses-pop, .plus-menu, .msg-menu, .emoji-panel, .gif-picker, .search) {
+  --ink: #f4f4f4;
+  --ink-2: #cfcfcf;
+  --ink-3: #a9a9a9;
+  --gold: #ecd08e;
+  --danger: #ffb0a8;
+  --warn: #f3c590;
+  --code-string: #cfcfcf;
+  --code-number: #e2e2e2;
+}
+
+@layer components {
+  /* The meadow, behind everything. Placed a little below the middle, so a screen wider or squarer than the picture
+     loses sky before it loses the sleeper. */
+  :root[data-skin="peace"] body::before {
+    background:
+      var(--pc-art) center 64% / cover no-repeat,
+      var(--bg);
+  }
+
+  /* The nav and tab bar: smoked black glass with a hairline frame */
+  :root[data-skin="peace"] .nav,
+  :root[data-skin="peace"] .bottom-tabs {
+    border-color: rgba(255, 255, 255, 0.13);
+    background: color-mix(in srgb, #0c0c0c 74%, transparent);
+  }
+
+  /* On a phone the tab bar floats over the page's cards rather than the art: more solid there, so a bright card
+     scrolling under it never shows through the tabs' names */
+  :root[data-skin="peace"] .bottom-tabs {
+    background: color-mix(in srgb, #0c0c0c 88%, transparent);
+  }
+
+  /* The main button: white paper, a little shaded toward its foot like a page under a lamp. Black on its darkest
+     part is 15:1. */
+  :root[data-skin="peace"] .btn-primary {
+    border-color: #ffffff;
+    background: linear-gradient(180deg, #ffffff 0%, #f0f0f0 55%, #dcdcdc 100%);
+    box-shadow:
+      inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+      0 6px 18px -10px rgba(0, 0, 0, 0.9);
+  }
+
+  :root[data-skin="peace"] .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffffff 0%, #fafafa 55%, #e8e8e8 100%);
+  }
+
+  /* Your own messages: white speech balloons. The time under one is grey ink, 9:1, not faded black. */
+  :root[data-skin="peace"] .bubble.mine {
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+  }
+
+  :root[data-skin="peace"] .bubble.mine time {
+    color: #3a3a3a;
+    opacity: 1;
+  }
+
+  /* The subject on a course's tile in Classmates, at full strength: 4.9:1 on the palest course color */
+  :root[data-skin="peace"] .rail-course-subject {
+    opacity: 1;
+  }
+
+  /* A ticked deadline: a breath of light across its row, fading out as the tick pops (index.css "Ticking something
+     done"), like wind passing over the grass. Only opacity animates, on one row. */
+  :root[data-skin="peace"] .side-row.is-popping,
+  :root[data-skin="peace"] .ag-row.is-popping {
+    position: relative;
+  }
+
+  :root[data-skin="peace"] .side-row.is-popping::after,
+  :root[data-skin="peace"] .ag-row.is-popping::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+    background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.05) 20%, rgba(255, 255, 255, 0.2) 48%, rgba(255, 255, 255, 0.05) 76%, transparent 100%);
+    opacity: 0;
+    pointer-events: none;
+    animation: peace-breath 1400ms var(--ease) both;
+  }
+
+  @keyframes peace-breath {
+    0% { opacity: 0; }
+    18% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root[data-skin="peace"] .side-row.is-popping::after,
+    :root[data-skin="peace"] .ag-row.is-popping::after {
+      animation: none;
+    }
+  }
+
+  :root[data-skin="peace"] ::selection {
+    background: #e6e6e6;
+    color: #0a0a0a;
+  }
+}
+
+/* Outside a layer, like the dark-mode rules they replace */
+
+/* Panels: smoked black glass in a hairline frame, like a manga panel's border. The meadow shows through faintly
+   (the most it can raise a panel to is 0.02, which keeps --ink-3 at 6.3:1). */
+:root[data-skin="peace"] .panel {
+  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(12, 12, 12, 0.74);
+  box-shadow: var(--shadow-panel);
+}
+
+/* Today on the calendar: a white chip with the date in black */
+:root[data-skin="peace"] .cal-panel .cal-today > div:first-child > [aria-hidden="true"] {
+  background: #f6f6f6;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  color: #0a0a0a;
+}
