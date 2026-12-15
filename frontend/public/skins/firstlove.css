@@ -25,6 +25,8 @@
 
 /* Golden hour (light mode) */
 :root[data-skin="firstlove"] {
+  /* The shop's rarity headings sit on the art: some ink in them keeps them 4.5:1 (theme check) */
+  --tier-ink: 60%;
   --bg: #f6e8d8;
   --surface: #fffaf3;
   --subtle: #f8ece0;

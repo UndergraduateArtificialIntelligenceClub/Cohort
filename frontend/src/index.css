@@ -5150,84 +5150,89 @@
     color: var(--ink-2);
   }
 
-  .bottom-tabs {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 30;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 0 var(--space-2) env(safe-area-inset-bottom);
-    border-top: 1px solid var(--border);
-    background: color-mix(in srgb, var(--bg) 90%, transparent);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-  }
+  /* The tab bar is in the components layer, like the rest of the app: outside a layer it beat every theme's tab bar
+     rules, so on phones the themes' own tab bars never showed (Moonstone's lit current tab, its smoked glass), and
+     the current tab's name was 2.1:1 on what showed through (theme check). Cohort 2's rules for it, below, too. */
+  @layer components {
+    .bottom-tabs {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 0 var(--space-2) env(safe-area-inset-bottom);
+      border-top: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      -webkit-backdrop-filter: var(--glass-blur);
+      backdrop-filter: var(--glass-blur);
+    }
 
-  /* The pill behind the current tab's icon, gliding between tabs (TabGlider in App.tsx) */
-  .btab-glider {
-    position: absolute;
-    top: 4px;
-    left: 0;
-    display: flex;
-    justify-content: center;
-    width: var(--glide-w, 0);
-    height: 30px;
-    opacity: 0;
-    transform: translateX(var(--glide-x, 0));
-    pointer-events: none;
-  }
+    /* The pill behind the current tab's icon, gliding between tabs (TabGlider in App.tsx) */
+    .btab-glider {
+      position: absolute;
+      top: 4px;
+      left: 0;
+      display: flex;
+      justify-content: center;
+      width: var(--glide-w, 0);
+      height: 30px;
+      opacity: 0;
+      transform: translateX(var(--glide-x, 0));
+      pointer-events: none;
+    }
 
-  .btab-glider::before {
-    content: "";
-    width: 56px;
-    border-radius: 15px;
-    background: var(--accent-subtle);
-  }
+    .btab-glider::before {
+      content: "";
+      width: 56px;
+      border-radius: 15px;
+      background: var(--accent-subtle);
+    }
 
-  .btab-glider.is-shown {
-    opacity: 1;
-  }
+    .btab-glider.is-shown {
+      opacity: 1;
+    }
 
-  .btab-glider.is-ready {
-    transition:
-      transform 340ms var(--ease),
-      opacity var(--duration) var(--ease);
-  }
+    .btab-glider.is-ready {
+      transition:
+        transform 340ms var(--ease),
+        opacity var(--duration) var(--ease);
+    }
 
-  .btab {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    height: var(--tabbar-h);
-    color: var(--ink-2);
-    font-size: 11px;
-    font-weight: 500;
-    text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-    transition: color 200ms var(--ease);
-  }
+    .btab {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      height: var(--tabbar-h);
+      color: var(--ink-2);
+      font-size: 11px;
+      font-weight: 500;
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: color 200ms var(--ease);
+    }
 
-  .btab.active {
-    color: var(--accent);
-    font-weight: 600;
-  }
+    .btab.active {
+      color: var(--accent);
+      font-weight: 600;
+    }
 
-  .btab .tab-status {
-    position: absolute;
-    top: 8px;
-    left: calc(50% + 8px);
-  }
+    .btab .tab-status {
+      position: absolute;
+      top: 8px;
+      left: calc(50% + 8px);
+    }
 
-  .btab .count-badge {
-    position: absolute;
-    top: 4px;
-    left: calc(50% + 6px);
+    .btab .count-badge {
+      position: absolute;
+      top: 4px;
+      left: calc(50% + 6px);
+    }
   }
 
   /* Room at the bottom so the tabs never cover the end of a page */
@@ -8620,9 +8625,10 @@ em-emoji-picker {
   }
 
   /* How many of each I own, on the Locker's filter chips */
+  /* The app's muted text color rather than see-through: at 0.55 opacity it was 2.6:1 (theme check) */
   .locker-count {
     margin-left: 6px;
-    opacity: 0.55;
+    color: var(--ink-3);
     font: 500 12px / 1 var(--font-mono);
   }
 
@@ -8635,12 +8641,14 @@ em-emoji-picker {
   }
 
   /* "MYTHICAL 3 ———": the section's name, how many, and a rule out to the edge */
+  /* A theme whose page art shows behind these headings mixes some of its ink into the rarity's color
+     (--tier-ink), so they stay 4.5:1 over the art: the plain green and blue were 2.4 to 3.9:1 (theme check) */
   .shop-tier-title {
     display: flex;
     align-items: center;
     gap: 8px;
     margin: 0 0 10px;
-    color: var(--tier);
+    color: color-mix(in oklch, var(--tier), var(--ink) var(--tier-ink, 0%));
     font: 700 11px / 1 var(--font-body);
     letter-spacing: 0.09em;
     text-transform: uppercase;
@@ -8998,13 +9006,14 @@ em-emoji-picker {
     border-radius: calc(var(--round) - 5px);
   }
 
+  /* Quieter than the message, still 4.5:1 on every theme's bubbles: 0.55 was 3.6 to 4.3:1 (theme check) */
   .bubble time {
     margin-top: 3px;
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.01em;
     text-align: right;
-    opacity: 0.55;
+    opacity: 0.75;
   }
 
   .bubble.is-media time {
@@ -9233,7 +9242,8 @@ em-emoji-picker {
   .chat-intro,
   .space-starts li {
     --c-soft: color-mix(in oklch, var(--c, var(--ink-3)), var(--course-mix) var(--course-lift));
-    --c-ink: color-mix(in oklab, var(--c-soft) 62%, var(--ink));
+    /* 55%: at 62% a gold course was 4.2:1 on its wash under the warm light themes (theme check) */
+    --c-ink: color-mix(in oklab, var(--c-soft) 55%, var(--ink));
     --c-wash: color-mix(in oklch, var(--c-soft) 13%, var(--surface));
   }
 
@@ -9355,14 +9365,21 @@ em-emoji-picker {
     transform: translateY(1px);
   }
 
+  /* The text is white on darker fills and near-black on lighter ones. A course color close to the middle
+     (lightness around 0.58) reads with neither: a blue under Storm gave grey on blue at 1.0:1, and the old fade from
+     white to black passed through grey there (theme check). So the fill steps out of that band, darker ones to 0.52
+     at most and lighter ones to 0.66 at least, and the text switches at once instead of fading. */
   .rail.is-column .rail-tile[style],
   .group-tile {
-    --fill: color-mix(in oklch, var(--c, var(--ink-3)), var(--course-mix) calc(var(--course-lift) / 2));
+    --mixed: color-mix(in oklch, var(--c, var(--ink-3)), var(--course-mix) calc(var(--course-lift) / 2));
+    --fill: oklch(
+      from var(--mixed) calc(min(l, 0.52) + clamp(0, (l - 0.585) * 100000, 1) * (max(l, 0.66) - min(l, 0.52))) c h
+    );
     background: var(--fill);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.22),
       inset 0 -2px 0 rgba(0, 0, 0, 0.16);
-    color: oklch(from var(--fill) clamp(0.18, (0.6 - l) * 100, 1) 0 0);
+    color: oklch(from var(--fill) clamp(0.16, (0.585 - l) * 100000, 1) 0 0);
   }
 
   /* Browsers from before relative colors (Safari 17, Firefox 127): a deeper shade, so white always reads on it */
@@ -9396,12 +9413,12 @@ em-emoji-picker {
     line-height: 1;
   }
 
+  /* Fully opaque: at 9px it needs every bit of the tile's contrast */
   .rail-course-subject {
     max-width: 100%;
     overflow: hidden;
     font: 650 9px / 1 var(--font-heading);
     letter-spacing: 0.07em;
-    opacity: 0.85;
     white-space: nowrap;
   }
 
@@ -9589,8 +9606,9 @@ em-emoji-picker {
     text-transform: uppercase;
   }
 
+  /* Full --ink-3: 70% of it was 2.1:1 (theme check) */
   .inbox-section-count {
-    color: color-mix(in srgb, var(--ink-3) 70%, transparent);
+    color: var(--ink-3);
     letter-spacing: 0;
   }
 
@@ -10540,29 +10558,32 @@ em-emoji-picker {
     font-size: 34px;
   }
 
-  .bottom-tabs {
-    right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
-    left: 10px;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: 0 6px;
-    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
-    border-radius: 26px;
-    background: color-mix(in srgb, var(--surface) 78%, transparent);
-    box-shadow: 0 2px 6px rgba(18, 18, 17, 0.06), 0 18px 40px -12px rgba(18, 18, 17, 0.28);
-  }
+  /* In the components layer so a theme's tab bar wins (see the older phone rules) */
+  @layer components {
+    .bottom-tabs {
+      right: 10px;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      left: 10px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 0 6px;
+      border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+      border-radius: 26px;
+      background: color-mix(in srgb, var(--surface) 78%, transparent);
+      box-shadow: 0 2px 6px rgba(18, 18, 17, 0.06), 0 18px 40px -12px rgba(18, 18, 17, 0.28);
+    }
 
-  .btab {
-    height: 62px;
-  }
+    .btab {
+      height: 62px;
+    }
 
-  .btab-glider {
-    top: 7px;
-  }
+    .btab-glider {
+      top: 7px;
+    }
 
-  .btab-glider::before {
-    width: 52px;
-    border-radius: 999px;
+    .btab-glider::before {
+      width: 52px;
+      border-radius: 999px;
+    }
   }
 
   .coin-pill {

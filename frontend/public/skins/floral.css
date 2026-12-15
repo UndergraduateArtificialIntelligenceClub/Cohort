@@ -11,6 +11,11 @@
    ========================================================= */
 
 :root[data-skin="floral"] {
+  /* Text sits right on the filigree here and there (page labels, the shop's headings, the planner on a phone):
+     darker muted text and some ink in the rarity headings keep it 4.5:1 (theme check) */
+  --tier-ink: 50%;
+  --ink-2: #3d3a35;
+  --ink-3: #45413b;
   --bg: #f3f5f7;
   --surface: #ffffff;
   --subtle: #e9edf1;
@@ -23,6 +28,10 @@
 }
 
 :root[data-skin="floral"][data-theme="dark"] {
+  /* Lighter muted text over the dark filigree, for the same reason */
+  --tier-ink: 0%;
+  --ink-2: #d0cfc9;
+  --ink-3: #b8b7b1;
   --bg: #0d1013;
   --surface: #151a1f;
   --subtle: #1d242b;
@@ -52,5 +61,11 @@
   :root[data-skin="floral"] .nav,
   :root[data-skin="floral"] .bottom-tabs {
     background: color-mix(in srgb, var(--surface) 72%, transparent);
+  }
+
+  /* On a phone the tab bar floats over the page's cards rather than the art: more solid there, so a bright card
+     scrolling under it never shows through the tabs' names (3.5:1, theme check) */
+  :root[data-skin="floral"] .bottom-tabs {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
   }
 }

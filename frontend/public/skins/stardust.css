@@ -147,6 +147,12 @@
     border-color: rgba(200, 212, 255, 0.06);
     background: color-mix(in srgb, #0c0e19 66%, transparent);
   }
+
+  /* On a phone the tab bar floats over the page's cards rather than the art: more solid there, so a bright card
+     scrolling under it never shows through the tabs' names (3.5:1, theme check) */
+  :root[data-skin="stardust"] .bottom-tabs {
+    background: color-mix(in srgb, #0c0e19 88%, transparent);
+  }
 }
 
 /* Outside a layer, like the dark-mode rules they replace */
