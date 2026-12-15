@@ -105,6 +105,12 @@
     background: color-mix(in srgb, #15201b 70%, transparent);
   }
 
+  /* On a phone the tab bar floats over the page's cards rather than the art: more solid there, so a bright card
+     scrolling under it never shows through the tabs' names (3.5:1, theme check) */
+  :root[data-skin="readingroom"] .bottom-tabs {
+    background: color-mix(in srgb, #15201b 88%, transparent);
+  }
+
   :root[data-skin="readingroom"] .panel {
     border-color: rgba(224, 185, 106, 0.08);
   }

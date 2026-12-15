@@ -15,6 +15,11 @@
   --snow: url("/skins/snowfall-light.svg");
 }
 
+:root[data-skin="snowfall"]:not([data-theme="dark"]) {
+  /* A shade darker than the app's, for labels on the snowy page: 4.4:1 before (theme check). Light mode only */
+  --ink-3: #605b54;
+}
+
 :root[data-skin="snowfall"][data-theme="dark"] {
   --bg: #0a0f16;
   --surface: #111a24;
@@ -41,6 +46,12 @@
   :root[data-skin="snowfall"] .nav,
   :root[data-skin="snowfall"] .bottom-tabs {
     background: color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+
+  /* On a phone the tab bar floats over the page's cards rather than the art: more solid there, so a bright card
+     scrolling under it never shows through the tabs' names (3.5:1, theme check) */
+  :root[data-skin="snowfall"] .bottom-tabs {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
   }
 
 }

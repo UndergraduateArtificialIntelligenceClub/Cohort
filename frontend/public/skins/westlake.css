@@ -20,6 +20,8 @@
    ========================================================= */
 
 :root[data-skin="westlake"] {
+  /* The shop's rarity headings sit on the art: some ink in them keeps them 4.5:1 (theme check) */
+  --tier-ink: 45%;
   --bg: #e6ebe7;
   --surface: #fbfcf9;
   --subtle: #f0f4f0;

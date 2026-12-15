@@ -137,19 +137,32 @@
       0 0 22px rgba(110, 160, 255, 0.4);
   }
 
+  /* On a phone the ring is a little shorter than the app's pill, which overlaps the top of the tab's name by a pixel:
+     invisible as a soft fill, but this ring's bright edge ran through the letters (2.3:1, theme check). Its bloom
+     stays inside it for the same reason. */
+  :root[data-skin="moonstone"] .btab-glider {
+    top: 6px;
+    height: 28px;
+  }
+
   :root[data-skin="moonstone"] .btab-glider::before {
     background: rgba(200, 220, 255, 0.08);
     box-shadow:
       inset 0 0 0 1.5px rgba(242, 248, 255, 0.92),
       inset 0 0 8px rgba(140, 180, 255, 0.4),
-      0 0 9px rgba(200, 222, 255, 0.5),
-      0 0 18px rgba(110, 160, 255, 0.38);
+      inset 0 0 14px rgba(110, 160, 255, 0.3);
   }
 
   :root[data-skin="moonstone"] .tab.active,
   :root[data-skin="moonstone"] .btab.active {
     color: #f7faff;
     text-shadow: 0 0 8px rgba(170, 200, 255, 0.85);
+  }
+
+  /* On a phone the tab's name is 11px and sits inside the lit ring: a glow behind letters that small washes them out
+     (2.4:1, theme check), so there the ring glows and the name doesn't */
+  :root[data-skin="moonstone"] .btab.active {
+    text-shadow: none;
   }
 
   /* Page titles: icy white light with a cool bloom, like the neon. The darker end is 6.2:1 on the stone at its
