@@ -166,6 +166,56 @@
       linear-gradient(160deg, #0b2450 0%, #0f3f78 55%, #115a90 100%);
   }
 
+  /* Small print the app draws faint (a chat bubble's time, the counts beside a heading or a Locker tab) or on a color
+     of its own (a course tile, a course chip, your initial): each is made strong enough to read here, 4.5:1 or more,
+     which CI's theme check measures on screen. */
+  :root[data-skin="sincerely"] .bubble time,
+  :root[data-skin="sincerely"] .locker-count {
+    opacity: 0.82;
+  }
+
+  :root[data-skin="sincerely"] .inbox-section-count {
+    color: var(--ink-3);
+  }
+
+  :root[data-skin="sincerely"] .rail-course-subject {
+    opacity: 1;
+  }
+
+  :root[data-skin="sincerely"] .inbox-row-course,
+  :root[data-skin="sincerely"] .chat-head-course {
+    color: color-mix(in srgb, var(--c-ink, var(--ink-2)) 72%, #000);
+  }
+
+  /* Shaded at the bottom rather than lit at the top, which paled the color under the white initial */
+  :root[data-skin="sincerely"] .avatar-colored:not(.is-light) {
+    background:
+      linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.14)),
+      var(--c);
+  }
+
+  /* The shop's rarity headings sit straight on the water, so each rarity's color is deepened to ink: still green,
+     blue, violet, gold and crimson, each 4.5:1 or more on the water at its darkest under text */
+  :root[data-skin="sincerely"] .shop-tier[data-rarity="uncommon"] .shop-tier-title {
+    color: #144a22;
+  }
+
+  :root[data-skin="sincerely"] .shop-tier[data-rarity="rare"] .shop-tier-title {
+    color: #153e80;
+  }
+
+  :root[data-skin="sincerely"] .shop-tier[data-rarity="epic"] .shop-tier-title {
+    color: #4f2496;
+  }
+
+  :root[data-skin="sincerely"] .shop-tier[data-rarity="legendary"] .shop-tier-title {
+    color: #563c00;
+  }
+
+  :root[data-skin="sincerely"] .shop-tier[data-rarity="mythical"] .shop-tier-title {
+    background-image: linear-gradient(90deg, #7d1836, #4f2496 60%);
+  }
+
   :root[data-skin="sincerely"] ::selection {
     background: #cfe2fb;
     color: var(--ink);
