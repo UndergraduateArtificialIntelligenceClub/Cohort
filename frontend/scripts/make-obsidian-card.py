@@ -2,10 +2,10 @@
 resolution, the size pages/shop-looks.css shows it at. Keep it under 10 KB, so opening the shop stays light (see
 make-card-previews.py).
 
-It's one frame of the theme's own glass, rendered by the same shader the app uses
+It's one frame of the theme's own crystal, rendered by the same shader the app uses
 (src/components/obsidianShaders.ts, read straight from that file), a little brighter than it shows under text. The
-glass is laid out as if on a 720 x 225 screen and drawn at four ninths of its size, so a card this small still
-shows a few flake scars and the ridges between them. Needs Google Chrome (or set CHROME to a Chromium-based browser)
+crystal is laid out as if on a 480 x 150 screen and drawn at two thirds of its size, so its facets stay big enough to
+read on a card this small. Needs Google Chrome (or set CHROME to a Chromium-based browser)
 and Pillow. Run it after changing the shader.
 
     python3 frontend/scripts/make-obsidian-card.py
@@ -22,9 +22,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKINS = os.path.join(HERE, "..", "public", "skins")
 SHADERS = os.path.join(HERE, "..", "src", "components", "obsidianShaders.ts")
 W, H = 320, 100
-# Where the light rig sits (uTilt): slid left of where it rests, so the softboxes cross the middle of the card
+# Where the light sits (uTilt): slid left of where it rests, so the softbox crosses the middle of the card
 TILT = (0.55, 0.3)
-# How bright: halfway between how the glass shows under text and beside the page, so the card's little nav and panel
+# How bright: halfway between how the crystal shows under text and beside the page, so the card's little nav and panel
 # sit on it the way the app's do
 HOT = 0.5
 
@@ -81,10 +81,10 @@ def render(out_png, w, h, layout, tilt=TILT):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         png = os.path.join(tmp, "card.png")
-        render(png, W, H, (720, 225))
+        render(png, W, H, (480, 150))
         out = os.path.join(SKINS, "obsidian-card.webp")
         # Saved at one and a half times the card's size rather than twice, which is sharp enough, and at a high quality,
-        # so the hairline ridges stay crisp. It's mostly black, so that still comes to about 4 KB.
+        # so the hairline edges stay crisp.
         card = Image.open(png).convert("RGB").resize((W * 3 // 2, H * 3 // 2), Image.LANCZOS)
         card.save(out, quality=82, method=6)
         size = os.path.getsize(out)

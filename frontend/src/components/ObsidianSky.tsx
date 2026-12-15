@@ -2,23 +2,23 @@ import { useEffect, useRef } from "react";
 import { BURST_EVENT, type BurstDetail } from "../lib/confetti";
 import { FS, VS } from "./obsidianShaders";
 
-// The Obsidian theme's glass (lib/shop.ts, public/skins/obsidian.css): polished volcanic glass, knapped into shell-
-// shaped flake scars that meet in sharp ridges, under studio lights, behind the page. Loaded only while Obsidian is on
-// (Obsidian.tsx), so nobody else downloads it. The picture itself is obsidianShaders.ts.
+// The Obsidian theme's crystal (lib/shop.ts, public/skins/obsidian.css): violet-black crystal, fractured into
+// crumpled facets, lit by a studio softbox, behind the page. Loaded only while Obsidian is on (Obsidian.tsx), so nobody
+// else downloads it. The picture itself is obsidianShaders.ts.
 //
-// Black glass shows only what it reflects, so what moves is the light, and only when you do:
-// - Scrolling slides the softboxes across the glass: their reflections run over the scars, and the ridges they
-//   reach light up in crisp white lines. When the page stops the light settles back, a little past and back again.
+// Black glass shows only what it reflects, so the crystal glitters only where the light falls, and what moves is the
+// light, only when you do:
+// - Scrolling sweeps the softbox across the crystal: different faces and edges catch it in turn, so the glitter runs
+//   across the page. When the page stops the light settles back, a little past and back again.
 // - With a mouse, the light leans a little toward the pointer.
-// - Ticking something on the calendar sends a glint wave out from the checkmark: the ridges it passes flash one
-//   after another. A big tick (the confetti's cohort:burst event) sends a bigger one, sweeps the light and flares the
-//   nav's rim (.ob-lit). The nav's rim also carries a line of light that slides along it with the softboxes
-//   (--light-x).
-// - When it goes on, the light sweeps across the whole slab once, so trying it on in the shop shows what it does.
+// - Ticking something on the calendar sends a glint wave out from the checkmark: the edges it passes flash one after
+//   another. A big tick (the confetti's cohort:burst event) sends a bigger one, sweeps the light and flares the nav's
+//   rim (.ob-lit). The nav's rim also carries a line of light that slides along it with the softbox (--light-x).
+// - When it goes on, the light sweeps across the whole screen once, so trying it on in the shop shows what it does.
 // So it costs nothing while you read. While it moves it's one canvas, one pass, no textures, about 0.56 million
 // pixels stretched to fit and at most 30 frames a second, with fewer pixels if a device falls behind. Once it
 // settles it draws one sharper frame (up to 1.6 million pixels), since the still picture is what you look at most,
-// and the ridges are hairlines. A hidden tab draws nothing. Reduce motion draws one still frame and never reacts.
+// and the crystal's edges are hairlines. A hidden tab draws nothing. Reduce motion draws one still frame and never reacts.
 // Without WebGL the theme's still background (body::before) shows instead.
 
 const FPS = 30;
@@ -52,7 +52,7 @@ function leftOf(el: HTMLElement) {
   return x;
 }
 
-// The text column: the page, the nav and the footer's text, padded a little. The glass is held dark inside it;
+// The text column: the page, the nav and the footer's text, padded a little. The crystal is held dark inside it;
 // beside it, on a wide screen, it shows at full brightness. Null: nothing found, so hold it down everywhere.
 function measureColumn(): [number, number] | null {
   let left = Infinity;
@@ -110,7 +110,7 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog!, name));
     return loc.get(name)!;
   };
-  // The column the glass is held dark in: where it's drawn now, gliding toward where the page is (goal), so moving
+  // The column the crystal is held dark in: where it's drawn now, gliding toward where the page is (goal), so moving
   // to a page of another width never makes the margins jump
   let goal = measureColumn();
   let column = goal;
@@ -166,7 +166,7 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     gl!.uniform2f(u("uRes"), canvas.width, canvas.height);
     gl!.uniform2f(u("uCss"), cw, ch);
     gl!.uniform1f(u("uT"), t);
-    // No column found: one that covers everything, so the glass is held dark everywhere
+    // No column found: one that covers everything, so the crystal is held dark everywhere
     const [left, right] = column ?? [-1e4, 1e4];
     gl!.uniform2f(u("uCol"), left, right);
     gl!.uniform1f(u("uCeil"), CEIL);
@@ -174,7 +174,7 @@ function start(canvas: HTMLCanvasElement): Sky | null {
     gl!.uniform2f(u("uTilt"), tilt.x, tilt.y);
     gl!.uniform4fv(u("uS[0]"), W);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-    // Where the softboxes cross the top of the window, for the line of light on the nav's rim (obsidian.css): to
+    // Where the softbox crosses the top of the window, for the line of light on the nav's rim (obsidian.css): to
     // the right at rest, sliding left as the rig does. Set on the nav and tab bar themselves, so only they restyle.
     const x = Math.round(Math.min(1, Math.max(0, 0.8 - tilt.x * 0.4 - tilt.y * 0.2)) * 500) / 500;
     if (x !== lightX) {

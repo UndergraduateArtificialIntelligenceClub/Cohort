@@ -2,7 +2,7 @@ import { Suspense, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { lazyDecoration } from "../lib/lazyPage";
 
-// The Obsidian theme's glass (ObsidianSky.tsx), put on the page while Obsidian is the theme. Its code is a
+// The Obsidian theme's crystal (ObsidianSky.tsx), put on the page while Obsidian is the theme. Its code is a
 // separate file fetched the first time Obsidian goes on, so it costs only the people wearing it (like BatFlock.tsx).
 const ObsidianSky = lazyDecoration(() => import("./ObsidianSky"));
 

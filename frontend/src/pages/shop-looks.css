@@ -577,8 +577,8 @@
     box-shadow: 0 0 8px rgba(110, 178, 255, 0.55);
   }
 
-  /* Obsidian's card: one frame of the theme's own glass (scripts/make-obsidian-card.py), and pointing at it sweeps a
-     softbox's reflection across it, as scrolling does in the app: a thin, crisp band, no glow. The little nav and card
+  /* Obsidian's card: one frame of the theme's own crystal (scripts/make-obsidian-card.py), and pointing at it sweeps
+     a softbox's reflection across it, as scrolling does in the app: a thin, crisp band, no glow. The little nav and card
      get the theme's lit top edge, and the little button is polished silver. */
   .theme-mock.is-obsidian {
     background:
@@ -626,7 +626,7 @@
   }
 
   .theme-mock.is-obsidian .m-chip {
-    background: linear-gradient(180deg, #fbfbfc 0%, #eceef1 48%, #dcdfe4 52%, #e6e8ec 100%);
+    background: linear-gradient(180deg, #fbfafd 0%, #edecf2 48%, #dddbe6 52%, #e8e6ef 100%);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(2, 2, 3, 0.7);
   }
 

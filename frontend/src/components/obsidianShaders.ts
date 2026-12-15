@@ -1,26 +1,24 @@
-// The Obsidian theme's picture (ObsidianSky.tsx): polished volcanic glass, knapped like a blade, under studio
-// lights. One pass on the graphics card, no textures.
+// The Obsidian theme's picture (ObsidianSky.tsx): black crystal, from the "Black Edition" weapon wraps the theme is
+// from. One pass on the graphics card, no textures.
 //
-// - The surface is flake scars, the way obsidian breaks when it's knapped: shallow oval dishes, each at its own angle
-//   and size, mostly struck from the same side. Wherever two meet, the deeper one wins (flaking cuts glass away), so
-//   they meet in sharp curved ridges. (A first version broke it into flat Voronoi shards; it looked like tiles.)
-// - Faint conchoidal ripples spread from the point each flake was struck from, at the scar's end, wider apart as
-//   they go. They're kept faint: they shimmer in the reflections rather than draw rings.
-// - The light: a broad softbox and a thin strip light, like a product shot of something black and glossy. Black
-//   glass shows almost nothing but what it reflects, so the softboxes are the whole picture, bent by every dish. Where
-//   the reflection lands depends on the surface's tilt (doubled, as a mirror does) and a little on the pixel's place,
-//   so the light falls across one diagonal stretch of the slab rather than on every scar at once. uTilt slides the
-//   rig, so when ObsidianSky.tsx moves it (scrolling, a mouse, a tick) the light sweeps across the scars.
-// - The ridges are crisp silver hairlines where the softboxes fall, and nearly black elsewhere: the theme's
-//   signature, like the white fractures on the black weapon wrap it's from.
-// - A glint wave (uS) is a ring that runs out from a point and lights up the ridges and faces it passes, each scar
-//   at its own moment. A tick sends one out from the checkmark.
-// - Where text sits (the page's column, uCol), the glass is exposed darker and then held under uCeil relative
+// - The crystal is two layers of small cells (jagged Voronoi patterns), each cell split into flat faces that lean
+//   toward its neighbours, like glass that's fractured and crumpled. A little high-frequency warp kinks every edge.
+// - The light: one studio softbox, hard-edged like a real one, with a thin strip light beside it. Black glass shows
+//   only what it reflects, so each face lights up only when its reflection lands on the softbox. Near the light some
+//   faces blaze lavender-grey and their neighbours stay black, and the edges whose bevel turns toward it catch in
+//   crisp silver lines that meet in jagged stars, like the wrap's white fractures. Away from it the crystal is only
+//   just there, and the screen is deep black. uTilt slides the softbox, so when ObsidianSky.tsx moves it (scrolling,
+//   a mouse, a tick) the glitter sweeps across the crystal.
+// - A glint wave (uS) is a ring that runs out from a point and lights up the edges it crosses. A tick sends one out
+//   from the checkmark.
+// - Where text sits (the page's column, uCol), the crystal is exposed darker and then held under uCeil relative
 //   luminance, so the theme's text keeps 4.5:1 (obsidian.css). Beside the page, on a wide screen, it shows at full
 //   brightness. The two meet over a wide soft ramp, so there's no visible line.
-// Colors are worked out in linear light and turned into sRGB at the end, with a little dither so the dark gradients
-// don't band. Monochrome, a hair cool. No pure black or white: the darkest is a graphite black, the brightest a
-// silver white.
+// - Earlier tries that didn't look like the reference: knapped glass with smooth flake scars (grey satin), and
+//   separate star-shaped rays (a starry night). The stars come out right only as lit facet edges.
+// Colors are the reference's, sampled from it, worked out in linear light and turned into sRGB at the end, with a
+// little dither so the dark gradients don't band: black with a faint violet cast, lavender-grey faces, silver-lavender
+// edges. No pure black or white.
 //
 // scripts/make-obsidian-card.py reads this file to draw the shop card, so keep these as plain template strings.
 
@@ -46,7 +44,7 @@ uniform float uT;    // seconds, only for the dither
 uniform vec2 uCol;   // the text column's left and right edge, CSS pixels
 uniform float uCeil; // brightest relative luminance allowed in the column
 uniform float uHot;  // 1 normally; 0 makes the margins as dim as the column
-uniform vec2 uTilt;  // where the light rig has slid to, about -1 to 1 each way (0, 0 is at rest)
+uniform vec2 uTilt;  // where the light has moved to, about -1 to 1 each way (0, 0 is at rest)
 uniform vec4 uS[4];  // glint waves: x, y (CSS pixels from the top left), age in seconds, strength
 varying vec2 v;
 
@@ -62,142 +60,162 @@ float hash1(vec2 p) {
   return fract((q.x + q.y) * q.z);
 }
 
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash1(i), hash1(i + vec2(1.0, 0.0)), u.x), mix(hash1(i + vec2(0.0, 1.0)), hash1(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm(vec2 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    s += a * noise(p);
+    p = p * 2.03 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return s;
+}
+
 vec3 toSrgb(vec3 c) {
   c = clamp(c, 0.0, 1.0);
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
-// The studio: what a direction reflects. e is where the reflected ray lands on the light rig (screen-sized units).
-// A broad softbox and a thin strip light beside it, both on a diagonal, and a faint wash so the glass is never dead.
-float rig(vec2 e) {
-  vec2 dir = normalize(vec2(0.78, 0.62));
-  float a = dot(e, dir);
-  float b = dot(e, vec2(-dir.y, dir.x));
-  // The softboxes are long but not endless: they fade out toward their ends
-  float len = exp(-b * b * 1.6);
-  float box = exp(-pow((a - 0.18) / 0.075, 2.0)) * len;
-  float strip = exp(-pow((a - 0.38) / 0.022, 2.0)) * len;
-  float wash = exp(-pow((a - 0.2) / 0.45, 2.0)) * 0.05;
-  return box * 0.85 + strip * 1.25 + wash;
+// The studio: how much light a reflection that lands at e on the light rig picks up. One softbox, hard-edged like a
+// real one, brightest at its top end, with a thin strip light beside it. glow is a soft wide halo around them, for
+// the crystal near the light that doesn't catch it head on.
+float rig(vec2 e, out float glow) {
+  vec2 ld = normalize(vec2(0.78, 0.62));
+  float a = dot(e, ld);
+  float b = dot(e, vec2(-ld.y, ld.x));
+  float along = exp(-b * b * 2.2);
+  float box = smoothstep(0.012, 0.0, abs(a - 0.2) - 0.07) * (0.6 + 0.4 * smoothstep(0.28, 0.12, a));
+  float strip = smoothstep(0.008, 0.0, abs(a - 0.36) - 0.006);
+  glow = exp(-pow((a - 0.22) / 0.2, 2.0)) * along;
+  return (box + strip * 0.8) * along;
+}
+
+// A layer of crystal: the cells of a jagged Voronoi pattern, each split into flat faces that lean toward its
+// neighbours (a low pyramid, or a pit), like fractured glass. Returns the face's lean (xy) and how far this pixel is
+// from the nearest edge (z, in cell units); edgeDir gets which way that edge faces (out of the cell).
+vec3 crystal(vec2 x, out vec2 id, out vec2 edgeDir) {
+  vec2 n = floor(x);
+  vec2 f = fract(x);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  vec2 r1 = vec2(0.0);
+  vec2 r2 = vec2(0.0);
+  vec2 g1 = vec2(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 r = g + 0.1 + 0.8 * hash2(n + g) - f;
+      float d = dot(r, r);
+      if (d < d1) {
+        d2 = d1;
+        r2 = r1;
+        d1 = d;
+        r1 = r;
+        g1 = g;
+      } else if (d < d2) {
+        d2 = d;
+        r2 = r;
+      }
+    }
+  }
+  id = n + g1;
+  edgeDir = normalize(r2 - r1);
+  float up = hash1(id + 5.0) < 0.6 ? 1.0 : -1.0;
+  float slope = 0.35 + 0.7 * hash1(id + 9.0);
+  vec2 lean = edgeDir * slope * up + (hash2(id + 31.0) - 0.5) * 0.6;
+  // Distance to the edge between the two nearest points: half the gap between their distances, over their spacing
+  float edge = 0.5 * (dot(r2, r2) - dot(r1, r1)) / length(r2 - r1);
+  return vec3(lean, edge);
 }
 
 void main() {
   vec2 px = vec2(v.x * uCss.x, (1.0 - v.y) * uCss.y);
   float cssPx = uCss.x / uRes.x;
   float S = max(uCss.x, uCss.y);
-
-  // The flake scars: one per square of a 170 CSS pixel grid, each a shallow oval dish at its own angle and size,
-  // lying a little deeper or shallower. The surface is whichever dish is deepest at each point (flaking cuts glass
-  // away), so neighbouring dishes meet in sharp curved ridges. For each pixel: the winning dish (1) and the runner-up
-  // (2), to tell how far the nearest ridge is.
-  float CELL = 210.0;
-  // The 4 x 4 squares around the nearest grid corner: far enough that no dish that could win is missed
-  vec2 base = floor(px / CELL - 0.5);
-  float h1 = 1e4;
-  float h2 = 1e4;
-  vec2 g1 = vec2(0.0);
-  vec2 g2 = vec2(0.0);
-  vec2 slope = vec2(0.0);
-  vec2 strike = vec2(0.0);
-  float rip = 0.0;
-  float R1 = CELL;
-  vec2 id = vec2(0.0);
-  for (int j = -1; j <= 2; j++) {
-    for (int i = -1; i <= 2; i++) {
-      vec2 cell = base + vec2(float(i), float(j));
-      vec2 hc = hash2(cell);
-      float hr = hash1(cell + 7.0);
-      vec2 centre = (cell + 0.15 + 0.7 * hc) * CELL;
-      // Long axis at its own angle (mostly along a diagonal, so the scars look struck from one side), squashed across
-      float ang = -0.6 + (hash1(cell + 19.0) - 0.5) * 1.1;
-      vec2 dir = vec2(cos(ang), sin(ang));
-      vec2 side = vec2(-dir.y, dir.x);
-      float R = CELL * (0.8 + 0.4 * hr);
-      float squash = 0.42 + 0.26 * hash1(cell + 23.0);
-      vec2 d = px - centre;
-      vec2 q = vec2(dot(d, dir), dot(d, side) / squash) / R;
-      float h = dot(q, q) + hash1(cell + 31.0) * 0.45;
-      // The height's gradient, per CSS pixel
-      vec2 grad = 2.0 * (q.x * dir + q.y / squash * side) / R;
-      if (h < h1) {
-        h2 = h1;
-        g2 = g1;
-        h1 = h;
-        g1 = grad;
-        // The dish's tilt at this point: steepest at its rim
-        slope = 0.36 * (q.x * dir + q.y / squash * side);
-        strike = centre - dir * R * 1.05;
-        rip = hr;
-        R1 = R;
-        id = cell;
-      } else if (h < h2) {
-        h2 = h;
-        g2 = grad;
-      }
-    }
-  }
-  // How far the nearest ridge is, in CSS pixels: the gap between the two dishes over how fast it closes
-  float ridgePx = (h2 - h1) / max(length(g2 - g1), 1e-5);
-  float hid = hash1(id + 3.0);
-
-  // Conchoidal ripples: faint rings around the point the flake was struck from, at the scar's end, wider apart as
-  // they spread (their phase goes with the square root of the distance). Faint: they shimmer in the reflections
-  // rather than draw rings.
-  vec2 sd = px - strike;
-  float sdist = length(sd);
-  float phase = sqrt(sdist) * 9.0 + rip * 6.0;
-  slope += (sd / max(sdist, 1.0)) * cos(phase) * 0.006 * smoothstep(20.0, 90.0, sdist) * exp(-sdist / (R1 * 1.4));
-
-  // The ridge line: crisp, about 1.3 CSS pixels wide (never thinner than a screen pixel, so it doesn't shimmer)
-  float onRidge = 1.0 - smoothstep(0.0, 1.3 * max(1.0, cssPx), ridgePx);
-  vec3 n = normalize(vec3(slope, 1.0));
-
-  // Where the reflection lands on the rig: twice the tilt (a mirror doubles an angle) plus a little of the pixel's
-  // place (so a flat patch still shows a gradient), shifted by uTilt
   vec2 at = (px - 0.5 * uCss) / S;
-  vec2 e = n.xy * 1.35 + at * 1.45 + uTilt * vec2(0.5, 0.38);
-  float light = rig(e);
-  // Glass reflects more at a slant (Fresnel)
-  float fres = 0.04 + 0.96 * pow(1.0 - n.z, 5.0);
-  float refl = light * (0.5 + 6.0 * fres);
+  // The rig slides with uTilt
+  vec2 shift = uTilt * vec2(0.45, 0.35);
+  vec2 E = at * 1.3 + shift;
 
-  // The ridges are lit silver where the softboxes fall across the slab (only the pixel's place counts, so a whole
-  // run of ridges lights together) and are nearly black elsewhere
-  vec2 ldir = normalize(vec2(0.78, 0.62));
-  float near = dot(at * 1.45 + uTilt * vec2(0.5, 0.38), ldir);
-  float ridgeLight = 0.03 + 0.97 * exp(-pow((near - 0.28) / 0.3, 2.0));
+  // Jagged coordinates: a little high-frequency warp kinks every edge, so the crystal looks cracked, not tiled
+  vec2 j = px + (vec2(noise(px / 11.0), noise(px / 11.0 + 17.0)) - 0.5) * 3.0;
 
-  // Glint waves: as each ring passes, faces brighten and ridges flash, each scar at its own moment
+  // Two layers of crystal, big faces about 30 CSS pixels across and small ones about 12, sheared a little so they
+  // look cut. Where both lean, their leans add up, as glass fractures within fractures.
+  vec2 idB;
+  vec2 idS;
+  vec2 eB;
+  vec2 eS;
+  float SB = 38.0;
+  float SS = 15.0;
+  vec3 big = crystal(mat2(1.0, 0.25, -0.12, 1.0) * j / SB, idB, eB);
+  vec3 small = crystal(mat2(0.95, -0.2, 0.25, 1.0) * j / SS + 40.0, idS, eS);
+  vec2 lean = big.xy + small.xy * 0.5;
+  float edgeB = big.z * SB;
+  float edgeS = small.z * SS;
+
+  // Each face reflects the rig from its own angle: near the softbox's reflection some faces blaze and their
+  // neighbours stay black, and far from it they're all dark. So the crystal shows where the light is, as on a real
+  // glittering finish.
+  float glow;
+  float face = rig(E + lean * 0.22, glow);
+  float hB = hash1(idB + 17.0);
+  float hS = hash1(idS + 53.0);
+
+  // The edges: where faces meet, the glass is a sharp ridge. A ridge whose bevel turns toward the light catches it
+  // as a crisp silver line, and the lines meeting at a corner make the reference's jagged stars. Only near the light.
+  float aa = max(0.7, cssPx);
+  float lineB = 1.0 - smoothstep(0.35 * aa, 1.25 * aa, edgeB);
+  float lineS = 1.0 - smoothstep(0.25 * aa, 0.95 * aa, edgeS);
+  float g2;
+  float ridgeB = rig(E + eB * 0.2, g2) + g2 * g2 * 0.12;
+  float ridgeS = rig(E + eS * 0.2, g2) + g2 * g2 * 0.06;
+  float spark = max(lineB * ridgeB * (0.55 + 0.45 * hB), lineS * ridgeS * 0.6 * hS);
+
+  // Glint waves: as each ring passes, the ridges it crosses flash
   float wave = 0.0;
   for (int i = 0; i < 4; i++) {
     vec4 s = uS[i];
     if (s.w <= 0.0) continue;
     float dist = length(px - s.xy);
     float rad = s.z * 950.0;
-    float ring = exp(-pow((dist - rad) / (55.0 + 60.0 * hid), 2.0));
-    wave += ring * exp(-s.z * 0.9) * s.w;
+    wave += exp(-pow((dist - rad) / 70.0, 2.0)) * exp(-s.z * 0.9) * s.w;
   }
 
-  // Obsidian's own color: graphite black, each scar a touch different, as its glass is never quite even
-  vec3 black = vec3(0.0030, 0.0032, 0.0037) * (0.8 + 0.4 * hid);
-  vec3 silver = vec3(0.90, 0.93, 0.97);
+  // The reference's colours, in linear light: black with a faint violet cast, lavender-grey faces, and
+  // silver-lavender ridges
+  vec3 black = vec3(0.0020, 0.0019, 0.0034);
+  vec3 grey = vec3(0.115, 0.11, 0.14);
+  vec3 silver = vec3(0.78, 0.76, 0.86);
 
-  vec3 col = black + silver * refl * 0.42;
-  col = mix(col, silver * ridgeLight * 0.75, onRidge * 0.9);
-  col += silver * wave * (0.05 + 0.18 * light + 0.9 * onRidge);
+  // Away from the light only a hint of the crystal: its faces a shade apart, its ridges a shade lighter
+  vec3 col = black * (0.75 + 0.6 * hB * hS) + vec3(0.0007, 0.0006, 0.0011) * lineB;
+  col += grey * (face * (0.2 + 0.8 * hS * hS) * 1.2 + glow * glow * 0.05 * hB * hS);
+  col = mix(col, silver, clamp(spark, 0.0, 1.0));
+  col += silver * wave * (0.02 + 0.12 * hB * hS + 0.8 * max(lineB, lineS * 0.6));
+  // A thin top coat: the softbox reflected whole, faintly, over everything, so the slab reads as polished
+  float glowT;
+  col += vec3(0.016, 0.016, 0.020) * rig(E, glowT) + vec3(0.003, 0.003, 0.005) * glowT;
 
   // How far into the margins this pixel is: 0 in the column, 1 well outside it
   float edgeCol = max(uCol.x - px.x, px.x - uCol.y);
   float hot = smoothstep(0.0, 190.0, edgeCol) * uHot;
 
-  // In the column the glass is exposed darker (its scars keep their contrast with one another), then held under the
-  // ceiling; past 70% of it the light bends smoothly toward it, so highlights still swell instead of clipping
-  col *= mix(0.16, 1.0, hot);
-  float L = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  // In the column the stone is exposed darker, then held under the ceiling; past 70% of it the light bends smoothly
+  // toward it, so ridges still swell instead of clipping
+  col *= mix(0.22, 1.0, hot);
+  float Lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float cap = mix(uCeil, 1.0, hot);
   float knee = cap * 0.7;
-  float Lc = L < knee ? L : knee + (cap - knee) * (1.0 - exp(-(L - knee) / (cap - knee)));
-  col *= Lc / max(L, 1e-6);
+  float Lc = Lum < knee ? Lum : knee + (cap - knee) * (1.0 - exp(-(Lum - knee) / (cap - knee)));
+  col *= Lc / max(Lum, 1e-6);
 
   vec3 c = toSrgb(col);
   c += (hash1(gl_FragCoord.xy + fract(uT * 7.13) * 100.0) - 0.5) / 255.0;
