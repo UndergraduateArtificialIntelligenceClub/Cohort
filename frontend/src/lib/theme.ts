@@ -42,6 +42,8 @@ const PINNED: Record<string, { mode: "light" | "dark"; bar: string }> = {
   shirayuki: { mode: "dark", bar: "#050a17" },
   // Black crystal glittering where a studio light falls on it
   obsidian: { mode: "dark", bar: "#07070a" },
+  // Clear shallow water on a bright day, with clouds lying on it and petals floating by
+  sincerely: { mode: "light", bar: "#dff1f3" },
 };
 
 // What index.html's script reads back on the next load: "dark|#05060c", or null for a theme that follows the switch

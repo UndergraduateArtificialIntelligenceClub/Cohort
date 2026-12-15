@@ -39,7 +39,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki" | "obsidian";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki" | "obsidian" | "sincerely";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -111,6 +111,11 @@ export const ITEMS: Item[] = [
   // the light and its glitter across it (components/ObsidianSky.tsx). No pure black or white: the darkest is a violet
   // black, the lightest a silver white.
   { id: "theme-obsidian", kind: "theme", name: "Obsidian", swatch: ["#07070a", "#0e0d12", "#edecf2", "#3e3c48"], pattern: "obsidian" },
+  // Light only (PINNED in lib/theme.ts): clear, shallow water on a bright day, painted like an anime background.
+  // Clouds lie on it, petals float by and the sun's net of light shimmers on the pebbles, all the time; a tick sends
+  // rings out from the checkmark (components/SincerelySky.tsx). Panels are letter paper, buttons the indigo of a
+  // uniform jacket, today a red wax seal.
+  { id: "theme-sincerely", kind: "theme", name: "Sincerely", swatch: ["#dff1f3", "#fffdf9", "#3b4691", "#7bbfd5"], pattern: "sincerely" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
