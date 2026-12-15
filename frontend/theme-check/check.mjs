@@ -76,14 +76,16 @@ const label = (theme) => theme || "none";
 
 // ---------- Build the app against the fake Supabase, and serve it ----------
 
-function run(cmd, argv, opts = {}) {
-  return spawn(cmd, argv, { cwd: FRONTEND, stdio: ["ignore", "pipe", "pipe"], ...opts });
+// Vite itself, not through npx: on Linux, stopping npx left the preview server running, and the check never exited
+const VITE = `${FRONTEND}node_modules/vite/bin/vite.js`;
+function vite(argv, opts = {}) {
+  return spawn(process.execPath, [VITE, ...argv], { cwd: FRONTEND, stdio: ["ignore", "pipe", "pipe"], ...opts });
 }
 
 async function build() {
   const env = { ...process.env, VITE_SUPABASE_URL: FAKE_URL, VITE_SUPABASE_ANON_KEY: FAKE_KEY };
   // The built app, not the dev server: in development the app's styles load after the theme's, the wrong way round
-  const child = run("npx", ["vite", "build", "--outDir", BUILD, "--emptyOutDir", "--logLevel", "error"], { env });
+  const child = vite(["build", "--outDir", BUILD, "--emptyOutDir", "--logLevel", "error"], { env });
   let log = "";
   child.stdout.on("data", (d) => (log += d));
   child.stderr.on("data", (d) => (log += d));
@@ -92,7 +94,7 @@ async function build() {
 }
 
 async function serve() {
-  const child = run("npx", ["vite", "preview", "--outDir", BUILD, "--port", String(PORT), "--strictPort"]);
+  const child = vite(["preview", "--outDir", BUILD, "--port", String(PORT), "--strictPort"]);
   child.stderr.on("data", (d) => process.stderr.write(d));
   for (let i = 0; i < 100; i++) {
     try {
@@ -469,3 +471,5 @@ if (failing) {
   process.exit(1);
 }
 console.log(`\nNo new problems. (${took}s)`);
+// Anything still open (a stray connection) must not keep CI waiting
+process.exit(0);

@@ -28,6 +28,8 @@ jobs:
   # takes a few minutes. When it fails, the pictures of each problem (boxed in red) are under "Artifacts" on the run
   theme-check:
     runs-on: ubuntu-latest
+    # A shard takes about 3 minutes: anything near this is stuck, not slow
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
