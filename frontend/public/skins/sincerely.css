@@ -1,0 +1,186 @@
+/* The Sincerely theme from the shop, loaded only for someone wearing it or trying it on (see "Themes from the shop"
+   in src/index.css). */
+
+/* =========================================================
+   Sincerely: clear, shallow water on a bright day, seen from above and painted like an anime background. Pebbles
+   show through mint and turquoise shallows, here and there the bed drops into a sapphire pool, heaped white clouds
+   lie on the surface, the sun's net of light shimmers on the bed, and cherry petals float by, all the time
+   (components/SincerelySky.tsx, drawn by the graphics card). A tick sends rings out from the checkmark.
+
+   The page on top is a desk of letters: panels are warm letter paper lying on the water, text is ink, buttons and
+   your own chat bubbles are the indigo of a uniform jacket with a line of gold piping, and today on the calendar is
+   a red wax seal.
+
+   The water shows as painted behind the nav and, on wide screens, in the margins beside the page. Where text sits
+   the shader holds it no darker than 0.46 relative luminance, whatever the water is doing (FLOOR in
+   SincerelySky.tsx), lifting dark water rather than fading it, so a sapphire pool turns bright cyan under the page.
+   Every text color here is 4.5:1 or more against 0.44, which leaves a margin (--ink 7.6, --ink-2 5.7, --ink-3 4.9,
+   --accent 4.8, --gold 4.5, --danger 4.7, --warn 4.7), and 9:1 or more on a panel.
+
+   Light only, like Heavenly: lib/theme.ts (PINNED) keeps the page in light mode under it, so the switch in the
+   account menu doesn't change it. Everything here builds on light mode.
+
+   The frosted-glass blur is off on the nav, the tab bars and popup backdrops: over water that moves every frame it
+   would have to be redone every frame. They're a little more solid instead.
+   ========================================================= */
+
+:root[data-skin="sincerely"] {
+  --bg: #dff1f3;
+  --surface: #fffdf9;
+  --subtle: #eef5f7;
+  --border: #dce9ed;
+  --border-strong: #c6d9e0;
+  --border-hover: #a8c1cc;
+  --input-border: #5d7480;
+  --input-border-hover: #4a5f6b;
+  --ink: #171c45;
+  --ink-hover: #2a3165;
+  --ink-2: #2a325e;
+  --ink-3: #333c66;
+  /* Royal blue ink, deep enough to read as text over the water */
+  --accent: #213a86;
+  --accent-subtle: #e6eefb;
+  --accent-glow: #7bbfd5;
+  --gold: #5a3f00;
+  --gold-subtle: #fbf1d9;
+  --danger: #7d1836;
+  --danger-subtle: #fbe6ec;
+  --warn: #63350a;
+  --warn-subtle: #fbecd9;
+  /* The indigo of the jacket. White on it is 8.5:1, and 7.1:1 on the hover */
+  --primary: #3b4691;
+  --primary-hover: #465299;
+  --on-primary: #ffffff;
+  --bubble-mine: #3a4590;
+  --on-bubble-mine: #ffffff;
+  --btn-border: #d5e4ea;
+  --btn-border-hover: #b9d0da;
+  --chip-border: #dbe8ed;
+  --grid-line: #e9f1f3;
+  --glass-blur: none;
+
+  /* Paper lying on water: a bright rim, and under it the soft teal shadow a sheet casts on the bed */
+  --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 1px 2px rgba(20, 70, 100, 0.08);
+  --shadow-panel:
+    0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 1px 2px rgba(20, 70, 100, 0.08),
+    0 18px 38px -20px rgba(16, 92, 128, 0.5);
+  --shadow-float:
+    0 0 0 1px rgba(255, 255, 255, 0.65),
+    0 2px 6px rgba(20, 70, 100, 0.1),
+    0 24px 56px -14px rgba(16, 80, 120, 0.45);
+  --scrim: rgba(14, 40, 78, 0.34);
+}
+
+@layer components {
+  /* What shows until the water's first frame (and instead of it, without WebGL): pale aqua with two clouds lying
+     on it and a turquoise shallow, lighter everywhere than the floor the water is held to */
+  :root[data-skin="sincerely"] body::before {
+    background:
+      radial-gradient(760px 420px at 8% 4%, rgba(255, 255, 255, 0.9), transparent 70%),
+      radial-gradient(900px 520px at 96% 88%, rgba(255, 255, 255, 0.8), transparent 70%),
+      radial-gradient(900px 620px at 70% 18%, rgba(123, 191, 213, 0.45), transparent 72%),
+      radial-gradient(700px 520px at 16% 86%, rgba(150, 218, 200, 0.4), transparent 70%),
+      var(--bg);
+  }
+
+  /* The water: one canvas behind the page (SincerelySky.tsx). It fades in once its first frame is drawn. It's as
+     wide as the whole window, scrollbar included, so a page long enough to scroll never resizes it: a resized canvas
+     has to be redrawn from blank. */
+  .sincerely-sky {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 100vw;
+    height: 100lvh;
+    opacity: 0;
+    transition: opacity 900ms var(--ease);
+    pointer-events: none;
+  }
+
+  /* The nav and tab bars: a sheet of paper, solid enough to stand in for the blur, the water just showing through */
+  :root[data-skin="sincerely"] .nav,
+  :root[data-skin="sincerely"] .bottom-tabs {
+    border-color: rgba(255, 255, 255, 0.85);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 1px 2px rgba(20, 70, 100, 0.07),
+      0 12px 28px -14px rgba(16, 92, 128, 0.4);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  :root[data-skin="sincerely"] .overlay,
+  :root[data-skin="sincerely"] .try-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Panels: letter paper, a touch warmer at the top where the light falls, thin enough at the edges of its color
+     that the water's light moves faintly under it (at its most see-through --ink-3 still keeps 10:1) */
+  :root[data-skin="sincerely"] .panel {
+    background: linear-gradient(180deg, rgba(255, 252, 246, 0.97) 0%, rgba(255, 253, 249, 0.96) 40%, rgba(253, 254, 255, 0.95) 100%);
+  }
+
+  /* The main button: the jacket's indigo, with a line of gold piping along its top edge. White is 6.3:1 or more
+     everywhere on it, and 5.7:1 on the hover. */
+  :root[data-skin="sincerely"] .btn-primary {
+    border-color: #313b80;
+    background: linear-gradient(180deg, #4d59a6 0%, #3b4691 48%, #313b80 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 226, 150, 0.75),
+      inset 0 2px 0 rgba(255, 255, 255, 0.12),
+      0 1px 2px rgba(20, 28, 80, 0.3),
+      0 8px 20px -8px rgba(40, 70, 160, 0.6);
+  }
+
+  :root[data-skin="sincerely"] .btn-primary:hover:not(:disabled) {
+    border-color: #3b4691;
+    background: linear-gradient(180deg, #5560ad 0%, #465299 48%, #3a4489 100%);
+  }
+
+  :root[data-skin="sincerely"] .bubble.mine {
+    background: linear-gradient(165deg, #4651a0 0%, var(--bubble-mine) 55%, #323c82 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 1px 2px rgba(20, 28, 80, 0.2),
+      0 8px 18px -10px rgba(40, 70, 160, 0.5);
+  }
+
+  /* Page titles: written in ink, deepest indigo running to royal blue. Each end keeps 4.5:1 on the water at its
+     darkest under text. */
+  :root[data-skin="sincerely"] .page-title {
+    background: linear-gradient(100deg, #171c45 0%, #213a86 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* The Locker's coin card: a sapphire pool, darkest at the bottom, with the sun on it in one corner. Its white
+     text keeps 5.5:1 or more on the lightest corner. */
+  :root[data-skin="sincerely"] .rw-hero {
+    background:
+      radial-gradient(80% 120% at 100% 0%, rgba(140, 226, 246, 0.12), transparent 60%),
+      linear-gradient(160deg, #0b2450 0%, #0f3f78 55%, #115a90 100%);
+  }
+
+  :root[data-skin="sincerely"] ::selection {
+    background: #cfe2fb;
+    color: var(--ink);
+  }
+}
+
+/* Outside a layer, like the rule it replaces */
+
+/* Today on the calendar: a red wax seal, pressed a little off-round, darker where the wax pooled at its rim. White
+   on it is 6:1 or more. */
+:root[data-skin="sincerely"] .cal-panel .cal-today > div:first-child > [aria-hidden="true"] {
+  background: radial-gradient(circle at 38% 32%, #b23355 0%, #9b2545 55%, #861c3a 100%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(134, 28, 58, 0.55),
+    inset 0 1px 1px rgba(255, 190, 205, 0.55),
+    0 1px 3px rgba(90, 16, 40, 0.4);
+  color: #ffffff;
+}

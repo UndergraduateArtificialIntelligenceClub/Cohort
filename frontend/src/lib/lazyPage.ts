@@ -39,7 +39,7 @@ export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ def
 }
 
 // React's lazy() for a theme's moving decoration (Storm, Bat Flock, Stardust, First Love, Arcane, Aurora, Moonstone,
-// Shirayuki, Obsidian).
+// Shirayuki, Obsidian, Sincerely).
 // Those sit outside every page, so a failed download used to reach the last-resort error boundary and replace the whole app with
 // "Something went wrong", which Try again couldn't fix (React keeps a failed download). That happened to anyone
 // trying on or buying one of those themes after a deploy, or on a weak connection. The decoration is only looks,
