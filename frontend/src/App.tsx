@@ -32,6 +32,7 @@ import FirstLove from "./components/FirstLove";
 import Arcane from "./components/Arcane";
 import Aurora from "./components/Aurora";
 import Moonstone from "./components/Moonstone";
+import Nocturne from "./components/Nocturne";
 import Obsidian from "./components/Obsidian";
 import Shirayuki from "./components/Shirayuki";
 import Sincerely from "./components/Sincerely";
@@ -250,7 +251,7 @@ function App() {
       {session && needsWelcome(session.user) && !tour && <Welcome user={session.user} />}
       {/* Then the guided tour through each page, once */}
       {session && <Tour user={session.user} />}
-      {/* Only draw anything while the Stardust, Storm, Bat Flock, First Love, Arcane, Aurora, Moonstone, Shirayuki, Obsidian or Sincerely theme is on */}
+      {/* Only draw anything while the Stardust, Storm, Bat Flock, First Love, Arcane, Aurora, Moonstone, Shirayuki, Obsidian, Sincerely or Nocturne theme is on */}
       <StardustShine />
       <StormWeather />
       <BatFlock />
@@ -261,6 +262,7 @@ function App() {
       <Shirayuki />
       <Obsidian />
       <Sincerely />
+      <Nocturne />
       {!supabaseConfigured && (
         <p className="border-b border-border bg-subtle px-6 py-2 text-xs text-ink-2">
           Supabase isn't set up, so login is off. Add the keys to frontend/.env (see the README) to use login.

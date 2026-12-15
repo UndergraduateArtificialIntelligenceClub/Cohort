@@ -39,7 +39,7 @@ export type Item = {
   // title: the words.
   swatch?: string[];
   // A theme with a pattern rather than flat colors (its shop card shows the pattern, .theme-mock.is-<pattern>)
-  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki" | "obsidian" | "sincerely";
+  pattern?: "floral" | "snowfall" | "stardust" | "chrome" | "heavenly" | "storm" | "batflock" | "firstlove" | "westlake" | "arcane" | "readingroom" | "darkroom" | "aurora" | "moonstone" | "shirayuki" | "obsidian" | "sincerely" | "nocturne";
   // Part of a limited-time drop (DROPS). When it's on sale is in the database.
   drop?: DropId;
   family?: string;
@@ -116,6 +116,11 @@ export const ITEMS: Item[] = [
   // rings out from the checkmark (components/SincerelySky.tsx). Panels are letter paper, buttons the indigo of a
   // uniform jacket, today a red wax seal.
   { id: "theme-sincerely", kind: "theme", name: "Sincerely", swatch: ["#dff1f3", "#fffdf9", "#3b4691", "#7bbfd5"], pattern: "sincerely" },
+  // Dark only (PINNED in lib/theme.ts): downtown at night from the pavement, looking straight up, in black and
+  // white, from a photo: dark towers running to one point overhead, a few floors lit, a moon behind broken cloud.
+  // A real scene with a camera in it, still until you scroll, point or tick something: scrolling walks the camera a
+  // few steps and pushes the cloud along, a tick switches on a ring of windows (components/NocturneSky.tsx).
+  { id: "theme-nocturne", kind: "theme", name: "Nocturne", swatch: ["#050506", "#0b0b0e", "#e9ebf0", "#3c3d45"], pattern: "nocturne" },
 
   // App fonts: ones that stay easy to read in a calendar and a chat at small sizes, and each one should look
   // clearly different from Geist and from the others. Tangerine, a calligraphy script, is the one exception, by
