@@ -209,6 +209,28 @@ const RPCS = {
   study_buddy_unread_count: 1,
 };
 
+// PostgREST's simple filters (position=gt.4, conversation_id=eq.11), on the columns a row has. Without them a chat
+// asking for messages after the last one it has, or before the first, got all of them again and showed each twice.
+// user_id and the like aren't in the made-up rows, so those filters are skipped: everything is the made-up student's.
+// Messages with an or=(...) filter are the edited or deleted ones, and there are none; elsewhere it's left out.
+const OPS = {
+  eq: (a, b) => String(a) === b,
+  neq: (a, b) => String(a) !== b,
+  gt: (a, b) => Number(a) > Number(b),
+  gte: (a, b) => Number(a) >= Number(b),
+  lt: (a, b) => Number(a) < Number(b),
+  lte: (a, b) => Number(a) <= Number(b),
+  is: (a, b) => String(a) === b,
+};
+function matches(row, params) {
+  for (const [column, filter] of params) {
+    if (!(column in row)) continue;
+    const [op, ...rest] = filter.split(".");
+    if (op in OPS && !OPS[op](row[column], rest.join("."))) return false;
+  }
+  return true;
+}
+
 // The fake Supabase: answers one request the way PostgREST and GoTrue would. The theme being checked is what the
 // account has on (equipped_items), so the app puts it on the way it does for a real person.
 export function answer(request, theme) {
@@ -227,6 +249,7 @@ export function answer(request, theme) {
     const table = path.slice("/rest/v1/".length);
     if (request.method() !== "GET") return { json: [] };
     body = table === "equipped_items" ? [{ theme: theme ? `theme-${theme}` : null }] : (TABLES[table] ?? []);
+    body = table === "study_messages" && url.searchParams.has("or") ? [] : body.filter((row) => matches(row, url.searchParams));
   } else {
     return { status: 404, json: {} };
   }

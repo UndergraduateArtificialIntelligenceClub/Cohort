@@ -63,8 +63,8 @@ const VIEWPORTS = {
 
 const SCREENS = [
   { name: "Calendar", path: "/" },
-  // On a laptop the planner is beside the calendar already
-  { name: "Plan", path: "/?view=plan", only: "phone" },
+  // On a laptop the planner is beside the calendar already. The Calendar reads ?view= only as it opens: load it afresh
+  { name: "Plan", path: "/?view=plan", only: "phone", reload: true },
   { name: "Upload", path: "/upload" },
   { name: "Chat", path: `/classmates?conversation=${OPEN_CHAT}` },
   { name: "Locker", path: "/locker" },
@@ -301,7 +301,10 @@ async function checkOne(browser, theme, mode, device) {
 
     for (const screen of SCREENS) {
       if (screen.only && screen.only !== device) continue;
-      if (screen.path !== "/") {
+      if (screen.reload) {
+        await page.goto(ORIGIN + screen.path);
+        await settle(page, loading);
+      } else if (screen.path !== "/") {
         await page.evaluate((path) => {
           history.pushState(null, "", path);
           dispatchEvent(new PopStateEvent("popstate"));
@@ -351,7 +354,7 @@ async function checkOne(browser, theme, mode, device) {
       if (fresh.length) writeFileSync(`${REPORT}/${name}.png`, PNG.sync.write(boxed(PNG.sync.read(shown), fresh.flatMap((b) => b.item.rects))));
     }
   } catch (e) {
-    problems.push({ screen: "-", key: `${label(theme)} ${mode} ${device} crashed`, text: `the check itself failed: ${e.message.split("\n")[0]}` });
+    problems.push({ screen: "-", crashed: true, key: `${label(theme)} ${mode} ${device} crashed`, text: `the check itself failed: ${e.message.split("\n")[0]}` });
   } finally {
     await context.close();
   }
@@ -399,7 +402,12 @@ let next = 0;
 async function worker() {
   while (next < jobs.length) {
     const job = jobs[next++];
-    const result = await checkOne(browser, job.theme, job.mode, job.device);
+    let result = await checkOne(browser, job.theme, job.mode, job.device);
+    // A run that broke (a screenshot timing out on a busy machine) gets one more go before it counts
+    if (result.problems.some((p) => p.crashed)) {
+      result = await checkOne(browser, job.theme, job.mode, job.device);
+      if (!result.problems.some((p) => p.crashed)) notes.add(`${label(job.theme)}: ${job.mode}, ${job.device} needed a second try`);
+    }
     for (const p of result.problems) results.get(job.theme).push({ ...job, ...p });
     for (const n of result.notes) notes.add(`${label(job.theme)}: ${n}`);
     done++;
