@@ -455,15 +455,16 @@ So the meadow can show, the art is printed brighter than the other dark painting
 
 [test_member_numbers_secret_badge.sql](../supabase/scripts/test_member_numbers_secret_badge.sql) checks it (it rolls back, so it doesn't use up numbers or change the code).
 
-**Invite contest:** run [20261230160000_invite_contest.sql](../supabase/migrations/20261230160000_invite_contest.sql) after that, before January 4, 2027. From then on, accepting an invite link records who brought whom. The contest runs January 4 to February 3, 2027 (Edmonton): the **Win** tab and a banner on the calendar show up on the 4th, the tab stays a week after the end with the final board, then goes away (`CONTEST` in `lib/inviteContest.ts` and `invite_contest()` in the migration; change both together). A friend counts when they make a new account during the contest, connect through your link and add their first course. Team accounts (`metrics_admins`) are left off the board. To look at the page before January 4 on a Vercel preview or locally, open `/contest?preview=1` (made-up names; never on mycohort.ca). [test_invite_contest.sql](../supabase/scripts/test_invite_contest.sql) checks it.
+**Invite contest:** run [20261230160000_invite_contest.sql](../supabase/migrations/20261230160000_invite_contest.sql) after that, before January 4, 2027. From then on, accepting an invite link records who brought whom. The contest runs January 4 to February 3, 2027 (Edmonton): the **Win** tab and a banner on the calendar show up on the 4th, the tab stays a week after the end with the final board, then goes away (`CONTEST` in `lib/inviteContest.ts` and `invite_contest()` in the migration; change both together). A friend counts when they make a new account during the contest, connect through your link and add their first course. Accounts made with a "+" address (`ccid+1@ualberta.ca`) never count, since U of A mail delivers every `ccid+anything@` to the same inbox. A friend counts from the moment their first course goes in, written down then (`invite_joins.counted_at`), so giving a personal item a course after the end doesn't count back, and deleting that deadline later doesn't take the invite away. The final standings are saved once when it ends (`invite_contest_final`, by a pg_cron job on February 4 or the first board load after midnight, whichever comes first), so nothing done after the end changes who won. All three are [20270115100000_invite_contest_fair_count.sql](../supabase/migrations/20270115100000_invite_contest_fair_count.sql): run it after the contest migration, also before January 4. Team accounts (`metrics_admins`) are left off the board. To look at the page before January 4 on a Vercel preview or locally, open `/contest?preview=1` (made-up names; never on mycohort.ca). [test_invite_contest.sql](../supabase/scripts/test_invite_contest.sql) checks it.
 
 To contact the winner after the contest, in the SQL Editor:
 
 ```sql
-SELECT c.invites, u.email, c.counted_at
-FROM public.contest_invites((SELECT starts_at FROM public.invite_contest()), (SELECT ends_at FROM public.invite_contest())) c
-JOIN auth.users u ON u.id = c.inviter
-ORDER BY c.invites DESC, c.counted_at
+SELECT public.freeze_invite_contest();  -- true once the final standings are saved (false before the end)
+SELECT f.place, f.invites, u.email, f.counted_at
+FROM public.invite_contest_final f
+JOIN auth.users u ON u.id = f.inviter
+ORDER BY f.place
 LIMIT 10;
 ```
 
