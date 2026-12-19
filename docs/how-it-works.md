@@ -474,6 +474,39 @@ LIMIT 10;
 
 **Names for email signups:** Google gives a name; an email signup only has an email (a U of A one starts with the CCID, which is never shown), so classmates see "Classmate" until they add one. Create account doesn't ask, to keep signing up to email and password. The guided tour's Classmates card asks "What should classmates call you?" instead, optional, and saves it as the account's `full_name`, where Google puts its name (not a display name, so it doesn't start the once-a-week limit). Anyone still without one gets an "Add your name" note on the Classmates tab. Nothing to set up.
 
+## Lock in, share cards and course links
+Three things built to be used with other people, and passed on. To take all of it out of the database again, run [supabase/scripts/undo_lock_in.sql](../supabase/scripts/undo_lock_in.sql) after reverting the frontend.
+
+### Lock in
+The Lock in tab ([frontend/src/pages/LockIn.tsx](../frontend/src/pages/LockIn.tsx), data in [frontend/src/lib/lockIn.ts](../frontend/src/lib/lockIn.ts)): pick a deadline, a course or "Just studying", pick 25, 50, 90 or 120 minutes, and press Lock in. The page becomes a timer; "+25 min" extends it up to 4 hours and End stops it. A small pill with the timer floats over the other pages while it runs ([LockInBar.tsx](../frontend/src/components/LockInBar.tsx)), and the tab shows how many of the people you chat with are locked in right now.
+
+Who sees what is decided in [20270116100000_lock_in.sql](../supabase/migrations/20270116100000_lock_in.sql), and nowhere else:
+- **People you share an active pair chat with** (study buddies and friends) see your first name, picture, the course code and how long you've been at it. Never the deadline, and a personal item shows no course.
+- **Classmates** see a count per course ("6 classmates on CMPUT 204"), only from 2 other people, never who.
+- **"Hide me"** keeps a session away from both, and off the week board and streaks other people see. Your own numbers still count it.
+
+Under the timer is the week: your minutes since Sunday next to the people you chat with, and a streak for each of them (days in a row you both locked in for 10 minutes or more). There's no heartbeat, because a phone face down on a desk stops running the page. The limits keep it honest instead: 10 minutes to 4 hours a session, one at a time, under 5 minutes counts for nothing, at most 12 hours a day count, 20 starts an hour. Lock in pays no coins and no quest or badge counts it, so there's nothing to farm.
+
+Live updates use the per-person channel ([Live updates](#live-updates-chats-the-badge-reactions)): starting, ending or extending a session that isn't hidden sends a `lock_in` ping with no payload to the people who can see it, and their app calls `lock_in_state()` again. A session that runs out by itself pings nobody, so the app sets a timer for the next one to end.
+
+`/lockin?preview=1` shows the page with made-up people on a preview deploy or a local copy (never on mycohort.ca).
+
+**Setup:** run the migration **before** deploying the frontend; until it runs, the Lock in tab says it couldn't load and the rest of the app is unaffected. [supabase/scripts/test_lock_in.sql](../supabase/scripts/test_lock_in.sql) checks it. No Edge Function or secret changes: Lock in sends no pushes yet.
+
+### Share cards
+A story-sized picture of one moment, drawn in the theme the person is wearing ([frontend/src/lib/shareCard.ts](../frontend/src/lib/shareCard.ts)): a finished lock-in, an exam just ticked off, an on-time streak, hell week, the countdown to the last final, and the term so far ([frontend/src/lib/moments.ts](../frontend/src/lib/moments.ts) decides which ones someone has today). They open from the share button on the calendar's term bar and after a lock-in ([ShareCards.tsx](../frontend/src/components/ShareCards.tsx)).
+
+The picture is drawn on a canvas in the browser from the page's own colors, so every theme works without being named, plus the theme's art when it has any (`public/skins/<name>-tall.webp`, else its small `-card.webp` stretched into a wash of color). The text always sits on a solid panel in the theme's surface color, so it's as readable as the app is. Nothing is uploaded. A card only ever carries the person's own numbers and course codes, never a deadline's name and never anyone else. "Add my invite link" (ticked by default, and said in words next to it) sends their friend link with the picture.
+
+### Course links
+`mycohort.ca/c/cmput-174` ([frontend/src/pages/Course.tsx](../frontend/src/pages/Course.tsx), [frontend/src/lib/courseLink.ts](../frontend/src/lib/courseLink.ts)) shows what the course library has for one course to anyone, logged in or not: it's the one page of the app that opens without an account, because it's the link that gets posted in a course Discord. "Add all to my calendar" leads a visitor through signing up and then opens that course's review on the Upload page (the same as "Use" in the library); the course is remembered on the device for two days so it survives email confirmation, the Terms screen and the tour. The link is offered in the popup right after a course is saved, and on each library row.
+
+`public_course()` in [20270116110000_course_links.sql](../supabase/migrations/20270116110000_course_links.sql) is the only thing a logged-out visitor can call. It answers for one exact course code, never lists or searches, and returns the course, the prof's name, each deadline's name, date, time, kind and weight, and the use count: never who shared it, and not the sentences quoted from the syllabus. Only syllabi shared from December 20, 2026 on have a link (`course_links_since()`), because that's when the Terms started saying so; **if this ships later, move that date and `LEGAL_UPDATED` together.** Links carry `?utm_source=course`, so `/admin` counts the signups they bring under Sources.
+
+Every address shows the same link preview (the site's `og.png`), since crawlers don't run the app. A per-course preview ("CMPUT 174 · 23 deadlines") would need a small server function on Vercel; it isn't built.
+
+**Setup:** run the migration before deploying the frontend. [supabase/scripts/test_course_links.sql](../supabase/scripts/test_course_links.sql) checks it.
+
 ## Terms and Privacy
 The Terms of Service and Privacy Policy are [frontend/src/pages/Terms.tsx](../frontend/src/pages/Terms.tsx) and [frontend/src/pages/Privacy.tsx](../frontend/src/pages/Privacy.tsx). They open logged out too, so people can read them before signing up. After login, anyone who hasn't agreed to the current version gets one screen asking them to, before the app opens. That covers new accounts (Google or email) and older ones. It only asks once: later changes to the wording go live on the pages without asking anyone again. Agreements are saved in `terms_acceptances` by the `accept_terms()` function, with the database's time, and users can't change them.
 

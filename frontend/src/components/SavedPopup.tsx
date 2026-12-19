@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { PERSONAL_LABEL } from "../lib/courses";
 import { markAsked, turnOnNotifications, usePushStatus, wasAsked } from "../lib/notifications";
-import { IconBell, IconCheck, IconPlus } from "./Icons";
+import { shareCourse } from "../lib/courseLink";
+import { IconBell, IconCheck, IconPlus, IconShare } from "./Icons";
 import InstallSteps from "./InstallSteps";
 import Sheet from "./Sheet";
 
@@ -11,6 +12,8 @@ export type SavedSummary = {
   added: number; // how many deadlines were new (ones already on the calendar are skipped when saving)
   newIds?: string[]; // which ones, so they can drop onto the calendar one by one (Calendar.tsx)
   note: string | null; // why it isn't in the course library, when that needs saying (lib/library.ts)
+  // The saved courses the library has, so their links can be sent to the class (lib/courseLink.ts)
+  inLibrary?: string[];
 };
 
 type Props = {
@@ -82,6 +85,17 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
   }
 
   const { added, note } = saved;
+  // The moment to pass it on: they've just put a course in, and the rest of the class still has to
+  const toShare = (saved.inLibrary ?? []).slice(0, 3);
+  const [shareNote, setShareNote] = useState("");
+  async function sendToClass(course: string) {
+    setShareNote("");
+    try {
+      if ((await shareCourse(course)) === "copied") setShareNote(`${course} link copied. Paste it in your class group chat.`);
+    } catch (e) {
+      setShareNote((e as Error).message);
+    }
+  }
   const counted = useCountUp(added);
   return (
     <Sheet title={heading(saved)} onClose={onClose}>
@@ -97,6 +111,28 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
         Add your next course?
       </p>
       {note && <p className="muted mt-2 text-sm">{note}</p>}
+
+      {toShare.length > 0 && (
+        <div className="saved-share" role="region" aria-label="Send it to your class">
+          <p className="font-medium">Your class needs these dates too.</p>
+          <p className="muted text-sm">
+            Send the link and anyone in {toShare.length === 1 ? toShare[0] : "the course"} gets every deadline in one tap. No
+            typing, no syllabus hunting.
+          </p>
+          <div className="saved-share-actions">
+            {toShare.map((course) => (
+              <button key={course} type="button" className="btn btn-sm" onClick={() => sendToClass(course)}>
+                <IconShare size={14} /> Send {course}
+              </button>
+            ))}
+          </div>
+          {shareNote && (
+            <p className="muted mt-1 text-sm" role="status">
+              {shareNote}
+            </p>
+          )}
+        </div>
+      )}
 
       {asking && (status === "off" || status === "install-first") && (
         <div className="notice notice-info mt-4" role="region" aria-label="Reminders">

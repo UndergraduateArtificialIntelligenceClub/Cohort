@@ -47,6 +47,10 @@ function Privacy() {
           them) and whether you're going to ones others plan.
         </li>
         <li>
+          <strong>Lock in:</strong> each study session you time: when it started and ended, the course or deadline
+          you picked for it, and whether you hid it.
+        </li>
+        <li>
           <strong>Locker:</strong> your coins and what earned them, your badges, quests, what you buy in the shop and
           what you're wearing. Coins can't be bought with money.
         </li>
@@ -100,6 +104,13 @@ function Privacy() {
           it. If someone reports a mistake on it, you see their message but not who sent it.
         </li>
         <li>
+          <strong>Course links:</strong> a course in the library has a link (like mycohort.ca/c/cmput-174) that
+          anyone can open, with or without a Cohort account. It shows the course, the instructor's name, each
+          deadline's name, date, time, kind and weight, and how many people use it. Never who shared it, and not the
+          sentences from the syllabus. Only syllabi shared from December 20, 2026 on have one, and it stops working
+          when the course leaves the library.
+        </li>
+        <li>
           <strong>Date changes:</strong> if you add a course from the library and later move one of its dates, or
           type in its final exam's date, classmates who added the same course can be told that some classmates did,
           and which day. They see how many (never fewer than 2), never who.
@@ -129,6 +140,21 @@ function Privacy() {
           shown to everyone logged in to Cohort, with their first name (or display name), emoji picture and how many
           friends they brought. Never a photo or email. Everyone sees their own count and place. To reach the winner,
           the Cohort team uses their U of A email.
+        </li>
+        <li>
+          <strong>Lock in:</strong> while a study session you started is running, the people you have a study buddy
+          or friend chat with see your first name, your picture, the course code and how long you've been at it.
+          They never see which deadline it's for, and a personal item shows no course at all. They also see your
+          total time this week next to theirs, and how many days in a row you've both locked in. Classmates in the
+          same course who you don't chat with only see a count ("6 classmates are locked in on CMPUT 204"), never
+          fewer than 2, never who. Tick "Hide me" before you start and nobody sees that session or has it counted
+          anywhere. Someone stops seeing any of this once your chat with them ends.
+        </li>
+        <li>
+          <strong>Share cards:</strong> a picture you can make of your own numbers (a study session, a streak, your
+          heaviest week), with your course codes and never a deadline's name. It's made on your device and nobody
+          sees it unless you share it yourself. If you leave "Add my invite link" ticked, your invite link is sent
+          with it.
         </li>
         <li>
           <strong>Study groups:</strong> if you're invited to one, you see who invited you, the course and the

@@ -1,0 +1,743 @@
+/* Lock in (pages/LockIn.tsx), course links (pages/Course.tsx) and the share sheet (components/ShareCards.tsx).
+   Loaded with those, not with the app, so they cost nothing on the calendar. Everything is built from the app's
+   own tokens (--surface, --ink, --accent...), so each theme from the shop restyles these pages without knowing
+   them. In the components layer, like the rest of the app, so a theme's own rules still win. */
+@layer components {
+  .lock-page,
+  .course-page {
+    max-width: 760px;
+  }
+
+  .lock-preview {
+    margin-bottom: 16px;
+    padding: 8px 12px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+
+  /* ---------- The start panel, the timer and "Session complete" share one card ---------- */
+  .lock-start,
+  .lock-focus,
+  .lock-done,
+  .course-hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 28px 24px 24px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+      radial-gradient(80% 80% at 0% 100%, color-mix(in srgb, var(--accent-glow) 16%, transparent), transparent 60%),
+      var(--surface);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .lock-title,
+  .course-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: clamp(34px, 8vw, 52px);
+    font-weight: 750;
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+  }
+
+  .lock-title-pop {
+    color: var(--accent);
+  }
+
+  /* "Ria and Omar are locked in right now", at the top of the start panel */
+  .lock-now {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 8px;
+    margin: 0;
+    padding: 5px 12px 5px 10px;
+    border-radius: 999px;
+    background: var(--accent-subtle);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .lock-now .lock-faces .avatar {
+    box-shadow: 0 0 0 2px var(--accent-subtle);
+  }
+
+  .lock-picks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .lock-pick {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color var(--duration) var(--ease),
+      background var(--duration) var(--ease);
+  }
+
+  .lock-pick:hover {
+    border-color: var(--border-hover);
+  }
+
+  .lock-pick[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-subtle);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  .lock-pick-main {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lock-pick-meta {
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+
+  .lock-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .lock-lengths {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .lock-length {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+    cursor: pointer;
+    transition:
+      background var(--duration) var(--ease),
+      color var(--duration) var(--ease),
+      transform var(--duration) var(--ease);
+  }
+
+  .lock-length:active {
+    transform: scale(0.97);
+  }
+
+  .lock-length b {
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .lock-length small {
+    color: var(--ink-2);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .lock-length[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .lock-length[aria-pressed="true"] small {
+    color: inherit;
+  }
+
+  .lock-go {
+    width: 100%;
+    height: 56px;
+    font-size: 17px;
+  }
+
+  .lock-hide {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-2);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .lock-hide input,
+  .share-invite input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+  }
+
+  /* ---------- The timer ---------- */
+  .lock-focus {
+    align-items: center;
+    padding-top: 32px;
+    text-align: center;
+  }
+
+  .lock-ring {
+    position: relative;
+    width: min(74vw, 320px);
+    aspect-ratio: 1;
+  }
+
+  /* A slow glow behind the ring, so the page looks alive from across a desk. One layer, opacity only. */
+  .lock-ring::before {
+    content: "";
+    position: absolute;
+    inset: 8%;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent-glow) 34%, transparent), transparent 70%);
+    animation: lock-breathe 4.8s ease-in-out infinite;
+  }
+
+  .lock-ring svg {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .lock-ring-track,
+  .lock-ring-fill {
+    fill: none;
+    stroke-width: 10;
+  }
+
+  .lock-ring-track {
+    stroke: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+
+  .lock-ring-fill {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear;
+  }
+
+  .lock-ring-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .lock-clock {
+    font-family: var(--font-heading);
+    font-size: clamp(46px, 14vw, 68px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.045em;
+    line-height: 1;
+  }
+
+  .lock-subject {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  .lock-with {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .lock-faces {
+    display: inline-flex;
+  }
+
+  .lock-faces > * + * {
+    margin-left: -8px;
+  }
+
+  .lock-faces .avatar {
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  .lock-focus-actions,
+  .lock-done-actions,
+  .course-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .lock-focus-actions {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .lock-focus-actions .btn {
+    flex: 1 1 0;
+    max-width: 220px;
+  }
+
+  .lock-done-line {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  .lock-done-actions .btn-primary,
+  .course-actions .btn-primary {
+    flex: 1 1 auto;
+  }
+
+  /* ---------- Who's at it, and the week ---------- */
+  .lock-section {
+    margin-top: 28px;
+  }
+
+  .lock-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 30px;
+    margin-bottom: 10px;
+  }
+
+  .lock-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .lock-dot,
+  .lock-bar-dot {
+    position: relative;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-glow);
+  }
+
+  .lock-dot::after,
+  .lock-bar-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--accent-glow);
+    animation: lock-ping 2s var(--ease) infinite;
+  }
+
+  .lock-empty {
+    margin: 0;
+    padding: 4px 0 6px;
+  }
+
+  .lock-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lock-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .lock-face {
+    position: relative;
+    display: inline-flex;
+  }
+
+  /* The green dot on someone who's locked in right now */
+  .lock-row.is-live .lock-face::after {
+    content: "";
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 11px;
+    height: 11px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--accent-glow);
+  }
+
+  .lock-name {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .lock-name:hover {
+    text-decoration: underline;
+  }
+
+  .lock-streak {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 18px;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 9px;
+    background: var(--warn-subtle);
+    color: var(--warn);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    vertical-align: 1px;
+  }
+
+  .lock-courses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lock-course {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: var(--accent-subtle);
+    font-size: 13px;
+  }
+
+  .lock-course svg {
+    color: var(--accent);
+  }
+
+  .lock-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+
+  .lock-stats > div {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .lock-stats dt {
+    color: var(--ink-3);
+    font: 500 11px / 1 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .lock-stats dd {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 8px 0 0;
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .lock-flame {
+    color: var(--warn);
+  }
+
+  /* A row on the week board: its bar is how its hours compare with the top of the board */
+  .lock-rank {
+    grid-template-columns: 22px auto minmax(0, 1fr) auto;
+  }
+
+  .lock-rank::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: calc(var(--share, 0) * 100%);
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+    pointer-events: none;
+  }
+
+  .lock-rank > * {
+    position: relative;
+  }
+
+  .lock-rank.is-me {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  .lock-place {
+    color: var(--ink-2);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .lock-rank-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lock-rank-time {
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lock-invite {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 16px 18px;
+    border-radius: var(--radius-lg);
+    background: var(--accent-subtle);
+  }
+
+  .lock-invite p {
+    margin: 0;
+  }
+
+  .lock-more {
+    margin-top: 8px;
+  }
+
+  .lock-fine {
+    margin: 24px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* ---------- A course link's page ---------- */
+  .course-title {
+    font-size: clamp(42px, 12vw, 76px);
+    letter-spacing: -0.05em;
+  }
+
+  .course-lede {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 17px;
+  }
+
+  .course-lede strong {
+    color: var(--ink);
+  }
+
+  .course-month {
+    margin-top: 26px;
+  }
+
+  .course-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .course-row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  /* Already past: still listed, since the calendar takes the whole course. Quieter, never faint. */
+  .course-row.is-past {
+    background: transparent;
+  }
+
+  .course-row.is-past .row-title,
+  .course-row.is-past .course-date b {
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+
+  .course-date {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .course-date b {
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .course-date small {
+    color: var(--ink-2);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .course-why {
+    display: grid;
+    gap: 8px;
+    margin-top: 28px;
+  }
+
+  .course-why > div {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--subtle);
+  }
+
+  .course-why svg {
+    margin-top: 2px;
+    color: var(--accent);
+  }
+
+  .course-why p {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+
+  .course-why b {
+    color: var(--ink);
+  }
+
+  @media (min-width: 720px) {
+    .course-why {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* ---------- The share sheet ---------- */
+  .share-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .share-stage {
+    display: grid;
+    place-items: center;
+  }
+
+  /* The card at story shape, as tall as the sheet has room for */
+  .share-preview {
+    display: block;
+    width: auto;
+    height: min(50vh, 460px);
+    aspect-ratio: 9 / 16;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow-float);
+    object-fit: cover;
+  }
+
+  .share-invite {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .share-invite input {
+    margin-top: 2px;
+  }
+
+  .share-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-top: 14px;
+  }
+}
+
+@keyframes lock-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes lock-ping {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lock-ring::before,
+  .lock-dot::after,
+  .lock-bar-dot::after {
+    animation: none;
+  }
+
+  .lock-ring-fill {
+    transition: none;
+  }
+}

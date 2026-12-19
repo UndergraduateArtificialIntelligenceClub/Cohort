@@ -1,8 +1,10 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Deadline } from "../types";
 import { courseLabel } from "../lib/courses";
 import { streakOf, termProgress } from "../lib/rewards";
-import { IconBolt } from "./Icons";
+import { momentsFrom } from "../lib/moments";
+import { IconBolt, IconShare } from "./Icons";
+import ShareCards from "./ShareCards";
 
 // The term bar: one bar per school deadline this term (personal items aren't counted), filled in its course color
 // once ticked, with the on-time streak next to it. At the top of the calendar sidebar, and of the list on phones.
@@ -28,10 +30,13 @@ function barOrder(items: Deadline[]): Deadline[] {
 }
 
 function TermProgress({ deadlines, courseColors, today, justDone }: Props) {
+  const [sharing, setSharing] = useState(false);
   const progress = termProgress(deadlines, today);
   if (!progress) return null;
   const streak = streakOf(deadlines, today).current;
   const { items, done, term } = progress;
+  // The cards there are to share right now (lib/moments.ts): a streak, hell week, an exam just cleared...
+  const moments = sharing ? momentsFrom(deadlines, today) : [];
 
   return (
     <section className="term" aria-label={`${term.label}: ${done} of ${items.length} deadlines done`}>
@@ -49,6 +54,11 @@ function TermProgress({ deadlines, courseColors, today, justDone }: Props) {
             {streak} in a row
           </span>
         )}
+        {done > 0 && (
+          <button type="button" className="icon-btn term-share" aria-label="Share a card of your term" title="Share a card" onClick={() => setSharing(true)}>
+            <IconShare size={15} />
+          </button>
+        )}
       </div>
       {/* Lots of deadlines (30 weekly quizzes) need thinner gaps to fit */}
       <div className={`term-bar${items.length > 50 ? " is-dense" : ""}`} aria-hidden="true">
@@ -60,6 +70,7 @@ function TermProgress({ deadlines, courseColors, today, justDone }: Props) {
           />
         ))}
       </div>
+      {sharing && moments.length > 0 && <ShareCards cards={moments} onClose={() => setSharing(false)} />}
     </section>
   );
 }

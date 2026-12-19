@@ -1,10 +1,11 @@
 import AddToToday from "./AddToToday";
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router";
 import type { Deadline } from "../types";
 import { courseLabel, itemName } from "../lib/courses";
 import { lateThisTerm, loadDismissed, saveDismissed } from "../lib/finishAsk";
 import { bySchedule, courseCount, daysUntil, longDate, makeForecast, makePlan, weekLabel, whenLabel } from "../lib/planner";
-import { IconCheck, IconChevronRight } from "./Icons";
+import { IconCheck, IconChevronRight, IconTimer } from "./Icons";
 
 // The calendar on phones (Calendar.tsx shows this in List view): the same Next up, Did you finish? and
 // hell week as the desktop sidebar (CalendarSidebar.tsx), then every upcoming deadline grouped by day.
@@ -207,6 +208,12 @@ function AgendaList({
                   <IconCheck />
                   Mark done
                 </button>
+              )}
+              {/* Start the timer on it (pages/LockIn.tsx) */}
+              {hero.id && (
+                <Link to={`/lockin?on=${hero.id}`} className="btn btn-lg btn-icon" aria-label={`Lock in on ${itemName(hero)}`} title="Lock in on this">
+                  <IconTimer size={18} />
+                </Link>
               )}
               <button type="button" className="btn btn-lg" onClick={() => onOpen(hero)}>
                 Details

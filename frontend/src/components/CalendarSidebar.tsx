@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { Deadline } from "../types";
 import { courseLabel, itemName } from "../lib/courses";
 import { buddyLink } from "../lib/studyBuddy";
-import { dayLabel, fullDate, isSatExam, longDate, makeAgenda, timeLabel } from "../lib/planner";
+import { dayLabel, daysUntil, fullDate, isSatExam, longDate, makeAgenda, timeLabel } from "../lib/planner";
 import { lateThisTerm, loadDismissed } from "../lib/finishAsk";
 import AddToToday from "./AddToToday";
 import { IconCheck } from "./Icons";
@@ -114,6 +114,12 @@ function CalendarSidebar({
           {d.weight != null && <span className={isHeavy(d) ? "side-heavy" : undefined}>{d.weight}% of grade</span>}
           {!ticked && <AddToToday deadline={d} />}
         </p>
+        {/* Due today or tomorrow: one tap to start the timer on it (pages/LockIn.tsx) */}
+        {!ticked && d.id && d.course !== null && daysUntil(d.date, today) >= 0 && daysUntil(d.date, today) <= 1 && (
+          <Link to={`/lockin?on=${d.id}`} className="side-buddy side-lock">
+            Lock in on this →
+          </Link>
+        )}
         {/* Heavy ones are where a study partner helps most. The link lands on this course's row. */}
         {isHeavy(d) && !d.done && d.course !== null && (
           <Link to={buddyLink(d.course)} className="side-buddy">

@@ -66,6 +66,9 @@ const SCREENS = [
   // On a laptop the planner is beside the calendar already. The Calendar reads ?view= only as it opens: load it afresh
   { name: "Plan", path: "/?view=plan", only: "phone", reload: true },
   { name: "Upload", path: "/upload" },
+  { name: "Lock in", path: "/lockin" },
+  // What a course link opens (the same page a logged-out visitor sees, minus its own top bar)
+  { name: "Course", path: "/c/cmput-174" },
   { name: "Chat", path: `/classmates?conversation=${OPEN_CHAT}` },
   { name: "Locker", path: "/locker" },
   { name: "Shop", path: "/shop" },

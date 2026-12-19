@@ -18,7 +18,9 @@ import Footer from "./components/Footer";
 import Glider from "./components/Glider";
 import StudyBuddyBadge from "./components/StudyBuddyBadge";
 import UploadBadge from "./components/UploadBadge";
-import { IconBell, IconCalendar, IconGift, IconSearch, IconTrophy, IconUpload, IconUsers, Logo } from "./components/Icons";
+import { IconBell, IconCalendar, IconGift, IconSearch, IconTimer, IconTrophy, IconUpload, IconUsers, Logo } from "./components/Icons";
+import LockInBar from "./components/LockInBar";
+import { forgetLockIn, useLockIn } from "./lib/lockIn";
 import CoinPill from "./components/CoinPill";
 import { useLook } from "./lib/shop";
 import NotificationListener from "./components/NotificationListener";
@@ -56,7 +58,10 @@ const loadCalendar = () => import("./pages/Calendar");
 const Calendar = lazyPage(loadCalendar);
 const loadContest = () => import("./pages/Contest");
 const Contest = lazyPage(loadContest);
+const Course = lazyPage(() => import("./pages/Course"));
 const Invite = lazyPage(() => import("./pages/Invite"));
+const loadLockIn = () => import("./pages/LockIn");
+const LockIn = lazyPage(loadLockIn);
 const NotFound = lazyPage(() => import("./pages/NotFound"));
 const Privacy = lazyPage(() => import("./pages/Privacy"));
 const ReportBug = lazyPage(() => import("./pages/ReportBug"));
@@ -83,6 +88,8 @@ rememberSource();
 const links = [
   { to: "/", label: "Calendar", icon: IconCalendar, load: loadCalendar },
   { to: "/upload", label: "Upload", icon: IconUpload, load: loadUpload },
+  // Study with a timer running, where the people you chat with can see you're at it (pages/LockIn.tsx)
+  { to: "/lockin", label: "Lock in", icon: IconTimer, load: loadLockIn },
   { to: "/classmates", label: "Classmates", icon: IconUsers, load: loadStudyBuddy },
   // Coins, quests, badges and the shop (Cohort 2). Called the Locker, not "Rewards", which sounded like a
   // gambling app; the page file is still pages/Rewards.tsx.
@@ -117,6 +124,9 @@ function App() {
   const [termsAttempt, setTermsAttempt] = useState(0);
   const userId = session?.user.id;
   const unread = useUnreadCount(userId);
+  // Who's locked in (lib/lockIn.ts): the count on the Lock in tab, and the floating timer while I am
+  const lockIn = useLockIn(userId).state;
+  const lockedInNow = lockIn?.live.length ?? 0;
   const tour = useTour();
   const touring = tour !== null;
   // The tour visits these pages one after another: have their code ready, so each step doesn't wait on a download
@@ -131,6 +141,7 @@ function App() {
     if (tourUser.current === userId) return;
     tourUser.current = userId;
     stopTour();
+    forgetLockIn();
   }, [userId]);
   const termsStatus = userId && terms?.userId === userId ? terms.status : null;
 
@@ -195,6 +206,7 @@ function App() {
     return (
       <OutsideApp
         homeLabel="Sign in"
+        courseLinks
         home={
           <>
             <Login />
@@ -282,6 +294,7 @@ function App() {
                 {link.label}
                 {link.to === "/classmates" && <StudyBuddyBadge count={unread} />}
                 {link.to === "/upload" && <UploadBadge />}
+                {link.to === "/lockin" && <LiveBadge count={lockedInNow} />}
               </TabLink>
             ))}
           </div>
@@ -317,7 +330,7 @@ function App() {
       {notificationsOpen && <NotificationSettings onClose={() => setNotificationsOpen(false)} />}
       {session && searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
       {/* Phones: the pages as tabs along the bottom, where thumbs reach (hidden on desktop in index.css) */}
-      <nav className={`bottom-tabs${contestTabShown() ? " has-5" : ""}`} aria-label="Pages">
+      <nav className={`bottom-tabs has-${tabLinks().length}`} aria-label="Pages">
         <Glider className="btab-glider" selector="a.active" />
         {tabLinks().map(({ to, label, icon: Icon, load }) => (
           <TabLink key={to} to={to} end className="btab" onTouchStart={preload(load)}>
@@ -325,9 +338,11 @@ function App() {
             {label}
             {to === "/classmates" && <StudyBuddyBadge count={unread} />}
             {to === "/upload" && <UploadBadge />}
+            {to === "/lockin" && <LiveBadge count={lockedInNow} />}
           </TabLink>
         ))}
       </nav>
+      {session && <LockInBar state={lockIn} />}
       {/* Only the page waits for its code, or crashes; the nav and tabs stay put */}
       <PageSlot>
         <PageErrorBoundary>
@@ -336,6 +351,7 @@ function App() {
               <Route path="/" element={<Calendar />} />
               <Route path="/upload" element={<Upload />} />
               <Route path="/classmates" element={<StudyBuddy key={userId} userId={userId} />} />
+              <Route path="/lockin" element={<LockIn key={userId} userId={userId} />} />
               <Route path="/locker" element={<Rewards key={userId} />} />
               {/* Not a tab: the shop, opened from the Coins sheet, the Locker, the account menu and search. The
                   Locker tab stays lit while it's open. */}
@@ -353,6 +369,8 @@ function App() {
               {/* Not a tab: a friend's invite link or scanned QR code (lib/friends.ts). Logged out, the login page
                   keeps this address, so it opens after signing in or up. */}
               <Route path="/i/:code" element={<Invite key={userId} />} />
+              {/* Not a tab: a course link (lib/courseLink.ts). The one page that also opens logged out (OutsideApp). */}
+              <Route path="/c/:course" element={<Course signedIn />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/report-bug" element={<ReportBug />} />
@@ -374,6 +392,17 @@ function App() {
       {/* Small Terms and Privacy links at the bottom of every page, so they're always reachable (#61) */}
       <Footer inApp />
     </BrowserRouter>
+  );
+}
+
+// How many of the people I chat with are locked in right now, on the Lock in tab: the reason to open it
+function LiveBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span className="live-badge">
+      {count}
+      <span className="sr-only"> locked in now</span>
+    </span>
   );
 }
 
@@ -428,6 +457,7 @@ function AppPages({ children }: { children: ReactNode }) {
   useEffect(() => {
     const timer = setTimeout(() => {
       preload(loadUpload)();
+      preload(loadLockIn)();
       preload(loadStudyBuddy)();
       // And the course library, so the Upload page can draw it with everything else instead of a moment later
       if (supabaseConfigured) preload(loadLibrary)();
@@ -487,7 +517,8 @@ function TermsCheckFailed({ email, onRetry }: { email: string | undefined; onRet
 // Before the app opens (logged out, or not agreed to the Terms yet): no app nav, just `home` and the Terms and
 // Privacy pages, which have to be readable before signing up or agreeing. Any other address shows `home`, and
 // keeps that address, so it opens once they're in.
-function OutsideApp({ home, homeLabel }: { home: ReactNode; homeLabel: string }) {
+// courseLinks: a course link (/c/cmput-174) shows the course instead, until they press its button to join.
+function OutsideApp({ home, homeLabel, courseLinks = false }: { home: ReactNode; homeLabel: string; courseLinks?: boolean }) {
   return (
     <BrowserRouter>
       {/* A full-height column, so the footer (margin-top: auto) sits at the bottom of short pages */}
@@ -495,10 +526,24 @@ function OutsideApp({ home, homeLabel }: { home: ReactNode; homeLabel: string })
         <Routes>
           <Route path="/terms" element={<LegalShell homeLabel={homeLabel}><Terms /></LegalShell>} />
           <Route path="/privacy" element={<LegalShell homeLabel={homeLabel}><Privacy /></LegalShell>} />
+          {courseLinks && <Route path="/c/:course" element={<CourseGate home={home} />} />}
           <Route path="*" element={home} />
         </Routes>
       </div>
     </BrowserRouter>
+  );
+}
+
+// A course link opened logged out: the course's deadlines (pages/Course.tsx), then the login page at the same
+// address once they press Add or Sign in, so the course is what opens after they're in.
+function CourseGate({ home }: { home: ReactNode }) {
+  const [joining, setJoining] = useState(false);
+  if (joining) return home;
+  return (
+    <PageLoader>
+      <Course signedIn={false} onJoin={() => setJoining(true)} />
+      <Footer />
+    </PageLoader>
   );
 }
 
