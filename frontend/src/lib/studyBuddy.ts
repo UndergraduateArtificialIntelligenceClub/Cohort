@@ -476,7 +476,8 @@ export function subscribeStudyMessages(
   });
   const stop = listenLive(userId, (ping) => {
     if (ping.kind === "connected") onConnected(ping.after);
-    else if (ping.kind === "refresh" || ping.conversationId !== conversationId) return;
+    // Not about a message: the inbox's, or Lock in's (lib/lockIn.ts)
+    else if (ping.kind === "refresh" || ping.kind === "lock_in" || ping.conversationId !== conversationId) return;
     else if (ping.kind === "message") onMessage();
     else if (ping.kind === "message_changed") changed.ask([ping.messageId]);
   });

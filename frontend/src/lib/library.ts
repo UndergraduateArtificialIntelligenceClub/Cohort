@@ -53,7 +53,7 @@ export async function myEntries(): Promise<Set<string>> {
 }
 
 // Anyone can write any JSON into a shared row, so only keep entries that look like real deadlines
-function cleanDeadlines(raw: unknown, course: string): Deadline[] {
+export function cleanDeadlines(raw: unknown, course: string): Deadline[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((d) => {
     if (typeof d !== "object" || d === null) return [];

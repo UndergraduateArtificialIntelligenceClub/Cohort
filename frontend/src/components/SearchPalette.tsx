@@ -22,8 +22,7 @@ import {
   IconTrophy,
   IconUpload,
   IconUserCircle,
-  IconUsers,
-} from "./Icons";
+  IconUsers, IconTimer } from "./Icons";
 
 // Search (⌘K / Ctrl+K from lib/useSearchShortcut.ts, or the search button in the top bar): find a deadline, go to a page, or add a deadline by
 // typing it ("cmput 174 quiz 4 fri 2pm"). The rules are in lib/search.ts. App.tsx owns whether it's open; the
@@ -47,6 +46,7 @@ const PAGES: Page[] = [
   { label: "Day planner", to: "/?view=plan", icon: <IconListCheck size={16} />, keywords: "plan today later to do todo list", searchOnly: true },
   { label: "Classmates", to: "/classmates", icon: <IconUsers size={16} />, keywords: "study buddy chat friends match group" },
   { label: "Friends", to: "/classmates", icon: <IconQr size={16} />, keywords: "add friend invite link qr code scan", searchOnly: true },
+  { label: "Lock in", to: "/lockin", icon: <IconTimer size={16} />, keywords: "study timer focus session friends locked in streak leaderboard pomodoro" },
   { label: "Locker", to: "/locker", icon: <IconTrophy size={16} />, keywords: "rewards inventory items owned wear badges looks" },
   // The Coins sheet opens over whatever page is showing (App.tsx reads ?coins=)
   { label: "Quests", to: "?coins=quests", icon: <IconTrophy size={16} />, keywords: "weekly starter challenges earn coins rewards claim", searchOnly: true },

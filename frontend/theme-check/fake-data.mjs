@@ -197,8 +197,40 @@ const TABLES = {
   notification_settings: [],
 };
 
+// The Lock in tab (lock_in_state()): two people at it now, a classmate count, and a week board with a streak
+const person = (name, emoji, color) => ({ name, emoji, color, photo: null });
+const LOCK_IN = {
+  now: new Date().toISOString(),
+  mine: null,
+  last: null,
+  live: [
+    { ...person("Ria", "🦊", 4), course: "CMPUT 174", started_at: ago(0.7), ends_at: ago(-0.8), conversation_id: 11, streak: 4 },
+    { ...person("Omar", null, 7), course: null, started_at: ago(0.3), ends_at: ago(-0.5), conversation_id: 12, streak: 0 },
+  ],
+  courses: [{ course: "MATH 125", count: 6 }],
+  board: [
+    { ...person("Ria", "🦊", 4), minutes: 505, me: false, streak: 4, live: true },
+    { ...person("You", null, 2), minutes: 340, me: true, streak: 0, live: false },
+    { ...person("Omar", null, 7), minutes: 95, me: false, streak: 0, live: true },
+  ],
+  friends: 2,
+  my: { today: 50, week: 340, streak: 3, sessions: 12 },
+};
+
+// A course link's page (public_course()): the library's entry for one course
+const PUBLIC_COURSE = {
+  course: "CMPUT 174",
+  instructor: "Dr. Example",
+  classmates: 41,
+  sections: 1,
+  updated_at: ago(30),
+  deadlines: DEADLINES.filter((d) => d.course === "CMPUT 174").map(({ title, date, time, category, weight }) => ({ title, date, time, category, weight })),
+};
+
 // POST /rest/v1/rpc/<name>
 const RPCS = {
+  lock_in_state: LOCK_IN,
+  public_course: PUBLIC_COURSE,
   my_coins: 340,
   my_member_number: 42,
   my_quests: QUESTS,

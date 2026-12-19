@@ -15,6 +15,8 @@ import { supabase } from "./supabase";
 export type LivePing =
   // Your chats or invitations changed: reload the inbox
   | { kind: "refresh" }
+  // Someone you chat with started, ended or extended a lock-in (lib/lockIn.ts): ask who's locked in again
+  | { kind: "lock_in" }
   // A message was sent, edited or deleted, or a reaction on it changed
   | { kind: "message" | "message_changed" | "reaction"; conversationId: number; messageId: number }
   // Listening started. after: "first", the first time since you started listening (something may have changed
@@ -50,6 +52,7 @@ function emit(ping: LivePing) {
 
 function toPing(event: string, payload: unknown): LivePing | null {
   if (event === "refresh") return { kind: "refresh" };
+  if (event === "lock_in") return { kind: "lock_in" };
   if (event !== "message" && event !== "message_changed" && event !== "reaction") return null;
   const ids = payload as { conversation_id?: unknown; message_id?: unknown } | null;
   if (typeof ids?.conversation_id !== "number" || typeof ids.message_id !== "number") return null;

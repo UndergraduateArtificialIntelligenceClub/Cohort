@@ -11847,3 +11847,107 @@ em-emoji-picker {
     0 0 3px rgba(0, 200, 90, 0.55),
     0 0 10px rgba(0, 200, 90, 0.35);
 }
+
+/* =========================================================
+   Lock in, outside its page (the page's own styles are pages/lockin.css): the count on its tab, the floating timer
+   while a session runs (components/LockInBar.tsx), and room for its tab on phones. Outside any layer, like the
+   contest's fifth tab above, so the tab count wins over the phone tab bar's four columns.
+   ========================================================= */
+.bottom-tabs.has-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* Six tabs while the invite contest's is up: the names need a little less room each */
+.bottom-tabs.has-6 .btab {
+  font-size: 10px;
+  letter-spacing: -0.02em;
+}
+
+.bottom-tabs.has-6 .btab-glider::before {
+  width: 44px;
+}
+
+/* How many of the people you chat with are locked in right now. Green, not the unread count's red: it's an
+   invitation, not something waiting on you. */
+.live-badge {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.btab .live-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+}
+
+.lock-bar {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 28px);
+  z-index: 29;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  animation: rise-in 240ms var(--ease);
+}
+
+.lock-bar svg {
+  color: var(--accent);
+}
+
+.lock-bar-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.lock-bar-what {
+  max-width: 120px;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Send it to your class" in the popup after a course is saved (components/SavedPopup.tsx) */
+.saved-share {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-subtle);
+}
+
+.saved-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* The share button on the term bar (components/TermProgress.tsx): the count takes the room, so the streak and the
+   button sit together on the right */
+.term-head .term-count {
+  flex: 1;
+}
+
+.term-share {
+  width: 26px;
+  height: 26px;
+  margin: -2px -4px -2px 0;
+}

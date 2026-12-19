@@ -17,7 +17,8 @@ import {
 } from "../lib/library";
 import { useIsPhone } from "../lib/useIsPhone";
 import ConfirmDialog from "./ConfirmDialog";
-import { IconCheck, IconChevronRight, IconPlus, IconSearch, IconTrash, IconUsers } from "./Icons";
+import { IconCheck, IconChevronRight, IconPlus, IconSearch, IconShare, IconTrash, IconUsers } from "./Icons";
+import { shareCourse } from "../lib/courseLink";
 
 // Course library search on the upload page: issue #66
 // Find a syllabus a classmate already parsed and review its deadlines instead of uploading your own.
@@ -52,6 +53,8 @@ function SharedLibrary({ disabled, onUse }: Props) {
   const [busy, setBusy] = useState(false);
   // The entry being asked about before it's removed (#42): classmates use it, and it can't be undone
   const [stopping, setStopping] = useState<SharedSyllabus | null>(null);
+  // The entry whose link was just copied (computers have no share sheet): its button shows a tick
+  const [linkCopied, setLinkCopied] = useState<string | null>(null);
   // Phones: one row that folds away when tapped. Open when the page opens, since checking whether a classmate
   // already added your course is the quickest way to get its deadlines.
   const isPhone = useIsPhone();
@@ -235,6 +238,20 @@ function SharedLibrary({ disabled, onUse }: Props) {
                       {myReport ? "Edit report" : "Report a mistake"}
                     </button>
                   )}
+                  {/* The course's link (lib/courseLink.ts), to drop in the class group chat */}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Send ${s.course}'s link to your class`}
+                    title="Send to your class"
+                    onClick={() =>
+                      shareCourse(s.course)
+                        .then((how) => how === "copied" && setLinkCopied(s.id))
+                        .catch((e: Error) => setError(e.message))
+                    }
+                  >
+                    {linkCopied === s.id ? <IconCheck /> : <IconShare />}
+                  </button>
                   {added ? (
                     <button type="button" disabled className="btn btn-sm" title="Already on your calendar">
                       <IconCheck size={14} /> Added
