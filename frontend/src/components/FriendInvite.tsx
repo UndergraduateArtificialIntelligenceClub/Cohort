@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { encode } from "uqr";
 import { inviteUrl, myInviteCode } from "../lib/friends";
 import { APP_NAME } from "../lib/config";
+import { hasShareSheet, openShareSheet } from "../lib/share";
 import ConfirmDialog from "./ConfirmDialog";
 import { IconCopy, IconScan, IconShare } from "./Icons";
 import QrScanner from "./QrScanner";
@@ -39,7 +40,8 @@ function FriendInvite({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState("");
   const url = code ? inviteUrl(code) : "";
-  const canShare = typeof navigator.share === "function";
+  // Only where there's a share sheet worth opening (lib/share.ts): on a computer the link and Copy are right here
+  const canShare = hasShareSheet();
 
   useEffect(() => {
     let active = true;
@@ -65,12 +67,8 @@ function FriendInvite({ onClose }: { onClose: () => void }) {
   }
 
   async function share() {
-    try {
-      await navigator.share({ title: APP_NAME, text: `Add me as a friend on ${APP_NAME}`, url });
-    } catch (e) {
-      // Closing the share sheet isn't an error
-      if (!(e instanceof DOMException && e.name === "AbortError")) setError("Couldn't open sharing. Copy the link instead.");
-    }
+    const how = await openShareSheet({ title: APP_NAME, text: `Add me as a friend on ${APP_NAME}`, url });
+    if (how === "failed") setError("Couldn't open sharing. Copy the link instead.");
   }
 
   async function makeNew() {

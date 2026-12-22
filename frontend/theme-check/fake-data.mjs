@@ -197,8 +197,19 @@ const TABLES = {
   notification_settings: [],
 };
 
+// A course link's page (public_course()): the library's entry for one course
+const PUBLIC_COURSE = {
+  course: "CMPUT 174",
+  instructor: "Dr. Example",
+  classmates: 41,
+  sections: 1,
+  updated_at: ago(30),
+  deadlines: DEADLINES.filter((d) => d.course === "CMPUT 174").map(({ title, date, time, category, weight }) => ({ title, date, time, category, weight })),
+};
+
 // POST /rest/v1/rpc/<name>
 const RPCS = {
+  public_course: PUBLIC_COURSE,
   my_coins: 340,
   my_member_number: 42,
   my_quests: QUESTS,

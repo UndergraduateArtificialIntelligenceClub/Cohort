@@ -10,7 +10,9 @@ import { IconAlert, IconArrowRight, IconUpload } from "../components/Icons";
 import { normalizeCourse } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
 import { linkLibraryDeadlines } from "../lib/dateChanges";
-import { cachedLibrary, loadLibrary, markUsed, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
+import { cachedLibrary, loadLibrary, markUsed, searchLibrary, shareDeadlines, whyNotInLibrary, type SharedSyllabus } from "../lib/library";
+import { takeWantedCourse } from "../lib/courseLink";
+import { useTour } from "../lib/tour";
 import { supabaseConfigured } from "../lib/supabase";
 import { logEvent, type EventCounts } from "../lib/metrics";
 import { clearParseJob, startParse, takeParseResult, useParseJob } from "../lib/parseJob";
@@ -87,6 +89,10 @@ function Upload() {
       const newIds = await saveDeadlines(all);
       setUnsaved([]);
       const notes = new Set<string>();
+      // Courses the library has once this is saved (one used from it, or one just shared to it): the saved popup
+      // offers their links to send to the class (lib/courseLink.ts)
+      const inLibrary = new Set<string>();
+      const coursesOf = (list: Deadline[]) => list.flatMap((d) => (d.course === null ? [] : [normalizeCourse(d.course)])).filter(Boolean);
       for (const { parsed, undated, fixes, from, share } of batches) {
         logEvent("review_saved", from.kind, fixes);
         // The review popup only offers sharing for your own syllabus, and only a syllabus source can reach
@@ -100,18 +106,27 @@ function Upload() {
             // After markUsed: only people counted as using the entry are linked. This is what lets them hear
             // when classmates move one of these dates (lib/dateChanges.ts).
             await linkLibraryDeadlines(from.id);
+            for (const course of coursesOf(parsed)) inLibrary.add(course);
           }
           // why is set when classmates wouldn't see it (its dates have all passed). Sharing it anyway made a
           // hidden entry that owned this course and prof, so nobody else's upload could be listed.
-          else if (from.kind === "syllabus" && share && parsed.length > 0 && why === null)
+          else if (from.kind === "syllabus" && share && parsed.length > 0 && why === null) {
             await shareDeadlines(parsed, undated, from.instructor);
+            for (const course of coursesOf(parsed)) inLibrary.add(course);
+          }
         } catch (e) {
           console.error(e);
           if (from.kind !== "library") notes.add("Couldn't add it to the course library.");
         }
       }
       const courses = [...new Set(all.flatMap((d) => (d.course === null ? [] : [normalizeCourse(d.course)])))].filter(Boolean);
-      const saved: SavedSummary = { courses, added: newIds.length, newIds, note: [...notes].join(" ") || null };
+      const saved: SavedSummary = {
+        courses,
+        added: newIds.length,
+        newIds,
+        note: [...notes].join(" ") || null,
+        inLibrary: courses.filter((c) => inLibrary.has(c)),
+      };
       // saving stays on: this page is leaving, and turning it off first would hand a syllabus read that finished
       // meanwhile to this page instead of keeping it for the next visit
       navigate("/", { state: { saved } });
@@ -121,6 +136,36 @@ function Upload() {
       setSaving(false);
     }
   }
+
+  // Sent here by a course link's "Add to my calendar" (pages/Course.tsx): open that course's review, the same as
+  // pressing "Use" on it in the library. Not while the guided tour is on this page: it opens when the tour ends.
+  const touring = useTour() !== null;
+  const wanted = useRef<string | null>(null);
+  useEffect(() => {
+    if (touring || !supabaseConfigured) return;
+    // Kept in the ref, so development's second run of this effect still has the course the first one took
+    wanted.current ??= takeWantedCourse();
+    const course = wanted.current;
+    if (!course) return;
+    let stale = false;
+    searchLibrary(course)
+      .then((found) => {
+        if (stale) return;
+        wanted.current = null;
+        const entry = found.find((s) => s.course === course);
+        if (!entry) {
+          setError(`${course} isn't in the course library right now. Upload its syllabus below to add it.`);
+          return;
+        }
+        setError("");
+        setReview({ deadlines: entry.deadlines, undated: entry.undated, text: null, from: { kind: "library", id: entry.id } });
+        setReviewOpen(true);
+      })
+      .catch((e: Error) => !stale && setError(e.message));
+    return () => {
+      stale = true;
+    };
+  }, [touring]);
 
   function openReview(next: Review) {
     setError("");

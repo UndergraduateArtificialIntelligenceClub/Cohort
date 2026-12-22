@@ -2,6 +2,7 @@ import { inviteUrl, myInviteCode } from "./friends";
 import { supabase } from "./supabase";
 import { todayISO } from "./planner";
 import { APP_NAME } from "./config";
+import { copyText, hasShareSheet, openShareSheet } from "./share";
 
 // The invite contest (supabase/migrations/20261230160000_invite_contest.sql): whoever brings the most new people
 // to Cohort with their invite link wins the prize. What counts, the ranking and the ties are decided only in the
@@ -118,16 +119,12 @@ export function timeLeft(endsAt: string, now = Date.now()): string {
 export async function shareInvite(): Promise<"shared" | "copied" | "cancelled"> {
   const url = inviteUrl(await myInviteCode());
   const text = `I keep every deadline for my courses on ${APP_NAME}, and it finds you study buddies in your classes. Join me:`;
-  if (typeof navigator.share === "function") {
-    try {
-      await navigator.share({ title: APP_NAME, text, url });
-      return "shared";
-    } catch (e) {
-      // Closing the share sheet isn't an error
-      if ((e as Error).name === "AbortError") return "cancelled";
-    }
+  // A phone's share sheet; on a computer the link is copied with its line instead (lib/share.ts)
+  if (hasShareSheet()) {
+    const how = await openShareSheet({ title: APP_NAME, text, url });
+    if (how !== "failed") return how;
   }
-  await navigator.clipboard.writeText(`${text} ${url}`);
+  await copyText(`${text} ${url}`);
   return "copied";
 }
 
