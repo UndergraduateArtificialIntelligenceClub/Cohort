@@ -79,13 +79,13 @@ function ResetPassword({ email, onDone }: Props) {
               placeholder={`At least ${MIN_LENGTH} characters`}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="input pr-9"
+              className="input pr-11"
             />
             <button
               type="button"
               onClick={() => setShowPassword((s) => !s)}
               aria-label={showPassword ? "Hide passwords" : "Show passwords"}
-              className="icon-btn absolute top-1/2 right-0.5 -translate-y-1/2"
+              className="icon-btn absolute top-1/2 right-1.5 -translate-y-1/2"
             >
               {showPassword ? <IconEyeOff /> : <IconEye />}
             </button>
