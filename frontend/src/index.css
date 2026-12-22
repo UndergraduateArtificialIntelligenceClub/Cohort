@@ -2345,7 +2345,7 @@
     gap: var(--space-3);
     padding: var(--space-3);
     border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-    border-radius: var(--radius);
+    border-radius: var(--radius-lg);
     background: var(--accent-subtle);
   }
 
@@ -10590,6 +10590,310 @@ em-emoji-picker {
     height: 30px;
     padding-right: 10px;
     font-size: 12px;
+  }
+}
+
+/* =========================================================
+   Login page (pages/Login.tsx, components/LoginDemo.tsx)
+   The page before the app, built from the app's own pieces (.nav, .panel, .btn, .input, .seg, .ev-pill), so only
+   its layout and the demo are here. Two columns on a computer: the headline and demo, then the sign-in card.
+   ========================================================= */
+
+@layer components {
+  .login {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    align-content: center;
+    align-items: center;
+    gap: 72px;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-5) var(--space-7);
+  }
+
+  .login-intro {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  .login-dot {
+    --c: var(--accent);
+  }
+
+  /* The page title's look (.page-title), a size up: it's the only thing on the page */
+  .login-title {
+    max-width: 14ch;
+    margin-top: 14px;
+    font: 650 clamp(38px, 4.3vw, 54px) / 1 var(--font-heading);
+    letter-spacing: -0.045em;
+  }
+
+  .login-sub {
+    max-width: 46ch;
+    margin-top: 18px;
+    color: var(--ink-2);
+    font-size: 16px;
+  }
+
+  .login-facts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px var(--space-5);
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+
+  .login-facts li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .login-facts li > span {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent-subtle);
+    color: var(--accent);
+  }
+
+  /* ---------- The sign-in card ---------- */
+  .login-card {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 28px;
+    border-radius: var(--radius-xl);
+  }
+
+  /* Sign in · Create account, each half the card wide */
+  .login-card .seg {
+    display: flex;
+  }
+
+  .login-card .seg button {
+    flex: 1;
+  }
+
+  /* Roomier than a field inside the app: these two are the whole page. The card's main button matches (.btn-lg). */
+  .login-card .input {
+    height: 44px;
+    padding: 0 14px;
+  }
+
+  .login-card .btn-block {
+    height: 46px;
+    font-size: 15px;
+  }
+
+  .login-or {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+  }
+
+  .login-or::before,
+  .login-or::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ---------- The demo: a syllabus being read onto a month ---------- */
+  .login-demo {
+    padding: 14px 14px 10px;
+  }
+
+  .login-demo-read {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    padding: 0 var(--space-3);
+    border-radius: 12px;
+    background: var(--subtle);
+    font-size: 13px;
+  }
+
+  .login-demo-file {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+    font: 500 12px / 1 var(--font-mono);
+  }
+
+  .login-demo-line {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    animation: login-line 320ms var(--ease) both;
+  }
+
+  /* The line being read, run over with a highlighter */
+  .login-demo-line mark {
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent-glow) 24%, transparent);
+    color: var(--ink);
+  }
+
+  .login-demo-line.is-done {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    font-weight: 550;
+  }
+
+  .login-demo-count {
+    flex: none;
+    color: var(--ink-3);
+    font: 500 11px / 1 var(--font-mono);
+  }
+
+  .login-demo-month {
+    margin: 16px 6px 10px;
+    font: 650 17px / 1.2 var(--font-heading);
+    letter-spacing: -0.02em;
+  }
+
+  .login-demo-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .login-demo-weekday {
+    padding: 0 var(--space-2) 6px;
+    color: var(--ink-2);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* A day, with the calendar's faint lines between days and weeks */
+  .login-demo-day {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-height: 42px;
+    padding: 3px 4px 4px;
+    border-top: 1px solid var(--grid-line);
+    border-left: 1px solid var(--grid-line);
+  }
+
+  .login-demo-day:nth-child(7n + 1) {
+    border-left: 0;
+  }
+
+  .login-demo-day b {
+    align-self: flex-start;
+    padding: 0 4px;
+    color: var(--ink-2);
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
+  }
+
+  .login-demo-day.is-outside b {
+    color: var(--ink-3);
+  }
+
+  .login-demo-day.is-today {
+    background: color-mix(in srgb, var(--accent-subtle) 50%, transparent);
+  }
+
+  .login-demo-day.is-today b {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--surface);
+  }
+}
+
+/* The calendar's own event pill (.ev-pill, not in a layer), a size down. Nothing here can be pressed. */
+.login-demo-day .ev-pill {
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  cursor: default;
+}
+.login-demo-day .ev-pill.is-new {
+  animation: login-pop 360ms var(--ease) both;
+}
+
+@keyframes login-line {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* One column on tablets and phones: headline, the card, then the demo (.login-intro steps aside so the card can
+   sit between its children) */
+@media (max-width: 1023px) {
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-5);
+    max-width: 560px;
+    padding: var(--space-5) var(--space-4) var(--space-6);
+  }
+
+  .login-intro {
+    display: contents;
+  }
+
+  .login-demo,
+  .login-facts {
+    order: 2;
+  }
+
+  .login-title {
+    font-size: clamp(34px, 9.5vw, 46px);
+  }
+}
+
+@media (max-width: 600px) {
+  .login-card {
+    padding: 20px;
+  }
+
+  .login-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .login-demo-count {
+    display: none;
+  }
+
+  .login-demo-day {
+    min-height: 40px;
+  }
+
+  /* A day is too narrow for a title here: the pill is a bar of the course's color, like the phone's month */
+  .login-demo-day .ev-pill {
+    height: 6px;
+    padding: 0;
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
+    box-shadow: none;
+  }
+  .login-demo-day .ev-text {
+    display: none;
   }
 }
 

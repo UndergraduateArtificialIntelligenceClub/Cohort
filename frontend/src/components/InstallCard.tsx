@@ -19,7 +19,7 @@ function InstallCard() {
   if (guide === "other" && !openDialog) return null;
 
   return (
-    <aside className="install-card max-lg:-mb-4" aria-label="Get the app">
+    <aside className="install-card" aria-label="Get the app">
       <IconPhone size={20} className="text-accent" />
       <div className="min-w-0 flex-1">
         <p className="font-medium">Get Cohort as an app first</p>

@@ -8,18 +8,20 @@ type Props = {
   children: ReactNode;
 };
 
+// The one-card pages around signing in (Forgot password, Set a new password, the Terms check). The card is the
+// login page's (.login-card in index.css), so the steps before and after it look like the same place.
 function AuthCard({ title, description, children }: Props) {
   const id = useId();
   return (
     <div className="min-h-svh bg-bg">
-      <main className="mx-auto flex min-h-svh max-w-[380px] flex-col justify-center gap-6 px-4 py-8">
-        <div className="inline-flex items-center gap-2 font-semibold">
+      <main className="mx-auto flex min-h-svh max-w-[452px] flex-col justify-center gap-6 px-4 py-8">
+        <div className="brand px-2">
           <Logo />
           <span className="brand-name">{APP_NAME}</span>
         </div>
-        <section aria-labelledby={`${id}-heading`} className="panel flex flex-col gap-4 p-6">
+        <section aria-labelledby={`${id}-heading`} className="panel login-card">
           <div>
-            <h1 id={`${id}-heading`} className="font-semibold">
+            <h1 id={`${id}-heading`} className="modal-title">
               {title}
             </h1>
             <p className="muted mt-1">{description}</p>
