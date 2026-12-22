@@ -10868,7 +10868,7 @@ em-emoji-picker {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 600px) {
   .login-card {
     padding: 20px;
   }
@@ -10885,10 +10885,12 @@ em-emoji-picker {
     min-height: 40px;
   }
 
-  /* A day is too narrow for a title here: the pill is a bar of the course's color */
+  /* A day is too narrow for a title here: the pill is a bar of the course's color, like the phone's month */
   .login-demo-day .ev-pill {
     height: 6px;
     padding: 0;
+    background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
+    box-shadow: none;
   }
   .login-demo-day .ev-text {
     display: none;
