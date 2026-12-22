@@ -1,0 +1,147 @@
+/* A course link's page (pages/Course.tsx), loaded with it and not with the app. Built from the app's own tokens
+   (--surface, --ink, --accent...), so each theme from the shop restyles it without knowing it. In the components
+   layer, like the rest of the app, so a theme's own rules still win. */
+@layer components {
+  .course-page {
+    max-width: 760px;
+  }
+
+  /* No overflow: hidden here: the link box under "Send to your class" hangs below this card */
+  .course-hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 28px 24px 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+      radial-gradient(80% 80% at 0% 100%, color-mix(in srgb, var(--accent-glow) 16%, transparent), transparent 60%),
+      var(--surface);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .course-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-weight: 750;
+    line-height: 1.02;
+  }
+
+  .course-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .course-actions > .btn-primary {
+    flex: 1 1 auto;
+  }
+
+  .course-title {
+    font-size: clamp(42px, 12vw, 76px);
+    letter-spacing: -0.05em;
+  }
+
+  .course-lede {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 17px;
+  }
+
+  .course-lede strong {
+    color: var(--ink);
+  }
+
+  .course-month {
+    margin-top: 26px;
+  }
+
+  .course-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .course-row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  /* Already past: still listed, since the calendar takes the whole course. Quieter, never faint. */
+  .course-row.is-past {
+    background: transparent;
+  }
+
+  .course-row.is-past .row-title,
+  .course-row.is-past .course-date b {
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+
+  .course-date {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .course-date b {
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .course-date small {
+    color: var(--ink-2);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .course-why {
+    display: grid;
+    gap: 8px;
+    margin-top: 28px;
+  }
+
+  .course-why > div {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--subtle);
+  }
+
+  .course-why svg {
+    margin-top: 2px;
+    color: var(--accent);
+  }
+
+  .course-why p {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+
+  .course-why b {
+    color: var(--ink);
+  }
+
+  @media (min-width: 720px) {
+    .course-why {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

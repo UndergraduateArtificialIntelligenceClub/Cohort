@@ -41,7 +41,10 @@ function Terms() {
         When you upload a syllabus, "Share with classmates" is on unless you untick it. Sharing adds the course,
         the instructor's name and the deadlines (with the sentence each one was read from) to the course library,
         where any Cohort user can find them and copy them to their own calendar. The library never shows who shared
-        them. By sharing, you let us store that information and show it to other Cohort users until you stop sharing
+        them. A course in the library also has a link that anyone can open, with or without a Cohort account. It shows
+        the course, the instructor's name and each deadline's name, date, time, kind and weight, but not the sentences
+        from the syllabus, and only for syllabi shared from December 22, 2026 on. By sharing, you let us store that
+        information and show it to other Cohort users, and through that link to anyone, until you stop sharing
         it or delete your account. Dates you added yourself, personal items and Canvas imports are never shared. You
         can stop sharing a course at any time from the course library.
       </p>

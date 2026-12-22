@@ -17,7 +17,9 @@ import {
 } from "../lib/library";
 import { useIsPhone } from "../lib/useIsPhone";
 import ConfirmDialog from "./ConfirmDialog";
-import { IconCheck, IconChevronRight, IconPlus, IconSearch, IconTrash, IconUsers } from "./Icons";
+import { IconCheck, IconChevronRight, IconPlus, IconSearch, IconShare, IconTrash, IconUsers } from "./Icons";
+import { courseShare, hasCourseLink } from "../lib/courseLink";
+import ShareLink from "./ShareLink";
 
 // Course library search on the upload page: issue #66
 // Find a syllabus a classmate already parsed and review its deadlines instead of uploading your own.
@@ -234,6 +236,17 @@ function SharedLibrary({ disabled, onUse }: Props) {
                     >
                       {myReport ? "Edit report" : "Report a mistake"}
                     </button>
+                  )}
+                  {/* The course's link (lib/courseLink.ts), to drop in the class group chat */}
+                  {hasCourseLink(s) && (
+                    <ShareLink
+                      share={courseShare(s.course)}
+                      className="icon-btn"
+                      label={`Send ${s.course}'s link to your class`}
+                      hint="Paste it in your class group chat."
+                    >
+                      <IconShare />
+                    </ShareLink>
                   )}
                   {added ? (
                     <button type="button" disabled className="btn btn-sm" title="Already on your calendar">

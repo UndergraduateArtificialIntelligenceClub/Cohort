@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { PERSONAL_LABEL } from "../lib/courses";
 import { markAsked, turnOnNotifications, usePushStatus, wasAsked } from "../lib/notifications";
-import { IconBell, IconCheck, IconPlus } from "./Icons";
+import { courseShare, loadPublicCourse } from "../lib/courseLink";
+import { IconBell, IconCheck, IconPlus, IconShare } from "./Icons";
 import InstallSteps from "./InstallSteps";
+import ShareLink from "./ShareLink";
 import Sheet from "./Sheet";
 
 // What the Upload page just saved. It rides along in the router's state to the calendar, which shows this popup.
@@ -11,6 +13,8 @@ export type SavedSummary = {
   added: number; // how many deadlines were new (ones already on the calendar are skipped when saving)
   newIds?: string[]; // which ones, so they can drop onto the calendar one by one (Calendar.tsx)
   note: string | null; // why it isn't in the course library, when that needs saying (lib/library.ts)
+  // The saved courses the library has, so their links can be sent to the class (lib/courseLink.ts)
+  inLibrary?: string[];
 };
 
 type Props = {
@@ -82,6 +86,21 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
   }
 
   const { added, note } = saved;
+  // The moment to pass it on: they've just put a course in, and the rest of the class still has to. Only courses
+  // whose link really opens are offered (one shared before course links existed has none, and so does every course
+  // until the migration has run), so each is checked first. A failed check just offers nothing.
+  const [toShare, setToShare] = useState<string[]>([]);
+  const wanted = (saved.inLibrary ?? []).slice(0, 3).join("|");
+  useEffect(() => {
+    if (!wanted) return;
+    let stale = false;
+    Promise.all(wanted.split("|").map((course) => loadPublicCourse(course).then((found) => (found ? course : null), () => null))).then(
+      (courses) => !stale && setToShare(courses.flatMap((c) => (c ? [c] : [])))
+    );
+    return () => {
+      stale = true;
+    };
+  }, [wanted]);
   const counted = useCountUp(added);
   return (
     <Sheet title={heading(saved)} onClose={onClose}>
@@ -97,6 +116,23 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
         Add your next course?
       </p>
       {note && <p className="muted mt-2 text-sm">{note}</p>}
+
+      {toShare.length > 0 && (
+        <div className="saved-share" role="region" aria-label="Send it to your class">
+          <p className="font-medium">Your class needs these dates too.</p>
+          <p className="muted text-sm">
+            Send the link and anyone in {toShare.length === 1 ? toShare[0] : "the course"} gets every deadline in one tap. No
+            typing, no syllabus hunting.
+          </p>
+          <div className="saved-share-actions">
+            {toShare.map((course) => (
+              <ShareLink key={course} share={courseShare(course)} className="btn btn-sm" inline>
+                <IconShare size={14} /> Send {course}
+              </ShareLink>
+            ))}
+          </div>
+        </div>
+      )}
 
       {asking && (status === "off" || status === "install-first") && (
         <div className="notice notice-info mt-4" role="region" aria-label="Reminders">

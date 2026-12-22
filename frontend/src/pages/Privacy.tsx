@@ -100,6 +100,13 @@ function Privacy() {
           it. If someone reports a mistake on it, you see their message but not who sent it.
         </li>
         <li>
+          <strong>Course links:</strong> a course in the library has a link (like mycohort.ca/c/cmput-174) that
+          anyone can open, with or without a Cohort account. It shows the course, the instructor's name, each
+          deadline's name, date, time, kind and weight, and how many people use it. Never who shared it, and not the
+          sentences from the syllabus. Only syllabi shared from December 22, 2026 on have one, and it stops working
+          when the course leaves the library.
+        </li>
+        <li>
           <strong>Date changes:</strong> if you add a course from the library and later move one of its dates, or
           type in its final exam's date, classmates who added the same course can be told that some classmates did,
           and which day. They see how many (never fewer than 2), never who.

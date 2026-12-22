@@ -1,3 +1,4 @@
+import { hasShareSheet, openShareSheet } from "./share";
 import type { Wrapped } from "./wrapped";
 
 // The picture people share from term wrapped is the card itself (components/WrappedCard.tsx) drawn at Instagram
@@ -173,15 +174,11 @@ export async function drawWrappedCard(card: SVGSVGElement): Promise<Blob> {
 export async function shareWrappedCard(card: SVGSVGElement, w: Wrapped): Promise<"shared" | "saved" | "cancelled"> {
   const blob = await drawWrappedCard(card);
   const file = new File([blob], `cohort-${w.term.key}-wrapped.png`, { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: `My ${w.term.label}, wrapped` });
-      return "shared";
-    } catch (e) {
-      // Closing the share sheet isn't an error
-      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
-      // Anything else: fall through and download it
-    }
+  // On a computer the picture is downloaded: its share menu is no use for posting a story (lib/share.ts)
+  if (hasShareSheet() && navigator.canShare?.({ files: [file] })) {
+    const how = await openShareSheet({ files: [file], title: `My ${w.term.label}, wrapped` });
+    // Couldn't open: fall through and download it
+    if (how !== "failed") return how;
   }
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
