@@ -5643,14 +5643,78 @@ html:root {
   .cal-panel > div > div:first-child button:has(svg) {
     padding-inline: var(--space-2);
   }
-  .ev-pill {
+  /* Not on Day, whose one column is wide enough for the words. :where keeps these as easy to override as before. */
+  :where(.cal-panel:not(.cal-view-day)) .ev-pill {
     height: 6px;
     padding: 0;
     background: color-mix(in oklch, var(--c), var(--course-mix) var(--course-lift));
     box-shadow: none;
   }
-  .ev-text {
+  :where(.cal-panel:not(.cal-view-day)) .ev-text {
     display: none;
+  }
+}
+
+/* ---------- Week and Day: the hours down the side (lib/calendarViews.ts) ---------- */
+/* Above each column: the day's name over its number, with today's number in the green pill Month uses */
+.cal-panel .cal-dh {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.cal-panel .cal-dh span {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.cal-panel .cal-dh b {
+  height: 22px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+}
+.cal-panel .cal-dh.is-today b {
+  background: var(--accent);
+  color: var(--surface);
+}
+/* Day: its one heading on a line, bigger, since it's the only one */
+.cal-view-day .cal-dh {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+}
+.cal-view-day .cal-dh span {
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+/* Something at an hour fills its time, with its words at the top; a long title wraps instead of cutting off */
+.cal-panel .cal-event:has(.ev-block) > div {
+  height: 100%;
+  padding: 0;
+}
+.ev-pill.ev-block {
+  align-items: flex-start;
+  height: 100%;
+  padding: 2px 6px;
+  overflow: hidden;
+}
+.ev-block .ev-text {
+  white-space: normal;
+}
+/* Computers: clicking an hour adds something then */
+.cal-lane {
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  /* Plan · List · Day · Week · Month and the + button on one row, down to a 360px phone */
+  .page-head .seg button {
+    padding-inline: 11px;
   }
 }
 
