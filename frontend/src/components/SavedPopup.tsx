@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { PERSONAL_LABEL } from "../lib/courses";
 import { markAsked, turnOnNotifications, usePushStatus, wasAsked } from "../lib/notifications";
 import { courseShare, loadPublicCourse } from "../lib/courseLink";
+import type { Term } from "../lib/wrapped";
+import { CourseCountBar, CourseCountPicker } from "./CourseCount";
 import { IconBell, IconCheck, IconPlus, IconShare } from "./Icons";
 import InstallSteps from "./InstallSteps";
 import ShareLink from "./ShareLink";
@@ -15,10 +17,19 @@ export type SavedSummary = {
   note: string | null; // why it isn't in the course library, when that needs saying (lib/library.ts)
   // The saved courses the library has, so their links can be sent to the class (lib/courseLink.ts)
   inLibrary?: string[];
+  term?: string; // the term the save was mostly for ("2027-winter", termOfSave() in lib/courseCount.ts)
 };
+
+// How many of the term's courses are in, worked out by Calendar.tsx. goal is null until they've said how many
+// they take, and then the popup asks. Left out when there's nothing to say (no term, an old term, or the
+// course count isn't switched on yet).
+export type SavedCourseCount = { term: Term; goal: number | null; added: string[] };
 
 type Props = {
   saved: SavedSummary;
+  courseCount?: SavedCourseCount;
+  courseColors?: Record<string, string>;
+  onCourseCount?: (term: string, courses: number) => void; // they picked a number
   onAddAnother: () => void; // back to Upload for the next course
   onClose: () => void;
 };
@@ -56,7 +67,7 @@ function useCountUp(target: number, ms = 700): number {
 // while the student is at it (most have 4 or 5, and a calendar with one course isn't worth coming back to).
 // It's also the one moment Cohort asks to turn on deadline reminders: the first time only, and only if they're
 // off (see "Asking to turn them on" in lib/notifications.ts).
-function SavedPopup({ saved, onAddAnother, onClose }: Props) {
+function SavedPopup({ saved, courseCount, courseColors = {}, onCourseCount, onAddAnother, onClose }: Props) {
   const status = usePushStatus();
   // Decided once, when the popup opens, so the question doesn't vanish under their thumb once it's marked
   const [asking] = useState(() => !wasAsked("deadlines"));
@@ -102,6 +113,8 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
     };
   }, [wanted]);
   const counted = useCountUp(added);
+  // Every course of the term is in: no more nudging toward the next one
+  const allIn = !!courseCount && courseCount.goal !== null && courseCount.added.length >= courseCount.goal;
   return (
     <Sheet title={heading(saved)} onClose={onClose}>
       <p className="text-ink-2">
@@ -112,10 +125,42 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
             <strong className="tabular text-ink">{counted}</strong> {added === 1 ? "deadline is" : "deadlines are"} on your
             calendar.{added > 1 && ` That's ${added} you won't miss.`}
           </>
-        )}{" "}
-        Add your next course?
+        )}
+        {!courseCount && " Add your next course?"}
       </p>
       {note && <p className="muted mt-2 text-sm">{note}</p>}
+
+      {courseCount && courseCount.goal === null && onCourseCount && (
+        <div className="mt-4">
+          <CourseCountPicker
+            term={courseCount.term}
+            current={null}
+            onSaved={(courses) => onCourseCount(courseCount.term.key, courses)}
+          />
+        </div>
+      )}
+      {courseCount && courseCount.goal !== null && (
+        <div className="saved-course-count mt-4">
+          <p className="text-ink-2">
+            {allIn ? (
+              <>
+                That's all <strong className="text-ink">{courseCount.goal}</strong> of your {courseCount.term.label} courses.
+              </>
+            ) : (
+              <>
+                <strong className="tabular text-ink">
+                  {courseCount.added.length} of {courseCount.goal}
+                </strong>{" "}
+                {courseCount.term.label} courses added. Add your next one?
+              </>
+            )}
+          </p>
+          <CourseCountBar
+            progress={{ term: courseCount.term, goal: courseCount.goal, added: courseCount.added }}
+            courseColors={courseColors}
+          />
+        </div>
+      )}
 
       {toShare.length > 0 && (
         <div className="saved-share" role="region" aria-label="Send it to your class">
@@ -166,13 +211,27 @@ function SavedPopup({ saved, onAddAnother, onClose }: Props) {
       )}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn btn-quiet" onClick={onClose}>
-          See my calendar
-        </button>
-        <button type="button" className="btn btn-primary" onClick={onAddAnother} autoFocus>
-          <IconPlus />
-          Add your next course
-        </button>
+        {allIn ? (
+          <>
+            <button type="button" className="btn btn-quiet" onClick={onAddAnother}>
+              <IconPlus />
+              Add another
+            </button>
+            <button type="button" className="btn btn-primary" onClick={onClose} autoFocus>
+              See my calendar
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-quiet" onClick={onClose}>
+              See my calendar
+            </button>
+            <button type="button" className="btn btn-primary" onClick={onAddAnother} autoFocus>
+              <IconPlus />
+              Add your next course
+            </button>
+          </>
+        )}
       </div>
       {showSteps && <InstallSteps onClose={() => setShowSteps(false)} />}
     </Sheet>

@@ -212,6 +212,9 @@ function CoinsSheet({ view }: { view: CoinsView }) {
                   title={meta.title}
                   hint={meta.hint}
                   reward={q.reward}
+                  // Only "Add all your courses" counts past 1 ("2/5")
+                  progress={q.goal > 1 ? `${Math.min(q.progress, q.goal)}/${q.goal}` : undefined}
+                  share={q.goal > 1 ? Math.min(1, q.progress / q.goal) : undefined}
                   done={done}
                   claimed={q.claimed}
                   busy={busy !== null}
