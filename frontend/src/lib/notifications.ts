@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { refreshQuestsReady } from "./coins";
 import { isAppleMobile, isInstalled } from "./install";
 import { supabase, supabaseKey, supabaseUrl } from "./supabase";
 
@@ -204,6 +205,8 @@ export async function turnOnNotifications(): Promise<PushStatus> {
     throw e;
   }
   store(ON_KEY, "on");
+  // The "Turn on reminders" starter quest is done now, so the coin pill gets its dot (lib/coins.ts)
+  refreshQuestsReady();
   return refreshStatus();
 }
 

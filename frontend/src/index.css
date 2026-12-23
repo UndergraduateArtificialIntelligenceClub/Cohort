@@ -4770,6 +4770,79 @@
     flex: 0 0 8px;
   }
 
+  /* "2 of 5 Winter 2027 courses added" (components/CourseCount.tsx): the Last week card's layout, one bar per course.
+     The bar is only as wide as its bars, so the count, the bars and the dismiss fit on one row on a phone. */
+  .course-count-card .week-card-bar,
+  .saved-course-count .week-card-bar {
+    flex: 0 1 auto;
+  }
+
+  .saved-course-count .term-tick {
+    flex: 0 0 8px;
+  }
+
+  /* "2 of 5 Winter 2027 courses added" (components/CourseCount.tsx): the Last week card's layout, one bar per course */
+  .course-count-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+
+  .course-count-change {
+    flex-basis: 100%;
+    order: 2;
+    padding-top: var(--space-1);
+  }
+
+  /* Computers: right after the buttons, which already sit at the right */
+  .week-card.course-count-card > .icon-btn {
+    margin-left: 0;
+  }
+
+  /* Phones: the buttons get their own row under the count, and the dismiss stays top right like the Last week card's */
+  @media (max-width: 720px) {
+    .course-count-actions {
+      order: 1;
+      flex-basis: 100%;
+      margin-left: 0;
+    }
+
+    .week-card.course-count-card > .icon-btn {
+      margin-left: auto;
+    }
+  }
+
+  /* The 1 to 7 picker, there and in the popup after a save (SavedPopup.tsx) */
+  .course-count-pick {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .course-count-pick legend {
+    padding: 0;
+  }
+
+  .course-count-pick .chip {
+    justify-content: center;
+    min-width: 40px;
+  }
+
+  .saved-course-count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* /account#notifications lands with the heading clear of the sticky top bar */
+  .account-notifications {
+    scroll-margin-top: 88px;
+  }
+
   .week-card .term-tick.is-new {
     animation: tick-grow 520ms var(--spring) both;
   }

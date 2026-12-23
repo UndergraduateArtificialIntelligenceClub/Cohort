@@ -37,8 +37,9 @@ BEGIN
     PERFORM set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
 
     SELECT count(*) INTO n FROM public.my_starter_quests();
-    IF n <> 6 THEN
-        RAISE EXCEPTION 'FAIL: % starter quests, not 6', n;
+    -- 8 since 20270117100000_starter_all_courses_reminders.sql added "Add all your courses" and "Turn on reminders"
+    IF n <> 8 THEN
+        RAISE EXCEPTION 'FAIL: % starter quests, not 8', n;
     END IF;
     SELECT q.progress INTO progress FROM public.my_starter_quests() q WHERE q.key = 'add-course';
     IF progress <> 1 THEN

@@ -75,11 +75,31 @@ export const QUESTS: Record<QuestKey, { title: string; hint: string; to: string 
 };
 
 // One-time quests for getting going, above the weekly ones until they're all claimed. Same keys, goals and rewards
-// as starter_quest_pool() in supabase/migrations/20261219100000_starter_quests.sql, in the same order.
-export type StarterKey = "add-course" | "first-on-time" | "plan-today" | "pick-picture" | "find-classmate" | "say-hi";
+// as starter_quest_pool() (newest copy in supabase/migrations/20270117100000_starter_all_courses_reminders.sql), in
+// the same order. "Add all your courses" has each person's own goal: how many courses they said they take
+// (lib/courseCount.ts), or 3.
+export type StarterKey =
+  | "add-course"
+  | "all-courses"
+  | "reminders-on"
+  | "first-on-time"
+  | "plan-today"
+  | "pick-picture"
+  | "find-classmate"
+  | "say-hi";
 
 export const STARTER_QUESTS: Record<StarterKey, { title: string; hint: string; to: string }> = {
   "add-course": { title: "Add your first course", hint: "Upload a syllabus, or use one a classmate shared.", to: "/upload" },
+  "all-courses": {
+    title: "Add all your courses",
+    hint: "Every course you're taking this term, so nothing sneaks up on you.",
+    to: "/upload",
+  },
+  "reminders-on": {
+    title: "Turn on reminders",
+    hint: "Hear about deadlines the evening before. On iPhone, add Cohort to your Home Screen first.",
+    to: "/account#notifications",
+  },
   "first-on-time": {
     title: "Finish a deadline on time",
     hint: "Tick one off on or before its day. It has to be on your calendar before the day it's due.",
