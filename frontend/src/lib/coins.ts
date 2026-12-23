@@ -6,14 +6,15 @@ import { supabase, supabaseConfigured } from "./supabase";
 // the app only reads its balance and asks to claim. The words for each quest and badge live here, with the same
 // keys as the migration's quest_pool() and badge_progress().
 
-// What pays, for the "How to earn" list. Same numbers as the migration; change them together.
+// What pays, for the "How to earn" list. Same numbers as the migration, and as 20270119100000_coin_raise.sql for the
+// weekly quests (quest_pool()); change them together.
 export const COIN_RULES: { label: string; coins: string }[] = [
   { label: "A school deadline ticked on time", coins: "10" },
   { label: "A midterm or final on your calendar a week ahead, ticked on time", coins: "25" },
   { label: "Finished 3 or more days early", coins: "+5" },
   { label: "Your whole Today list, 3 things or more", coins: "15" },
   { label: "Streak of 5, 10, 25, 50, 100 (each term)", coins: "25–400" },
-  { label: "A weekly quest", coins: "25–70" },
+  { label: "A weekly quest", coins: "40–100" },
   { label: "A starter quest, once each", coins: "15–30" },
   { label: "A new badge", coins: "50" },
   // Decided by the team for each report on /admin (review_bug_report() in 20261225100000_bug_reports.sql)
@@ -75,11 +76,31 @@ export const QUESTS: Record<QuestKey, { title: string; hint: string; to: string 
 };
 
 // One-time quests for getting going, above the weekly ones until they're all claimed. Same keys, goals and rewards
-// as starter_quest_pool() in supabase/migrations/20261219100000_starter_quests.sql, in the same order.
-export type StarterKey = "add-course" | "first-on-time" | "plan-today" | "pick-picture" | "find-classmate" | "say-hi";
+// as starter_quest_pool() (newest copy in supabase/migrations/20270117100000_starter_all_courses_reminders.sql), in
+// the same order. "Add all your courses" has each person's own goal: how many courses they said they take
+// (lib/courseCount.ts), or 3.
+export type StarterKey =
+  | "add-course"
+  | "all-courses"
+  | "reminders-on"
+  | "first-on-time"
+  | "plan-today"
+  | "pick-picture"
+  | "find-classmate"
+  | "say-hi";
 
 export const STARTER_QUESTS: Record<StarterKey, { title: string; hint: string; to: string }> = {
   "add-course": { title: "Add your first course", hint: "Upload a syllabus, or use one a classmate shared.", to: "/upload" },
+  "all-courses": {
+    title: "Add all your courses",
+    hint: "Every course you're taking this term, so nothing sneaks up on you.",
+    to: "/upload",
+  },
+  "reminders-on": {
+    title: "Turn on reminders",
+    hint: "Hear about deadlines the evening before. On iPhone, add Cohort to your Home Screen first.",
+    to: "/account#notifications",
+  },
   "first-on-time": {
     title: "Finish a deadline on time",
     hint: "Tick one off on or before its day. It has to be on your calendar before the day it's due.",

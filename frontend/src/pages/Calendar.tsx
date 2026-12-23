@@ -48,7 +48,8 @@ import CalendarFilters from "../components/CalendarFilters";
 import DateChangeCard, { FinalDateCard } from "../components/DateChangeCard";
 import DeadlineModal from "../components/DeadlineModal";
 import type { CalendarRequest } from "../components/SearchPalette";
-import SavedPopup, { type SavedSummary } from "../components/SavedPopup";
+import SavedPopup, { type SavedCourseCount, type SavedSummary } from "../components/SavedPopup";
+import CourseCountCard from "../components/CourseCount";
 import TermProgress from "../components/TermProgress";
 import LastWeekCard from "../components/LastWeekCard";
 import DoneToast from "../components/DoneToast";
@@ -62,6 +63,8 @@ import { addDays, bySchedule, courseCount, edmontonNowISO, inEdmonton, longDate,
 import { askedGridView, atAnHour, blockEnd, blockMinutes, clockOf, FC_VIEW, loadGridView, saveGridView, SESSION_MINUTES, wallClock, type GridView } from "../lib/calendarViews";
 import { useIsPhone } from "../lib/useIsPhone";
 import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped";
+import { coursesInTerm, loadCourseCounts, openCourseCount, termFromKey, type CourseCounts } from "../lib/courseCount";
+import { supabaseConfigured } from "../lib/supabase";
 
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/monarch/theme.css";
@@ -341,6 +344,22 @@ function Calendar() {
       });
   }, [fresh, deadlinesCached, setDeadlines, setSavedColors]);
 
+  // How many courses they said they take each term (lib/courseCount.ts), for "2 of 5 courses added". Stays null
+  // when it can't load (before its migration has run, or with no keys), and then nothing about it shows.
+  const [courseCounts, setCourseCounts] = useState<CourseCounts | null>(null);
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    let live = true;
+    loadCourseCounts()
+      .then((counts) => live && setCourseCounts(counts))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [fresh]);
+  const courseCountSaved = (term: string, courses: number) =>
+    setCourseCounts((current) => (current ? { ...current, [term]: courses } : current));
+
   // A course that's new to the calendar (first load, an upload, a typed-in course) gets its color saved,
   // so adding or removing other courses never changes it. Saved colors win over these.
   useEffect(() => {
@@ -591,6 +610,14 @@ function Calendar() {
   // Suggestions for the popup's course box
   const myCourses = Object.keys(courseColors).filter((c) => c !== PERSONAL_LABEL);
   const today = todayISO();
+  // The term the upload was for, for the popup's "How many courses are you taking?" (never a term that's over)
+  const savedTerm = saved?.term ? termFromKey(saved.term) : null;
+  const savedCourseCount: SavedCourseCount | undefined =
+    savedTerm && courseCounts && deadlines && savedTerm.end >= today
+      ? { term: savedTerm, goal: courseCounts[savedTerm.key] ?? null, added: coursesInTerm(deadlines, savedTerm) }
+      : undefined;
+  // The card under the page title, until every course of the term is in. Not while the popup says the same.
+  const courseProgress = courseCounts && deadlines && !saved ? openCourseCount(courseCounts, deadlines, today) : null;
   // What the grid, the sidebar and the phone's day list show. The phone's List view has no Courses filter,
   // so it always shows everything. Course colors always come from every course.
   // What the lists show: a row that's popping still looks undone to them, so it stays put (see startPop). That
@@ -801,6 +828,14 @@ function Calendar() {
       {isPhone && filterBar && <div className="cal-courses-row">{filterBar}</div>}
       {error && <p className="notice notice-error mb-4">{error}</p>}
       {deadlines && <LastWeekCard deadlines={deadlines} courseColors={courseColors} today={today} />}
+      {courseProgress && (
+        <CourseCountCard
+          key={courseProgress.term.key}
+          progress={courseProgress}
+          courseColors={courseColors}
+          onChanged={courseCountSaved}
+        />
+      )}
       {wrapped && showWrapped && (
         <div className="notice notice-info mb-4 items-center" role="status">
           <span className="flex-1">
@@ -1202,6 +1237,9 @@ function Calendar() {
       {saved && dropped && (
         <SavedPopup
           saved={saved}
+          courseCount={savedCourseCount}
+          courseColors={courseColors}
+          onCourseCount={courseCountSaved}
           // replace: so Back from Upload doesn't land on this popup again
           onAddAnother={() => navigate("/upload", { replace: true })}
           onClose={() => navigate("/", { replace: true, state: null })}

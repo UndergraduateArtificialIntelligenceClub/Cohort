@@ -7,6 +7,7 @@ import ReviewPopup from "../components/ReviewPopup";
 import type { SavedSummary } from "../components/SavedPopup";
 import SharedLibrary from "../components/SharedLibrary";
 import { IconAlert, IconArrowRight, IconUpload } from "../components/Icons";
+import { termOfSave } from "../lib/courseCount";
 import { normalizeCourse } from "../lib/courses";
 import { saveDeadlines } from "../lib/deadlines";
 import { linkLibraryDeadlines } from "../lib/dateChanges";
@@ -120,12 +121,15 @@ function Upload() {
         }
       }
       const courses = [...new Set(all.flatMap((d) => (d.course === null ? [] : [normalizeCourse(d.course)])))].filter(Boolean);
+      // Which term it was for, so the calendar can ask how many courses they take then (lib/courseCount.ts)
+      const term = termOfSave(all)?.key;
       const saved: SavedSummary = {
         courses,
         added: newIds.length,
         newIds,
         note: [...notes].join(" ") || null,
         inLibrary: courses.filter((c) => inLibrary.has(c)),
+        term,
       };
       // saving stays on: this page is leaving, and turning it off first would hand a syllabus read that finished
       // meanwhile to this page instead of keeping it for the next visit

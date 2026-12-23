@@ -44,6 +44,11 @@ function day(offset) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 }
+// A date's term, the way lib/wrapped.ts names it: "2026-fall"
+const termKey = (iso) => {
+  const month = Number(iso.slice(5, 7));
+  return `${iso.slice(0, 4)}-${month <= 4 ? "winter" : month <= 8 ? "summer" : "fall"}`;
+};
 const ago = (hours) => new Date(Date.now() - hours * 3600_000).toISOString();
 
 let nextId = 1;
@@ -195,6 +200,9 @@ const TABLES = {
   // The app asks for the newest first, then turns them around
   study_messages: [...MESSAGES].reverse(),
   notification_settings: [],
+  // "How many courses are you taking?" answered for this term with one more than the made-up student has, so the
+  // calendar shows its "3 of 5 courses added" card (components/CourseCount.tsx)
+  term_course_counts: [{ term: termKey(day(0)), courses: 5 }],
 };
 
 // A course link's page (public_course()): the library's entry for one course

@@ -3,7 +3,7 @@
 // you've blocked, and deleting your account, in that order, so the one you can't undo is last and set apart.
 // It isn't a tab, so it starts with a way back to whichever tab you came from (lib/lastTab.ts).
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import Avatar from "../components/Avatar";
 import AvatarPicker from "../components/AvatarPicker";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -20,6 +20,18 @@ function Account({ email }: { email: string | undefined }) {
   const [deleting, setDeleting] = useState(false);
   // Read once: where Back goes doesn't change while you're here
   const [back] = useState(lastTab);
+
+  // /account#notifications, from the "Turn on reminders" starter quest: straight to the switch. After a moment, so
+  // the cards above it have loaded and don't push it back down.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== "#notifications") return;
+    const timer = setTimeout(() => {
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById("notifications")?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [hash]);
 
   return (
     <main className="page flex max-w-2xl flex-col gap-4">
@@ -49,7 +61,7 @@ function Account({ email }: { email: string | undefined }) {
         )}
       </section>
 
-      <section className="panel p-5" aria-labelledby="notifications-title">
+      <section id="notifications" className="panel account-notifications p-5" aria-labelledby="notifications-title">
         <h2 id="notifications-title" className="section-title mb-3">
           Notifications
         </h2>
