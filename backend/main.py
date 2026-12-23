@@ -200,11 +200,11 @@ def daily_read(user: dict, upload_id: str):
 
 
 # Free Render gives the server a tenth of a processor, and reading one PDF takes a good part of a second of a whole
-# one. Everyone in a class uploading at once was read at the same time, which starved everything else: with 35 at
-# once (simulated), 13 failed because even their login check ran out of time. One at a time gets through them just as
-# fast and leaves room for the rest. Someone who'd still be waiting after a minute is told to come back, rather
-# than reading (and asking Gemini about) a PDF for a page that has given up (READ_TIMEOUT_MS in lib/parseJob.ts).
-PDF_WAIT_SECONDS = 60
+# one. A class uploading together was all read at the same time, which starved everything else, sometimes so badly that
+# login checks ran out of time and failed. One at a time leaves room for the rest. The page gives up after two minutes
+# (READ_TIMEOUT_MS in lib/parseJob.ts), so someone still waiting at 90 seconds, with Gemini still to come, is told to
+# come back, rather than spending a Gemini call on a page that has stopped listening.
+PDF_WAIT_SECONDS = 90
 pdf_reading = Lock()
 
 
