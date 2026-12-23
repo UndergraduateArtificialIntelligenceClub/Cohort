@@ -4,7 +4,7 @@ manga inked over a photograph.
 A heavy sky with the light breaking through low on the left, streaked clouds fanning out of it and dark bars of cloud
 over the horizon. A jagged mountain range, a stand of cottonwoods with one big tree, a few fence posts. Then the
 meadow, every blade drawn, pale tussocks far off and long dark grass up close, and in it a figure in a pale robe, arms
-thrown wide, face to the sky. The grass in front grows over them.
+thrown wide, one knee drawn up, face to the sky. The grass in front grows over them.
 
 Everything is laid out on a plate 335 wide and 597 tall (the phone picture is exactly that; the wide one is the same
 plate with more country on both sides). The tones are planned on a coarse grid (SKY, FIELD_HI, FIELD_LO) and the
@@ -306,8 +306,8 @@ def paint_ground(v, tex, canvas):
 
 # The near edge of the sleeper, in plate units: grass rooted below this line grows in front of them
 FRONT = [(-400, 540), (20, 584), (38, 577), (50, 577), (64, 567), (76, 553), (92, 546), (108, 537), (122, 518),
-         (133, 498), (140, 489), (180, 489), (230, 491), (262, 489), (280, 501), (300, 518), (318, 532), (335, 540),
-         (360, 546), (400, 545), (440, 535), (470, 520), (1200, 480)]
+         (133, 498), (140, 489), (180, 489), (230, 491), (262, 489), (280, 490), (303, 497), (331, 507), (359, 518),
+         (387, 528), (402, 531), (420, 528), (440, 524), (470, 516), (1200, 480)]
 
 
 def grow(v, tex, rng, at):
@@ -388,13 +388,41 @@ def curve(points, rounds=2):
     return pts
 
 
+# The far arm and the legs, in plate units (the rest of the sleeper's shapes are inside draw_sleeper)
+FAR_SLEEVE = [(218.8, 396.5), (235, 376), (251.6, 355.2), (256, 352.6), (262, 354.6), (269, 361), (273.2, 367.4), (271, 372),
+              (262, 380.6), (252.3, 389.6), (243, 399.5), (236, 409), (226, 410)]
+FAR_HAND = [(261.0, 360.9), (264.9, 358.8), (268.9, 354.3), (272.0, 350.5), (274.8, 346.3), (274.8, 344.3), (273.7, 343.7), (274.3, 342.6), (274.7, 340.4), (273.7, 339.4), (273.6, 338.6), (272.9, 337.5), (271.3, 337.6), (270.1, 338.5), (268.8, 337.9), (267.3, 338.8), (264.2, 343.2), (262.0, 346.1), (260.9, 344.3), (259.1, 343.7), (257.7, 344.8), (257.3, 348.0), (256.7, 352.1), (256.0, 357.1)]
+FAR_FINGERS = [[(268.0, 351.8), (270.9, 348.3), (273.8, 344.3)], [(265.8, 350.1), (269.3, 345.8), (273.4, 340.4)], [(263.6, 348.4), (266.7, 343.8), (270.3, 338.8)]]
+FAR_PALM = [(259.0, 355.0), (263.5, 354.0), (267.4, 353.9)]
+# The far leg, knee up: thigh, knee cap, shin, the hem at the ankle, then back up the calf to the bend of the knee
+FAR_LEG = [(286, 431), (296, 407), (308.6, 382.6), (312.5, 377.5), (319.5, 375.5), (326.5, 377.4), (330.6, 382), (341, 412),
+           (353.4, 442.9), (351, 448.6), (345, 451.6), (338.6, 449.1), (330, 430.5), (321.5, 412.4), (317.6, 427), (314, 441.5),
+           (306, 450), (292, 446)]
+NEAR_LEG = [(296, 444), (319, 461), (345, 476), (371, 490.5), (397, 505), (400.4, 512), (398.4, 520), (391, 527.6), (387, 527),
+            (359, 516.5), (331, 506), (303, 495.5), (275, 486), (270, 478), (280, 462)]
+
+
 def draw_sleeper(v, im, rng, at):
-    """Lying on their back, head to the left, face up, arms flung wide, in a pale robe with a dark sash. All in
-    plate units. Drawn on a layer of its own, so shadows can be kept inside the cloth, then laid on the meadow."""
+    """Lying on their back, head to the left, face up, arms flung wide, the far knee drawn up, in a pale robe with a
+    dark sash over wide pleated trousers. All in plate units. Drawn on a layer of its own, so shadows can be kept
+    inside the cloth, then laid on the meadow.
+
+    The hair's locks are dealt from rng after the arm, legs and robe have drawn from it, so anything that changes
+    how many numbers those take reshuffles the hair. New random detail goes through rng2 instead."""
     size = im.size
     fig, mask = Image.new("L", size, 0), Image.new("L", size, 0)
     df, dm = ImageDraw.Draw(fig), ImageDraw.Draw(mask)
     ink = 20
+    # The grass drawn round the far hand and foot has its own dice, so adding to it never reshuffles the hair, which
+    # is drawn with rng further down
+    rng2 = np.random.default_rng(SEED + 1)
+
+    def tuft(count, xs, ys, heights):
+        """Blades standing in front of something that lies further back than the grass painted over the figure."""
+        for _ in range(count):
+            x, y, h, lean = rng2.uniform(*xs), rng2.uniform(*ys), rng2.uniform(*heights), rng2.normal(0.1, 0.3)
+            stroke([(x, y), (x + lean * h * 0.5, y - h * 0.6), (x + (lean + rng2.normal(0.1, 0.25)) * h, y - h)],
+                   int(rng2.choice([18, 30, 46, 110, 150])), float(rng2.choice([0.35, 0.5, 0.7])), 2, spill=True)
 
     def P(points):
         return [(float(v.X(x + at[0])), float(v.Y(y + at[1]))) for x, y in points]
@@ -434,7 +462,7 @@ def draw_sleeper(v, im, rng, at):
 
     def shade(clip, dx, dy, blur, strength):
         """Darkens a shape toward one side (dx, dy), softly: the side that turns away from the light."""
-        r0, r1 = max(0, int(v.Y(360 + at[1]))), min(size[1], int(v.Y(610 + at[1])))
+        r0, r1 = max(0, int(v.Y(330 + at[1]))), min(size[1], int(v.Y(610 + at[1])))
         if r0 >= r1:
             return
         a = np.asarray(clip, np.float32)[r0:r1] / 255
@@ -445,7 +473,7 @@ def draw_sleeper(v, im, rng, at):
 
     def ramp(clip, p0, p1, t0, t1):
         """Lightens or darkens a shape along its length: t0 times its tone at p0, t1 times at p1."""
-        r0, r1 = max(0, int(v.Y(360 + at[1]))), min(size[1], int(v.Y(630 + at[1])))
+        r0, r1 = max(0, int(v.Y(330 + at[1]))), min(size[1], int(v.Y(630 + at[1])))
         if r0 >= r1:
             return
         a = np.asarray(clip)[r0:r1] > 127
@@ -477,35 +505,91 @@ def draw_sleeper(v, im, rng, at):
                     dk.polygon(P(curve(pts, 1)), fill=255)
         return painter
 
-    # The far arm, thrown out behind the shoulder, hand open in the grass
-    forearm = [(250, 397.5), (262, 394.6), (275, 391.6), (288, 388.8), (296.5, 387.2), (298, 390.4), (288, 394.2), (274, 399.4), (260, 404.4), (251, 407.4)]
-    shape(forearm, 206)
-    shade(region(forearm), 0.5, 2.5, 1.6, 0.5)
-    hand = [(295.5, 386.4), (300, 383.8), (305, 382.2), (310, 381.6), (314, 382.6), (316, 385), (315, 388.4), (310.6, 390.8), (304.4, 391.8), (298.4, 391.2)]
-    shape(hand, 198)
-    shade(region(hand), -1, 3, 2, 0.5)
-    for pts in [[(304.5, 384), (309.5, 383.4), (314.4, 384.2)], [(305, 386.6), (310.4, 386), (315.4, 386.8)], [(304.6, 389.2), (309.8, 388.8), (314.2, 389.2)]]:
-        stroke(pts, 70, 0.26)
-    stroke([(299, 388), (303, 386), (306, 388.6)], 90, 0.3)
-    for pts in (forearm, hand):
-        stroke(pts + pts[:1], ink, 0.3, 1)
+    # The far arm, thrown out across the grass beyond the chest. The robe's wide sleeve lies spread on the ground,
+    # the hand open at the end of it, palm up. It's further off than the near arm, so it's smaller. The chest hides
+    # where it leaves the shoulder.
+    sleeve = FAR_SLEEVE
+    shape(sleeve, 216)
+    sleeve_in = region(sleeve)
+    ramp(sleeve_in, (228, 404), (262, 360), 0.78, 1.06)
+    shade(sleeve_in, 4, 4, 3.5, 0.36)
+    # Inside the cuff, dark, and the wrist coming out of it
+    shape([(253, 355.4), (257.6, 353.8), (263.4, 357.2), (269.4, 363.2), (271.4, 368.4), (266, 366.4), (259.6, 361.4)], 58, 1)
+    shape(FAR_HAND, 242, 1)
+    shade(region(FAR_HAND), 2, 3, 2, 0.26)
+    # The fingers, lying loosely together, and the crease across the palm
+    for pts in FAR_FINGERS:
+        stroke(pts, 64, 0.24)
+    stroke(FAR_PALM, 120, 0.24)
+    stroke(FAR_HAND + FAR_HAND[:1], ink, 0.28, 1)
+    # Folds running down the sleeve from the shoulder, and its edges
+    for pts, tone in [([(231, 400), (243, 384), (255, 366)], 150), ([(238, 403), (251, 388), (264, 373)], 120), ([(225, 397), (236, 383), (247, 368)], 196)]:
+        stroke(pts, tone, 0.32)
+    stroke(sleeve[:11], ink, 0.3, 1)
+    tuft(22, (256, 286), (350, 366), (6, 12))
 
-    # Grass standing in front of that arm
+    # Grass standing in front of that arm, along its near edge
     for _ in range(64):
-        x, y = rng.uniform(244, 324), rng.uniform(392, 412)
+        x, y = rng.uniform(212, 280), rng.uniform(0, 12)
+        y += float(np.interp(x, [212, 236, 272, 280], [400, 404, 370, 368]))
         h, lean = rng.uniform(7, 17), rng.normal(0.1, 0.3)
         stroke([(x, y), (x + lean * h * 0.5, y - h * 0.6), (x + (lean + rng.normal(0.1, 0.25)) * h, y - h)], int(rng.choice([18, 30, 46, 110, 150])), float(rng.choice([0.35, 0.5, 0.7])), 2, spill=True)
 
-    # The legs, away to the right, mostly lost in the grass
-    legs = [(300, 418.3), (318, 422), (336, 428), (352, 440), (366, 462), (378, 492), (388, 526), (394, 562), (398, 612), (352, 622),
-            (332, 604), (316, 562), (302, 517), (282, 499), (274, 488), (285, 474), (296, 458), (306, 440), (311, 424)]
-    shape(legs, 186)
-    legs_in = region(legs)
-    ramp(legs_in, (300, 430), (390, 560), 1.12, 0.8)
-    shade(legs_in, 9, 3, 7, 0.4)
-    roots = [(x, 500 + (x - 290) * 1.5 + rng.normal(0, 4)) for x in np.arange(286, 372, 11)] + [(x + 44, 470 + (x - 300) * 1.3 + rng.normal(0, 5)) for x in np.arange(300, 400, 20)]
-    clipped(legs_in, leaves(roots, 60, (28, 70), (9, 20), 0.8))
-    stroke(legs[:8], ink, 0.3, 1)
+    # The legs, away to the right in wide pleated trousers. The far one is drawn up, knee in the air, foot flat in
+    # the grass; the near one lies stretched out toward us, mostly lost in the grass, toes up at the end of it.
+    far_leg, near_leg = FAR_LEG, NEAR_LEG
+    # The trouser cloth hanging in the bend of the knee, in shadow
+    drape = [(318, 398), (338, 444), (337, 470), (306, 468), (300, 444)]
+    shape(drape, 112)
+    for pts, tone in [([(320, 414), (318, 436), (312, 458)], 70), ([(323, 416), (326, 438), (326, 460)], 150), ([(325, 418), (332, 438), (334, 456)], 64)]:
+        stroke(pts, tone, 0.34)
+    shape(far_leg, 212)
+    far_in = region(far_leg)
+    drape_in = region(drape)
+    ramp(far_in, (300, 436), (318, 386), 0.82, 1.1)
+    shade(far_in, 5, 3, 4, 0.4)
+    # Pleats running up the thigh to the knee and down the shin, and the cloth pulled tight under the knee cap
+    for pts, tone in [([(303, 430), (310, 406), (316, 386)], 140), ([(295, 428), (303, 404), (311, 384)], 196), ([(309, 436), (317, 410), (321, 390)], 104),
+                      ([(325, 388), (335, 414), (345, 440)], 110), ([(330, 386), (342, 414), (350, 440)], 190), ([(321, 392), (329, 414), (338, 440)], 150),
+                      ([(312, 383), (319, 381), (327, 384)], 120)]:
+        stroke(pts, tone, 0.34)
+    stroke(far_leg[:16], ink, 0.3, 1)
+    # Its foot, bare, flat on the ground
+    foot = [(339.6, 455.6), (339.2, 450), (342.6, 446.2), (348.4, 445.4), (353.6, 448.2), (360.4, 451.8), (367, 454.6), (371.6, 457.8),
+            (371.4, 461), (365, 462.2), (353, 461.6), (343.6, 460.4)]
+    shape(foot, 240, 1)
+    shade(region(foot), 0, 4, 2.5, 0.34)
+    for pts in [[(364.4, 455.4), (365.6, 460.6)], [(367.6, 456.8), (368.6, 461)], [(361, 454.2), (362.2, 460.2)]]:
+        stroke(pts, 70, 0.24, 0)
+    stroke([(344.6, 449.8), (347.2, 451.4), (346.4, 454.2)], 110, 0.26)
+    stroke(foot + foot[:1], ink, 0.3, 1)
+    # The hem round the ankle, and the grass the foot is standing in
+    stroke([(353, 443.4), (347, 450.4), (338.6, 450.6)], ink, 0.42)
+    tuft(34, (334, 380), (459, 470), (7, 16))
+
+    shape(near_leg, 200)
+    near_in = region(near_leg)
+    ramp(near_in, (290, 462), (392, 516), 1.14, 0.84)
+    shade(near_in, 4, 9, 6, 0.44)
+    # Long folds running down it, and the cloth gathered over the knee
+    for pts, tone in [([(302, 455), (330, 470), (360, 486), (388, 502)], 150), ([(288, 470), (318, 484), (350, 499), (380, 513)], 112),
+                      ([(332, 474), (336, 482), (334, 492)], 96), ([(340, 477), (345, 486), (344, 497)], 130), ([(310, 462), (312, 472), (308, 482)], 140)]:
+        stroke(pts, tone, 0.36)
+    stroke(near_leg[:6], ink, 0.3, 1)
+    # Inside the trouser leg, dark, and the foot fallen outward
+    shape([(397, 505), (400.6, 510.6), (399, 519), (392.6, 526.6), (388.4, 525.6), (391, 517), (394, 509.6)], 52, 1)
+    toes = [(394.6, 509), (400.6, 502.4), (406.4, 496.4), (411.6, 492.4), (415.6, 492.6), (417.2, 496.4), (415, 501.6), (410.6, 508.6),
+            (406, 516.4), (401.4, 523.6), (396.6, 528.6), (391.6, 528.8), (389.6, 524.6), (391.6, 518)]
+    shape(toes, 236, 1)
+    shade(region(toes), 4, 5, 3, 0.4)
+    for pts in [[(411.4, 493.6), (413.4, 497.6)], [(408.6, 495.4), (411, 499.6)], [(405.8, 498), (408.4, 502)]]:
+        stroke(pts, 70, 0.26, 0)
+    stroke(toes + toes[:1], ink, 0.3, 1)
+
+    # The grass's shadow lying across both legs, low down
+    legs_in = ImageChops.lighter(ImageChops.lighter(far_in, drape_in), near_in)
+    roots = [(x, 493 + (x - 286) * 0.4 + rng.normal(0, 4)) for x in np.arange(286, 372, 11)] + [(x * 0.5 + 146, 460 + rng.normal(0, 5)) for x in np.arange(300, 400, 20)]
+    clipped(legs_in, leaves(roots, 66, (14, 34), (6, 13), 0.8))
 
     # The sash, dark, its folds catching a little light
     sash = [(300, 418.3), (311, 424), (306, 440), (296, 458), (285, 474), (274, 488), (257, 483), (268, 466), (280, 448), (291, 432)]
@@ -543,12 +627,11 @@ def draw_sleeper(v, im, rng, at):
     stroke(robe[:14], ink, 0.3, 1)
     stroke(robe[13:18], ink, 0.3, 1)
 
-    # The far sleeve, fallen open at the shoulder, dark inside
-    cuff = [(226, 396.5), (234, 393.6), (245, 394.4), (254, 398.6), (253.5, 407), (246, 411), (236, 408.5), (228, 403.5)]
-    shape(cuff, 112, outline=ink)
+    # Hatching where the far sleeve goes down behind the chest
     for i in range(11):
-        x = 228 + i * 2.3
-        stroke([(x, 396 + rng.random() * 2), (x + 1.5 + rng.normal(0, 0.6), 402), (x + 3, 409 - rng.random() * 2)], int(30 + rng.random() * 110), 0.3)
+        x, y = 220.5 + i * 1.6, 398 + i * 0.16
+        ln = 4.6 + rng.random() * 2
+        stroke([(x, y - 0.6), (x + 0.3 * ln + rng.normal(0, 0.3), y - 0.6 - 0.4 * ln), (x + 0.6 * ln, y - 0.6 - 0.8 * ln + rng.random())], int(50 + rng.random() * 110), 0.28)
 
     # The throat, running into the chest
     shape([(131, 419.5), (143.5, 410), (149.2, 400.5), (156, 399.6), (168, 401), (177, 401.6), (162, 411.5), (147, 424), (135, 433.5), (128, 430)], 248)
