@@ -10,7 +10,7 @@ export class PageLoadError extends Error {}
 const RELOADED_KEY = "cohort:reloaded-for-update";
 
 // Every deploy replaces the page files, and Cohort stays open for days as a home screen app, so the first tab
-// someone opens after a deploy asks for a file that's gone. Vercel answers with index.html, the import fails, and
+// someone opens after a deploy asks for a file that's gone. Vercel answers 404, the import fails, and
 // they used to get "This page couldn't load. Check your connection" with nothing wrong with their connection.
 // Online, a reload gets the new version, so do that once. Not while a syllabus is being read (lib/parseJob.ts):
 // a reload would throw away the read and still count it toward the day's limit.

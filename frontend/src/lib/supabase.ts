@@ -38,20 +38,31 @@ export function alreadyRegistered(user: User | null): boolean {
 
 export const NETWORK_ERROR = "Couldn't reach the server. Check your connection and try again.";
 
+// Sign-up and Forgot password both show this, so it doesn't name either
+const EMAIL_DOWN =
+  "Email sign-up and password resets are unavailable right now. Use Continue with Google with the same @ualberta.ca email, or try again tomorrow.";
+
 // What to show for a failed login, sign-up, reset email or password change. When the request never got an answer, Supabase
 // returns an error whose message is the browser's own ("Failed to fetch" in Chrome, "Load failed" in Safari),
 // so say what happened instead (#70). A wrong password came through as Supabase's "Invalid login credentials", and
 // someone who signed up with Google and then typed a password got the same line with no hint why.
 export function authErrorText(error: AuthError): string {
+  // Supabase couldn't hand the email over, most likely because the day's sending limit is used up (Resend's free plan
+  // stops at 100 a day). Google needs no email at all. The error has no code of its own, only this wording. Checked
+  // first: supabase-js counts any 500 as a failed connection, so it read "Couldn't reach the server".
+  if (/^error sending .*email/i.test(error.message)) return EMAIL_DOWN;
   if (isAuthRetryableFetchError(error)) return NETWORK_ERROR;
   switch (error.code) {
     case "invalid_credentials":
       return "That email and password don't match. If you signed up with Google, use Continue with Google, or reset your password with Forgot password.";
     case "over_request_rate_limit":
       return "Too many tries for now. Wait a few minutes and try again.";
-    // Too many emails to this address, or Cohort's sending limit for everyone, which can run out on a busy day
+    // One code for two things: a second email to the same address within a minute, and Supabase's hourly limit for
+    // everyone, which can run out on a busy day
     case "over_email_send_rate_limit":
-      return "Too many emails have gone out for now. Wait a while and try again, or use Continue with Google.";
+      return /only request this after/i.test(error.message)
+        ? "An email was just requested for this address. Check your inbox and junk folder, or try again in a minute."
+        : "Cohort can't send any more emails right now. Use Continue with Google instead, or try again in an hour.";
     default:
       return error.message;
   }
