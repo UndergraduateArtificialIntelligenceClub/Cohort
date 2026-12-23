@@ -185,6 +185,18 @@ codes = [send_text().status_code for _ in range(cap + 5)]
 check(f"Gemini failing {cap + 5} times in a row: calls that reach it stay within {cap}", gemini.calls <= cap, True)
 check("and then the student is told they've hit the limit", codes[-1], 429)
 
+# PDFs are read one at a time. Someone who'd wait too long is told so, and it costs them nothing
+new_day()
+backend.PDF_WAIT_SECONDS = 0.1
+calls = gemini.calls
+with backend.pdf_reading:
+    check("a PDF while others have been waiting too long is turned away", send_pdf(blank_pdf(1)).status_code, 503)
+    check("pasted text doesn't wait for PDFs", send_text().status_code, 200)
+check("the PDF turned away never reaches Gemini", gemini.calls, calls + 1)
+check("and doesn't use up a read", backend.day_of_reads("student").used(), 1)
+send_pdf(b"not a pdf")
+check("a PDF that can't be read lets the next one in", backend.pdf_reading.locked(), False)
+
 if failures:
     sys.exit(f"\n{len(failures)} CHECK(S) FAILED")
 print("\nALL CHECKS PASSED")

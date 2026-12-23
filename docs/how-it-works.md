@@ -50,6 +50,13 @@ FastAPI reads a request's whole body before it checks the login, so anyone could
 
 Setup: none beyond redeploying the backend on Render.
 
+### When lots of people arrive at once
+Free Render is a tenth of a processor, so the backend reads one PDF at a time (`one_pdf_at_a_time()` in [backend/main.py](../backend/main.py)). Reading a whole class's at once starved everything else, login checks included. Someone who'd wait more than a minute is asked to try again, and it doesn't use up one of their 20 reads. Pasted text doesn't wait.
+
+Emails (confirming an account, resetting a password) go through Resend, whose free plan stops at 100 a day. After that Supabase can't send any, and the login page says to use Continue with Google or try again tomorrow (`authErrorText()` in [frontend/src/lib/supabase.ts](../frontend/src/lib/supabase.ts)). Google sign-ups send no email. Supabase has its own hourly limit too (Authentication, Rate Limits in its dashboard), with its own message.
+
+Files in `/assets/` have a new name whenever they change, so browsers keep them for good (`Cache-Control` in [frontend/vercel.json](../frontend/vercel.json)) instead of asking Vercel about all 14 on every visit. That folder is left out of the "everything opens index.html" rule: a file from before a deploy has to be a 404, never the page kept under a script's name.
+
 ## Data shape
 Every deadline looks like this, in both the frontend ([frontend/src/types.ts](../frontend/src/types.ts)) and the backend ([backend/models.py](../backend/models.py)). If you change it, change both files in the same pull request.
 

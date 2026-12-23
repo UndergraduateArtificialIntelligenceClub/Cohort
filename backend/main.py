@@ -199,6 +199,30 @@ def daily_read(user: dict, upload_id: str):
         raise
 
 
+# Free Render gives the server a tenth of a processor, and reading one PDF takes a good part of a second of a whole
+# one. Everyone in a class uploading at once was read at the same time, which starved everything else: with 35 at
+# once (simulated), 13 failed because even their login check ran out of time. One at a time gets through them just as
+# fast and leaves room for the rest. Someone who'd still be waiting after a minute is told to come back, rather
+# than reading (and asking Gemini about) a PDF for a page that has given up (READ_TIMEOUT_MS in lib/parseJob.ts).
+PDF_WAIT_SECONDS = 60
+pdf_reading = Lock()
+
+
+@contextmanager
+def one_pdf_at_a_time():
+    if not pdf_reading.acquire(timeout=PDF_WAIT_SECONDS):
+        raise HTTPException(status_code=503, detail="Lots of people are uploading right now. Try again in a minute.")
+    try:
+        yield
+    finally:
+        pdf_reading.release()
+
+
+# Setting up secure connections (loading the certificate list) is most of the work of a login check, and httpx does it
+# again on every call unless it's given one. Only this is shared: each check still opens its own connection.
+SUPABASE_TLS = httpx.create_ssl_context()
+
+
 def require_user(request: Request) -> dict:
     """Check the login token with Supabase, so only logged in users can spend our Gemini quota."""
     # The upload routes were already checked by LoginBeforeBody, before their body was read
@@ -221,9 +245,10 @@ def check_login(authorization: str | None) -> dict:
             f"{SUPABASE_URL}/auth/v1/user",
             headers={"Authorization": authorization, "apikey": SUPABASE_KEY},
             timeout=10,
+            verify=SUPABASE_TLS,
         )
     except httpx.HTTPError:
-        raise HTTPException(status_code=503, detail="Couldn't reach Supabase to check your login. Try again.")
+        raise HTTPException(status_code=503, detail="Couldn't check your login just now. Try again in a minute.")
     if res.status_code != 200:
         raise HTTPException(status_code=401, detail="Your login expired. Please log in again.")
     return res.json()
@@ -1019,13 +1044,14 @@ def parse_pdf(file: UploadFile, user: dict = Depends(require_user), x_upload_id:
     refuse_if_over_limit(user, upload_id)
 
     try:
-        reader = PdfReader(file.file)
-        if len(reader.pages) > MAX_PDF_PAGES:
-            raise HTTPException(status_code=413, detail="That PDF is too long for a syllabus. Try pasting just the schedule.")
-        text = ""
+        with one_pdf_at_a_time():
+            reader = PdfReader(file.file)
+            if len(reader.pages) > MAX_PDF_PAGES:
+                raise HTTPException(status_code=413, detail="That PDF is too long for a syllabus. Try pasting just the schedule.")
+            text = ""
 
-        for page in reader.pages:
-            text += read_page(page) + "\n"
+            for page in reader.pages:
+                text += read_page(page) + "\n"
 
     except HTTPException:
         raise
