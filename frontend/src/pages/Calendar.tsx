@@ -7,7 +7,6 @@ import {
   closePoll,
   examPolls,
   loadClosed,
-  loadCookedCourses,
   loadExamVotes,
   voteFor,
   type ExamPoll,
@@ -305,14 +304,6 @@ function Calendar() {
       .then(setExamVotes)
       .catch(() => setExamVotes(null));
   }, [fresh, setExamVotes]);
-  // The courses "How cooked are you?" is switched on for, while the team tries it on one course first. None until
-  // they load, and none if they can't: then nobody is asked, which is the same as off.
-  const [cookedCourses, setCookedCourses] = useCachedState<ReadonlySet<string>>("calendar:cooked-courses", new Set());
-  useEffect(() => {
-    loadCookedCourses()
-      .then(setCookedCourses)
-      .catch(() => setCookedCourses(new Set()));
-  }, [fresh, setCookedCourses]);
 
   // Dates that classmates moved and I haven't (lib/dateChanges.ts). Empty if they can't be loaded, e.g. before
   // the date changes migration is run: then nobody is asked anything.
@@ -655,7 +646,7 @@ function Calendar() {
   const wrapped = deadlines && !wrappedClosed ? wrappedTerm(deadlines, today) : null;
   const showWrapped = wrapped !== null && !wrappedCardClosed(wrapped);
   // Exams with a question to ask or results to show right now
-  const polls = examVotes === null ? [] : examPolls(deadlines ?? [], examVotes, closedPolls, cookedCourses);
+  const polls = examVotes === null ? [] : examPolls(deadlines ?? [], examVotes, closedPolls);
   // The "cooked" ones not answered yet. The phone list leaves these out of "Did you finish?": answering ticks
   // them done.
   const pollsOpen = new Set(polls.flatMap((p) => (p.kind === "cooked" && !p.vote && p.exam.id ? [p.exam.id] : [])));
