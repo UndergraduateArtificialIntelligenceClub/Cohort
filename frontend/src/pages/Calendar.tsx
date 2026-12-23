@@ -35,9 +35,10 @@ import {
   type ColorChoices,
 } from "../lib/courseColors";
 import type { Deadline } from "../types";
-import FullCalendar from "@fullcalendar/react";
+import FullCalendar, { useCalendarController } from "@fullcalendar/react";
 import themePlugin from "@fullcalendar/react/themes/monarch";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
+import timeGridPlugin from "@fullcalendar/react/timegrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import ContestBanner from "../components/ContestBanner";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -58,7 +59,8 @@ import PlannerPanel from "../components/PlannerPanel";
 import { useTodos } from "../lib/todos";
 import { coinsAfter, payoutLine, questLine, questNews, refreshQuestsReady, syncRewards, tickPayout, BADGES } from "../lib/coins";
 import { loadMySessions, sessionWhen, type MySession } from "../lib/sessions";
-import { addDays, bySchedule, courseCount, edmontonNowISO, longDate, makeForecast, shortTimeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
+import { addDays, bySchedule, courseCount, edmontonNowISO, inEdmonton, longDate, makeForecast, shortTimeLabel, timeLabel, todayISO, toISO, weekLabel, WEEK_START } from "../lib/planner";
+import { askedGridView, atAnHour, blockEnd, blockMinutes, clockOf, FC_VIEW, loadGridView, saveGridView, SESSION_MINUTES, wallClock, type GridView } from "../lib/calendarViews";
 import { useIsPhone } from "../lib/useIsPhone";
 import { closeWrappedCard, wrappedCardClosed, wrappedTerm } from "../lib/wrapped";
 
@@ -94,10 +96,30 @@ const DAY_MAX_ITEMS = 4;
 // tick, the line through it and the slide out within this; change them together.
 const POP_MS = 2200;
 
-// A blank one for the Add popup. It starts as a school item; the popup can switch it to personal.
-function draft(date: string): Deadline {
-  return { course: "", title: "", date, category: "assignment", source_text: null, weight: null };
+// A blank one for the Add popup. It starts as a school item; the popup can switch it to personal. The time is
+// filled in when an hour was clicked in Week or Day.
+function draft(date: string, time: string | null = null): Deadline {
+  return { course: "", title: "", date, time, category: "assignment", source_text: null, weight: null };
 }
+
+// Week and Day: how tall the hours are before they scroll, and the hour they open at. Deadlines and exams are
+// daytime things, so the morning is on screen first; earlier and later are a scroll away.
+const HOURS_HEIGHT = 700;
+// Phones: what's left of the screen under the nav, the toolbar and above the tab bar, so the hours scroll in place
+const PHONE_HOURS_HEIGHT = "max(360px, calc(100svh - 330px))";
+const HOURS_OPEN_AT = "07:00:00";
+
+// Week and Day: what's above a column of hours
+function hoursDayHeader(info: { weekdayText: string; dayNumberText: string; isToday: boolean }) {
+  return (
+    <span className={`cal-dh${info.isToday ? " is-today" : ""}`}>
+      <span>{info.weekdayText}</span>
+      <b>{info.dayNumberText}</b>
+    </span>
+  );
+}
+// What each view's panel is called for screen readers
+const VIEW_NAME: Record<GridView, string> = { month: "Month", week: "Week", day: "Day" };
 
 // Which one the column next to the month shows on computers (Calendar's sideTab)
 const SIDE_TAB_KEY = "cohort:side-tab";
@@ -156,14 +178,29 @@ function Calendar() {
   const [selectedDeadline, setSelectedDeadline] = useState<Deadline | null>(null);
   // The day a sidebar row is hovered over, outlined on the grid
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
-  // Phones: a list of what's coming (components/AgendaList.tsx) or the month grid with the tapped day's
-  // deadlines under it. Desktop always shows the grid with the sidebar.
+  // Phones: a list of what's coming (components/AgendaList.tsx), the month grid with the tapped day's deadlines
+  // under it, or a week or a day with its hours. Desktop always shows a grid with the sidebar.
   const isPhone = useIsPhone();
   // "plan": the day planner (components/PlannerPanel.tsx), which computers show next to the grid. A quest's link
   // can open it with ?view=plan.
-  const [view, setView] = useState<"list" | "month" | "plan">(() =>
-    new URLSearchParams(window.location.search).get("view") === "plan" ? "plan" : "list",
+  const [view, setView] = useState<"list" | GridView | "plan">(() =>
+    new URLSearchParams(window.location.search).get("view") === "plan" ? "plan" : (askedGridView() ?? "list"),
   );
+  // Computers: Month, Week or Day, remembered on this device (lib/calendarViews.ts)
+  const [deskView, setDeskView] = useState<GridView>(() => askedGridView() ?? loadGridView());
+  // The grid on screen, or the one a phone on List or Plan would open
+  const gridView: GridView = !isPhone ? deskView : view === "week" || view === "day" ? view : "month";
+  // Week and Day have the hours down the side
+  const hours = gridView !== "month";
+  // How this page tells the grid to change view or day. It keeps the day it's on when the view changes.
+  const controller = useCalendarController();
+  useEffect(() => {
+    controller.changeView(FC_VIEW[gridView]);
+  }, [controller, gridView]);
+  const pickDeskView = (next: GridView) => {
+    setDeskView(next);
+    saveGridView(next);
+  };
   // Search's "Day planner" while the calendar is already open: the page stays mounted, so follow the address too
   const wantsPlan = new URLSearchParams(location.search).get("view") === "plan";
   // Computers: the column next to the month shows this week or the planner, one at a time, so the planner no
@@ -206,8 +243,15 @@ function Calendar() {
     };
   }, []);
   const [pickedDay, setPickedDay] = useState(todayISO);
-  // Where the month grid opens (it remounts each time Month is picked)
+  // Where the phone's grid opens (it's taken off the page while List or Plan is showing)
   const [gridDate, setGridDate] = useState(todayISO);
+  // Phones: Month, Week or Day, on the day that was last tapped or looked at
+  const pickPhoneGrid = (next: GridView) => {
+    setGridDate(pickedDay);
+    // Already on a grid: it's told directly, since where a grid opens is only read when it's put on the page
+    controller.gotoDate(pickedDay);
+    setView(next);
+  };
   // What search asked for, once the deadlines are here to find it in. Answered while drawing, not in an effect,
   // so the popup is there in the same frame as the calendar.
   const [searchHandled, setSearchHandled] = useState<CalendarRequest | null>(null);
@@ -337,24 +381,29 @@ function Calendar() {
   const [campusInfo, setCampusInfo] = useState<CampusDate | null>(null);
 
   // The last drag, for its "Moved ... Undo" line
-  const [dragged, setDragged] = useState<{ deadline: Deadline; from: string } | null>(null);
+  const [dragged, setDragged] = useState<{ deadline: Deadline; from: string; fromTime: string | null } | null>(null);
 
-  // Dragged to another day on the grid. Shown at once, put back if saving fails (say, the same thing is
-  // already on that day). Only the day changes: its time, if it has one, stays.
+  // Dragged to another day on the grid, or in Week and Day to another hour. Shown at once, put back if saving
+  // fails (say, the same thing is already on that day). In Month only the day changes: its time, if it has one,
+  // stays.
   // A drag can be a slip, and a deadline quietly sitting on the wrong day is the worst thing a calendar can do.
   // So every drag says what moved and where from, with an Undo, until it's dismissed or something else is dragged.
-  async function moveDeadline(deadline: Deadline, date: string, undoing = false) {
-    if (!deadline.id || date === deadline.date) return;
-    const put = (to: string) =>
-      setDeadlines((current) => current?.map((d) => (d.id === deadline.id ? { ...d, date: to } : d)).sort(bySchedule) ?? null);
+  async function moveDeadline(deadline: Deadline, date: string, time: string | null = deadline.time ?? null, undoing = false) {
+    const fromTime = deadline.time ?? null;
+    if (!deadline.id || (date === deadline.date && time === fromTime)) return;
+    const put = (toDate: string, toTime: string | null) =>
+      setDeadlines(
+        (current) => current?.map((d) => (d.id === deadline.id ? { ...d, date: toDate, time: toTime } : d)).sort(bySchedule) ?? null,
+      );
     setError("");
     setDragged(null);
-    put(date);
+    put(date, time);
     try {
-      await updateDeadline(deadline.id, { date });
-      if (!undoing) setDragged({ deadline: { ...deadline, date }, from: deadline.date });
+      // The time is only sent when it changed, so a move in Month is the same save it always was
+      await updateDeadline(deadline.id, time === fromTime ? { date } : { date, time });
+      if (!undoing) setDragged({ deadline: { ...deadline, date, time }, from: deadline.date, fromTime });
     } catch (e) {
-      put(deadline.date);
+      put(deadline.date, fromTime);
       setError((e as Error).message);
     }
   }
@@ -602,6 +651,10 @@ function Calendar() {
     const inCourse = (deadlines ?? []).filter((d) => d.course !== null && normalizeCourse(d.course) === s.course);
     return inCourse.length > 0 && !inCourse.some((d) => d.category === "final" && d.date === s.to_date);
   });
+  // The "Moved ... Undo" line names the time as well when the drag changed it (Week and Day)
+  const timeMoved = !!dragged && dragged.fromTime !== (dragged.deadline.time ?? null);
+  const movedPlace = (date: string, time: string | null) =>
+    timeMoved ? `${longDate(date)}, ${time ? timeLabel(time) : "no time"}` : longDate(date);
   const showPlan = isPhone && view === "plan";
   const showList = isPhone && view === "list" && hasDeadlines;
   // First load with nothing cached (lib/cache.ts): placeholders in the shape of what's coming (components/Skeleton.tsx)
@@ -636,27 +689,36 @@ function Calendar() {
       extendedProps: { campus, timeOrder: "" },
     })),
     ...sessions.map((session) => {
-      const when = sessionWhen(session.starts_at);
+      const when = inEdmonton(session.starts_at);
+      const time = clockOf(new Date(2000, 0, 1, when.hour, when.minute));
       return {
         id: `session-${session.id}`,
         title: session.topic ?? "Study session",
-        start: when.date,
-        allDay: true,
+        // Week and Day: at its hour (Edmonton's, like every time here)
+        ...(hours
+          ? { start: wallClock(when.date, time), end: blockEnd(when.date, time, SESSION_MINUTES), allDay: false }
+          : { start: when.date, allDay: true }),
         editable: false,
         extendedProps: { session, timeOrder: "00" },
       };
     }),
-    ...shown.map((deadline) => ({
-      id: deadline.id,
-      title: deadline.title,
-      start: deadline.date,
-      allDay: true,
-      extendedProps: {
-        deadline,
-        // Within a day: earliest first, untimed ones last (eventOrder below)
-        timeOrder: deadline.time ?? "99",
-      },
-    })),
+    ...shown.map((deadline) => {
+      // Week and Day: at its hour, unless it has none or is due at the end of the day (lib/calendarViews.ts).
+      // Those sit in the row above the hours, like everything does in Month.
+      const time = hours && atAnHour(deadline) ? deadline.time! : null;
+      return {
+        id: deadline.id,
+        title: deadline.title,
+        ...(time
+          ? { start: wallClock(deadline.date, time), end: blockEnd(deadline.date, time, blockMinutes(deadline)), allDay: false }
+          : { start: deadline.date, allDay: true }),
+        extendedProps: {
+          deadline,
+          // Within a day: earliest first, untimed ones last (eventOrder below)
+          timeOrder: deadline.time ?? "99",
+        },
+      };
+    }),
   ];
   const pickedCampus = campusDatesOn(pickedDay, campusDates);
 
@@ -711,16 +773,25 @@ function Calendar() {
               <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
                 List
               </button>
-              <button
-                type="button"
-                aria-pressed={view === "month"}
-                onClick={() => {
-                  setGridDate(pickedDay);
-                  setView("month");
-                }}
-              >
+              <button type="button" aria-pressed={view === "day"} onClick={() => pickPhoneGrid("day")}>
+                Day
+              </button>
+              <button type="button" aria-pressed={view === "week"} onClick={() => pickPhoneGrid("week")}>
+                Week
+              </button>
+              <button type="button" aria-pressed={view === "month"} onClick={() => pickPhoneGrid("month")}>
                 Month
               </button>
+            </div>
+          )}
+          {!isPhone && (
+            <div className="seg" role="group" aria-label="Calendar view">
+              <Glider className="seg-glider" selector='[aria-pressed="true"]' />
+              {(["month", "week", "day"] as const).map((option) => (
+                <button key={option} type="button" aria-pressed={deskView === option} onClick={() => pickDeskView(option)}>
+                  {VIEW_NAME[option]}
+                </button>
+              ))}
             </div>
           )}
           {/* The page's main action, unless the calendar is empty: then it's Upload a syllabus, below.
@@ -729,7 +800,7 @@ function Calendar() {
             type="button"
             className={`btn${hasDeadlines ? " btn-primary" : ""}${isPhone ? " btn-icon" : ""}`}
             aria-label={isPhone ? "Add an event" : undefined}
-            onClick={() => setSelectedDeadline(draft(phoneGrid ? pickedDay : today))}
+            onClick={() => setSelectedDeadline(draft(phoneGrid && gridView !== "week" ? pickedDay : today))}
           >
             <IconPlus />
             {!isPhone && "Add event"}
@@ -763,9 +834,14 @@ function Calendar() {
       {dragged && (
         <div className="notice mb-4 items-center" role="status">
           <span className="flex-1">
-            Moved <strong>{dragged.deadline.title}</strong> from {longDate(dragged.from)} to {longDate(dragged.deadline.date)}.
+            Moved <strong>{dragged.deadline.title}</strong> from {movedPlace(dragged.from, dragged.fromTime)} to{" "}
+            {movedPlace(dragged.deadline.date, dragged.deadline.time ?? null)}.
           </span>
-          <button type="button" className="btn btn-sm" onClick={() => moveDeadline(dragged.deadline, dragged.from, true)}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => moveDeadline(dragged.deadline, dragged.from, dragged.fromTime, true)}
+          >
             Undo
           </button>
           <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setDragged(null)}>
@@ -880,29 +956,59 @@ function Calendar() {
         />
       ) : (
         <div className={isPhone ? undefined : "cal-layout"}>
-          <section className="panel cal-panel" aria-label="Month" data-tour="calendar">
+          <section className={`panel cal-panel cal-view-${gridView}`} aria-label={VIEW_NAME[gridView]} data-tour="calendar">
             {/* The label on the grid is hidden from screen readers (FullCalendar's week labels are), so say it here */}
             {hell && <p className="sr-only">{`${hellLabel}: ${weekLabel(hell.start)}`}</p>}
             <FullCalendar
-              plugins={[themePlugin, dayGridPlugin, interactionPlugin]}
+              plugins={[themePlugin, dayGridPlugin, timeGridPlugin, interactionPlugin]}
               firstDay={WEEK_START}
-              initialView="dayGridMonth"
+              // Only where it opens: after that the controller changes it (see gridView above)
+              initialView={FC_VIEW[gridView]}
+              controller={controller}
               // Today on the grid (its highlight, the Today button, the month it opens on) is Edmonton's, like
               // everything else, not the phone's (lib/planner.ts)
               now={edmontonNowISO}
               initialDate={isPhone ? gridDate : undefined}
               // Phones: tapping a day lists its deadlines under the grid (the bars are too small to aim at).
               // Desktop: clicking a day (not one of its deadlines) adds something on that day.
-              dateClick={(info) =>
-                isPhone ? setPickedDay(toISO(info.date)) : setSelectedDeadline(draft(toISO(info.date)))
-              }
+              // Week and Day, on both: clicking an hour adds something at that hour.
+              dateClick={(info) => {
+                const date = toISO(info.date);
+                if (hours) setSelectedDeadline(draft(date, info.allDay ? null : clockOf(info.date)));
+                else if (isPhone) setPickedDay(date);
+                else setSelectedDeadline(draft(date));
+              }}
+              // Phones on Day: "+" adds on the day being looked at
+              datesSet={(info) => {
+                if (isPhone && info.view.type === FC_VIEW.day) setPickedDay(toISO(info.start));
+              }}
               events={events}
               fixedWeekCount={false}
               // Computers only. Phones draw each item as a thin bar with no words and list the tapped day under
               // the grid, so a "+2 more" there would be the only text in the cell and show nothing new.
-              dayMaxEvents={isPhone ? false : DAY_MAX_ITEMS}
+              // Day has one wide column, so its top row shows everything.
+              dayMaxEvents={isPhone || gridView === "day" ? false : DAY_MAX_ITEMS}
               moreLinkClick="popover"
-              height="auto"
+              // Month is as tall as its weeks. The hours scroll inside the panel instead, opening on the morning,
+              // with a line across at the time it is now (Edmonton's).
+              height={!hours ? "auto" : isPhone ? PHONE_HOURS_HEIGHT : HOURS_HEIGHT}
+              scrollTime={HOURS_OPEN_AT}
+              nowIndicator
+              slotDuration="00:30:00"
+              snapDuration="00:15:00"
+              slotHeaderInterval="01:00"
+              slotHeaderFormat={{ hour: "numeric", meridiem: "short" }}
+              allDayText="All day"
+              // Two things at the same hour sit side by side, each fully readable, instead of one over the other
+              slotEventOverlap={false}
+              eventMinHeight={22}
+              // "9 AM", like every other time in the app
+              slotHeaderContent={(info) => info.text.replace(/\s*([ap])m$/i, (_, half: string) => ` ${half.toUpperCase()}M`)}
+              // Above each column of hours: the day's name over its number, today's in the month's green pill
+              views={{
+                timeGridWeek: { dayHeaderFormat: { weekday: "short", day: "numeric" }, dayHeaderContent: hoursDayHeader },
+                timeGridDay: { dayHeaderFormat: { weekday: "long", day: "numeric" }, dayHeaderContent: hoursDayHeader },
+              }}
               borderless
               eventClick={(info) => {
                 const { campus, deadline, session } = info.event.extendedProps;
@@ -912,30 +1018,52 @@ function Calendar() {
               }}
               // Desktop: drag a deadline to another day to move it. Phones change the date in its popup: their
               // bars are too small to grab, and a held finger there is someone scrolling.
+              // Week and Day: dragging along the hours changes the time too. A drag never takes a time away or
+              // replaces an end-of-day one: between the top row and the hours, only something with no time can
+              // move, down onto an hour. Anything else about a time is changed in its popup.
               editable={!isPhone}
               eventDurationEditable={false}
+              eventAllow={(span, moving) => {
+                if (!moving || span.allDay === moving.allDay) return true;
+                const deadline: Deadline | undefined = moving.extendedProps.deadline;
+                return !!deadline && moving.allDay && !deadline.time;
+              }}
               eventDrop={(info) => {
                 const deadline: Deadline | undefined = info.event.extendedProps.deadline;
-                if (deadline && info.event.start) moveDeadline(deadline, toISO(info.event.start));
-                else info.revert();
+                if (!deadline || !info.event.start) return info.revert();
+                // In the top row (and everywhere in Month) the time it has stays
+                const time = info.event.allDay ? (deadline.time ?? null) : clockOf(info.event.start);
+                moveDeadline(deadline, toISO(info.event.start), time);
               }}
               eventOrder="timeOrder,title"
               // Only the heaviest week's row shows its label, in the spot FullCalendar keeps for week numbers.
               // Phones only get the tint: their cells are too narrow for it.
-              weekNumbers={showHellLabel}
+              weekNumbers={showHellLabel && !hours}
               inlineWeekNumberClass={(info) => (isHellStart(info.date) ? "cal-busy" : "cal-busy-none")}
               inlineWeekNumberContent={(info) =>
                 isHellStart(info.date) ? <span className="cal-busy-text">{hellLabel}</span> : null
               }
               dayCellTopClass={(arg) => (showHellLabel && inHellWeek(toISO(arg.date)) ? "cal-busy-top" : "")}
               eventClass="cal-event"
+              // The columns of hours get today's and hell week's tint, like the days in Month
+              // (Day is all one day, so only Week marks today)
+              dayLaneClass={(arg) => {
+                const date = toISO(arg.date);
+                return [
+                  arg.isToday && gridView === "week" && "cal-today",
+                  inHellWeek(date) && "cal-hell",
+                  !isPhone && "cal-lane",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+              }}
               dayCellClass={(arg) => {
                 const date = toISO(arg.date);
                 return [
-                  arg.isToday && "cal-today",
+                  arg.isToday && gridView !== "day" && "cal-today",
                   inHellWeek(date) && "cal-hell",
                   date === hoveredDate && "cal-hover",
-                  isPhone && date === pickedDay && "cal-picked",
+                  isPhone && !hours && date === pickedDay && "cal-picked",
                   !isPhone && "cal-addable",
                 ]
                   .filter(Boolean)
@@ -954,7 +1082,7 @@ function Calendar() {
                 const session: MySession | undefined = info.event.extendedProps.session;
                 if (session) {
                   return (
-                    <span className="ev-pill ev-session" title={`Study session with ${session.label}`}>
+                    <span className={`ev-pill ev-session${info.event.allDay ? "" : " ev-block"}`} title={`Study session with ${session.label}`}>
                       <span className="ev-text">
                         <span className="ev-time">{sessionWhen(session.starts_at).time}</span>
                         {info.event.title}
@@ -967,7 +1095,7 @@ function Calendar() {
                 const drop = dropStyle(deadline);
                 return (
                   <span
-                    className={`ev-pill${deadline.done ? " is-done" : ""}${drop ? " is-dropping" : ""}`}
+                    className={`ev-pill${info.event.allDay ? "" : " ev-block"}${deadline.done ? " is-done" : ""}${drop ? " is-dropping" : ""}`}
                     style={{ ...courseVar(courseColors[courseLabel(deadline)]), ...drop }}
                   >
                     <span className="ev-text">
@@ -1044,7 +1172,8 @@ function Calendar() {
           )}
         </div>
       )}
-      {phoneGrid && (
+      {/* Under the phone's month. Week and Day have room for the words, so they need no list. */}
+      {phoneGrid && !hours && (
         <section className="ag-sec mt-4" aria-labelledby="picked-day">
           <h2 id="picked-day" className="ag-h">
             {pickedDay === today ? `Today · ${longDate(pickedDay)}` : longDate(pickedDay)}
@@ -1090,7 +1219,7 @@ function Calendar() {
       {selectedDeadline && !selectedDeadline.id && (
         <DeadlineModal
           // A fresh popup for each day, and for each line typed in search
-          key={`new-${selectedDeadline.date}-${selectedDeadline.title}`}
+          key={`new-${selectedDeadline.date}-${selectedDeadline.time ?? ""}-${selectedDeadline.title}`}
           deadline={selectedDeadline}
           courses={myCourses}
           onClose={() => setSelectedDeadline(null)}
