@@ -6,14 +6,15 @@ import { supabase, supabaseConfigured } from "./supabase";
 // the app only reads its balance and asks to claim. The words for each quest and badge live here, with the same
 // keys as the migration's quest_pool() and badge_progress().
 
-// What pays, for the "How to earn" list. Same numbers as the migration; change them together.
+// What pays, for the "How to earn" list. Same numbers as the migration, and as 20270119100000_coin_raise.sql for the
+// weekly quests (quest_pool()); change them together.
 export const COIN_RULES: { label: string; coins: string }[] = [
   { label: "A school deadline ticked on time", coins: "10" },
   { label: "A midterm or final on your calendar a week ahead, ticked on time", coins: "25" },
   { label: "Finished 3 or more days early", coins: "+5" },
   { label: "Your whole Today list, 3 things or more", coins: "15" },
   { label: "Streak of 5, 10, 25, 50, 100 (each term)", coins: "25–400" },
-  { label: "A weekly quest", coins: "25–70" },
+  { label: "A weekly quest", coins: "40–100" },
   { label: "A starter quest, once each", coins: "15–30" },
   { label: "A new badge", coins: "50" },
   // Decided by the team for each report on /admin (review_bug_report() in 20261225100000_bug_reports.sql)
